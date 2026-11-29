@@ -850,10 +850,37 @@ void enqueue_deferred_pipeline(std::shared_ptr<DeferredPipeline> job) {
     std::lock_guard lock(g_pipeMu);
     g_pipePending.insert(job->key);
     g_pipeQueue.push_back(std::move(job));
+    // A Mali driver can hang vkCreateGraphicsPipelines on a second thread while
+    // this thread submits. Those phones compile one pipeline on this thread
+    // after the picture has been presented.
+    if (!R.pipelineCompileControl) return;
     if (!g_pipeThread.joinable())
       g_pipeThread = std::thread(pipeline_compile_worker);
   }
   g_pipeWake.notify_one();
+}
+
+void compile_queued_pipeline() {
+  if (R.pipelineCompileControl) return;
+  std::shared_ptr<DeferredPipeline> job;
+  {
+    std::lock_guard lock(g_pipeMu);
+    if (g_pipeInFlight || g_pipeQueue.empty()) return;
+    job = std::move(g_pipeQueue.front());
+    g_pipeQueue.pop_front();
+    ++g_pipeInFlight;
+  }
+  job->status = vk::create_graphics_pipelines(R.device, R.pipelineCache, 1, &job->ci,
+                                              nullptr, &job->result);
+  for (auto module : job->modules)
+    if (module) vkDestroyShaderModule(R.device, module, nullptr);
+  job->modules[0] = job->modules[1] = VK_NULL_HANDLE;
+  {
+    std::lock_guard lock(g_pipeMu);
+    --g_pipeInFlight;
+    g_pipeDone.push_back(std::move(job));
+  }
+  adopt_deferred_pipelines();
 }
 
 Pipeline &pipeline_not_ready() {
@@ -2306,6 +2333,7 @@ StageResources bind_stage(const uint32_t *r, vk::Shader *sh,
 }
 }
 void adopt_finished_pipelines() { adopt_deferred_pipelines(); }
+void compile_one_pipeline_for_frame() { compile_queued_pipeline(); }
 
 static int g_frame_draws = 0;
 void note_frame_draw() { ++g_frame_draws; }

@@ -207,6 +207,7 @@ Surface* surface_from_depth_buffer(uint32_t,uint32_t* firstSlice=nullptr,uint32_
 Surface* sampled_texture(const uint32_t*,bool);
 void finish_deferred_pipelines();
 void adopt_finished_pipelines();
+void compile_one_pipeline_for_frame();
 bool pipeline_compile_busy();
 void note_frame_draw();
 int frame_draws();

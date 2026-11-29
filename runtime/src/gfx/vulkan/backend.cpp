@@ -315,8 +315,9 @@ void start_pipeline_cache_write() {
 }
 void checkpoint_pipeline_cache() try {
   poll_pipeline_cache_write(false);
-  if (R.pipelineCacheDirty && R.frame-R.pipelineCacheChangedFrame>=120 &&
-      R.frame-pipelineCacheAttemptFrame>=120 && !pipelineCacheWrite.valid()) {
+  const bool saveNow = !R.pipelineCompileControl && R.pipelineCacheDirty;
+  if (R.pipelineCacheDirty && (saveNow || R.frame-R.pipelineCacheChangedFrame>=120) &&
+      (saveNow || R.frame-pipelineCacheAttemptFrame>=120) && !pipelineCacheWrite.valid()) {
     pipelineCacheAttemptFrame=R.frame;
     start_pipeline_cache_write();
   }
@@ -1798,6 +1799,7 @@ void swap() {
   buffer_cache_end_frame();
   report_gpu_timestamps();
   perf_hint::frame_done();
+  compile_one_pipeline_for_frame();
   checkpoint_pipeline_cache();
   vk::checkpoint_shader_cache(R.frame);
   latch_res_scale();

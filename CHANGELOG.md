@@ -9,8 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Fixed
 
 - After a story cinematic, the last picture stays up while the next scene's graphics pipelines compile (#95).
-  This includes phones whose driver compiles those pipelines on the game thread.
-  Pipelines that finish during that wait are kept, so opening the game again continues.
+  On a phone that must compile those pipelines itself, one pipeline compiles after each picture, and that pipeline is saved.
+  Opening the game again continues from the pipelines already saved.
 
 ## [0.11.1] - 2026-11-27
 
