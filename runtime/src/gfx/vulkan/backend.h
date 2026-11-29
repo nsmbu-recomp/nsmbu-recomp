@@ -206,6 +206,11 @@ Surface* surface_from_color_buffer(uint32_t,uint32_t* firstSlice=nullptr,uint32_
 Surface* surface_from_depth_buffer(uint32_t,uint32_t* firstSlice=nullptr,uint32_t* numSlices=nullptr);
 Surface* sampled_texture(const uint32_t*,bool);
 void finish_deferred_pipelines();
+void adopt_finished_pipelines();
+bool pipeline_compile_busy();
+void note_frame_draw();
+int frame_draws();
+void reset_frame_draws();
 void upload_surface(Surface*);
 void resample(Surface*,Surface*,uint32_t slices,float uMax=1,float vMax=1,uint32_t dstW=0,uint32_t dstH=0);
 

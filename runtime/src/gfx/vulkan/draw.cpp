@@ -1225,11 +1225,15 @@ Pipeline &pipeline(const uint32_t *r, vk::Shader *vs, vk::Shader *ps,
   ci.pColorBlendState = &bs;
   ci.pDynamicState = &dy;
   ci.layout = p.layout;
-  const bool deferCompile = R.pipelineCompileControl && pipeline_compile_busy();
-  VkResult result = VK_SUCCESS;
-  if (!deferCompile) {
-    if (R.pipelineCompileControl)
-      ci.flags |= VK_PIPELINE_CREATE_FAIL_ON_PIPELINE_COMPILE_REQUIRED_BIT;
+  // A driver without pipeline cache control compiles vkCreateGraphicsPipelines
+  // on this thread. On Mali that call holds the frame, the scan stays on the
+  // cleared cinematic fade, and the pipeline cache is never written. Ask for
+  // an immediate cache hit only when the driver can return COMPILE_REQUIRED.
+  // Every real compile runs on the pipeline thread.
+  const bool inlineHit = R.pipelineCompileControl && !pipeline_compile_busy();
+  VkResult result = VK_PIPELINE_COMPILE_REQUIRED;
+  if (inlineHit) {
+    ci.flags |= VK_PIPELINE_CREATE_FAIL_ON_PIPELINE_COMPILE_REQUIRED_BIT;
     const auto pipelineStarted = std::chrono::steady_clock::now();
     result = vk::create_graphics_pipelines(R.device, R.pipelineCache, 1, &ci,
                                            nullptr, &p.pipeline);
@@ -1238,7 +1242,7 @@ Pipeline &pipeline(const uint32_t *r, vk::Shader *vs, vk::Shader *ps,
     if (result != VK_PIPELINE_COMPILE_REQUIRED)
       ++R.pipelineCreates;
   }
-  if (deferCompile || result == VK_PIPELINE_COMPILE_REQUIRED) {
+  if (!inlineHit || result == VK_PIPELINE_COMPILE_REQUIRED) {
     auto job = std::make_shared<DeferredPipeline>();
     job->key = key;
     job->vsKey = vs->key;
@@ -2301,6 +2305,13 @@ StageResources bind_stage(const uint32_t *r, vk::Shader *sh,
   return out;
 }
 }
+void adopt_finished_pipelines() { adopt_deferred_pipelines(); }
+
+static int g_frame_draws = 0;
+void note_frame_draw() { ++g_frame_draws; }
+int frame_draws() { return g_frame_draws; }
+void reset_frame_draws() { g_frame_draws = 0; }
+
 void finish_deferred_pipelines() {
   {
     std::lock_guard lock(g_pipeMu);
@@ -2311,6 +2322,12 @@ void finish_deferred_pipelines() {
   adopt_deferred_pipelines();
   g_pipeStop = false;
 }
+
+bool pipeline_compile_busy() {
+  std::lock_guard lock(g_pipeMu);
+  return g_pipeInFlight != 0 || !g_pipeQueue.empty();
+}
+
 void reset_feedback_images() { reset_feedback_scratch(); }
 UploadSlice vertex_window_smoke_snapshot(uint32_t binding,uint32_t address,
     uint32_t reservation,uint32_t windowOffset,uint32_t windowLength,
@@ -2340,6 +2357,7 @@ void reset_pipeline_lookup_cache() { lastPipelineLookup = {}; pipelineLookaside 
 uint64_t draw_batch_submissions() { return drawBatchSubmissions; }
 void draw(const uint32_t *r, uint32_t prim, uint32_t count, uint32_t indexType,
           uint32_t indexAddr, uint32_t baseVertex, uint32_t instances) {
+  adopt_deferred_pipelines();
   if (!count || !instances || ((prim == 0x13 || prim == 0x14) && count < 4))
     return;
   if (r[REGADDR::PA_CL_CLIP_CNTL] & (1 << 22))
@@ -3051,6 +3069,7 @@ void draw(const uint32_t *r, uint32_t prim, uint32_t count, uint32_t indexType,
     if (color) mark_gpu_written(color);
   if (depth) mark_gpu_written(depth);
   R.drawCount++;
+  note_frame_draw();
   static const uint32_t drawBatch = parse_draw_batch(env::VK_DRAW_BATCH());
   static const uint32_t drawBatchCap =
       parse_draw_batch_cap(env::VK_DRAW_BATCH_CAP());

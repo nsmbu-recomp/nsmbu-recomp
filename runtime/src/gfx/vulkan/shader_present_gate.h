@@ -23,4 +23,11 @@ struct ShaderPresentGate {
     void presented(int64_t nowNs, int64_t periodNs) { nextNs = nowNs + period_or(periodNs); }
     void missed(int64_t nowNs) { nextNs = nowNs + 2000000; }
 };
+
+// A frame that is still compiling and did not draw must not replace the scan.
+// The copy would publish the cleared color buffer, which is the black screen
+// after a cinematic while the next scene's pipelines are still compiling.
+inline bool hold_scan_for_compile(bool compiling, int draws) {
+    return compiling && draws <= 0;
+}
 }

@@ -44,6 +44,7 @@
 #include "core/runtime.h"
 #include "gfx/screenshot.h"
 #include "shaders.h"
+#include "shader_present_gate.h"
 #include "shader_job.h"
 #include "hooks/interp.h"
 #include "settings.h"
@@ -1380,6 +1381,8 @@ void copy_to_scan(uint32_t cb, uint32_t target) {
   Surface *src = surface_from_color_buffer(cb);
   if (!src)
     return;
+  if (hold_scan_for_compile(vk::shaders_compiling() || pipeline_compile_busy(), frame_draws()))
+    return;
   Screen &s = target == 4 ? R.drc : R.tv;
   if (!s.scan || s.scan->extent.width != src->extent.width ||
       s.scan->extent.height != src->extent.height ||
@@ -1703,6 +1706,8 @@ void present_while_shader_pending() {
   }
 }
 void swap() {
+  adopt_finished_pipelines();
+  reset_frame_draws();
   const int64_t delay = interp::pacing::bunched_present_delay_ns(
       interp::course_play_active(), interp::output_fps(), render::since_host_present_ns());
   if (delay > 0) render::arm_deferred_present_in(delay);
@@ -1781,6 +1786,9 @@ void swap() {
   }
   set_present_plan(nullptr);
   if (g_presented) render::note_host_present();
+  vk::publish_finished_shaders(R.frame + 1);
+  if (vk::shaders_compiling() || pipeline_compile_busy())
+    render::hold_repeat();
   service_screenshots();
   std::atomic_ref<uint64_t>(R.frame).fetch_add(1);
   R.completed = R.frame;

@@ -26,6 +26,9 @@ int main() {
     gfxvk::ShaderPresentGate fallback;
     check(!fallback.due(3, 0, 0), "a missing period uses one 60 Hz frame");
     check(fallback.due(3, 16666667, 0), "the 60 Hz fallback elapses");
+    check(gfxvk::hold_scan_for_compile(true, 0), "a compile with no draws keeps the previous picture");
+    check(!gfxvk::hold_scan_for_compile(true, 1), "a compile that drew publishes that frame");
+    check(!gfxvk::hold_scan_for_compile(false, 0), "an idle frame with no draws is published");
     if (fails) {
         std::fprintf(stderr, "%d shader present gate checks failed\n", fails);
         return 1;
