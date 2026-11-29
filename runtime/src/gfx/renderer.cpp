@@ -215,6 +215,20 @@ void init() {
 #endif
 }
 
+// Android setup reads "<stop file>.progress" while the warm activity is up.
+static void write_warm_progress(const char* spec, unsigned long long activity) {
+    if (!spec || !*spec || !std::strcmp(spec, "1")) return;
+    const std::string path = std::string(spec) + ".progress";
+    const std::string temp = path + ".tmp";
+    char line[160];
+    std::snprintf(line, sizeof line, "%llu 0 %llu shaders compiled\n", activity, activity);
+    if (FILE* out = std::fopen(temp.c_str(), "wb")) {
+        std::fputs(line, out);
+        std::fclose(out);
+        std::rename(temp.c_str(), path.c_str());
+    }
+}
+
 bool shader_warm_tick(uint64_t activity) {
     const char* spec = env::SHADER_WARM();
     if (!spec || !*spec || !std::strcmp(spec, "0")) return false;
@@ -226,13 +240,17 @@ bool shader_warm_tick(uint64_t activity) {
     static auto logged = clock::time_point{};
     static uint64_t last = ~uint64_t{0};
     auto now = clock::now();
+    auto settled = [&]() {
+        write_warm_progress(spec, (unsigned long long)activity);
+        return true;
+    };
     if (std::strcmp(spec, "1") != 0) {
         static auto polled = clock::time_point{};
         if (now - polled >= std::chrono::milliseconds(200)) {
             polled = now;
             if (FILE* f = std::fopen(spec, "rb")) {
                 std::fclose(f);
-                return true;
+                return settled();
             }
         }
     }
@@ -242,12 +260,13 @@ bool shader_warm_tick(uint64_t activity) {
     }
     if (logged == clock::time_point{} || now - logged >= std::chrono::milliseconds(500)) {
         logged = now;
+        write_warm_progress(spec, (unsigned long long)activity);
         LOG("[warm] progress %llu 0 %llu shaders compiled",
             (unsigned long long)activity, (unsigned long long)activity);
     }
-    if (now - started > std::chrono::minutes(15)) return true;
-    if (activity > 0 && now - quiet > std::chrono::seconds(30)) return true;
-    if (activity == 0 && now - started > std::chrono::minutes(3)) return true;
+    if (now - started > std::chrono::minutes(15)) return settled();
+    if (activity > 0 && now - quiet > std::chrono::seconds(30)) return settled();
+    if (activity == 0 && now - started > std::chrono::minutes(3)) return settled();
     return false;
 }
 

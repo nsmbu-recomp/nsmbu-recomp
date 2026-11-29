@@ -2986,7 +2986,10 @@ void run_main_loop() {
     }
     if (render::shader_warm_tick(vk::shader_stats().spirvCompiles + R.pipelineCreates)) {
       LOG("[warm] done");
-      quit_game();
+      // Return to the process. quit_game() uses _Exit and would stop Android from opening the game.
+      screenshot::finish();
+      gx2::checkpoint_vulkan_caches();
+      break;
     }
     SDL_Delay(1);
   }

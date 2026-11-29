@@ -40,4 +40,5 @@
 ## Assessment
 
 - The timing and black screen fit a heavy first-play shader compile burst at a new scene, but the repo does not prove an hour-long hang or name this cinematic explicitly.
-- No tracked fix or changelog entry targets issue 83 yet.
+- Android Play now compiles shaders once before the first game start (`ShaderWarmActivity`).
+  That warm stops when new compiles go quiet, so a later scene can still compile on first use.

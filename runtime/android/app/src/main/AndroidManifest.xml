@@ -64,6 +64,16 @@
             </intent-filter>
         </receiver>
 
+        <!-- own process: shader compile must not keep the game's GPU state, and quitting it must leave setup up -->
+        <activity android:name=".ShaderWarmActivity"
+            android:process=":shaderwarm"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:launchMode="singleTask"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="layoutDirection|locale|grammaticalGender|fontScale|fontWeightAdjustment|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation"
+            android:exported="false" />
+
         <activity android:name=".NsmbuActivity"
             android:label="@string/app_name"
             android:alwaysRetainTaskState="true"

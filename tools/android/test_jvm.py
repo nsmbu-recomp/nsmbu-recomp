@@ -26,6 +26,7 @@ SUITES = {
     "org.nsmbrecomp.nsmbu.PhoneRumbleTest": ["stubs/phone_rumble", "PhoneRumble.java"],
     "org.nsmbrecomp.nsmbu.SystemExitReportTest": ["SystemExitReport.java", "CrashReportFiles.java"],
     "org.nsmbrecomp.nsmbu.SystemExitCollectorTest": ["stubs/android_exit", "SystemExitReport.java", "SystemExitReports.java"],
+    "ShaderWarmTest": ["ShaderWarm.java"],
 }
 
 
