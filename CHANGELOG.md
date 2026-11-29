@@ -6,12 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-11-29
+
 ### Changed
 
 - After a crash, attach the crash file to the bug report.
   The form no longer has a From the app box.
-- Cemu content packs (such as level replacements) work again.
-  Drop a folder with `rules.txt` and a `content/` tree into the mods folder, enable it in the Mods tab, then restart.
 - Walk up is now called Climb.
 - Jump, Run, and Spin are each one line, the same as the other controls.
   The other button for that move still works.
@@ -61,6 +61,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- Cemu content packs (such as level replacements) work again.
+  Drop a folder with `rules.txt` and a `content/` tree into the mods folder, enable it in the Mods tab, then restart.
 - Reset to defaults is on the screen, so you can press it.
   Confirming that question puts this player's controls back to the defaults.
 - Platforms that you tilt now follow your tilt controls.
@@ -68,7 +70,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   Push left or right to lean it.
 - When the picture updates faster than 60 times a second, the ground stays under Mario.
   It no longer slides away from him.
-- Entering a pipe, finishing a level, or dying in Boost Rush no longer closes the game when the picture updates faster than 60 times a second (#92, #93).
+- Entering a pipe, finishing a level, opening a course from the world map, or dying in Boost Rush no longer closes the game when the picture updates faster than 60 times a second (#92, #93, #97).
 - The opening story cinematics on Android no longer sit on a black screen for a long time on the first run while new shaders compile (#83).
   The last picture stays up until the new shaders are ready.
 - Plug in a second controller and it joins as the next player.
@@ -663,7 +665,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - The TV and GamePad present together on one vsync.
 
-[Unreleased]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.11.1...HEAD
+[Unreleased]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.11.1...v0.12.0
 [0.11.1]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.10.1...v0.11.0
 [0.10.1]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.10.0...v0.10.1
