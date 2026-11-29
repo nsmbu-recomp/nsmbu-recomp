@@ -16,6 +16,7 @@
 #include <array>
 #include <cmath>
 #include <mutex>
+#include <unordered_map>
 
 #include "input/input.h"
 #include "input/input_map.h"
@@ -45,8 +46,23 @@ static PadState g_pads[input::kMaxPlayers];
 static bool g_touch;
 static float g_tx, g_ty;
 static float g_player_values[input::kMaxPlayers][input_map::kPadCount];
-static int g_controller_count = 0;
+static bool g_pad_on[input::kMaxPlayers] = {};
 static std::array<std::string, input::kMaxPlayers> g_controller_names;
+static std::array<uint32_t, input::kMaxPlayers> g_slot{};
+static std::unordered_map<void*, uint32_t> g_pad_ids;
+static uint32_t g_next_pad_id = 1;
+
+static uint32_t pad_id_locked(GCController* c) {
+    void* key = (__bridge void*)c;
+    auto it = g_pad_ids.find(key);
+    if (it != g_pad_ids.end()) return it->second;
+    return g_pad_ids[key] = g_next_pad_id++;
+}
+
+static std::string pad_name(GCController* c) {
+    const char* name = c.vendorName.UTF8String ?: c.productCategory.UTF8String;
+    return name && name[0] ? name : "Controller";
+}
 
 void set_touch(bool down, float x, float y) {
     std::lock_guard<std::mutex> lk(g_mu);
@@ -63,40 +79,76 @@ static PadState keyboard_state(bool use_host) {
     return input_map::keyboard_state(input_map::current(), keys);
 }
 
-static int read_controllers(float values[input::kMaxPlayers][input_map::kPadCount]) {
+static void write_pad(GCExtendedGamepad* g, float* v) {
     using namespace input_map;
-    NSArray<GCController*>* controllers = [GCController controllers];
-    const int n = std::min<int>((int)controllers.count, input::kMaxPlayers);
-    for (int i = 0; i < n; i++) {
-        GCController* c = controllers[i];
-        GCExtendedGamepad* g = c.extendedGamepad;
-        if (!g) continue;
-        float* v = values[i];
-        auto put = [&](int p, float x) { if (x > v[p]) v[p] = x; };
-        auto b = [&](GCControllerButtonInput* in, int p) {
-            if (in) put(p, in.isPressed ? std::max(in.value, 0.51f) : std::min(in.value, 0.5f));
-        };
-        b(g.buttonA, kPadA); b(g.buttonB, kPadB); b(g.buttonX, kPadX); b(g.buttonY, kPadY);
-        b(g.leftShoulder, kPadLB); b(g.rightShoulder, kPadRB);
-        b(g.leftTrigger, kPadLT); b(g.rightTrigger, kPadRT);
-        b(g.buttonMenu, kPadMenu); b(g.buttonOptions, kPadOptions); b(g.buttonHome, kPadHome);
-        b(g.leftThumbstickButton, kPadL3); b(g.rightThumbstickButton, kPadR3);
-        b(g.dpad.up, kPadDUp); b(g.dpad.down, kPadDDown); b(g.dpad.left, kPadDLeft); b(g.dpad.right, kPadDRight);
-        auto stick = [&](GCControllerDirectionPad* d, int up, int down, int left, int right) {
-            float x = d.xAxis.value, y = d.yAxis.value;
-            put(right, std::max(x, 0.f)); put(left, std::max(-x, 0.f));
-            put(up, std::max(y, 0.f)); put(down, std::max(-y, 0.f));
-        };
-        stick(g.leftThumbstick, kPadLSUp, kPadLSDown, kPadLSLeft, kPadLSRight);
-        stick(g.rightThumbstick, kPadRSUp, kPadRSDown, kPadRSLeft, kPadRSRight);
+    auto put = [&](int p, float x) { if (x > v[p]) v[p] = x; };
+    auto b = [&](GCControllerButtonInput* in, int p) {
+        if (in) put(p, in.isPressed ? std::max(in.value, 0.51f) : std::min(in.value, 0.5f));
+    };
+    b(g.buttonA, kPadA); b(g.buttonB, kPadB); b(g.buttonX, kPadX); b(g.buttonY, kPadY);
+    b(g.leftShoulder, kPadLB); b(g.rightShoulder, kPadRB);
+    b(g.leftTrigger, kPadLT); b(g.rightTrigger, kPadRT);
+    b(g.buttonMenu, kPadMenu); b(g.buttonOptions, kPadOptions); b(g.buttonHome, kPadHome);
+    b(g.leftThumbstickButton, kPadL3); b(g.rightThumbstickButton, kPadR3);
+    b(g.dpad.up, kPadDUp); b(g.dpad.down, kPadDDown); b(g.dpad.left, kPadDLeft); b(g.dpad.right, kPadDRight);
+    auto stick = [&](GCControllerDirectionPad* d, int up, int down, int left, int right) {
+        float x = d.xAxis.value, y = d.yAxis.value;
+        put(right, std::max(x, 0.f)); put(left, std::max(-x, 0.f));
+        put(up, std::max(y, 0.f)); put(down, std::max(-y, 0.f));
+    };
+    stick(g.leftThumbstick, kPadLSUp, kPadLSDown, kPadLSLeft, kPadLSRight);
+    stick(g.rightThumbstick, kPadRSUp, kPadRSDown, kPadRSLeft, kPadRSRight);
+}
+
+static int read_controllers(float values[input::kMaxPlayers][input_map::kPadCount], bool present[input::kMaxPlayers],
+                            std::string names[input::kMaxPlayers]) {
+    for (int i = 0; i < input::kMaxPlayers; i++) {
+        present[i] = false;
+        names[i].clear();
     }
-    return n;
+    NSArray<GCController*>* controllers = [GCController controllers];
+    std::vector<std::pair<uint32_t, GCController*>> pads;
+    std::array<uint32_t, input::kMaxPlayers> slot{};
+    bool manual = false;
+    {
+        std::lock_guard<std::mutex> lk(g_mu);
+        for (GCController* c in controllers) {
+            if (!c.extendedGamepad) continue;
+            pads.push_back({pad_id_locked(c), c});
+        }
+        slot = g_slot;
+        for (uint32_t id : slot)
+            if (id) manual = true;
+    }
+    if (!manual) {
+        const int n = std::min<int>((int)controllers.count, input::kMaxPlayers);
+        for (int i = 0; i < n; i++) {
+            GCController* c = controllers[i];
+            present[i] = true;
+            names[i] = pad_name(c);
+            if (c.extendedGamepad) write_pad(c.extendedGamepad, values[i]);
+        }
+        return n;
+    }
+    for (int player = 0; player < input::kMaxPlayers; player++) {
+        if (!slot[player]) continue;
+        for (const auto& pad : pads) {
+            if (pad.first != slot[player]) continue;
+            present[player] = true;
+            names[player] = pad_name(pad.second);
+            write_pad(pad.second.extendedGamepad, values[player]);
+            break;
+        }
+    }
+    return input::kMaxPlayers;
 }
 
 void controller_values(float* v) {
     using namespace input_map;
     float values[input::kMaxPlayers][kPadCount] = {};
-    const int n = read_controllers(values);
+    bool present[input::kMaxPlayers] = {};
+    std::string names[input::kMaxPlayers];
+    const int n = read_controllers(values, present, names);
     for (int i = 0; i < kPadCount; i++) v[i] = 0;
     for (int p = 0; p < n; p++)
         for (int i = 0; i < kPadCount; i++) v[i] = std::max(v[i], values[p][i]);
@@ -118,7 +170,57 @@ void host_controller_values(int player, float* v) { controller_values(player, v)
 
 bool controller_connected(int player) {
     std::lock_guard<std::mutex> lk(g_mu);
-    return player >= 0 && player < g_controller_count;
+    return player >= 0 && player < input::kMaxPlayers && g_pad_on[player];
+}
+
+std::vector<ControllerDevice> controllers() {
+    std::lock_guard<std::mutex> lk(g_mu);
+    bool manual = false;
+    for (uint32_t id : g_slot)
+        if (id) manual = true;
+    std::vector<ControllerDevice> out;
+    int index = 0;
+    for (GCController* c in [GCController controllers]) {
+        ControllerDevice d;
+        d.id = pad_id_locked(c);
+        d.name = pad_name(c);
+        d.player = -1;
+        if (manual) {
+            for (int i = 0; i < input::kMaxPlayers; i++)
+                if (g_slot[i] == d.id) d.player = i;
+        } else if (index < input::kMaxPlayers) {
+            d.player = index;
+        }
+        out.push_back(std::move(d));
+        index++;
+    }
+    return out;
+}
+
+void assign_controller(int player, uint32_t id) {
+    if (player < 0 || player >= input::kMaxPlayers) return;
+    std::lock_guard<std::mutex> lk(g_mu);
+    bool manual = false;
+    for (uint32_t slot : g_slot)
+        if (slot) manual = true;
+    if (!manual) {
+        int i = 0;
+        for (GCController* c in [GCController controllers]) {
+            if (i < input::kMaxPlayers) g_slot[i] = pad_id_locked(c);
+            i++;
+        }
+    }
+    if (!id) {
+        g_slot[player] = 0;
+        return;
+    }
+    int other = -1;
+    for (int i = 0; i < input::kMaxPlayers; i++)
+        if (g_slot[i] == id) other = i;
+    if (other == player) return;
+    const uint32_t mine = g_slot[player];
+    g_slot[player] = id;
+    if (other >= 0) g_slot[other] = mine;
 }
 
 std::string controller_name(int player) {
@@ -276,7 +378,9 @@ static void update_motion_sensors() API_AVAILABLE(macos(11.0)) {
 // controllers (and on iOS the on-screen controls) into the players' pads, 240 times a second
 static void poll_controllers() {
     float values[input::kMaxPlayers][input_map::kPadCount] = {};
-    const int n = read_controllers(values);
+    bool present[input::kMaxPlayers] = {};
+    std::string names[input::kMaxPlayers];
+    const int n = read_controllers(values, present, names);
 #if TARGET_OS_IPHONE
     gfx::ios_touch_values(values[0]);  // on-screen controls (ios/touch_controls.mm) belong to player 1
 #endif
@@ -288,17 +392,11 @@ static void poll_controllers() {
         for (int p = 0; p < n; p++) v[i] = std::max(v[i], values[p][i]);
     {
         std::lock_guard<std::mutex> lk(g_mu);
-        g_controller_count = n;
         for (int i = 0; i < input::kMaxPlayers; i++) {
             std::copy(values[i], values[i] + input_map::kPadCount, g_player_values[i]);
             g_pads[i] = states[i];
-            if (i < n && i < (int)[[GCController controllers] count]) {
-                GCController* c = [GCController controllers][i];
-                const char* name = c.vendorName.UTF8String ?: c.productCategory.UTF8String;
-                g_controller_names[i] = name ? name : "";
-            } else {
-                g_controller_names[i].clear();
-            }
+            g_pad_on[i] = present[i];
+            g_controller_names[i] = names[i];
         }
         std::copy(v, v + input_map::kPadCount, g_host_values);
     }
