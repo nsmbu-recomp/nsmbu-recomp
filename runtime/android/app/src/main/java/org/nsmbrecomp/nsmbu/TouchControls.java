@@ -7,6 +7,7 @@ import android.graphics.Paint;
 import android.hardware.input.InputManager;
 import android.util.SparseArray;
 import android.view.InputDevice;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 
@@ -48,6 +49,7 @@ public class TouchControls extends View implements InputManager.InputDeviceListe
 
     private final List<Control> controls = new ArrayList<>();
     private final Control toggle;
+    private final Control settingsButton;
     private final TouchLayout layout;
     private final TouchLayout.EditSession editor = new TouchLayout.EditSession();
     private LinearLayout editorBar;
@@ -98,6 +100,7 @@ public class TouchControls extends View implements InputManager.InputDeviceListe
         controls.add(new Control(KIND_BUTTON, BACK, "−", 0.42f, 0.92f, 0.04f));
         controls.add(new Control(KIND_BUTTON, START, "+", 0.58f, 0.92f, 0.04f));
         toggle = new Control(KIND_TOGGLE, 0, "🎮", 0f, 0f, 0.04f);
+        settingsButton = new Control(KIND_BUTTON, 0, "⚙", 0f, 0f, 0.04f);
         editLongPress = () -> {
             if (toggle.pressed && owner.size()==1 && !settingsOpen) {
                 longPressConsumed=true;
@@ -149,6 +152,9 @@ public class TouchControls extends View implements InputManager.InputDeviceListe
         toggle.r = toggle.fr * s;
         toggle.cx = s * (0.015f + 0.045f);
         toggle.cy = s * (0.015f + 0.09f + 0.02f) + toggle.r;
+        settingsButton.r = settingsButton.fr * s;
+        settingsButton.cx = w * 0.5f;
+        settingsButton.cy = toggle.cy;
         edge.setStrokeWidth(Math.max(2f, s * 0.004f));
     }
 
@@ -171,7 +177,10 @@ public class TouchControls extends View implements InputManager.InputDeviceListe
     @Override
     protected void onDraw(Canvas canvas) {
         if (editor.editing() || active()) for (Control c : controls) drawControl(canvas, c);
-        if (!editor.editing() && buttonsVisible && !settingsOpen) drawControl(canvas, toggle);
+        if (!editor.editing() && buttonsVisible && !settingsOpen) {
+            drawControl(canvas, toggle);
+            drawControl(canvas, settingsButton);
+        }
     }
 
     private void drawControl(Canvas canvas, Control c) {
@@ -191,6 +200,7 @@ public class TouchControls extends View implements InputManager.InputDeviceListe
     }
 
     private Control hit(float x, float y) {
+        if (buttonsVisible && !settingsOpen && near(settingsButton, x, y, 1.3f)) return settingsButton;
         if (buttonsVisible && !settingsOpen && near(toggle, x, y, 1.3f)) return toggle;
         if (!active()) return null;
         Control best = null;
@@ -267,6 +277,8 @@ public class TouchControls extends View implements InputManager.InputDeviceListe
                     longPressConsumed=false;
                     postDelayed(editLongPress, android.view.ViewConfiguration.getLongPressTimeout());
                     toggleTo = !wasActive;
+                } else if (c == settingsButton) {
+                    c.pressed = true;
                 } else {
                     c.pressed = true;
                     if (c.kind == KIND_STICK) moveStick(c, x, y);
@@ -299,7 +311,7 @@ public class TouchControls extends View implements InputManager.InputDeviceListe
                     if (c == toggle) {
                         removeCallbacks(editLongPress);
                         if (!all && !longPressConsumed) setShown(toggleTo);
-                    }
+                    } else if (c == settingsButton && !all) openSettings();
                 }
                 break;
             }
@@ -315,6 +327,7 @@ public class TouchControls extends View implements InputManager.InputDeviceListe
         removeCallbacks(editLongPress);
         for (Control c:controls) { c.pressed=false; c.sx=c.sy=0; }
         toggle.pressed=false;
+        settingsButton.pressed=false;
         for (int i=0;i<owner.size();++i) if (owner.valueAt(i)==null)
             try { SDLActivity.onNativeTouch(lastTouchDevice,owner.keyAt(i),MotionEvent.ACTION_CANCEL,0,0,0); }
             catch (UnsatisfiedLinkError ignored) {}
@@ -401,6 +414,14 @@ public class TouchControls extends View implements InputManager.InputDeviceListe
         float p = Math.min(event.getPressure(i), 1.0f);
         SDLActivity.onNativeTouch(event.getDeviceId(), event.getPointerId(i), action,
                 Math.max(0f, Math.min(1f, x)), Math.max(0f, Math.min(1f, y)), p);
+    }
+
+    /** Same path as the Back gesture: open Settings, or step back while it is open. */
+    private void openSettings() {
+        try {
+            SDLActivity.onNativeKeyDown(KeyEvent.KEYCODE_BACK);
+            SDLActivity.onNativeKeyUp(KeyEvent.KEYCODE_BACK);
+        } catch (UnsatisfiedLinkError ignored) {}
     }
 
     private void setShown(boolean on) {

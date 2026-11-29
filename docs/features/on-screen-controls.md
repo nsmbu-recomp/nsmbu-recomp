@@ -6,6 +6,7 @@ The port draws on-screen buttons and a stick so you can play without a controlle
 ## Android
 
 The on-screen layout covers the GamePad face buttons, the D-pad, the sticks, and the system buttons.
+A gear at the top of the screen opens Settings.
 It acts as player 1's GamePad.
 
 Open **Settings → Controls** to change layout and opacity.

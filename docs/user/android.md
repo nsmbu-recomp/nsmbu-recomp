@@ -67,7 +67,7 @@ The game that you can already play stays until the new one is ready.
 
 ## Playing
 
-- **On-screen controls**: a stick, the D-pad, A B X Y, L R ZL ZR and + −.
+- **On-screen controls**: a stick, the D-pad, A B X Y, L R ZL ZR, + −, and Settings.
   The drawn A B X Y follow your face-button layout in **Settings > Controls**.
   The button under the view button (top left) shows or hides them.
 - **Controllers**: a Bluetooth or USB controller works too.
@@ -77,7 +77,8 @@ The game that you can already play stays until the new one is ready.
   Drag a control to move it, select one and use **Size −** or **Size +**, then tap **Done**.
   **Reset** restores the original layout.
   The layout is saved on this device.
-- **Settings**: the Back button or gesture opens and closes Settings.
+- **Settings**: the gear at the top of the touch controls opens Settings.
+  The Back button or gesture opens and closes Settings.
   Press + and − together on the on-screen controls or a controller for the same menu.
 
   While Settings is open, touch the menu or use a controller: D-pad or left stick to move, A to activate, B to go back, LB/RB for tabs, Start+Select to close.

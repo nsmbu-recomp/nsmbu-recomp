@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+
+- The on-screen controls have a Settings button at the top of the screen.
+
 ## [0.12.0] - 2026-11-29
 
 ### Changed
