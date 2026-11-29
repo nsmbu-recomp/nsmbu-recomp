@@ -1,0 +1,24 @@
+import org.nsmbrecomp.nsmbu.ShaderWarm;
+
+public final class ShaderWarmTest {
+    public static void main(String[] args) {
+        String id = ShaderWarm.identity("abc", 12, "system", "fp");
+        if (!id.equals("abc\n12\nsystem\nfp")) throw new AssertionError(id);
+        if (!ShaderWarm.identity("", 1, "", null).equals("bundled\n1\nsystem\n")) throw new AssertionError("defaults");
+        if (!ShaderWarm.needed(null, null, id)) throw new AssertionError("missing record");
+        if (ShaderWarm.needed(id, "ready", id)) throw new AssertionError("ready");
+        if (ShaderWarm.needed(id, "skipped", id)) throw new AssertionError("skipped");
+        if (ShaderWarm.needed(id, "empty", id)) throw new AssertionError("empty");
+        if (!ShaderWarm.needed(id, "ready", ShaderWarm.identity("other", 12, "system", "fp")))
+            throw new AssertionError("other library");
+        if (ShaderWarm.needed(id, "ready", "")) throw new AssertionError("blank identity");
+        if (ShaderWarm.compiled(null) != -1) throw new AssertionError("null progress");
+        if (ShaderWarm.compiled("nope") != -1) throw new AssertionError("bad progress");
+        if (ShaderWarm.compiled("4 0 4 shaders compiled\n") != 4) throw new AssertionError("count");
+        if (ShaderWarm.compiled("1 0 one\n9 0 nine\n") != 9) throw new AssertionError("last line");
+        if (!"skipped".equals(ShaderWarm.statusFor(true, 9))) throw new AssertionError("skip status");
+        if (!"ready".equals(ShaderWarm.statusFor(false, 9))) throw new AssertionError("ready status");
+        if (!"empty".equals(ShaderWarm.statusFor(false, 0))) throw new AssertionError("empty status");
+        if (!"empty".equals(ShaderWarm.statusFor(false, -1))) throw new AssertionError("missing count");
+    }
+}

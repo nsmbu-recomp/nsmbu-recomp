@@ -46,11 +46,21 @@ Activation pairs the validated `libgame.so` with its extracted game folder.
 `NsmbuActivity` loads that library, passes the folder with `--game`, and keeps a bundled `libmain.so` only for the PC-built route.
 Without either, it stops with a message to set the game up first.
 
-## No shader head start
+## Shader warm
 
-The desktop installer can build a shader head start, but the Vulkan backend reports no head-start support (`kFeatureShaderHeadStart` in `runtime/src/gfx/vulkan/backend_table.cpp`).
-Android keeps a pipeline cache per GPU driver under the driver store instead.
-So Android setup has no shader stage, the APK never bundles a shader template, and the Android build has no `nsmbu_yaz0` library.
+Desktop setup runs the game once so Vulkan can compile shaders before play.
+Android does that step in `ShaderWarmActivity` (process `:shaderwarm`) the first time you tap Play.
+The activity sets `NSMBU_SHADER_WARM` to a stop file, mutes audio, ignores input, and uses a throwaway save.
+The render loop returns after compile activity settles and checkpoints the pipeline cache.
+`quit_game()` stays unused here because it calls `_Exit` and would close the process before the game activity can start.
+Java then writes `config/nsmbu/shader-warm.json` and starts `NsmbuActivity`.
+Back or Skip creates the stop file.
+A later Play skips the step while that record matches the game library, the app version, the selected GPU driver and the OS fingerprint.
+
+The desktop installer can also build a shader head start.
+The Vulkan backend still reports no head-start support (`kFeatureShaderHeadStart` in `runtime/src/gfx/vulkan/backend_table.cpp`).
+Android keeps a pipeline cache per GPU driver under the driver store.
+The APK never bundles a shader template, and the Android build has no `nsmbu_yaz0` library.
 
 ## Phone runtime
 

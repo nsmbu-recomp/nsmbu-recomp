@@ -40,6 +40,11 @@ When an update needs it, the device prepares the game again.
    You can leave the app while setup runs.
    **Pause** stops setup safely, and setup also pauses by itself when the device is too warm or the battery is low.
 4. When setup is complete, tap **Play**.
+   The first time you tap Play, the app compiles shaders for this device before the game starts.
+   Tap Back or Skip to leave that step.
+   The game can compile other shaders during play.
+   The next Play starts the game directly.
+   An update of the app compiles shaders again.
    **Rebuild the game** is under **Play**.
    It runs setup again for this version of the app.
    Pieces that still match this version are kept.

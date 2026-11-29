@@ -116,6 +116,10 @@ public class SetupActivity extends Activity {
 
     private void startGame() {
         rememberVersion();
+        if (ShaderWarmLaunch.needed(this)) {
+            startActivity(new Intent(this, ShaderWarmActivity.class));
+            return;
+        }
         startActivity(new Intent(this, NsmbuActivity.class));
     }
 

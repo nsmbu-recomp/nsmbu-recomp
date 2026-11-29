@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Added
 
 - The on-screen controls have a Settings button at the top of the screen.
+- On Android, the first Play compiles shaders for that device before the game starts (#83).
+  Back or Skip leaves this step.
+  The game can compile other shaders during play.
 
 ## [0.12.0] - 2026-11-29
 

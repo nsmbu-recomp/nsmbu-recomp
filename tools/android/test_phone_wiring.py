@@ -67,6 +67,30 @@ class PhoneWiring(unittest.TestCase):
         self.assertIn("game_setup", shortcuts)
         self.assertIn("org.nsmbrecomp.nsmbu.SHOW_SETUP", shortcuts)
 
+    def test_shader_warm_runs_before_the_first_game(self):
+        setup = text(JAVA / "SetupActivity.java")
+        self.assertIn("ShaderWarmLaunch.needed(this)", setup)
+        self.assertIn("ShaderWarmActivity.class", setup)
+        manifest = text(APP / "AndroidManifest.xml")
+        warm = re.search(r'<activity android:name="\.ShaderWarmActivity".*?/>', manifest, re.S)
+        self.assertIsNotNone(warm)
+        self.assertIn('android:process=":shaderwarm"', warm.group(0))
+        activity = text(JAVA / "ShaderWarmActivity.java")
+        for name in ("NSMBU_SHADER_WARM", "NSMBU_NO_AUDIO", "NSMBU_NO_HOST_INPUT",
+                     "NSMBU_VK_PRESENT_MODE", "NSMBU_LOG_FILE"):
+            self.assertIn('"%s"' % name, activity)
+        self.assertIn('"--save"', activity)
+        self.assertIn("shader-warm.json", text(JAVA / "ShaderWarmLaunch.java"))
+        self.assertIn("config/nsmbu", text(JAVA / "AndroidUserDirectories.java"))
+        strings = text(APP / "res/values/strings.xml")
+        for name in ("shader_warm", "shader_warm_count", "shader_warm_hint", "shader_warm_skip"):
+            self.assertIn('name="%s"' % name, strings)
+        renderer = text("runtime/src/gfx/renderer.cpp")
+        self.assertIn('.progress', renderer)
+        backend = text("runtime/src/gfx/vulkan/backend.cpp")
+        self.assertIn("checkpoint_vulkan_caches", backend)
+        self.assertNotIn("quit_game();\n    }\n    SDL_Delay(1);", backend)
+
     def test_back_opens_settings(self):
         self.assertIn("SDL_SCANCODE_AC_BACK", text("runtime/src/platform/input_sdl.cpp"))
         self.assertIn("SDL_HINT_ANDROID_TRAP_BACK_BUTTON", text("runtime/src/gfx/vulkan/backend.cpp"))
