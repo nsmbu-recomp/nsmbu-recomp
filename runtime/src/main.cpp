@@ -186,7 +186,7 @@ static void crash_handler(int sig, siginfo_t* si, void* uctx) {
         if (fork() == 0) {
             std::string msg = "The game crashed.\n\nA crash log was written to:\n";
             msg += path;
-            msg += "\n\nReport crash opens GitHub and the logs folder; describe what happened yourself.";
+            msg += "\n\nAttach that crash file to the bug report.";
             user_error::show_fatal(msg, user_error::IssueKind::InGame);
             _exit(0);
         }
@@ -270,7 +270,7 @@ static LONG WINAPI crash_handler(EXCEPTION_POINTERS* ex) {
     {
         std::string msg = "The game crashed.\n\nA crash log was written to:\n";
         msg += path;
-        msg += "\n\nReport crash opens GitHub and the logs folder; describe what happened yourself.";
+        msg += "\n\nAttach that crash file to the bug report.";
         user_error::show_fatal(msg, user_error::IssueKind::InGame);
     }
     return EXCEPTION_EXECUTE_HANDLER;

@@ -78,7 +78,7 @@ body:
     attributes:
       label: Logs
       description: |
-        Drag the log file in below.
+        Attach the crash file by dragging it into this box.
 
         - Crash: newest `crash-<date>-<time>.log`
         - No crash: `nsmbu.log`
@@ -89,10 +89,3 @@ body:
         Full paths: https://github.com/nsmbu-recomp/nsmbu-recomp/blob/main/docs/user/logs.md
     validations:
       required: true
-  - type: textarea
-    id: app_info
-    attributes:
-      label: From the app
-      description: Filled by Report crash with the error dialog text. Leave blank if you opened this form yourself.
-    validations:
-      required: false

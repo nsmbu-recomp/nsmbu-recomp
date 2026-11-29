@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
+- After a crash, attach the crash file to the bug report.
+  The form no longer has a From the app box.
 - Cemu content packs (such as level replacements) work again.
   Drop a folder with `rules.txt` and a `content/` tree into the mods folder, enable it in the Mods tab, then restart.
 - Walk up is now called Climb.

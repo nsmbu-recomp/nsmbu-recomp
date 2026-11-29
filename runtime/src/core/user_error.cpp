@@ -367,7 +367,7 @@ std::string collect_logs_text(size_t max_bytes) {
     return out;
 }
 
-std::string report_issue_url(const std::string& message, IssueKind kind) {
+std::string report_issue_url(IssueKind kind) {
     const char* template_file =
         kind == IssueKind::InGame ? "1-in-game-bug.yml" : "2-setup-or-other-bug.yml";
     std::string version = build::version();
@@ -378,8 +378,6 @@ std::string report_issue_url(const std::string& message, IssueKind kind) {
         version += commit;
         version += ")";
     }
-    std::string app_info = message;
-    if (app_info.size() > 2000) app_info = app_info.substr(0, 2000) + "\n…\n";
 
     std::string url = "https://github.com/nsmbu-recomp/nsmbu-recomp/issues/new?template=";
     url += template_file;
@@ -391,8 +389,6 @@ std::string report_issue_url(const std::string& message, IssueKind kind) {
     url += url_encode(platform_label());
     url += "&hardware=";
     url += url_encode(hardware_label());
-    url += "&app_info=";
-    url += url_encode(app_info);
     return url;
 }
 
@@ -450,7 +446,7 @@ void show_fatal(const std::string& message, IssueKind kind) {
 #endif
     const Choice c = ask(body);
     if (c == kReport) {
-        const std::string url = report_issue_url(message, kind);
+        const std::string url = report_issue_url(kind);
         open_url(url.c_str());
         open_logs_folder();
     }
