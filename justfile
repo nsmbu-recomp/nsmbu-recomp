@@ -23,6 +23,10 @@ launch *args:
 replay *args:
     python3 tools/run/replay.py {{ args }}
 
+# Record pad input while you play. just record NAME writes tools/replay/NAME.replay. A course token such as 1-1 opens that course.
+record name *args:
+    python3 tools/run/record.py {{ name }} {{ args }}
+
 # Start the decomp-debug game. Same flags as launch. Example: just decomp -- --mcp
 decomp *args:
     python3 tools/run/launch.py --decomp {{ args }}

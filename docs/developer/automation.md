@@ -348,7 +348,7 @@ The window stays off screen unless you pass `--show`.
 
 The `.replay` format is a text input log; [replay-format.md](replay-format.md) lists each line, key, and field.
 `NSMBU_RECORD_INPUT` still writes one line each time the pad changes when that variable is set.
-There is no `nsmbu record` command.
+`just record NAME` sets that variable to `tools/replay/NAME.replay` and starts the debug game.
 The step count starts when in-level play begins (`AreaTask` is live), then follows guest logic steps (one per simulation tick, not per rendered frame).
 Metadata lines are `key=value`; `#` starts a comment.
 `course=` names the course the playtest opens.

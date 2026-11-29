@@ -13,6 +13,7 @@ just build
 just launch
 just replay tools/replay/1-1.replay
 just replay tools/replay/1-1.replay --uncapped
+just record door 1-1
 just decomp
 just mcp --open 1-1
 ```
@@ -75,7 +76,17 @@ The same command with a bare name, `just replay 1-1`, uses `tools/replay/1-1.rep
 It sets `NSMBU_REPLAY_INPUT` to the file and opens the `course=` pack with `--open`.
 `--uncapped` sets `NSMBU_UNCAPPED=1`: one game step per picture and no frame cap.
 Other words go to `tools/run/launch.py`, as in `just replay 1-1 -- --mcp`.
-A file with no `course=` line needs `--open W-C`.
+A file with no `course=` line needs a course token such as `1-1`.
+
+## Record
+
+`just record NAME` starts the debug game and writes pad input to `tools/replay/NAME.replay`.
+`just record door 1-1` opens course `1-1` and stores that name in the file's `course=` line.
+`just record 1-1` writes `tools/replay/1-1.replay` and opens course `1-1`.
+The game replaces that file when the course starts.
+A path that contains a directory, such as `.tmp/door.replay`, writes that path.
+Other words go to `tools/run/launch.py`, as in `just record door 1-1 -- --mcp`.
+`just replay NAME` plays the file.
 
 ## Scripted boot
 

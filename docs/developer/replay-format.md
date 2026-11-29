@@ -5,7 +5,8 @@ The course playtests point `NSMBU_REPLAY_INPUT` at the files under `tools/replay
 `NSMBU_RECORD_INPUT` still writes the same format when that variable is set.
 `just replay PATH` plays a file and opens its `course=` pack.
 `--uncapped` sets `NSMBU_UNCAPPED=1`.
-There is no `nsmbu record` command.
+`just record NAME` starts the debug game and sets `NSMBU_RECORD_INPUT` to `tools/replay/NAME.replay`.
+A course token such as `1-1` opens that course and sets `NSMBU_RECORD_COURSE`.
 
 The file holds initial config lines, then one line for each change of the pad state in a course.
 Lines are read with a 512-byte buffer, so keep each line below 511 bytes.

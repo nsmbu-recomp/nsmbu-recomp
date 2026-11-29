@@ -1,12 +1,12 @@
 ---
 name: cli
-description: "Build, launch, and script the native NSMBU executable with just. Use when running just build, just launch, just replay, just mcp, just game, just scripted, a warm build, or a dump switch. A live game is the debug executable with --mcp."
+description: "Build, launch, and script the native NSMBU executable with just. Use when running just build, just launch, just replay, just record, just mcp, just game, just scripted, a warm build, or a dump switch. A live game is the debug executable with --mcp."
 ---
 
 # Native game
 
 There is no TypeScript CLI.
-`just` with no arguments lists the common commands (`build`, `launch`, `replay`, `decomp`, `mcp`, `game`, `extract`, `recomp`, `scripted`).
+`just` with no arguments lists the common commands (`build`, `launch`, `replay`, `record`, `decomp`, `mcp`, `game`, `extract`, `recomp`, `scripted`).
 `just decomp` starts `build/decomp-debug/nsmbu`.
 `just decomp -- --mcp` is the muted MCP launch of that binary.
 Read `docs/developer/cli.md`.
@@ -51,5 +51,8 @@ The screenshot tool returns the PNG.
 Pad input is `NSMBU_PRESS` and `NSMBU_STICK` on the process.
 `just replay tools/replay/1-1.replay` plays that file and opens its `course=`.
 `just replay 1-1` is the same file.
+`just record NAME` starts the debug game and writes pad input to `tools/replay/NAME.replay`.
+`just record door 1-1` opens course `1-1` and sets `course=` to that pack.
+The game replaces the file when the course starts.
 `--uncapped` sets `NSMBU_UNCAPPED=1`.
 Course pad logs are `tools/replay/1-1.replay` and `tools/replay/2-1.replay`.

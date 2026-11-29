@@ -6,6 +6,8 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 LAUNCH = os.path.join(ROOT, "tools", "run", "launch.py")
+sys.path.insert(0, os.path.join(ROOT, "tools", "lib"))
+import slot
 
 _COURSE_EQ = re.compile(r"^course=(\S+)")
 _COURSE_DIR = re.compile(r"^[#!]\s*course\s+(\S+)")
@@ -51,11 +53,33 @@ def resolve_replay(token):
     sys.exit(f"missing replay file {token}")
 
 
-def has_open(args):
-    for arg in args:
-        if arg == "--open" or arg.startswith("--open="):
-            return True
-    return False
+def split_tail(args):
+    if "--" in args:
+        i = args.index("--")
+        return args[:i], args[i:]
+    return list(args), []
+
+
+def launch_command(args, course):
+    """Arguments for launch.py. A course is a bare pack token, such as 1-1."""
+    head, tail = split_tail(args)
+    slot_num, pack, flags = slot.take_args(head)
+    opened = None
+    cmd = []
+    for flag in flags:
+        if flag == "--open":
+            continue
+        if flag.startswith("--open="):
+            opened = flag.split("=", 1)[1]
+            continue
+        cmd.append(flag)
+    chosen = pack or opened or course
+    if slot_num is not None:
+        cmd.append(str(slot_num))
+    if chosen:
+        cmd.append(chosen)
+    cmd.extend(tail)
+    return cmd, chosen
 
 
 def parse_args(argv):
@@ -82,23 +106,28 @@ def parse_args(argv):
     return replay, uncapped, rest
 
 
-def main(argv=None):
-    replay, uncapped, rest = parse_args(sys.argv[1:] if argv is None else argv)
+def plan(argv):
+    replay, uncapped, rest = parse_args(argv)
     path = resolve_replay(replay)
-    cmd = [sys.executable, LAUNCH]
-    if not has_open(rest):
-        course = course_from_replay(path)
-        if not course:
-            sys.exit(f"{path} has no course= line; pass --open W-C")
-        if not valid_pack(course):
-            sys.exit(f"course {course} is not a pack like 1-1")
-        cmd.extend(["--open", course])
-    cmd.extend(rest)
-    env = os.environ.copy()
-    env["NSMBU_REPLAY_INPUT"] = path
+    file_course = course_from_replay(path)
+    implied = file_course if file_course and valid_pack(file_course) else None
+    launch_args, chosen = launch_command(rest, implied)
+    if not chosen:
+        if file_course and not valid_pack(file_course):
+            sys.exit(f"course {file_course} is not a pack like 1-1")
+        sys.exit(f"{path} has no course= line; pass a course such as 1-1")
+    env = {"NSMBU_REPLAY_INPUT": path}
     if uncapped:
         env["NSMBU_UNCAPPED"] = "1"
-    os.execve(sys.executable, cmd, env)
+    return launch_args, env
+
+
+def main(argv=None):
+    launch_args, env = plan(sys.argv[1:] if argv is None else argv)
+    cmd = [sys.executable, LAUNCH, *launch_args]
+    full = os.environ.copy()
+    full.update(env)
+    os.execve(sys.executable, cmd, full)
 
 
 if __name__ == "__main__":
