@@ -798,6 +798,11 @@ extern "C" bool nsmbu_map_return_active(void) {
     return false;
 }
 
+extern "C" bool nsmbu_hold_gamepad_clear() {
+    if (!g_have_pack || !g_left_course || interp::course_play_active()) return false;
+    return gfx::g_mode.load(std::memory_order_relaxed) == gfx::kDrcOff;
+}
+
 extern "C" void nsmbu_mark_course_left(void) {
     g_left_course = true;
     g_quit_view_done = false;

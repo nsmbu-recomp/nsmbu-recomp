@@ -15,6 +15,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   Back or Skip leaves this step.
   The game can compile other shaders during play.
 
+### Fixed
+
+- A controller still drives the GamePad when that screen is off (#98).
+
 ## [0.12.0] - 2026-11-29
 
 ### Changed

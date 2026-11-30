@@ -18,6 +18,7 @@
 #include "hooks/interp_pacing.h"
 #include "hooks/interp_picture.h"
 #include "guest_addr.h"
+#include "hle/pad_players.h"
 #include "gfx/display_modes.h"
 #include "gfx/render_prof.h"
 #include "perf_metrics.h"
@@ -1671,6 +1672,7 @@ namespace interp { void keep_course_gamepad(); void keep_map_gamepad(); }
 
 extern "C" void hook_029C52CC(Cpu* c) {
     using namespace interp;
+    restore_host_gamepad();
     keep_course_gamepad();
     keep_map_gamepad();
     perf::game_frame();
