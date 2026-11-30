@@ -929,6 +929,80 @@ INCOMPLETE_GAME_FIX = (
     "Do not point the game at an Update / 0005000e… folder alone."
 )
 
+def known_disc_rows():
+    """Dump rows from the top-level game object, the same list the named game input carries."""
+    path = os.path.join(PKG, "recomplauncher.json")
+    with open(path, encoding="utf-8") as f:
+        doc = json.load(f)
+    game = doc.get("game") or {}
+    rows = game.get("dumps")
+    if not rows:
+        for item in doc.get("inputs") or []:
+            if item.get("id") == "game":
+                rows = item.get("dumps") or []
+                break
+    return rows or []
+
+
+_RAW_DISC_CACHE = {}
+
+
+def file_crc32(path):
+    crc = 0
+    with open(path, "rb") as f:
+        while True:
+            chunk = f.read(1024 * 1024)
+            if not chunk:
+                break
+            crc = zlib.crc32(chunk, crc)
+    return "%08x" % (crc & 0xFFFFFFFF)
+
+
+def raw_disc_mismatch(path, rows=None):
+    """One sentence when a raw .iso or .wud has a listed size and no listed CRC. None otherwise.
+
+    A .wux, a .wua, and an extracted folder are not the Redump file, so they are not checked here.
+    """
+    lower = os.path.basename(path).lower()
+    if not (lower.endswith(".iso") or lower.endswith(".wud")):
+        return None
+    if not os.path.isfile(path):
+        return None
+    size = os.path.getsize(path)
+    own_rows = rows is None
+    if own_rows:
+        key = (os.path.abspath(path), size, os.path.getmtime(path))
+        if key in _RAW_DISC_CACHE:
+            return _RAW_DISC_CACHE[key]
+        rows = known_disc_rows()
+    listed = [row for row in rows if row.get("size") == size and row.get("crc32")]
+    if not listed:
+        problem = None
+    else:
+        known = {str(row["crc32"]).lower() for row in listed}
+        problem = None if file_crc32(path) in known else (
+            "This disc image does not match a known copy of New Super Mario Bros. U: %s."
+            % os.path.basename(path))
+    if own_rows:
+        _RAW_DISC_CACHE[key] = problem
+    return problem
+
+
+def refuse_unknown_raw_disc(path):
+    if not path or not os.path.isfile(path):
+        return
+    lower = path.lower()
+    if not (lower.endswith(".iso") or lower.endswith(".wud")):
+        return
+    size = os.path.getsize(path)
+    if not any(row.get("size") == size for row in known_disc_rows()):
+        return
+    say("  Checking this disc against known copies...")
+    problem = raw_disc_mismatch(path)
+    if problem:
+        raise SetupError(problem)
+
+
 def check_title(title_id):
     """Raises SetupError unless this is a version of the game the port can be built from."""
     if title_id in SUPPORTED_BUILDS:
@@ -2064,6 +2138,7 @@ def install(ctx, source, keys=None, info=None, ui=None, check_keys=None):
         begin("keys")
         if not os.path.isfile(source[1]):
             raise SetupError("disc image not found: %s" % source[1])
+        refuse_unknown_raw_disc(source[1])
         if keys is None or info is None:
             keys, info = check_keys(source[1])
         check_title(info.get("title_id", ""))
@@ -2684,6 +2759,10 @@ def gui_main(args):
 
     def check(req):
         image = req.get("image") or ""
+        try:
+            refuse_unknown_raw_disc(image)
+        except SetupError as e:
+            return fail(req, "wrong_title", str(e))
         keys, why = request_keys(req, image)
         if why:
             return fail(req, *why)

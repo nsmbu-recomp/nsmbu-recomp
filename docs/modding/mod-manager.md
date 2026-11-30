@@ -30,7 +30,9 @@ The package `id` comes from the manifest; the folder name can differ.
 There is no in-game import or install step.
 The Mods tab rescans that folder about once per second while it is open, when every package is disabled (same rule as the old refresh).
 Installed packages start disabled.
-Nothing from a package is loaded until you enable it.
+A pack listed in the launcher's ModsDB.ini is enabled at startup.
+A pack you turned off stays off when that file does not name it.
+Nothing from a package is loaded until it is enabled.
 Enabling resolves required dependencies.
 Missing versions, cycles, and declared conflicts produce an error.
 The details show metadata, status, and bool, number, string, enum, and radio options.

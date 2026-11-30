@@ -164,7 +164,112 @@ Manifest load_manifest(const fs::path& path,const std::string& folder){
     if(fs::exists(path/"rules.txt"))return manifest(path,content::synthesize_cemu_content(path,folder));
     return manifest(path);
 }
-void scan(){records.clear();if(!ready)return;fs::create_directories(root/"mods");for(const auto& e:fs::directory_iterator(root/"mods")){std::error_code ec;auto folder=e.path().filename().string();if(!e.is_directory(ec)||ec||folder.empty()||folder[0]=='.')continue;Record r;r.path=fs::weakly_canonical(e.path(),ec);if(ec||r.path.empty())r.path=e.path();try{r.manifest=load_manifest(r.path,folder);}catch(const std::exception& ex){r.manifest.id=folder;r.manifest.name=folder;r.manifest.problem=ex.what();}if(records.contains(r.manifest.id)){if(r.manifest.problem.empty())r.manifest.problem="Duplicate package ID";if(r.manifest.id==folder)continue;r.manifest.id=folder;}records.emplace(r.manifest.id,std::move(r));}}
+std::string trim_copy(std::string s){
+    while(!s.empty()&&(s.back()=='\r'||s.back()==' '||s.back()=='\t'))s.pop_back();
+    size_t i=0;while(i<s.size()&&(s[i]==' '||s[i]=='\t'))++i;
+    return s.substr(i);
+}
+std::string unquote(std::string s){
+    s=trim_copy(std::move(s));
+    if(s.size()>=2&&s.front()=='"'&&s.back()=='"')s=s.substr(1,s.size()-2);
+    return s;
+}
+void add_scanned(const fs::directory_entry& e){
+    std::error_code ec;auto folder=e.path().filename().string();
+    if(!e.is_directory(ec)||ec||folder.empty()||folder[0]=='.')return;
+    Record r;r.path=fs::weakly_canonical(e.path(),ec);if(ec||r.path.empty())r.path=e.path();
+    try{r.manifest=load_manifest(r.path,folder);}catch(const std::exception& ex){r.manifest.id=folder;r.manifest.name=folder;r.manifest.problem=ex.what();}
+    if(records.contains(r.manifest.id)){if(r.manifest.problem.empty())r.manifest.problem="Duplicate package ID";if(r.manifest.id==folder)return;r.manifest.id=folder;}
+    records.emplace(r.manifest.id,std::move(r));
+}
+void scan_tree(const fs::path& dir){
+    std::error_code ec;
+    if(!fs::is_directory(dir,ec)||ec)return;
+    for(const auto& e:fs::directory_iterator(dir,ec)){if(ec)break;add_scanned(e);}
+}
+// A zip release puts portable.txt next to nsmbu-launcher. The game binary is data/bin/nsmbu, so the
+// release root is two directories up. The launcher writes hmm packs into <release>/mods.
+fs::path launcher_mods_dir(bool& same_as_game){
+    same_as_game=false;
+    fs::path mods;
+    if(const char* over=env::LAUNCHER_MODS()){if(*over)mods=fs::path(over);}
+    if(mods.empty()){
+        auto bin=fs::path(host::exe_dir());
+        if(bin.empty())return {};
+        auto release=bin.parent_path().parent_path();
+        std::error_code ec;
+        if(!fs::is_regular_file(release/"portable.txt",ec))return {};
+        mods=release/"mods";
+    }
+    std::error_code ec;
+    auto here=fs::weakly_canonical(root/"mods",ec);
+    auto there=fs::weakly_canonical(mods,ec);
+    if(!here.empty()&&here==there)same_as_game=true;
+    return mods;
+}
+fs::path modsdb_path(const fs::path& mods){
+    auto read_named=[&](const fs::path& ini)->fs::path{
+        std::ifstream in(ini);if(!in)return {};
+        std::string line,section;
+        while(std::getline(in,line)){
+            line=trim_copy(line);
+            if(line.empty()||line[0]==';'||line[0]=='#')continue;
+            if(line.front()=='['&&line.back()==']'){section=line.substr(1,line.size()-2);continue;}
+            if(section!="CPKREDIR")continue;
+            auto eq=line.find('=');if(eq==std::string::npos)continue;
+            if(trim_copy(line.substr(0,eq))!="ModsDbIni")continue;
+            auto named=unquote(line.substr(eq+1));
+            if(!named.empty())return fs::path(named);
+        }
+        return {};
+    };
+    std::error_code ec;
+    auto cpk=mods.parent_path()/"cpkredir.ini";
+    if(fs::is_regular_file(cpk,ec)){auto named=read_named(cpk);if(!named.empty()&&fs::is_regular_file(named,ec))return named;}
+    auto fallback=mods/"ModsDB.ini";
+    if(fs::is_regular_file(fallback,ec))return fallback;
+    return {};
+}
+void apply_launcher_mods(const fs::path& mods){
+    auto db=modsdb_path(mods);if(db.empty())return;
+    std::ifstream in(db);if(!in)return;
+    std::string line,section;int count=-1;std::map<std::string,std::string> paths;std::map<int,std::string> active;
+    while(std::getline(in,line)){
+        line=trim_copy(line);
+        if(line.empty()||line[0]==';'||line[0]=='#')continue;
+        if(line.front()=='['&&line.back()==']'){section=line.substr(1,line.size()-2);continue;}
+        auto eq=line.find('=');if(eq==std::string::npos)continue;
+        auto key=trim_copy(line.substr(0,eq));auto val=unquote(line.substr(eq+1));
+        if(section=="Main"&&key=="ActiveModCount"){try{count=std::stoi(val);}catch(...){count=0;}}
+        else if(section=="Main"&&key.rfind("ActiveMod",0)==0&&key.size()>9){
+            try{active[std::stoi(key.substr(9))]=val;}catch(...){}
+        }
+        else if(section=="Mods")paths[key]=val;
+    }
+    if(count<0)return;
+    std::vector<std::string> order_keys;
+    for(int i=0;i<count;++i){auto it=active.find(i);if(it!=active.end())order_keys.push_back(it->second);}
+    bool changed=false;
+    for(const auto& id:order_keys){
+        auto it=paths.find(id);if(it==paths.end()||it->second.empty())continue;
+        std::error_code ec;auto folder=fs::weakly_canonical(fs::path(it->second).parent_path(),ec);
+        if(ec||folder.empty())folder=fs::path(it->second).parent_path().lexically_normal();
+        for(auto& [pid,rec]:records){
+            if(rec.manifest.problem.size())continue;
+            auto rec_path=rec.path.lexically_normal();
+            if(rec_path!=folder&&rec.path!=folder)continue;
+            if(wanted(pid))continue;
+            database["enabled"][pid]=true;changed=true;
+        }
+    }
+    if(changed)save();
+}
+void scan(){
+    records.clear();if(!ready)return;fs::create_directories(root/"mods");scan_tree(root/"mods");
+    bool same=false;auto extra=launcher_mods_dir(same);
+    if(!extra.empty()&&!same)scan_tree(extra);
+    if(!extra.empty())apply_launcher_mods(extra);
+}
 std::vector<std::string> order(const std::set<std::string>& enabled){
     std::map<std::string,int> mark;std::vector<std::string> result;
     std::function<void(const std::string&)> visit=[&](const std::string& id){require(mark[id]!=1,"Dependency cycle at "+id);if(mark[id]==2)return;mark[id]=1;auto it=records.find(id);require(it!=records.end(),"Missing dependency: "+id);const auto& m=it->second.manifest;require(m.problem.empty(),m.name+": "+m.problem);for(const auto& dep:m.dependencies){auto d=records.find(dep.id);require(d!=records.end(),"Missing dependency: "+dep.id);require(version(d->second.manifest.version)>=version(dep.version),"Dependency "+dep.id+" needs version "+dep.version);require(enabled.contains(dep.id),"Dependency is disabled: "+dep.id);visit(dep.id);}mark[id]=2;result.push_back(id);};

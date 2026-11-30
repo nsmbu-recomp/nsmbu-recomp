@@ -66,6 +66,20 @@ Rules:
 - Title ID checks stay on supported 1.3.0 builds (USA or Europe).
 - The folder name may differ from the package `id`.
 
+## Launcher copy
+
+RecompLauncher copies a GameBanana pack only when the archive contains a `mod.ini`.
+Put that file next to `rules.txt`.
+The file names the pack.
+That is enough for the launcher to copy the folder into `mods`.
+The game still loads `rules.txt`.
+A pack with no `mod.ini` stays on its GameBanana page.
+
+```ini
+[Desc]
+Title=Pack name
+```
+
 ## Size limits
 
 | Limit | Value |

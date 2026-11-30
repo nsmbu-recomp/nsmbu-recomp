@@ -23,7 +23,9 @@
       },
       "dumps": [
         { "name": "Europe", "size": 25025314816, "crc32": "b2e2cb84" },
-        { "name": "Europe + New Super Luigi U", "size": 25025314816, "crc32": "d069637e" }
+        { "name": "Europe + New Super Luigi U", "size": 25025314816, "crc32": "d069637e" },
+        { "name": "USA (Rev 2)", "size": 25025314816, "crc32": "0813698f" },
+        { "name": "USA + New Super Luigi U", "size": 25025314816, "crc32": "95ed507f" }
       ]
     },
     {
@@ -53,6 +55,25 @@
       "formats": [{ "type": "folder" }]
     }
   ],
+  "game": {
+    "kind": "iso_or_folder",
+    "label": "Your copy of New Super Mario Bros. U for Wii U. A Cemu archive (.wua) needs no keys. A disc image (.wud, .wux, or a raw .iso) needs its disc key and the Wii U common key. Or the extracted game folder (code, content, and meta). This is the game, not the New Super Luigi U add-on.",
+    "check": {
+      "file": "code/red-pro2.rpx",
+      "ids": [
+        "0005000010101d00",
+        "0005000010101e00",
+        "000500001014b700",
+        "000500001014b800"
+      ]
+    },
+    "dumps": [
+      { "name": "Europe", "size": 25025314816, "crc32": "b2e2cb84" },
+      { "name": "Europe + New Super Luigi U", "size": 25025314816, "crc32": "d069637e" },
+      { "name": "USA (Rev 2)", "size": 25025314816, "crc32": "0813698f" },
+      { "name": "USA + New Super Luigi U", "size": 25025314816, "crc32": "95ed507f" }
+    ]
+  },
   "prepare": {
     "program": [
       "nsmbu-launcher",
@@ -277,6 +298,11 @@
   "looks": {
     "allowed": false,
     "reason": "This port draws with its own Vulkan or Metal renderer, so the launcher's picture looks do not apply."
+  },
+  "mods": {
+    "gamebanana": 6391,
+    "loader": "hmm",
+    "user": "NSMBU"
   },
   "system": {
     "windows": { "version": "10", "graphics": { "vulkan": "1.1" } },

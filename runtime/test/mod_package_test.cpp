@@ -24,6 +24,36 @@ mods::packages::View view(const std::string& id) {for(auto v:mods::packages::lis
 int main(int argc, char** argv) {
     namespace fs=std::filesystem;
     using namespace mods::packages;
+    if(argc==2&&std::string(argv[1])=="--launcher-mods"){
+        auto root=fs::temp_directory_path()/("nsmbu-launcher-mods-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+        auto storage=root/"storage";
+        auto mods=root/"release"/"mods";
+        auto write_pack=[&](const fs::path& pack, const char* id){
+            fs::create_directories(pack);
+            std::ofstream(pack/"rules.txt")<<"[Definition]\nname="+std::string(id)+"\ntitleIds=0005000010101d00\nversion=4\n[Preset]\nname=Normal\n$scale=1\n[TextureRedefine]\nwidth=1280\nheight=720\noverwriteWidth=1280\n";
+            std::ofstream(pack/"manifest.json")<<"{\"format_version\":1,\"id\":\""<<id<<"\",\"name\":\""<<id<<"\",\"version\":\"1.0.0\",\"game_id\":\"nsmbu-usa\",\"kind\":\"cemu\",\"cemu_dir\":\"\"}";
+            std::ofstream(pack/"mod.ini")<<"[Desc]\nTitle="<<id<<"\n";
+        };
+        write_pack(mods/"fan.pack","fan.pack");
+        write_pack(mods/"quiet.pack","quiet.pack");
+        write_pack(storage/"mods"/"hand.pack","hand.pack");
+        write_pack(storage/"mods"/"off.pack","off.pack");
+        std::ofstream(storage/"mods.json")<<R"({"format_version":1,"enabled":{"fan.pack":false,"off.pack":false}})";
+        auto ini_path=(mods/"fan.pack"/"mod.ini").string();
+        for(char& c:ini_path)if(c=='\\')c='/';
+        std::ofstream(mods/"ModsDB.ini")<<"[Main]\nActiveModCount=\"1\"\nActiveMod0=\"rl_gb_1_0\"\n\n[Mods]\nrl_gb_1_0=\""<<ini_path<<"\"\n";
+        env("NSMBU_NO_HOST_INPUT","1");
+        env("NSMBU_MOD_MANAGER_DIR",storage.string().c_str());
+        env("NSMBU_LAUNCHER_MODS",mods.string().c_str());
+        initialize();
+        assert(view("fan.pack").enabled);
+        assert(!view("quiet.pack").enabled);
+        assert(!view("hand.pack").enabled);
+        assert(!view("off.pack").enabled);
+        fs::remove_all(root);
+        std::cout<<"Launcher mods folder and ModsDB.ini enable list passed\n";
+        return 0;
+    }
     if(argc==2&&(std::string(argv[1])=="--cemu-startup"||std::string(argv[1])=="--cemu-backend")){
         bool backend=std::string(argv[1])=="--cemu-backend";
         auto root=fs::temp_directory_path()/("nsmbu-cemu-startup-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));

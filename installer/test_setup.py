@@ -5,6 +5,7 @@ import hashlib
 import io
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -1152,11 +1153,41 @@ class Issue84(unittest.TestCase):
             doc = json.load(f)
         game = next(item for item in doc["inputs"] if item["id"] == "game")
         self.assertGreaterEqual(len(game["dumps"]), 1)
+        self.assertEqual(doc["game"]["dumps"], game["dumps"])
+        self.assertEqual(doc["game"]["check"], game["check"])
+        self.assertEqual(doc["game"]["label"], game["label"])
         for row in game["dumps"]:
             self.assertTrue(row["name"])
             self.assertIsInstance(row["size"], int)
             self.assertGreater(row["size"], 0)
             self.assertRegex(row["crc32"], r"^[0-9a-fA-F]{8}$")
+
+    def test_raw_disc_crc_refuses_only_a_listed_size(self):
+        rows = [{"name": "Tiny", "size": 4, "crc32": "12345678"}]
+        folder = tempfile.mkdtemp(prefix="nsmbu-disc-crc-")
+        self.addCleanup(shutil.rmtree, folder, True)
+        raw = os.path.join(folder, "Game.wud")
+        with open(raw, "wb") as f:
+            f.write(b"nope")
+        self.assertIn("Game.wud", setup.raw_disc_mismatch(raw, rows))
+        good = os.path.join(folder, "Good.iso")
+        with open(good, "wb") as f:
+            f.write(b"nope")
+        # CRC32 of b"nope" is not 12345678; the sentence names the file.
+        self.assertTrue(setup.raw_disc_mismatch(good, rows).endswith("Good.iso."))
+        other = os.path.join(folder, "Short.wud")
+        with open(other, "wb") as f:
+            f.write(b"x")
+        self.assertIsNone(setup.raw_disc_mismatch(other, rows))
+        compressed = os.path.join(folder, "Game.wux")
+        with open(compressed, "wb") as f:
+            f.write(b"nope")
+        self.assertIsNone(setup.raw_disc_mismatch(compressed, rows))
+        crc = setup.file_crc32(raw)
+        match = os.path.join(folder, "Match.iso")
+        with open(match, "wb") as f:
+            f.write(b"nope")
+        self.assertIsNone(setup.raw_disc_mismatch(match, [{"name": "Tiny", "size": 4, "crc32": crc}]))
 
     def test_disc_key_is_an_optional_setup_file(self):
         root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
