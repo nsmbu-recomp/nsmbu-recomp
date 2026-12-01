@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Fixed
 
 - A controller still drives the GamePad when that screen is off (#98).
+- A second controller uses the same directions and face buttons as the first (#98).
 
 ## [0.12.0] - 2026-11-29
 

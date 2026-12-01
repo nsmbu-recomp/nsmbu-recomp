@@ -3,6 +3,13 @@
 #include "input/input.h"
 #include "input/motion/motion.h"
 #include "core/runtime.h"
+#include "hle/pro_hold.h"
+
+extern "C" void site_02512088(Cpu* c) {
+    uint32_t dst = c->r[3], src = c->r[4];
+    if (!dst || !src) return;
+    st32(dst + 0x10c, pro_button_hold(ld32(src + 0x10c)));
+}
 
 extern "C" void site_0261864C(Cpu* c) {
     if (c->r[3] != 0 && input::pro_controller() && motion::drives_gamepad()) c->r[3] = 0;
