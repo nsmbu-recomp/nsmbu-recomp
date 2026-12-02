@@ -211,6 +211,13 @@ def wrapper(ret_s, name, params):
         lines.append("    %s;" % call)
     elif kind in ("f32", "f64"):
         lines.append("    c->f[1].ps0 = c->f[1].ps1 = (double)(%s);" % call)
+    elif kind == "bool":
+        # A tail call leaves the callee's r3 in place. A predicate that makes no
+        # guest call leaves r3 alone, and the bool result is the return value.
+        lines.append("    uint32_t r3_in = c->r[3];")
+        lines.append("    bool result = (%s);" % call)
+        lines.append("    if (c->r[3] == r3_in)")
+        lines.append("        c->r[3] = (uint32_t)result;")
     else:
         lines.append("    c->r[3] = (uint32_t)(%s);" % call)
     return "\n".join(lines), masks, ret_bits(kind, bits)
