@@ -13,6 +13,7 @@ Notes for building, profiling, and changing the port.
 | Function names and hook addresses | [names.md](names.md) |
 | Vulkan renderer | [vulkan.md](vulkan.md) |
 | Performance measurements | [performance.md](performance.md) |
+| Performance work from the Wind Waker port | [wwhd-performance.md](wwhd-performance.md) |
 | Replay file format | [replay-format.md](replay-format.md) |
 | Agent verification inventory | [verification.md](verification.md) |
 | Check a change | [agent-debug.md](agent-debug.md) |

@@ -288,8 +288,8 @@ Ranked by expected payoff. Sample counts are from the 20 s run above.
    - spread the decompiles across worker threads (the decompiler would need to be checked for
      shared state first);
    - store the translated MSL, so replay skips the decompile;
-   - narrow the key. That is a correctness risk: every register in it changes the generated code
-     somewhere.
+   - narrow the Metal key. The Wind Waker port already did this, with a verify
+     mode and a wide-key alias for old caches. See [wwhd-performance.md](wwhd-performance.md).
 2. **`OSSendMessage` (~300 samples, measured, not worth changing).** One job queue carries ~26,000
    messages a second (sender `0276035C`, one worker receiving). The `notify_all` almost always wakes
    a worker that is really waiting, which is necessary; macOS already skips the kernel call when no
