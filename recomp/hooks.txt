@@ -49,4 +49,4 @@
 025A42CC  # CourseSelectMenu::create: move Quick Save and Main Menu into the left and middle columns
 025A4B98  # CourseSelectMenu::execute: keep that grid and open settings from the new button
 0250ECAC  # InputMgr::Controller::getTilt: the tilt bindings set the platform angle, and the center is level
-@02512088  # SysController::calcRemote_URCC_: give a Pro Controller the GamePad button bits before the style table
+@02512088  # SysController::calcRemote_URCC_: add the L and shoulder bits the Pro style table leaves clear
