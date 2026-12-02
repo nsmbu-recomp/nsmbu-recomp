@@ -15,7 +15,7 @@ Your final message is the declaration.
 When you also write the body, put that body under the declaration.
 
 Read the listing to write the function.
-Prove a written body with the decomp build.
+Prove a written body with `tools/verify/verify.py`, then with the decomp build.
 The `decomp-build` skill is that procedure.
 
 Copy this list into TodoWrite before step 1.
@@ -72,13 +72,18 @@ Cancel `Write the body` and `Check the body` unless the parent asked for the bod
    Done when the parent did not ask for the body, or the full function is in `vendor/decomp`.
 
 5. Check the body only when you wrote it.
-   Follow the `decomp-build` skill for this function.
+   Run `python3 tools/verify/verify.py --src SOURCE -only ADDR -n 100 -seed 1` before the two boots.
+   SOURCE is the file that holds the body.
+   ADDR is this address with no `0x`.
+   When the last column is not `ok`, name that difference.
+   Then fix the body and run this command again.
+   Follow the `decomp-build` skill for the two boots.
    Set `NSMBU_DECOMP_FUNCS` to this address.
    `tools/run/scripted-run.sh` starts `build/debug/nsmbu`.
    Start `build/decomp-debug/nsmbu` for the decomp boot.
    When `tools/decomp_build/drop.txt` names this source, say that the body did not run.
    That report completes this step.
-   Done when the two traces match.
+   Done when the harness line ends in `ok` and the two traces match.
    When they differ, name the first step that differs.
    Then fix the body and run this step again.
    When the compile fails, fix the body and run this step again.

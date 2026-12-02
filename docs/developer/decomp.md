@@ -25,18 +25,30 @@ Then commit the gitlink in this repo.
 ## Check
 
 Read the listing to write the function.
-Prove a written body with the decomp build.
+Prove a written body with the generated-input harness, then with the decomp build.
 Set `NSMBU_DECOMP_FUNCS` to that address.
 The steps are in [`.cursor/agents/decompile.md`](../../.cursor/agents/decompile.md).
 The port compile omits `vendor/decomp`.
 
-## Wind Waker HD
+## Generated inputs
 
-Wind Waker HD has these decomp checks.
-This repo has neither of the first two.
+Run this command before the two boots.
 
-- a generated-input harness (`tools/verify` and `verify.py`)
-- recorded taps (`mktap`)
+`python3 tools/verify/verify.py --src SOURCE -only ADDR -n 100 -seed 1`
+
+SOURCE is the `vendor/decomp` file that holds the body.
+ADDR is the address with no `0x`.
+The command runs the body and the plain recompile on the same inputs.
+The result line ends in `ok` when the return value, the changed bytes, and the calls match.
+`verify.py` writes `build/gen-verify` when that directory is missing.
+`verify.py` writes `build/verify/image.bin` from the active game executable.
+Recorded taps (`mktap`) are not in this repo.
+
+A unit file can name the source:
+
+`python3 tools/verify/verify.py course_select_node -only 024D37A0 -n 100 -seed 1`
+
+## Decomp build
 
 The decomp build swaps a verified C++ body in for the recompiled function.
 Configure it with `-DNSMBU_DECOMP=ON` and `-DGEN_DIR` pointed at `build/gen-decomp`.

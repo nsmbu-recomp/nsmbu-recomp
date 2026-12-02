@@ -227,15 +227,25 @@ The decompile agent is the only writer of that tree.
 Read [decomp.md](decomp.md) for the one-function loop.
 The procedure is [`.cursor/agents/decompile.md`](../../.cursor/agents/decompile.md).
 Read the listing to write the function.
-Prove a written body with the decomp build.
+Prove a written body with the generated-input harness, then with the decomp build.
 The steps are in the decompile agent.
-This repo has no generated-input harness.
 The port compile omits `vendor/decomp`.
-Wind Waker HD has these decomp checks.
-This repo has neither of the first two.
 
-- a generated-input harness (`tools/verify` and `verify.py`)
-- recorded taps (`mktap`)
+Run this command before the two boots.
+
+`python3 tools/verify/verify.py --src SOURCE -only ADDR -n 100 -seed 1`
+
+SOURCE is the `vendor/decomp` file that holds the body.
+ADDR is the address with no `0x`.
+The result line ends in `ok` when the return value, the changed bytes, and the calls match.
+`verify.py` writes `build/gen-verify` when that directory is missing.
+Recorded taps (`mktap`) are not in this repo.
+
+A unit file can name the source:
+
+`python3 tools/verify/verify.py course_select_node -only 024D37A0 -n 100 -seed 1`
+
+## Decomp build
 
 The decomp build swaps a verified C++ body in for the recompiled function.
 Configure it with `-DNSMBU_DECOMP=ON` and a separate `GEN_DIR` (`build/gen-decomp`).

@@ -1,6 +1,6 @@
 ---
 name: decomp-build
-description: "Swap a verified C++ body from vendor/decomp in for its recompiled function. Use when adding the decomp build, when a decompiled body should run in the game, or when the user names NSMBU_DECOMP or a decomp function list."
+description: "Swap a verified C++ body from vendor/decomp in for its recompiled function. Use when adding the decomp build, when a decompiled body should run in the game, when the user names NSMBU_DECOMP or a decomp function list, or when tools/verify should check a body."
 ---
 
 # Decomp build
@@ -39,6 +39,22 @@ The build is in the tree.
    Use the same `NSMBU_TEST_ORIGIN` input on the normal build and the decomp build.
    Ask before you launch the game.
    Done when you can point at the first step where the two runs differ, or at a matching trace.
+
+## Generated inputs
+
+Run this command before the two boots in step 4.
+
+`python3 tools/verify/verify.py --src SOURCE -only ADDR -n 100 -seed 1`
+
+SOURCE is the `vendor/decomp` file that holds the body.
+ADDR is the address with no `0x`.
+The plain recompile is `build/gen-verify`.
+`verify.py` writes that directory when it is missing.
+The result line ends in `ok` when the return value, the changed bytes, and the calls match.
+When the address is not in `build/gen-verify`, the command stops.
+Name that result, then do the boots.
+Recorded taps (`mktap`) are not in this repo.
+The in-game swap in steps 1 to 4 stays.
 
 ## Slots
 
