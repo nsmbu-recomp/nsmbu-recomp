@@ -17,6 +17,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- The second player uses the controller SDL already knows, instead of a second Windows entry with a guessed button map (#98).
+  Closing Settings returns that controller to the game menus.
 - Back in Settings closes an open list. Settings stays open.
 - The left stick moves you by how far you push it.
   A stick push stays off the D-pad (#98).

@@ -464,24 +464,21 @@ static void open_controller(SDL_JoystickID id){
   if(SDL_RumbleGamepad(pad,0,0,0))g_rumble_controllers.insert(id);
   if(g_sensors_on)set_sensors_locked(pad,true);}
 }
-static void promote_joystick(SDL_JoystickID id){
+static void open_known_gamepad(SDL_JoystickID id){
  if(SDL_IsGamepad(id)){open_controller(id);return;}
- if(SDL_GetJoystickTypeForID(id)!=SDL_JOYSTICK_TYPE_GAMEPAD)return;
- SDL_GUID guid=SDL_GetJoystickGUIDForID(id);
- char text[33];SDL_GUIDToString(guid,text,sizeof text);
- std::string name=SDL_GetJoystickNameForID(id)?SDL_GetJoystickNameForID(id):"controller";
- for(char& c:name)if(c==',')c=' ';
- const std::string mapping=std::string(text)+","+name+",a:b0,b:b1,x:b2,y:b3,back:b6,start:b7,leftstick:b8,rightstick:b9,leftshoulder:b4,rightshoulder:b5,dpup:h0.1,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,leftx:a0,lefty:a1,rightx:a2,righty:a3,lefttrigger:a4,righttrigger:a5,";
- if(SDL_AddGamepadMapping(mapping.c_str())<0){LOG("[input] could not map %s as a gamepad: %s",name.c_str(),SDL_GetError());return;}
- LOG("[pad] no SDL layout for id=%u name=\"%s\" guid=%s; fallback=%s",(unsigned)id,name.c_str(),text,mapping.c_str());
- open_controller(id);
+ const char* name=SDL_GetJoystickNameForID(id);
+ LOG("[pad] skipped id=%u name=\"%s\" type=%d (SDL has no gamepad layout)",
+     (unsigned)id,name?name:"?",(int)SDL_GetJoystickTypeForID(id));
 }
 void init(){
  input_map::load_startup();
 
  if(!env::NO_CONTROLLERS()) {
+  // 0.12 also opened DirectInput copies and invented a button map for them.
+  // On Windows that copy became player 2, and a resting axis on it held the game blank after Settings closed.
+  SDL_SetHint(SDL_HINT_JOYSTICK_DIRECTINPUT, "0");
   if(!SDL_InitSubSystem(SDL_INIT_GAMEPAD)){LOG("[input] SDL gamepad initialization: %s",SDL_GetError());return;}
-  int count=0;auto* ids=SDL_GetJoysticks(&count);for(int i=0;i<count;i++)promote_joystick(ids[i]);SDL_free(ids);
+  int count=0;auto* ids=SDL_GetGamepads(&count);for(int i=0;i<count;i++)open_known_gamepad(ids[i]);SDL_free(ids);
   SDL_AddEventWatch(rumble_quit_watch,nullptr);
   atexit(stop_rumble_now);
   std::thread(rumble_watchdog).detach();
@@ -580,7 +577,7 @@ void handle_event(const SDL_Event& event){
 #endif
  if(overlay::captures())mods::update_mouse();
  else if(mods::handle_mouse_event(event))return;
- if(event.type==SDL_EVENT_JOYSTICK_ADDED&&!env::NO_CONTROLLERS())promote_joystick(event.jdevice.which);
+ if(event.type==SDL_EVENT_JOYSTICK_ADDED&&!env::NO_CONTROLLERS())open_known_gamepad(event.jdevice.which);
  if(event.type==SDL_EVENT_GAMEPAD_ADDED&&!env::NO_CONTROLLERS())open_controller(event.gdevice.which);
  if(event.type==SDL_EVENT_GAMEPAD_REMOVED){
   std::string gone_name;int gone_slot=-1;

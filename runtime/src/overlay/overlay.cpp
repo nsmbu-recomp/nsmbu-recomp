@@ -457,6 +457,8 @@ void read_controller() {
         char line[512];
         int n = snprintf(line, sizeof line, "[pad] settings wait holds");
         for (int p = 1; p < kPadCount; p++) {
+            // A resting stick or trigger must not keep the game blank. Only a held button does.
+            if (p >= kPadLSUp || p == kPadLT || p == kPadRT) continue;
             if (U.values[p] <= 0.3f) continue;
             mask |= 1u << p;
             if (n > 0 && n < (int)sizeof line - 1)
