@@ -366,6 +366,11 @@ input::PadState controller_state(const Mapping& m, const float values[kPadCount]
         if (stick_unbound || std::fabs(lx) > std::fabs(s.lx)) s.lx = lx;
         if (stick_unbound || std::fabs(ly) > std::fabs(s.ly)) s.ly = ly;
     }
+    // The left stick is analog movement. The same push must not also hold the D-pad.
+    if (s.lx <= -0.5f) s.buttons &= ~input::kLeft;
+    if (s.lx >= 0.5f) s.buttons &= ~input::kRight;
+    if (s.ly >= 0.5f) s.buttons &= ~input::kUp;
+    if (s.ly <= -0.5f) s.buttons &= ~input::kDown;
     return s;
 }
 

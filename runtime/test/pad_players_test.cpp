@@ -25,5 +25,13 @@ int main() {
     assert(pro_button_hold(0x4) == 0x28);
     assert(pro_button_hold(0x20) == 0x28);
     assert(pro_button_hold(0x2004) == 0x29);
+
+    assert(pro_analog_dirs(0, 0) == 0);
+    assert(pro_analog_dirs(0.4f, 0.4f) == 0);
+    assert(pro_analog_dirs(0, 1) == 0x00100000);
+    assert(pro_analog_dirs(0, -1) == 0x00200000);
+    assert(pro_analog_dirs(-1, 0) == 0x00400000);
+    assert(pro_analog_dirs(1, 0) == 0x00800000);
+    assert((pro_analog_dirs(1, 1) & 0x000F0000) == 0);
     return 0;
 }

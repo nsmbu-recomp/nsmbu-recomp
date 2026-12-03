@@ -1375,6 +1375,10 @@ void apply_capture() {
             if (p == kPadMenu) continue;
             if (values[p] > need && pressed < 0) pressed = p;
         }
+        if (pressed >= kPadDUp && pressed <= kPadDRight) {
+            const int stick = kPadLSUp + (pressed - kPadDUp);
+            if (values[stick] > 0.65f) pressed = stick;
+        }
         if (!U.cap_pad_released) U.cap_pad_released = !any;
         else if (values[kPadMenu] > 0.5f) {
             if (U.cap_menu_hold < 0) U.cap_menu_hold = now_s();

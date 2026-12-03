@@ -8,6 +8,8 @@
 extern "C" void site_02512088(Cpu* c) {
     uint32_t dst = c->r[3], src = c->r[4];
     if (!dst || !src) return;
+    const uint32_t analog = pro_analog_dirs((float)ldf32(src + 0x118), (float)ldf32(src + 0x11c));
+    st32(src + 0x10c, ld32(src + 0x10c) | analog);
     st32(dst + 0x10c, ld32(dst + 0x10c) | pro_button_hold(ld32(src + 0x10c)));
 }
 

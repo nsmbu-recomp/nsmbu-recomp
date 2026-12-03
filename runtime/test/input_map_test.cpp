@@ -406,6 +406,25 @@ static void test_touch_face() {
     CHECK(touch_face::sdl_button(kPadDRight) == 14 && touch_face::sdl_button(kPadLSUp) == -1);
 }
 
+static void test_stick_stays_analog() {
+    Mapping m = Mapping::defaults();
+    float v[kPadCount] = {};
+    v[kPadLSLeft] = 1;
+    v[kPadDLeft] = 1;
+    input::PadState s = controller_state(m, v);
+    CHECK(std::fabs(s.lx + 1.f) < 1e-6);
+    CHECK((s.buttons & input::kLeft) == 0);
+    v[kPadLSLeft] = 0;
+    s = controller_state(m, v);
+    CHECK((s.buttons & input::kLeft) != 0);
+    v[kPadDLeft] = 0;
+    v[kPadLSUp] = 0.6f;
+    v[kPadDUp] = 1;
+    s = controller_state(m, v);
+    CHECK(std::fabs(s.ly - 0.6f) < 1e-6);
+    CHECK((s.buttons & input::kUp) == 0);
+}
+
 static void test_menu_fallback() {
     Mapping m = Mapping::defaults();
     m.pad[kA] = kPadNone;
@@ -440,6 +459,7 @@ int main() {
     test_copy_controller();
     test_issue_9_multiplayer_bindings();
     test_deadzone();
+    test_stick_stays_analog();
     test_menu_fallback();
     test_files();
     printf("input_map_test: %d passed, %d failed\n", g_pass, g_fail);
