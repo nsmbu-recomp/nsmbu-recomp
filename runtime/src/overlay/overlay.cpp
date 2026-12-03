@@ -453,28 +453,13 @@ void read_controller() {
         U.options_latched = false;
     }
     if (g_wait_release.load()) {
-        uint32_t mask = 0;
-        char line[512];
-        int n = snprintf(line, sizeof line, "[pad] settings wait holds");
+        bool any = false;
         for (int p = 1; p < kPadCount; p++) {
             // A resting stick or trigger must not keep the game blank. Only a held button does.
             if (p >= kPadLSUp || p == kPadLT || p == kPadRT) continue;
-            if (U.values[p] <= 0.3f) continue;
-            mask |= 1u << p;
-            if (n > 0 && n < (int)sizeof line - 1)
-                n += snprintf(line + n, sizeof line - n, " %s=%.2f", pad_label(p), U.values[p]);
+            any |= U.values[p] > 0.3f;
         }
-        static uint32_t last_mask = 0;
-        static double last_log = 0;
-        if (!mask) {
-            g_wait_release = false;
-            last_mask = 0;
-            LOG("[pad] settings wait clear; game input can resume");
-        } else if (mask != last_mask || t - last_log >= 1.0) {
-            LOG("%s", line);
-            last_mask = mask;
-            last_log = t;
-        }
+        if (!any) g_wait_release = false;
     }
 }
 
@@ -2700,7 +2685,7 @@ void set_open(bool open) {
         U.slots_time = -1;
         U.gamepad_navigation.reset();
     }
-    LOG("[overlay] %s", open ? "opened" : "closed; game input waits until every control is at rest");
+    LOG("[overlay] %s", open ? "opened" : "closed");
 }
 bool blocks_input() { return captures() || g_wait_release.load(std::memory_order_relaxed); }
 bool captures() { return is_open() || text_entry::active(); }

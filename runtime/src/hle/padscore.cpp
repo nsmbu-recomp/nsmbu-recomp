@@ -65,15 +65,6 @@ HLE(padscore, WPADProbe) {
 
     uint32_t chan = arg(c, 0), type = arg(c, 1);
     bool on = connected(chan);
-    if (chan < 4) {
-        static int seen[4] = {-1, -1, -1, -1};
-        const int now = on ? 1 : 0;
-        if (seen[chan] != now) {
-            const int player = player_for_channel(chan);
-            LOG("[pad] probe chan=%u %s host_player=%d", chan, on ? "connected" : "absent", player >= 0 ? player + 1 : 0);
-            seen[chan] = now;
-        }
-    }
     TRACE("[pad] WPADProbe(%u) -> %s", chan, on ? "pro" : "none");
     if (type) st32(type, on ? kDevURCC : kDevNone);
     ret(c, (uint32_t)(on ? kWpadErrNone : kWpadErrNoController));
@@ -107,22 +98,6 @@ HLE(padscore, KPADReadEx) {
     last[chan] = hold;
     stf32(st + 0x6C, p.lx); stf32(st + 0x70, p.ly);
     stf32(st + 0x74, p.rx); stf32(st + 0x78, p.ry);
-    if (chan < (uint32_t)input::kMaxPlayers) {
-        auto side = [](float v) { return v >= 0.5f ? 1 : v <= -0.5f ? -1 : 0; };
-        const int bucket = side(p.lx) | (side(p.ly) << 2) | (side(p.rx) << 4) | (side(p.ry) << 6);
-        static uint32_t seen_hold[input::kMaxPlayers]{};
-        static int seen_bucket[input::kMaxPlayers]{};
-        static uint8_t seen_init[input::kMaxPlayers]{};
-        if (!seen_init[chan] || hold != seen_hold[chan] || bucket != seen_bucket[chan]) {
-            const uint32_t game = ld32(GD(0x101E7D7C));
-            const int flag = game ? ld8(game + 0x14) : -1;
-            LOG("[pad] kpad chan=%u host_player=%d gamepad_flag=%d hold=%08X buttons=%08X lx=%.2f ly=%.2f rx=%.2f ry=%.2f",
-                chan, player >= 0 ? player + 1 : 0, flag, hold, p.buttons, p.lx, p.ly, p.rx, p.ry);
-            seen_hold[chan] = hold;
-            seen_bucket[chan] = bucket;
-            seen_init[chan] = 1;
-        }
-    }
     st32(st + 0x7C, 1);
     st32(st + 0x80, 1);
     if (err) st32(err, kKpadErrNone);
