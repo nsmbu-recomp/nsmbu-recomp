@@ -97,7 +97,6 @@ std::atomic<double> g_last_frame{0};
 const bool g_no_host = env::NO_HOST_INPUT() != nullptr;
 
 const bool g_no_host_keys = g_no_host && !env::TEST_POST_KEYS();
-bool g_pad_b_used = false;
 
 struct Event {
     enum Kind { Key, MousePos, MouseButton, Wheel, Text, Focus } kind;
@@ -454,9 +453,26 @@ void read_controller() {
         U.options_latched = false;
     }
     if (g_wait_release.load()) {
-        bool any = false;
-        for (int p = 1; p < kPadCount; p++) any |= U.values[p] > 0.3f;
-        if (!any) g_wait_release = false;
+        uint32_t mask = 0;
+        char line[512];
+        int n = snprintf(line, sizeof line, "[pad] settings wait holds");
+        for (int p = 1; p < kPadCount; p++) {
+            if (U.values[p] <= 0.3f) continue;
+            mask |= 1u << p;
+            if (n > 0 && n < (int)sizeof line - 1)
+                n += snprintf(line + n, sizeof line - n, " %s=%.2f", pad_label(p), U.values[p]);
+        }
+        static uint32_t last_mask = 0;
+        static double last_log = 0;
+        if (!mask) {
+            g_wait_release = false;
+            last_mask = 0;
+            LOG("[pad] settings wait clear; game input can resume");
+        } else if (mask != last_mask || t - last_log >= 1.0) {
+            LOG("%s", line);
+            last_mask = mask;
+            last_log = t;
+        }
     }
 }
 
@@ -1830,9 +1846,9 @@ void tab_controls() {
         ImGui::PopStyleColor();
     }
     if (U.gamepad_navigation.controller_active())
-        ImGui::TextUnformatted("South rebind    West clear    North reset    East back");
+        ImGui::TextUnformatted("South rebind    West clear    North reset    East closes an open list");
     else
-        ImGui::TextUnformatted("Enter or click rebinds. Delete or right-click clears. Esc goes back.");
+        ImGui::TextUnformatted("Enter or click rebinds. Delete or right-click clears. Esc closes an open list.");
     float dz = m.deadzone * 100.0f;
 #ifdef __ANDROID__
     const float gap = 24.0f;
@@ -2650,12 +2666,7 @@ void settings_window() {
     ImGui::End();
 
     if (!open) set_open(false);
-    if (U.cap_action < 0 && !g_pad_b_used && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId)) {
-        const int back = input_map::face_input(input_map::kB);
-        const int physical = input_map::position_pad(input_map::kB);
-        if (controller_pressed(back) || (physical != back && controller_pressed(physical))) set_open(false);
-    }
-    g_pad_b_used = false;
+    // Back closes an open list through ImGui. It leaves Settings open.
 }
 
 }
@@ -2687,7 +2698,7 @@ void set_open(bool open) {
         U.slots_time = -1;
         U.gamepad_navigation.reset();
     }
-    LOG("[overlay] %s", open ? "opened" : "closed");
+    LOG("[overlay] %s", open ? "opened" : "closed; game input waits until every control is at rest");
 }
 bool blocks_input() { return captures() || g_wait_release.load(std::memory_order_relaxed); }
 bool captures() { return is_open() || text_entry::active(); }
@@ -2746,10 +2757,6 @@ bool key(int code, bool down, bool repeat, int mods) {
             else if (code == kVK_Delete || code == kVK_ForwardDelete) g_capture_key = -3;
             else g_capture_key = code;
         }
-        return true;
-    }
-    if (code == kVK_Escape && down && !repeat) {
-        set_open(false);
         return true;
     }
     push({Event::Key, code, down, 0, 0, mods});

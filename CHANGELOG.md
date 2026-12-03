@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- Back in Settings closes an open list. Settings stays open.
 - The left stick moves you by how far you push it.
   A stick push stays off the D-pad (#98).
 - A controller still drives the GamePad when that screen is off (#98).
