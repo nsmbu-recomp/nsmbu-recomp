@@ -40,7 +40,6 @@ On macOS, use <kbd>Cmd</kbd>+<kbd>G</kbd>.
 On phones and tablets the GamePad picture has no separate window.
 Picture-in-picture and **Off** are the usual choices.
 On iOS the picture starts off and picture-in-picture sits in the top right corner.
-See [Android](../user/android.md) and [iOS](../user/ios.md).
 
 ## Launch override
 

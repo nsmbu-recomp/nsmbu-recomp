@@ -34,6 +34,5 @@ When Android reports that the device is close to overheating, in-between frames 
 | Off | Never pauses in-between frames for heat |
 
 Relaxed and Off keep the higher rate longer, but a hot device may still slow down and stutter.
-See [Android](../user/android.md).
 
 `NSMBU_HEAT_GUARD` sets Normal, Relaxed, or Off for one start.

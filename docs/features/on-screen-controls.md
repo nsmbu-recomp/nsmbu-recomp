@@ -15,7 +15,7 @@ Open **Settings → Controls** to change layout and opacity.
 A Bluetooth controller hides the touch controls while it stays connected.
 Plug in a controller the same way.
 
-See [Android](../user/android.md) for install, heat, and logs.
+Heat guard is in [frame-rate.md](frame-rate.md). Install steps are in the [README](../../README.md#android).
 
 ## iOS
 
@@ -29,4 +29,4 @@ The controls hide while a Game Controller is connected.
 
 Two buttons at the top centre open **Settings** and switch the GamePad picture mode.
 
-See [iOS](../user/ios.md) for install and platform limits.
+Install steps are in the [README](../../README.md#ios).

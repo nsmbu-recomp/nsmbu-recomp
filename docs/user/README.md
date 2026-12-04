@@ -3,13 +3,9 @@
 These pages add detail the [README](../../README.md) does not cover.
 Feature guides are in [features/](../features/).
 
-## Platforms
+## Install
 
-- [Windows](windows.md)
-- [Linux](linux.md)
-- [macOS](macos.md)
-- [Android](android.md)
-- [iOS](ios.md)
+- [Recomp Launcher](recomp-launcher.md)
 
 ## Troubleshooting
 

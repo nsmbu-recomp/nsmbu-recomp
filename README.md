@@ -12,7 +12,7 @@ The release includes the runtime, build tools, and installer.
 
 ## Features
 
-- Windows, macOS, Linux, Android, and iOS — [per-system notes](docs/user/).
+- Windows, macOS, Linux, Android, and iOS. System notes are under [Install](#install).
 - **Up to four players**, each with a controller.
 - **[Save states](docs/features/portable-save-states.md)** — <kbd>Shift</kbd>+<kbd>F1</kbd>–<kbd>F5</kbd> saves, <kbd>F1</kbd>–<kbd>F5</kbd> loads.
 - **[Mods](docs/modding/README.md)** for Cemu graphics packs and shader packs.
@@ -74,7 +74,7 @@ Put it in a folder you can write to.
 Start the app.
 The first start opens the installer.
 Each later start launches the game.
-Which file to open, and what the system requires, is on the page for your system under [docs/user](docs/user/).
+Which file to open is the same on every system. What each system requires is below.
 
 ### Choose your game
 
@@ -101,7 +101,7 @@ A disc image needs its disc key and the Wii U common key.
 Type or paste each key, or point at a key file.
 You can also add a matching 1.3.0 update.
 A key file can be 16 raw bytes, one line of 32 hex digits, or a Cemu `keys.txt`.
-The page for your system has the rest of the key rules.
+A `.key` file with the same name as the image, or a `common.key` beside it, is picked up automatically. New Super Luigi U is optional: put it in a `dlc/` folder next to the disc image, or choose that folder. A matching 1.3.0 update can sit in an `update/` folder the same way.
 
 ### Wait for the build
 
@@ -112,6 +112,28 @@ The installer then builds the native game.
 
 The first start takes a few minutes.
 When it finishes, start the app again to play.
+
+The release folder is portable. The built game, saves, and settings stay in `data/` inside that folder. Move the whole folder when you want the game in another place.
+
+### Windows
+
+Windows 10 or 11, x86-64, Vulkan. Unzip the release and start `NSMBU.exe`. If SmartScreen blocks it, choose **More info**, then **Run anyway**. Hold Shift while you start the app to open setup again. If the installer window cannot run, use `tools/Setup in a console window.bat`.
+
+### macOS
+
+Apple Silicon, macOS 14 or newer. Unzip the release and open `NSMBU.app`. Keep the app inside that folder. The app is unsigned. On macOS 14, right-click it, choose **Open**, then choose **Open** again. On macOS 15 and newer, open **System Settings → Privacy & Security**, then choose **Open Anyway**. Hold Shift while you start the app to open setup again. If the installer window cannot run, use `tools/Setup in Terminal.command`. Settings → Graphics chooses Metal or Vulkan.
+
+### Linux
+
+x86-64 or arm64, glibc 2.35 or newer, and a Vulkan 1.1 driver. Start `nsmbu-launcher` from the zip, or run the AppImage. If no file window opens, type the path. Run `nsmbu-launcher --setup`, or use the Setup action on `NSMBU.desktop`, to open setup again. If the installer window cannot run, use `tools/setup-in-terminal.sh`.
+
+### Android
+
+Android 13 or newer, 64-bit, Vulkan 1.1. Install `NSMBU-<version>-android-arm64.apk` from Releases. The `android-x86_64` APK is for emulators and Chromebooks. The APK has no game in it. On the device, choose an extracted folder that contains `code`, `content`, and `meta`, a `.wua`, or a disc image with its keys, then tap **Start**. You can leave the app while setup runs. Setup pauses when the device is hot or the battery is low. Tap **Play** when it finishes. Long-press the icon and choose **Game setup** to open the installer again. **Share log** in the setup app sends the logs. An APK that already contains the game is not from this project.
+
+### iOS
+
+iOS 17 or newer. Build the app on a Mac with `runtime/ios/build_ios.sh` after the Mac build has prepared the game. Copy the extracted game into the app's Documents folder as a folder named `game`. The signing profile must allow extended virtual addressing, or the app stops at start.
 
 ## Command line
 
@@ -136,8 +158,8 @@ On macOS the same program is `NSMBU.app/Contents/MacOS/nsmbu`.
 ## More
 
 - [Feature guides](docs/features/)
+- [Recomp Launcher](docs/user/recomp-launcher.md)
 - [Logs for bug reports](docs/user/logs.md)
-- [Install and platform guides](docs/user/)
 
 ## Contributing
 

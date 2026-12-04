@@ -6,4 +6,4 @@
 | [device-checklist.md](device-checklist.md) | Real-device checks still pending |
 | [gpu.md](gpu.md) | Adreno and Mali texture paths |
 
-Player setup is in [user/android.md](../../user/android.md).
+Player setup is in the [README](../../../README.md#android).
