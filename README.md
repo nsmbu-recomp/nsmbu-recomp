@@ -100,7 +100,8 @@ Skip this step if you chose a Cemu archive or an extracted folder.
 A disc image needs its disc key and the Wii U common key.
 Type or paste each key, or point at a key file.
 You can also add a matching 1.3.0 update.
-Key file formats are in [docs/user/keys.md](docs/user/keys.md).
+A key file can be 16 raw bytes, one line of 32 hex digits, or a Cemu `keys.txt`.
+The page for your system has the rest of the key rules.
 
 ### Wait for the build
 
@@ -135,11 +136,6 @@ On macOS the same program is `NSMBU.app/Contents/MacOS/nsmbu`.
 ## More
 
 - [Feature guides](docs/features/)
-- [Keys](docs/user/keys.md)
-- [Repair or change the game](docs/user/repair.md)
-- [Where files live](docs/user/files.md)
-- [If the system blocks the app](docs/user/blocked-app.md)
-- [Terminal installer](docs/user/terminal-installer.md)
 - [Logs for bug reports](docs/user/logs.md)
 - [Install and platform guides](docs/user/)
 

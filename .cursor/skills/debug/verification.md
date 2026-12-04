@@ -12,7 +12,7 @@ The loop inventory is [agent-debug.md](agent-debug.md).
 **`debug` skill** (`.cursor/skills/debug/SKILL.md`) — Pick the smallest loop that can fail the change, then run it.
 
 **Docs** — [agent-debug.md](agent-debug.md) lists the four loops.
-[automation.md](automation.md) names `nsmbu scenario` and `nsmbu compare-runs`.
+[automation.md](../../../docs/developer/automation.md) names `nsmbu scenario` and `nsmbu compare-runs`.
 The tiers below are the command list and the CI mirrors.
 
 ### Decision rule
@@ -224,8 +224,8 @@ These do not replace tests.
 
 Decomp source is the submodule `vendor/decomp`.
 The decompile agent is the only writer of that tree.
-Read [decomp.md](decomp.md) for the one-function loop.
-The procedure is [`.cursor/agents/decompile.md`](../../.cursor/agents/decompile.md).
+Read [decomp.md](../../../docs/developer/decomp.md) for the one-function loop.
+The procedure is [`.cursor/agents/decompile.md`](../../agents/decompile.md).
 Read the listing to write the function.
 Prove a written body with the generated-input harness, then with the decomp build.
 The steps are in the decompile agent.
@@ -270,6 +270,6 @@ The procedure is the `decomp-build` skill (`.cursor/skills/decomp-build/SKILL.md
 
 ## Related docs
 
-- [automation.md](automation.md) — playtests, scripted boots, gametest compare
-- [cli.md](cli.md) — full `nsmbu` command list
-- [env.md](env.md) — `NSMBU_*` variables and interpolation checks
+- [automation.md](../../../docs/developer/automation.md) — playtests, scripted boots, gametest compare
+- [cli.md](../../../docs/developer/cli.md) — full `nsmbu` command list
+- [env.md](../../../docs/developer/env.md) — `NSMBU_*` variables and interpolation checks

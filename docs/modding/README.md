@@ -18,5 +18,3 @@ Any other package kind is rejected.
 | Doc | What it covers |
 | --- | --- |
 | [intro-skip.md](intro-skip.md) | Native boot path; open work is which confirm button the popup uses |
-| [content.md](content.md) | File-replacement packs are not installed |
-| [cemu-content.md](cemu-content.md) | File-only Cemu level packs are not installed |

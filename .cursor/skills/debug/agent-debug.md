@@ -20,14 +20,14 @@ The loop is done when the command exits and no game process is running.
 
 This loop can fail one guest function.
 Hand that function to the decompile subagent.
-The procedure is [decomp.md](decomp.md).
+The procedure is [decomp.md](../../../docs/developer/decomp.md).
 A written body is checked with the decomp build.
 The decompile agent runs that check.
 
 ## 3. A behavior that should match another run
 
 This loop can fail a behavior that should match another run.
-Read [automation.md](automation.md) for `NSMBU_PRESS`, `NSMBU_STICK`, and `NSMBU_REPLAY_INPUT`.
+Read [automation.md](../../../docs/developer/automation.md) for `NSMBU_PRESS`, `NSMBU_STICK`, and `NSMBU_REPLAY_INPUT`.
 Run `tools/run/scripted-run.sh` twice, with `NSMBU_EXIT_AT_FRAME` set, and compare the logs it writes.
 The run stays hidden.
 There is no `nsmbu scenario` command.

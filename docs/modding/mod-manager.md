@@ -12,7 +12,7 @@ Manager version **1.0.0**.
 | Kind | Status | Doc |
 | --- | --- | --- |
 | `cemu` | Live | [cemu.md](cemu.md) |
-| `content` | Rejected | [content.md](content.md) |
+| `content` | Rejected | File-replacement packs are not installed |
 
 The only package the manager installs is a Cemu graphics or shader pack.
 Any other kind is rejected.

@@ -35,7 +35,7 @@ The build is in the tree.
    `tools/run/scripted-run.sh` still picks `build/debug/nsmbu` first.
    Done when that binary exists.
 
-4. Check with two hidden boots from `docs/developer/agent-debug.md` loop 3.
+4. Check with two hidden boots from `.cursor/skills/debug/agent-debug.md` loop 3.
    Use the same `NSMBU_TEST_ORIGIN` input on the normal build and the decomp build.
    Ask before you launch the game.
    Done when you can point at the first step where the two runs differ, or at a matching trace.

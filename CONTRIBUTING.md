@@ -20,5 +20,5 @@ When that file is absent, the build uses stubs so the tree can link.
 
 `python3 tools/run/launch.py` sets `NSMBU_PROFILE`, `NSMBU_VK_STATS`, and `NSMBU_SYNC_STATS` when those variables are unset.
 
-Build notes and the upstream base are in [docs/developer/nsmbu/port.md](docs/developer/nsmbu/port.md).
+Build notes and the upstream base are in [docs/developer/course.md](docs/developer/course.md).
 Changes are in [CHANGELOG.md](CHANGELOG.md).

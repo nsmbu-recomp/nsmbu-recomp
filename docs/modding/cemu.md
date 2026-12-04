@@ -2,7 +2,7 @@
 
 Status: **live**.
 Cemu packages are graphics/shader packs the player places in the mods folder.
-They do not replace arbitrary game content archives; use [content.md](content.md) for that.
+They do not replace game content archives. The Mods tab does not install file-replacement packs or file-only level packs.
 
 See [mod-manager.md](mod-manager.md) for install and shared manifest fields.
 
@@ -47,8 +47,7 @@ The official NSMBU Resolution pack's exact EUR/JAP/USA aspect constant patch tab
 No arbitrary instruction patch is applied.
 Other `patches.txt` contents, geometry shaders, unsupported rules/conditions, format replacement, DLC/code/meta payloads, and mixed content-plus-shader packs are rejected.
 Select a single pack rather than an entire Cemu pack collection.
-Models/UI in `content` use the separate content replacement adapter in [content.md](content.md).
-Drop a Definition-only Cemu level pack into the mods folder as described in [cemu-content.md](cemu-content.md) (detect `rules.txt`, ignore `meta/`, no player `manifest.json`).
+Models and UI under `content`, and a Definition-only Cemu level pack, are not installed.
 
 ## Presets
 

@@ -6,13 +6,13 @@ description: "Pick the smallest loop that can fail a change. Use when deciding h
 # Debug
 
 Pick the smallest loop that can fail the change.
-The four loops are the inventory in `docs/developer/agent-debug.md`.
+The four loops are the inventory in `.cursor/skills/debug/agent-debug.md`.
 Walk that list from the top and stop at the first loop that can fail this change.
 
 1. Name the failure this change can show.
    Done when you can point at the bad result.
 
-2. Read `docs/developer/agent-debug.md` and choose the first loop that can show that failure.
+2. Read `.cursor/skills/debug/agent-debug.md` and choose the first loop that can show that failure.
    Done when one loop is named.
 
 3. Run that loop as the inventory describes.

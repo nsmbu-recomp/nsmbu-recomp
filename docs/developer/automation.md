@@ -84,7 +84,7 @@ These closed reports have no separate regression:
 - [#52](https://github.com/nsmbu-recomp/nsmbu-recomp/issues/52) is a Tears of the Kingdom report on the wrong repo.
 - [#86](https://github.com/nsmbu-recomp/nsmbu-recomp/issues/86) has no camera-off code to lock.
 
-Map reads use the USA v1.3.0 addresses in `docs/developer/nsmbu/course-open.md` and `vendor/decomp/include/course_select/NOTES_map_spawn.md`.
+Map reads use the USA v1.3.0 addresses in `docs/developer/course.md` and `vendor/decomp/include/course_select/NOTES_map_spawn.md`.
 The run needs `game/` and a debug build.
 It is not part of `ctest`.
 Run it before a release when this machine has a dump.
