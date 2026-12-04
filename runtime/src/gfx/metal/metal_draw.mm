@@ -3,6 +3,7 @@
 #include "gfx/aspect_view.h"
 #include "gfx/renderer.h"
 #include "gfx/background_shaders.h"
+#include "gfx/msl_depth_output.h"
 #include <chrono>
 #include "core/env.h"
 extern "C" uint64_t g_shader_state_gen;
@@ -224,6 +225,7 @@ static void compile_done(std::atomic<int>& st, int v) {
 struct Shader {
     uint64_t key = 0;
     LatteDecompilerShader* dec = nullptr;
+    Shader* noDepth = nullptr;
     id<MTLFunction> fn = nil;
     std::atomic<int> state{CS_PENDING};
     int attempts = 0;
@@ -714,6 +716,22 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
         use.failed = s;
         return s;
     }
+    if (!vertex && s->dec->strBuf_shaderSource && gfx::msl_depth::has_depth_output(s->dec->strBuf_shaderSource->c_str())) {
+        std::string stripped = s->dec->strBuf_shaderSource->c_str();
+        if (gfx::msl_depth::strip_depth_output(stripped)) {
+            auto* nd = new Shader();
+            nd->key = s->key ^ 0xDE97ull;
+            auto* copy = new LatteDecompilerShader(*s->dec);
+            copy->depthMask = false;
+            auto* buf = new StringBuf(uint32(stripped.size() + 64));
+            buf->add(std::string_view(stripped));
+            copy->strBuf_shaderSource = buf;
+            nd->dec = copy;
+            s->noDepth = nd;
+            if (!g_defer_compiles) compile_msl(nd, buf->c_str(), nd->key);
+            else nd->state = CS_DEFERRED;
+        }
+    }
     if (!use.known) {
         const auto& dec = *s->dec;
         use.unitCount = (uint8_t)std::clamp((int)dec.textureUnitListCount, 0, (int)LATTE_NUM_MAX_TEX_UNITS);
@@ -867,6 +885,12 @@ static void cache_record_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, 
 
 static id<MTLRenderPipelineState> get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, LatteFetchShader* fs,
                                                uint64_t fsKey, const TargetFormats& tf) {
+    if (!tf.depth && ps && ps->noDepth) {
+        ps = ps->noDepth;
+        if (ps->state == CS_DEFERRED) compile_deferred(ps);
+        retry_failed_compile(ps, true);
+        if (!wait_compiled(ps->state)) return nil;
+    }
     FormatInfo cfmt[8], dfmt;
     for (int i = 0; i < 8; i++)
         if (tf.color[i]) cfmt[i] = format_info(tf.color[i], false);

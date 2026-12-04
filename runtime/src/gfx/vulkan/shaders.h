@@ -42,6 +42,7 @@ struct Shader {
     SpirvWords spirvWords;
     std::string glsl;
     std::string translatedGlsl;
+    std::shared_ptr<const std::string> batchSource;
     std::string error;
     ShaderSourceId sourceId;
     uint64_t spirvKey = 0;
@@ -85,6 +86,7 @@ uint64_t shader_cache_changed_frame();
 bool save_shader_cache();
 std::vector<uint32_t> compile_compute(const std::string& source, std::string* error = nullptr);
 std::vector<uint32_t> compile_glsl(const std::string& source, bool vertex, std::string* error = nullptr);
+void clear_batch_variants();
 
 void pack_uniforms_into(const uint32_t* regs, const Shader& shader,
     std::vector<uint8_t>& data, float scaleX = 1.0f, float scaleY = 1.0f, float orthoKx = 1.0f, float orthoKy = 1.0f);
@@ -94,4 +96,5 @@ std::vector<uint8_t> pack_uniforms(const uint32_t* regs, const Shader& shader,
 void reset_shader_memoization();
 
 void clear_shader_cache();
+void clear_batch_variants();
 }

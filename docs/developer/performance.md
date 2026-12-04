@@ -221,7 +221,7 @@ Shorter hitches in the same run were shader work. Boot swaps of 97 ms and 67 ms 
 
 ## Ports from the Wind Waker tree
 
-The source checkout is `vendor/ZeldaWWHDRecomp` at `264f53ee` (tag v0.5.0, 2026-10-29).
+The source checkout is `vendor/ZeldaWWHDRecomp` at `ee0e94d7` (tag v0.5.3, 2026-12). v0.5.3 is a Windows setup rename. The renderer changes below from that tree are v0.5.2.
 Read that tree again when the submodule moves.
 Numbers cited from Wind Waker are that game's scenes, on the machines named in `vendor/ZeldaWWHDRecomp/docs/performance.md`.
 Repeat a change on 1-1 and the world map before you keep it.
@@ -232,6 +232,12 @@ These are already in this port:
 - The even-present hold (`EvenSchedule` in `runtime/src/hooks/interp_pacing.h`) is on for Android and off elsewhere. `NSMBU_INTERP_EVEN_PACING=0` or `1` overrides that. The hold is one interval after the previous present, minus 1/128 of that interval. A late frame goes out at once, and no frame waits longer than one interval. On a Xiaomi 14, frames shown for two refreshes rose from about 67–76% to about 92–96%. On a Mac with an uneven test load, that share rose from 49% to 88–97%.
 - Shader compile Fast stays off unless `NSMBU_BG_SHADERS=fast`. The Linux measurement is above. On a Mac with empty caches, Wind Waker shader waits fell from 2.1–3.6 s to 0.4–0.5 s per first visit, and Fast omitted about 810 draws across 38 frames. Warm caches omitted none.
 - The narrow Metal key is in `runtime/src/gfx/metal/metal_draw.mm`. On one Wind Waker Outset route with empty caches, translations fell from 5,782 to 572 and `shaders.bin` fell from 6.8 MB to 0.69 MB. An old 82 MB cache still resolved. The NSMBU Mac report above is still empty.
+- Same-state draw runs join one-instance draws that differ only in vertex-shader uniform block addresses (`NSMBU_VK_BATCH_RUNS`, default on). Index runs join consecutive indexed triangle lists and strips (`NSMBU_VK_INDEX_RUNS`, default on). `NSMBU_VK_STATS` logs both. This is separate from `NSMBU_VK_DRAW_BATCH`, which batches submissions.
+- A direct-mapped cache sits in front of the program-use and variant maps.
+- Window composition can use a plain shader, skip a clear when opaque quads cover the window, and skip a quad a later opaque quad covers (`NSMBU_VK_PRESENT_TRIM`, default on). `0` turns it off.
+- On Mali and PowerVR, a draw whose colour targets are a subset of the open pass stays in that pass (`NSMBU_VK_PASS_SUBSET`). Other GPUs leave it off. `1` forces it on and `0` forces it off.
+- Hint-stat counters in the write watch update only after a report asks for them.
+- On Mac, a pixel shader that writes depth has a second compiled form without that write, used when the pass has no depth buffer.
 - `skip_to`, `slot_step_start`, `wait_after_drop`, and `keep_window` live in `interp_pacing.h` and `runtime/test/interp_pacing_test.cpp` covers them. The course loop still uses `HoldShed`. One logic pass longer than a 60 fps step pauses every in-between frame until eight cheaper passes. Wind Waker instead skips only the in-between frames the deficit needs, which took a machine at about 45 fps from about 23 logic steps/s to about 30. That gain existed because Wind Waker was still drawing the extra frame. `HoldShed` already drops those frames.
 
 Leave these in the Wind Waker tree:

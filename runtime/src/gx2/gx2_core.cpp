@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdio>
 #include <atomic>
 #include <mutex>
 #include <thread>
@@ -35,6 +36,7 @@
 #include "guest_addr.h"
 #include "gfx/aspect.h"
 #include "gfx/renderer.h"
+#include "gfx/draw_batch.h"
 #include "overlay/hostui.h"
 #include "platform/perf_hint.h"
 #include "gfx/render_prof.h"
@@ -653,7 +655,13 @@ static bool lazy_draw_done() {
 
 static void execute_op(Op op, const uint32* p, uint32 n);
 
+static void execute_one(Op op, const uint32* p, uint32 n);
+
+#include "draw_runs.h"
+bool draw_runs::hold_allowed() { return true; }
+
 static void execute_one(Op op, const uint32* p, uint32 n) {
+    if (draw_runs::any_on() && draw_runs::before_op(op, p, n)) return;
     rprof::Op kind;
     switch (op) {
     case OP_CALL: execute_op(op, p, n); return;

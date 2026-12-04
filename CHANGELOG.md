@@ -17,6 +17,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
+- Draws that share everything but a few shader values are drawn together.
+- The window composite does less GPU work when opaque quads cover it.
+- On Mali and PowerVR, a draw that uses fewer colour targets stays in the open pass.
+- On Mac, a depth-writing shader still draws when the pass has no depth buffer.
 - A frame that finishes just after its screen refresh is shown then.
   It no longer waits for the next refresh.
 - On Android, a 60 fps frame that is ready early waits so the pictures stay evenly spaced.

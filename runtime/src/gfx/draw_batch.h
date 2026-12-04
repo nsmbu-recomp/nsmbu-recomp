@@ -1,0 +1,39 @@
+// Same-state draw runs. A run of one-instance draws that differ only in vertex-shader
+// uniform block addresses is handed to the renderer as one draw. NSMBU_VK_BATCH_RUNS=0
+// turns that off. NSMBU_VK_INDEX_RUNS=0 turns off joining consecutive indexed draws.
+// Render thread only.
+#pragma once
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
+
+namespace draw_batch {
+
+constexpr uint32_t kMaxPieces = 1024;
+struct Batch {
+    uint32_t count = 0;
+    uint32_t blocks = 0;
+    uint32_t addrs[kMaxPieces][16];
+};
+extern thread_local const Batch* t_current;
+inline const Batch*& current() { return t_current; }
+extern thread_local bool t_consumed;
+inline bool& consumed() { return t_consumed; }
+using CanHold = bool (*)(const uint32_t* regs);
+extern CanHold g_canHold;
+inline CanHold& can_hold() { return g_canHold; }
+
+inline bool env_on(const char* name) {
+    const char* e = std::getenv(name);
+    return !(e && *e && std::strcmp(e, "0") == 0);
+}
+inline bool runs_on() {
+    static const bool on = env_on("NSMBU_VK_BATCH_RUNS");
+    return on;
+}
+inline bool index_runs_on() {
+    static const bool on = env_on("NSMBU_VK_INDEX_RUNS");
+    return on;
+}
+
+}  // namespace draw_batch

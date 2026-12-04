@@ -33,6 +33,7 @@ std::atomic<uint64_t> g_faults{0}, g_protected{0};
 std::atomic<uint64_t>* g_hint = nullptr;
 std::atomic<bool> g_hints{false};
 std::atomic<uint64_t> g_hint_calls{0}, g_hint_bytes{0};
+std::atomic<bool> g_hint_stats{false};
 std::atomic<uint64_t> g_protect_failures{0};
 
 std::mutex g_m;
@@ -268,8 +269,10 @@ void hint(uint32_t addr, uint32_t size) {
         uint64_t cur = g_hint[p].load(std::memory_order_relaxed);
         while (cur < v && !g_hint[p].compare_exchange_weak(cur, v, std::memory_order_release, std::memory_order_relaxed)) {}
     }
-    g_hint_calls.fetch_add(1, std::memory_order_relaxed);
-    g_hint_bytes.fetch_add(size, std::memory_order_relaxed);
+    if (g_hint_stats.load(std::memory_order_relaxed)) {
+        g_hint_calls.fetch_add(1, std::memory_order_relaxed);
+        g_hint_bytes.fetch_add(size, std::memory_order_relaxed);
+    }
 }
 
 void take_stats(uint64_t& faults, uint64_t& protectedPages) {
@@ -280,6 +283,7 @@ void take_stats(uint64_t& faults, uint64_t& protectedPages) {
 uint64_t protect_failures() { return g_protect_failures.load(std::memory_order_relaxed); }
 
 void take_hint_stats(uint64_t& calls, uint64_t& bytes) {
+    g_hint_stats.store(true, std::memory_order_relaxed);
     calls = g_hint_calls.exchange(0, std::memory_order_relaxed);
     bytes = g_hint_bytes.exchange(0, std::memory_order_relaxed);
 }

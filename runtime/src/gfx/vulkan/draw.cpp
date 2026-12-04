@@ -19,6 +19,8 @@
 #include "gx2/uniform_pack_gen.h"
 #include "shaders.h"
 #include "shader_job.h"
+#include "batch_draw.h"
+#include "pass_reuse.h"
 #include "settings.h"
 #include "vertex_formats.h"
 #include "uniform_snapshot.h"
@@ -27,7 +29,12 @@
 #include "vertex_snapshot_history.h"
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
+#include <cstdlib>
+#include <map>
+#include <memory>
+#include <thread>
 #include <chrono>
 #include <cstring>
 #include <type_traits>
@@ -641,7 +648,8 @@ static_assert(sizeof(PipelineKey) % 8 == 0);
 std::unordered_map<PipelineKey, Pipeline, PipelineKeyHash> pipelines;
 PipelineKey pipeline_key(const uint32_t* r, const vk::Shader* vs, const vk::Shader* ps,
                          const LatteFetchShader* fs, VkPrimitiveTopology topology,
-                         const std::array<Surface*, 8>& colors, const Surface* depth) {
+                         const std::array<Surface*, 8>& colors, const Surface* depth,
+                         uint32_t clearMask = 0) {
   PipelineKey key;
   key.vs = vs->pipelineId;
   key.ps = ps->pipelineId;
@@ -665,6 +673,8 @@ PipelineKey pipeline_key(const uint32_t* r, const vk::Shader* vs, const vk::Shad
   key.colorControl = (colorControl & 0x00FF0000u) | (blending << 8);
   key.targetMask = ncolor >= 8 ? r[REGADDR::CB_TARGET_MASK]
                                : r[REGADDR::CB_TARGET_MASK] & ((1u << (4 * ncolor)) - 1);
+  key.targetMask &= ~clearMask;
+  key.reserved = clearMask;
   if (depth) {
     key.depthFormat = uint32_t(depth->fmt.pixel);
     const uint32_t dc = r[REGADDR::DB_DEPTH_CONTROL];
@@ -871,11 +881,11 @@ Pipeline &pipeline_not_ready(const PipelineKey& key) {
 Pipeline &pipeline(const uint32_t *r, vk::Shader *vs, vk::Shader *ps,
                    LatteFetchShader *fs, VkPrimitiveTopology topology,
                    const std::array<Surface *, 8> &colors, Surface *depth,
-                   bool fastSkippable = false) {
+                   bool fastSkippable = false, uint32_t clearMask = 0) {
   g_blocked = false;
   adopt_deferred_pipelines();
   if(preparation_stats_enabled())++R.cpuPreparation.pipelineLookups;
-  const PipelineKey key = pipeline_key(r, vs, ps, fs, topology, colors, depth);
+  const PipelineKey key = pipeline_key(r, vs, ps, fs, topology, colors, depth, clearMask);
   std::array<VkFormat, 8> formats{};
   uint32_t ncolor = 0;
   for (int i = 0; i < 8; i++) {
@@ -1091,8 +1101,9 @@ Pipeline &pipeline(const uint32_t *r, vk::Shader *vs, vk::Shader *ps,
   std::array<VkPipelineColorBlendAttachmentState, 8> cb{};
   for (uint32_t i = 0; i < ncolor; i++) {
     auto &b = cb[i];
-    b.colorWriteMask = (r[REGADDR::CB_TARGET_MASK] >> (4 * i)) & 15;
-    b.blendEnable = colors[i] && colors[i]->fmt.kind == FormatInfo::FLOAT &&
+    const bool maskedOff = clearMask & (0xFu << (4 * i));
+    b.colorWriteMask = maskedOff ? 0 : (r[REGADDR::CB_TARGET_MASK] >> (4 * i)) & 15;
+    b.blendEnable = !maskedOff && colors[i] && colors[i]->fmt.kind == FormatInfo::FLOAT &&
                     ((r[REGADDR::CB_COLOR_CONTROL] >> (8 + i)) & 1);
     LATTE_CB_BLENDN_CONTROL raw;
     std::memcpy(&raw, r + REGADDR::CB_BLEND0_CONTROL + i, 4);
@@ -1907,7 +1918,8 @@ StageResources bind_stage(const uint32_t *r, vk::Shader *sh,
   auto& stageMemo = g_stageMemo[memoSlot];
   auto& stageBinds = g_textureBinds[sh->vertex ? 1 : 0];
   const bool stable = sh->dec && sh->dec->list_remappedUniformEntries_bufferGroups.empty();
-  if (stable && stageMemo.valid && stageMemo.shader == sh && stageMemo.layout == layout &&
+  const bool batching = sh->vertex && batch_draw();
+  if (!batching && stable && stageMemo.valid && stageMemo.shader == sh && stageMemo.layout == layout &&
       stageMemo.device == R.device && stageMemo.dynamicUniforms == dynamicUniforms &&
       stageMemo.packGen == gx2::g_uniform_pack_gen && stageMemo.submission == R.submissionGeneration &&
       stageMemo.sx == sx && stageMemo.sy == sy && stageMemo.orthoKx == ortho_kx &&
@@ -2093,8 +2105,14 @@ StageResources bind_stage(const uint32_t *r, vk::Shader *sh,
 
   uint32_t block =
       sh->vertex ? mmSQ_VTX_UNIFORM_BLOCK_START : mmSQ_PS_UNIFORM_BLOCK_START;
+  static thread_local std::vector<uint8_t> batchBlock;
   for (int i = 0; i < 16; i++)
     if (m.uniformBuffersBindingPoint[i] >= 0) {
+      if (batching && batch_draw()->layout && (batch_draw()->layout->blocks >> i & 1)) {
+        batch_gather(*batch_draw(), r, uint32_t(i), batchBlock);
+        uniform(m.uniformBuffersBindingPoint[i], batchBlock.data(), batchBlock.size(), size_t(i));
+        continue;
+      }
       uint32_t addr = r[block + i * 7];
       uint32_t size = std::min<uint32_t>(r[block + i * 7 + 1] + 1, 0x10000);
       uniform(m.uniformBuffersBindingPoint[i], addr ? mem::ptr(addr) : nullptr,
@@ -2214,6 +2232,12 @@ StageResources bind_stage(const uint32_t *r, vk::Shader *sh,
     write.pImageInfo = &info;
   }
   rprof::mark(rprof::kTextures);
+  if (batching && batch_draw()->layout && batch_draw()->layout->support &&
+      m.uniformVarsBufferBindingPoint >= 0) {
+    static thread_local std::vector<uint8_t> batchedSupport;
+    batch_support(*batch_draw(), r, *sh, supportUniforms, batchedSupport);
+    supportUniforms.swap(batchedSupport);
+  }
   if (m.uniformVarsBufferBindingPoint >= 0)
     uniform(m.uniformVarsBufferBindingPoint, supportUniforms.data(),
             supportUniforms.size(), 16);
@@ -2440,7 +2464,15 @@ bool finish_shader(vk::Shader* shader, bgshaders::Verdict verdict, const Compile
 }
 
 void draw(const uint32_t *r, uint32_t prim, uint32_t count, uint32_t indexType,
+          uint32_t indexAddr, uint32_t baseVertex, uint32_t instances);
+#include "batch_draw_part2.h"
+void draw(const uint32_t *r, uint32_t prim, uint32_t count, uint32_t indexType,
           uint32_t indexAddr, uint32_t baseVertex, uint32_t instances) {
+  batch_register();
+  if (draw_batch::current() && !batch_draw()) {
+    batch_draw_run(r, prim, count, indexType, indexAddr, baseVertex, *draw_batch::current());
+    return;
+  }
   bgshaders::ensure_started();
   if (!count || !instances || ((prim == 0x13 || prim == 0x14) && count < 4))
     return;
@@ -2468,6 +2500,13 @@ void draw(const uint32_t *r, uint32_t prim, uint32_t count, uint32_t indexType,
                              (vs && !vs->ready() ? vs->error
                               : ps               ? ps->error
                                                  : "missing shader"));
+  if (BatchDraw* batch = batch_draw()) {
+    if (vs != batch->base || !batch->variant || !batch->variant->ready()) {
+      batch->declined = true;
+      return;
+    }
+    vs = batch->variant;
+  }
   const bool stripRestart = indexAddr &&
       (prim == 3 || prim == 6) &&
       (r[REGADDR::VGT_MULTI_PRIM_IB_RESET_EN] & 1);
@@ -2646,6 +2685,59 @@ void draw(const uint32_t *r, uint32_t prim, uint32_t count, uint32_t indexType,
   if (depth && (depth->extent.width < width || depth->extent.height < height))
     depth = nullptr;
   rprof::mark(rprof::kTargets);
+  uint32_t clearMask = 0;
+  if (pass_reuse::subset_on() && R.rendering && R.passTracked) {
+    pass_reuse::Targets passT{}, drawT{};
+    for (int i = 0; i < 8; i++) {
+      passT.colors[i] = R.passColors[i];
+      passT.slices[i] = R.passSlices[i];
+      drawT.colors[i] = colors[i];
+      drawT.slices[i] = slices[i];
+      if (Surface* s = R.passColors[i]) {
+        passT.addr[i] = s->addr;
+        passT.bytes[i] = pass_reuse::target_bytes(s->dataSize, s->pitch, s->height, s->slices,
+                                                   s->fmt.bytesPerBlock);
+        passT.mipAddr[i] = s->mipAddr;
+      }
+    }
+    passT.depth = R.passDepth;
+    passT.depthSlice = R.passDepthSlice;
+    passT.width = R.passWidth;
+    passT.height = R.passHeight;
+    drawT.depth = depth;
+    drawT.depthSlice = depthSlice;
+    drawT.width = width;
+    drawT.height = height;
+    uint32_t sampled[72];
+    size_t nsampled = 0;
+    auto collect = [&](vk::Shader* sh, uint32_t base) {
+      if (!sh || !sh->dec) return;
+      for (int i = 0; i < sh->dec->textureUnitListCount; i++) {
+        const uint32_t unit = sh->dec->textureUnitList[i];
+        if (unit >= LATTE_NUM_MAX_TEX_UNITS || nsampled + 2 > 72) continue;
+        const uint32_t* w = r + base + unit * 7;
+        sampled[nsampled++] = w[2] << 8;
+        sampled[nsampled++] = w[3] << 8;
+      }
+    };
+    collect(vs, REGADDR::SQ_TEX_RESOURCE_WORD0_N_VS);
+    collect(ps, REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS);
+    const uint32_t absent = pass_reuse::subset_absent(passT, drawT, sampled, nsampled);
+    bool layouts = absent != 0;
+    for (int i = 1; layouts && i < 8; i++)
+      if ((absent >> i) & 1) {
+        Surface* s = R.passColors[i];
+        if (!s || s->layout != VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL) layouts = false;
+      }
+    if (layouts) {
+      for (int i = 1; i < 8; i++)
+        if ((absent >> i) & 1) {
+          colors[i] = R.passColors[i];
+          slices[i] = R.passSlices[i];
+        }
+      clearMask = pass_reuse::clear_mask(absent);
+    }
+  }
   CompileOmit omit;
   const bgshaders::Verdict verdict = compile_verdict(r, colors, depth, omit);
   if (bgshaders::enabled()) {
@@ -2655,7 +2747,7 @@ void draw(const uint32_t *r, uint32_t prim, uint32_t count, uint32_t indexType,
                                (vs && !vs->ready() ? vs->error : ps ? ps->error : "missing shader"));
   }
   const bool fastSkip = verdict == bgshaders::kSkippable;
-  Pipeline* chosen = &pipeline(r, vs, ps, fs, topology, colors, depth, fastSkip);
+  Pipeline* chosen = &pipeline(r, vs, ps, fs, topology, colors, depth, fastSkip, clearMask);
   if (!chosen->pipeline && g_blocked) {
     if (fastSkip) {
       const auto started = std::chrono::steady_clock::now();
@@ -2669,7 +2761,7 @@ void draw(const uint32_t *r, uint32_t prim, uint32_t count, uint32_t indexType,
       bgshaders::exact(bgshaders::enabled() ? verdict : bgshaders::kOff);
       wait_blocked_pipeline(~uint64_t{0}, true);
     }
-    chosen = &pipeline(r, vs, ps, fs, topology, colors, depth, false);
+    chosen = &pipeline(r, vs, ps, fs, topology, colors, depth, false, clearMask);
   }
   if (!chosen->pipeline)
     return;
@@ -3193,5 +3285,8 @@ void draw(const uint32_t *r, uint32_t prim, uint32_t count, uint32_t indexType,
     ++drawBatchSubmissions;
   }
   rprof::mark(rprof::kSubmit);
+}
+namespace vk {
+void clear_batch_variants() { g_batchVariants.clear(); }
 }
 }

@@ -14,6 +14,7 @@
 #include "core/window_title.h"
 #include "core/build_info.h"
 #include "backend.h"
+#include "pass_reuse.h"
 #include "attachment_view_usage.h"
 #include "pass.h"
 #include "rendering_path.h"
@@ -2300,6 +2301,11 @@ static void init_device(std::vector<const char *> extensions,
       R.dynamicRenderingKHR ? "; dynamic rendering through VK_KHR_dynamic_rendering" : "");
   R.attachmentViewUsage =
       attachment_view_usage_wanted(R.properties.vendorID, env::VK_ATTACHMENT_VIEW_USAGE());
+  const char* passWhy = nullptr;
+  pass_reuse::configure(R.properties.vendorID, R.properties.deviceName, &passWhy);
+  if (pass_reuse::subset_on())
+    LOG("[vulkan] a draw with fewer colour targets stays in the open pass (%s; NSMBU_VK_PASS_SUBSET=0 turns it off)",
+        passWhy ? passWhy : "");
   if (R.attachmentViewUsage)
     LOG("[vulkan] attachment views name their usage (NSMBU_VK_ATTACHMENT_VIEW_USAGE=0 turns it off)");
   if (perf_enabled()) {

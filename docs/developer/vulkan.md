@@ -514,6 +514,8 @@ memory. See `performance.md` ("Desktop CPU/GPU overlap defaults") for the measur
 
 ## Draw batching (all platforms)
 
+`NSMBU_VK_DRAW_BATCH` groups submissions. `NSMBU_VK_BATCH_RUNS` (default on, `0` off) is different: consecutive one-instance draws that differ only in vertex-shader uniform block addresses become one instanced draw. `NSMBU_VK_INDEX_RUNS` (default on, `0` off) joins consecutive indexed triangle lists and strips that share state. `NSMBU_VK_STATS` logs how often either joins.
+
 Every platform defaults to submitting after 2,048 guest draws, with at most three
 mid-frame submissions (measured on macOS and Windows; Linux uses the same defaults). Each submission retains its upload slices, descriptor
 pool and deferred resources until its fence completes. The next draw reopens

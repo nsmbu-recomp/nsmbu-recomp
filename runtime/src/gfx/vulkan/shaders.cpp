@@ -1,5 +1,6 @@
 
 #include "shaders.h"
+#include "gfx/draw_batch.h"
 #include "gfx/aspect_view.h"
 #include "mods/cemu_pack.h"
 #include "mods/shader_interface.h"
@@ -303,6 +304,25 @@ struct ProgramUse {
 };
 std::unordered_map<uint64_t, ProgramUse> programUses;
 std::unordered_map<uint64_t, Shader*> variants;
+struct UseSlot { uint64_t key = 0; ProgramUse* use = nullptr; };
+struct VariantSlot { uint64_t key = 0; Shader* shader = nullptr; };
+std::array<UseSlot, 256> useFront{};
+std::array<VariantSlot, 512> variantFront{};
+ProgramUse& program_use(uint64_t linkage) {
+    auto& slot = useFront[linkage & (useFront.size() - 1)];
+    if (slot.use && slot.key == linkage) return *slot.use;
+    ProgramUse& use = programUses[linkage];
+    slot = {linkage, &use};
+    return use;
+}
+Shader* find_variant(uint64_t key) {
+    auto& slot = variantFront[key & (variantFront.size() - 1)];
+    if (slot.shader && slot.key == key) return slot.shader;
+    auto it = variants.find(key);
+    if (it == variants.end()) return nullptr;
+    slot = {key, it->second};
+    return it->second;
+}
 std::unordered_multimap<uint64_t, Shader*> shadersByOutput;
 std::unordered_multimap<uint64_t, Shader*> shadersByModule;
 
@@ -964,15 +984,15 @@ Shader* translate(const uint32_t* regs, bool vertex, LatteFetchShader* fetch, ui
     }
 
     const PsLink link = vertex ? PsLink{} : ps_link(regs, linkedVs);
-    auto& use = programUses[linkage];
+    auto& use = program_use(linkage);
     if (use.failed) return remember(use.failed);
     if (use.known) {
         const uint64_t key = variant_hash(regs, vertex, use, linkage, link);
-        if (auto it = variants.find(key); it != variants.end()) {
+        if (Shader* hit = find_variant(key)) {
             ++stats.variantHits;
-            collect_shader(*it->second, frame);
-            verify_key(regs, vertex, fetch, fsKey, address, size, base, key, *it->second, link);
-            return remember(it->second);
+            collect_shader(*hit, frame);
+            verify_key(regs, vertex, fetch, fsKey, address, size, base, key, *hit, link);
+            return remember(hit);
         }
     }
     auto owned = std::make_unique<Shader>();
@@ -1076,6 +1096,8 @@ Shader* translate(const uint32_t* regs, bool vertex, LatteFetchShader* fetch, ui
         assign_pipeline_module(*shader);
     }
     if (!shader->error.empty()) fprintf(stderr, "[vulkan] shader %08X: %s\n", address, shader->error.c_str());
+    if (vertex && draw_batch::runs_on() && !shader->glsl.empty())
+        shader->batchSource = std::make_shared<const std::string>(shader->glsl);
     release_shader_text(*shader);
     return shader;
 }
@@ -1248,6 +1270,9 @@ void clear_shader_cache() {
     shaders.clear();
     variants.clear();
     programUses.clear();
+    useFront = {};
+    variantFront = {};
+    clear_batch_variants();
     shadersByOutput.clear();
     shadersByModule.clear();
     verifiedKeys.clear();

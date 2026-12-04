@@ -1,5 +1,6 @@
 
 #include "present.h"
+#include "present_trim.h"
 #include "backend.h"
 #include "pass.h"
 #include "shaders.h"
@@ -14,6 +15,7 @@
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
+#include <vector>
 #include "core/env.h"
 namespace gfxvk {
 namespace {
@@ -90,7 +92,7 @@ PresentParams present_params(bool aa,int filter,float scale,bool sourceLinear,bo
  return {aa?1:0,sourceLinear==targetLinear?0:targetLinear?1:2,
   filter==0||scale<=1?1:filter==1?scale:1e4f,scale<1?1/scale:1};
 }
-enum Kind : uint32_t { kImage, kImageBlend, kSolid };
+enum Kind : uint32_t { kImage, kImageBlend, kSolid, kImagePlain };
 struct ScreenResources { bool drawable=false,captureTransfer=false; std::vector<VkImageView> views; };
 struct PresentCapture {
  std::string path;
@@ -163,7 +165,9 @@ VkPipeline pipeline(VkFormat format,Kind kind=kImage) {
  if(auto it=resources.pipelines.find(key);it!=resources.pipelines.end())return it->second;
  VkShaderModule vs=VK_NULL_HANDLE,fs=VK_NULL_HANDLE;VkPipeline result=VK_NULL_HANDLE;
  try {
-  vs=module(vertexSource,true);fs=module(kind==kSolid?solidSource:fragmentSource,false);
+  const char* frag = kind == kSolid ? solidSource
+      : kind == kImagePlain ? present_trim::plain_fragment_source() : fragmentSource;
+  vs=module(vertexSource,true);fs=module(frag,false);
   VkPipelineShaderStageCreateInfo stages[2]{};
   for(int i=0;i<2;++i){stages[i].sType=VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;stages[i].stage=i?VK_SHADER_STAGE_FRAGMENT_BIT:VK_SHADER_STAGE_VERTEX_BIT;stages[i].module=i?fs:vs;stages[i].pName="main";}
   VkPipelineVertexInputStateCreateInfo vi{VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO};
@@ -251,12 +255,27 @@ void compose(VkImage image,VkImageView view,VkImageLayout& layout,VkExtent2D ext
  vkCmdPipelineBarrier(cmd,narrow_barriers()?dependency.source:VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,0,0,nullptr,0,nullptr,1,&barrier);
  VkRenderingAttachmentInfo attachment{VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};attachment.imageView=view;attachment.imageLayout=VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;attachment.loadOp=VK_ATTACHMENT_LOAD_OP_CLEAR;attachment.storeOp=VK_ATTACHMENT_STORE_OP_STORE;
  attachment.clearValue.color.float32[3]=1;
+ present_trim::Rect screen{0, 0, int(extent.width), int(extent.height)};
+ std::vector<char> skip(quads.size());
+ std::vector<present_trim::Rect> opaque;
+ if (present_trim::hidden() || present_trim::clear()) {
+  for (size_t i = quads.size(); i-- > 0;) {
+   const auto& q = quads[i];
+   if (q.box.w <= 0 || q.box.h <= 0 || q.solid || !q.image || !q.image->view || q.alpha < 0.999f) continue;
+   const auto px = present_trim::pixels(q.box.x, q.box.y, q.box.w, q.box.h, screen);
+   if (present_trim::hidden() && present_trim::covers(opaque, px)) skip[i] = 1;
+   else opaque.push_back(px);
+  }
+  if (present_trim::clear() && present_trim::covers(opaque, extent.width, extent.height))
+   attachment.loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+ }
  VkRenderingInfo rendering{VK_STRUCTURE_TYPE_RENDERING_INFO};rendering.renderArea.extent=extent;rendering.layerCount=1;rendering.colorAttachmentCount=1;rendering.pColorAttachments=&attachment;
  begin_pass(cmd,rendering,one_color(format));R.rendering=true;R.passTracked=false;
  VkRect2D scissor{{0,0},extent};vkCmdSetScissor(cmd,0,1,&scissor);
  const bool targetLinear=srgb_format(format);
- for(auto& q:quads) {
-  if(q.box.w<=0||q.box.h<=0)continue;
+ for(size_t qi=0; qi<quads.size(); ++qi) {
+  auto& q=quads[qi];
+  if(q.box.w<=0||q.box.h<=0||skip[qi])continue;
   VkViewport viewport{q.box.x,q.box.y,q.box.w,q.box.h,0,1};vkCmdSetViewport(cmd,0,1,&viewport);
   if(q.solid) {
    vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,pipeline(format,kSolid));
@@ -266,17 +285,16 @@ void compose(VkImage image,VkImageView view,VkImageLayout& layout,VkExtent2D ext
   }
   if(!q.image||!q.image->view)continue;
   const bool blend=q.alpha<0.999f;
-  vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,pipeline(format,blend?kImageBlend:kImage));
+  const float scale=std::min(q.box.w/q.image->extent.width,q.box.h/q.image->extent.height);
+  const bool sourceLinear=q.sourceLinear||srgb_format(q.image->fmt.pixel);
+  const bool linear=linear_filtering(q.image->fmt.pixel);
+  auto params=present_params(fxaa&&linear,filter,scale,sourceLinear,targetLinear);params.alpha=q.alpha;
+  const bool plain=!blend && present_trim::shader() && present_trim::plain_params(params.aa, params.sharp, params.foot);
+  vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,pipeline(format,blend?kImageBlend:plain?kImagePlain:kImage));
   VkDescriptorSet set;VkDescriptorSetAllocateInfo allocation{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};allocation.descriptorPool=R.descriptorPool;allocation.descriptorSetCount=1;allocation.pSetLayouts=&resources.descriptors;
   vk_check(vkAllocateDescriptorSets(R.device,&allocation,&set),"presentation descriptor set");
-  const bool linear=linear_filtering(q.image->fmt.pixel);
   VkDescriptorImageInfo info{linear?resources.linear:resources.nearest,q.image->view,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};VkWriteDescriptorSet write{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};write.dstSet=set;write.dstBinding=0;write.descriptorCount=1;write.descriptorType=VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;write.pImageInfo=&info;
   vkUpdateDescriptorSets(R.device,1,&write,0,nullptr);vkCmdBindDescriptorSets(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,resources.layout,0,1,&set,0,nullptr);
-
-  const float scale=std::min(q.box.w/q.image->extent.width,q.box.h/q.image->extent.height);
-
-  const bool sourceLinear=q.sourceLinear||srgb_format(q.image->fmt.pixel);
-  auto params=present_params(fxaa&&linear,filter,scale,sourceLinear,targetLinear);params.alpha=q.alpha;
   vkCmdPushConstants(cmd,resources.layout,VK_SHADER_STAGE_FRAGMENT_BIT,0,sizeof(params),&params);vkCmdDraw(cmd,3,1,0,0);
  }
  if(overlay)overlay_draw(overlay,cmd,format,extent,targetLinear);
