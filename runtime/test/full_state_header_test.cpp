@@ -15,7 +15,7 @@ int main() {
         rewind(file);
         ss::FullStateHeader loaded{};
         std::string why;
-        assert(ss::read_full_state_header(file, loaded, why) == (legacy || mode <= 2));
+        assert(ss::read_full_state_header(file, loaded, why) == (legacy || mode <= 3));
         if (legacy || mode <= 2) {
             assert(loaded.controller == (legacy ? 0 : mode));
             assert(fgetc(file) == 0x42);

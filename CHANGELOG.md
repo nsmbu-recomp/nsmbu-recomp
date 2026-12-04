@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- Controllers can act as a Wii Remote.
+  The original game disc uses that for every player after the first (#98).
 - Setup stops a raw .iso or .wud when that file is the size of a known disc and is not one of those copies.
 - A mod that the launcher turns on is on when the game starts.
 - The on-screen controls have a Settings button at the top of the screen.
@@ -36,6 +38,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   A stick push stays off the D-pad (#98).
 - A controller still drives the GamePad when that screen is off (#98).
 - A second controller uses the same directions and face buttons as the first (#98).
+- On the original USA and Europe discs, a second controller's directions and face buttons match the GamePad (#98).
 
 ## [0.12.0] - 2026-11-29
 

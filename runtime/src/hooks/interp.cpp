@@ -1899,7 +1899,7 @@ bool input_enabled() {
 // A door between areas clears MainGame+0x14. Controller id 0 only reaches
 // Mario while that GamePad flag stays set.
 void keep_course_gamepad() {
-    if (input::pro_controller() || !course_play_active()) return;
+    if (!input::gamepad_controller() || !course_play_active()) return;
     const uint32_t game = ld32(GD(0x101E7D7Cu));
     if (!game || ld8(game + 0x14u) != 0) return;
     st8(game + 0x14u, 1);
@@ -1910,7 +1910,7 @@ extern "C" bool nsmbu_map_return_active(void);
 // The world map uses the same flag. With the GamePad screen off the game
 // leaves it clear, and then neither the stick nor Plus reaches the map.
 void keep_map_gamepad() {
-    if (input::pro_controller() || course_play_active() || nsmbu_map_return_active()) return;
+    if (!input::gamepad_controller() || course_play_active() || nsmbu_map_return_active()) return;
     if (!ld32(GD(0x101CC96Cu))) return;
     const uint32_t game = ld32(GD(0x101E7D7Cu));
     if (!game || ld8(game + 0x14u) != 0) return;

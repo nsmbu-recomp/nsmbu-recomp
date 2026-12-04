@@ -35,11 +35,11 @@ inline bool read_full_state_header(FILE* file, FullStateHeader& h, std::string& 
         fread(reinterpret_cast<uint8_t*>(&h) + kLegacyHeaderSize, sizeof h - kLegacyHeaderSize, 1, file) != 1) {
         why = "truncated save state header"; return false;
     }
-    if (h.controller > 2 || h.reserved) { why = "invalid controller mode"; return false; }
+    if (h.controller > 3 || h.reserved) { why = "invalid controller mode"; return false; }
     return true;
 }
 inline const char* controller_label(int mode) {
-    return mode == 2 ? "Pro Controller" : mode == 1 ? "GamePad" : "";
+    return mode == 3 ? "Wii Remote" : mode == 2 ? "Pro Controller" : mode == 1 ? "GamePad" : "";
 }
 
 inline bool restored_pro_controller(int mode, bool current) {

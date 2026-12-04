@@ -608,7 +608,7 @@ bool apply_save_file(uint32_t file, int32_t world, int32_t course, bool entry, s
         err = "file not ready";
         return false;
     }
-    if (!guest::write_u8(game + kSinglePlayerDrc, input::pro_controller() ? 0 : 1, err)) return false;
+    if (!guest::write_u8(game + kSinglePlayerDrc, input::gamepad_controller() ? 1 : 0, err)) return false;
     return true;
 }
 
