@@ -54,7 +54,9 @@ struct Shader {
     bool compiling() const { return compile != nullptr; }
 };
 void collect_shader(Shader& shader, uint64_t frame);
-void wait_shader(Shader& shader, uint64_t frame);
+// budgetNs ~0 waits until the compile finishes. A finite budget returns false while it is still
+// compiling. present repeats the last picture during an unlimited wait (Shader compile Off).
+bool wait_shader(Shader& shader, uint64_t frame, uint64_t budgetNs = ~uint64_t{0}, bool present = true);
 void publish_finished_shaders(uint64_t frame);
 bool shaders_compiling();
 void select_renderer();

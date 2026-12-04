@@ -42,6 +42,7 @@
 #include "hooks/collision_wireframe.h"
 #include "hooks/interp.h"
 #include "hooks/interp_pacing.h"
+#include "vsync_pacing.h"
 
 using namespace Latte;
 
@@ -841,6 +842,7 @@ static const auto g_vsync_epoch = std::chrono::steady_clock::now();
 static constexpr int64_t kDefaultVsyncNs = 16683333;
 static std::atomic<int64_t> g_vsync_period_ns{kDefaultVsyncNs};
 static constexpr uint64_t kTicksPerVsync = 4;
+static constexpr vsync_pacing::Clock kVsyncClock{kDefaultVsyncNs, kTicksPerVsync};
 
 void gx2::set_display_vsync_ns(int64_t ns) {
     if (ns <= 0) return;
@@ -929,12 +931,14 @@ static void capped_vsync_note_wake(uint64_t granule) {
 static std::chrono::steady_clock::time_point g_last_paced_swap{};
 static bool g_last_paced_swap_valid = false;
 static int64_t g_paced_swap_period = 0;
+static interp::pacing::EvenSchedule g_even_present;
 static void capped_vsync_reset_pace() {
     g_capped_vsync_last_wake_valid = false;
     g_paced_vsync_valid = false;
     g_presented_since_wake = false;
     g_last_paced_swap_valid = false;
     g_paced_swap_period = 0;
+    g_even_present.reset();
 }
 static uint64_t flip_clock() { return g_paced_vsync_valid ? g_paced_vsync : vsync_index(); }
 static void capped_vsync_ready_flip_last_wake(uint64_t granule) {
@@ -944,6 +948,16 @@ static void capped_vsync_ready_flip_last_wake(uint64_t granule) {
     g_capped_vsync_last_wake_valid = true;
     capped_vsync_note_wake(granule);
 }
+// Late flip is the default. Either flag set to 0 restores the sleep until the next tick.
+static bool restore_old_vsync_wait() {
+    static const bool old = [] {
+        const char* wait = env::VK_READY_FLIP_WAIT();
+        const char* park = env::VK_READY_FLIP_PARK();
+        return (wait && !strcmp(wait, "0")) || (park && !strcmp(park, "0"));
+    }();
+    return old;
+}
+
 static void capped_vsync_wait_for_wake(uint64_t granule, bool preciseSleep, void (*before_resume)()) {
     if (interp::pacing::yield_blocked_draw_lock(interp::course_setup_active(), threads::draw_lock_wait_ns()))
         threads::park_sleep_until(std::chrono::steady_clock::now() + std::chrono::milliseconds(8), false, nullptr);
@@ -965,6 +979,18 @@ static void capped_vsync_wait_for_wake(uint64_t granule, bool preciseSleep, void
     }
     const auto target = g_capped_vsync_last_wake + period;
     if (now >= target) {
+        bool hold_phase = false;
+        if (!restore_old_vsync_wait() && period.count() > 0) {
+            std::lock_guard<std::mutex> lk(g_flip_mutex);
+            hold_phase = !g_pending_flips.empty();
+        }
+        if (hold_phase) {
+            // The missed tick stays the due time. flip_executed then keeps the grid or moves it.
+            g_capped_vsync_last_wake = target;
+            g_capped_vsync_last_wake_valid = true;
+            capped_vsync_note_wake(granule);
+            return;
+        }
         if (period.count() > 0) {
             const int64_t last = std::chrono::duration_cast<std::chrono::nanoseconds>(g_capped_vsync_last_wake.time_since_epoch()).count();
             const int64_t now_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(now.time_since_epoch()).count();
@@ -1004,21 +1030,45 @@ static bool drain_before_swap() {
     return true;
 }
 
+static bool even_present_pacing() {
+#ifdef __ANDROID__
+    constexpr bool android = true;
+#else
+    constexpr bool android = false;
+#endif
+    return interp::pacing::even_pacing_enabled(android, env::INTERP_EVEN_PACING());
+}
+
 void gx2::pace_host_present() {
     if (uncapped() || g_pacing_present) return;
     const auto period = capped_vsync_wait_period(vsync_granule());
-    if (period.count() <= 0 || period.count() > 10'000'000) return;
+    if (period.count() <= 0) return;
+    // The hold runs on the render thread. The game keeps queuing while this waits.
+    const bool even = even_present_pacing();
+    if (!even && period.count() > 10'000'000) return;
     if (g_paced_swap_period != period.count()) {
         g_paced_swap_period = period.count();
         g_last_paced_swap_valid = false;
+        g_even_present.reset();
     }
     const auto now = std::chrono::steady_clock::now();
     const int64_t now_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(now.time_since_epoch()).count();
-    const int64_t last_ns = g_last_paced_swap_valid
-        ? std::chrono::duration_cast<std::chrono::nanoseconds>(g_last_paced_swap.time_since_epoch()).count()
-        : 0;
-    const interp::pacing::PresentGap gap = interp::pacing::pace_present(now_ns, last_ns, g_last_paced_swap_valid, period.count());
-    const auto target = now + std::chrono::nanoseconds(gap.sleep_ns);
+    int64_t sleep_ns = 0;
+    int64_t stamp_ns = now_ns;
+    int64_t even_due = 0;
+    if (even) {
+        even_due = g_even_present.plan(now_ns, period.count());
+        sleep_ns = even_due > now_ns ? even_due - now_ns : 0;
+        stamp_ns = even_due;
+    } else {
+        const int64_t last_ns = g_last_paced_swap_valid
+            ? std::chrono::duration_cast<std::chrono::nanoseconds>(g_last_paced_swap.time_since_epoch()).count()
+            : 0;
+        const interp::pacing::PresentGap gap = interp::pacing::pace_present(now_ns, last_ns, g_last_paced_swap_valid, period.count());
+        sleep_ns = gap.sleep_ns;
+        stamp_ns = gap.swap_ns;
+    }
+    const auto target = now + std::chrono::nanoseconds(sleep_ns);
     g_pacing_present = true;
     while (std::chrono::steady_clock::now() < target) {
         if (drain_before_swap()) continue;
@@ -1030,7 +1080,12 @@ void gx2::pace_host_present() {
     }
     while (drain_before_swap()) {}
     g_pacing_present = false;
-    g_last_paced_swap = std::chrono::steady_clock::time_point(std::chrono::nanoseconds(gap.swap_ns));
+    if (even) {
+        const int64_t at = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+        g_even_present.presented(even_due, at);
+        stamp_ns = g_even_present.last;
+    }
+    g_last_paced_swap = std::chrono::steady_clock::time_point(std::chrono::nanoseconds(stamp_ns));
     g_last_paced_swap_valid = true;
 }
 
@@ -1084,12 +1139,33 @@ void gx2::set_uncapped(bool on) {
 }
 static bool uncapped_benchmark() { return gx2::uncapped(); }
 
+static int64_t vsync_clock_ns(std::chrono::steady_clock::time_point t) {
+    return std::chrono::duration_cast<std::chrono::nanoseconds>(t - g_vsync_epoch).count();
+}
+
+static int64_t grid_shift() {
+    return kVsyncClock.time(g_paced_vsync, 0) - vsync_clock_ns(g_capped_vsync_last_wake);
+}
+
 static void update_flips() {
+    const bool late_flip = !restore_old_vsync_wait() && !uncapped_benchmark() && g_capped_vsync_last_wake_valid && g_paced_vsync_valid;
     uint64_t now = uncapped_benchmark() ? vsync_index() : flip_clock();
     while (!g_pending_flips.empty()) {
-        uint64_t at = flip_due(g_pending_flips.front());
-        if ((!uncapped_benchmark() && at > now) || render::frames_completed() < g_pending_flips.front().swap) break;
-        at = now / vsync_granule() * vsync_granule();
+        const uint64_t due = flip_due(g_pending_flips.front());
+        if ((!uncapped_benchmark() && due > now) || render::frames_completed() < g_pending_flips.front().swap) break;
+        uint64_t at = now / vsync_granule() * vsync_granule();
+        if (late_flip) {
+            int64_t shift = grid_shift();
+            const int64_t t = vsync_clock_ns(std::chrono::steady_clock::now());
+            at = vsync_pacing::flip_executed(kVsyncClock, shift, due, t, vsync_granule());
+            if (at != due) {
+                g_paced_vsync = at;
+                g_paced_vsync_valid = true;
+                g_capped_vsync_last_wake = g_vsync_epoch + std::chrono::nanoseconds(kVsyncClock.time(at, shift));
+                g_capped_vsync_last_wake_valid = true;
+            }
+            now = std::max(now, at);
+        }
         g_pending_flips.pop_front();
         g_last_flip_vsync = at;
         if (!uncapped_benchmark()) g_last_flip_time = timebase::now();
@@ -1112,6 +1188,43 @@ static void ready_flip_before_resume() {
     update_flips();
 }
 #endif
+
+static bool late_flip_pending() {
+    if (g_pending_flips.empty()) return false;
+    const auto& front = g_pending_flips.front();
+    return flip_due(front) <= flip_clock() && render::frames_completed() < front.swap;
+}
+
+static std::chrono::steady_clock::time_point late_flip_deadline(uint64_t granule) {
+    const auto now = std::chrono::steady_clock::now();
+    const auto step = capped_vsync_wait_period(granule);
+    const auto advance = step.count() > 0 ? step : std::chrono::nanoseconds(kDefaultVsyncNs);
+    if (!g_capped_vsync_last_wake_valid) return now + advance;
+    const auto next = g_capped_vsync_last_wake + advance;
+    if (next > now) return next;
+    return now + std::chrono::nanoseconds(kDefaultVsyncNs);
+}
+
+// A flip whose tick has passed waits for the frame here, then flips. It does not sleep out the next tick.
+static bool wait_for_late_flip(std::chrono::steady_clock::time_point deadline) {
+    uint64_t flips;
+    {
+        std::lock_guard<std::mutex> lk(g_flip_mutex);
+        flips = g_flip_count;
+        update_flips();
+        if (g_flip_count != flips) return true;
+        if (!late_flip_pending()) return false;
+    }
+    constexpr auto kStep = std::chrono::microseconds(250);
+    for (auto now = std::chrono::steady_clock::now(); now < deadline; now = std::chrono::steady_clock::now()) {
+        threads::park_sleep_until(std::min(deadline, now + kStep));
+        std::lock_guard<std::mutex> lk(g_flip_mutex);
+        update_flips();
+        if (g_flip_count != flips) return true;
+        if (!late_flip_pending()) return false;
+    }
+    return false;
+}
 
 HLE(gx2, GX2Init) {
     set_default_state();
@@ -1348,6 +1461,49 @@ HLE(gx2, GX2WaitForVsync) {
         advance_uncapped_guest_time();
         return;
     }
+    static const bool preciseSleep = [] {
+#ifdef NSMBU_HAS_VULKAN
+
+        if (!render::vulkan()) return false;
+        const char* value = env::VSYNC_PRECISE();
+#if defined(__ANDROID__)
+        return value && atoi(value) != 0;
+#else
+        return !value || atoi(value) != 0;
+#endif
+#else
+        return false;
+#endif
+    }();
+    const uint64_t granule = vsync_granule();
+#ifdef NSMBU_HAS_VULKAN
+    static const bool readyFlipPark = [] {
+        const char* value = env::VK_READY_FLIP_PARK();
+        return render::vulkan() && value && !strcmp(value, "1");
+    }();
+    void (*const before_resume)() = readyFlipPark ? ready_flip_before_resume : nullptr;
+#else
+    void (*const before_resume)() = nullptr;
+#endif
+    auto note = [&] {
+        std::lock_guard<std::mutex> lk(g_flip_mutex);
+        update_flips();
+        static uint64_t calls = 0;
+        if (env::LOG_VSYNC() && ++calls % 60 == 0)
+            LOG("[gx2] vsync %llu: swaps %llu flips %llu pending %zu", (unsigned long long)vsync_index(),
+                (unsigned long long)g_swap_count, (unsigned long long)g_flip_count, g_pending_flips.size());
+    };
+    if (!restore_old_vsync_wait()) {
+        if (wait_for_late_flip(late_flip_deadline(granule))) {
+            note();
+            return;
+        }
+        capped_vsync_wait_for_wake(granule, preciseSleep, before_resume);
+        const auto deadline = g_capped_vsync_last_wake + std::chrono::nanoseconds(kDefaultVsyncNs);
+        if (std::chrono::steady_clock::now() < deadline) wait_for_late_flip(deadline);
+        note();
+        return;
+    }
 #ifdef NSMBU_HAS_VULKAN
     static const bool readyFlipWait = [] {
         const char* value = env::VK_READY_FLIP_WAIT();
@@ -1376,37 +1532,8 @@ HLE(gx2, GX2WaitForVsync) {
         }
     }
 #endif
-    static const bool preciseSleep = [] {
-#ifdef NSMBU_HAS_VULKAN
-
-        if (!render::vulkan()) return false;
-        const char* value = env::VSYNC_PRECISE();
-#if defined(__ANDROID__)
-        return value && atoi(value) != 0;
-#else
-        return !value || atoi(value) != 0;
-#endif
-#else
-        return false;
-#endif
-    }();
-    const uint64_t granule = vsync_granule();
-#ifdef NSMBU_HAS_VULKAN
-    static const bool readyFlipPark = [] {
-        const char* value = env::VK_READY_FLIP_PARK();
-        return render::vulkan() && value && !strcmp(value, "1");
-    }();
-    capped_vsync_wait_for_wake(granule, preciseSleep,
-        readyFlipPark ? ready_flip_before_resume : nullptr);
-#else
-    capped_vsync_wait_for_wake(granule, preciseSleep, nullptr);
-#endif
-    std::lock_guard<std::mutex> lk(g_flip_mutex);
-    update_flips();
-    static uint64_t calls = 0;
-    if (env::LOG_VSYNC() && ++calls % 60 == 0)
-        LOG("[gx2] vsync %llu: swaps %llu flips %llu pending %zu", (unsigned long long)vsync_index(),
-            (unsigned long long)g_swap_count, (unsigned long long)g_flip_count, g_pending_flips.size());
+    capped_vsync_wait_for_wake(granule, preciseSleep, before_resume);
+    note();
 }
 
 HLE(gx2, GX2SetTVBuffer) {

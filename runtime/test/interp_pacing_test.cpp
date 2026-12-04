@@ -1,4 +1,5 @@
 
+#include "gx2/vsync_pacing.h"
 #include "hooks/interp_pacing.h"
 
 #include <cmath>
@@ -6,6 +7,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <random>
+#include <vector>
 
 using namespace interp::pacing;
 
@@ -425,6 +427,143 @@ static void test_present_spacing() {
     }
 }
 
+static void test_late_flip() {
+    constexpr vsync_pacing::Clock kClock{16'683'333, 4};
+    const int64_t due_time = kClock.time(40, 0);
+    int64_t shift = 0;
+    CHECK(vsync_pacing::flip_executed(kClock, shift, 40, due_time, 4) == 40);
+    CHECK(shift == 0);
+
+    shift = 0;
+    CHECK(vsync_pacing::flip_executed(kClock, shift, 40, due_time + 1'000'000, 4) == 40);
+    CHECK(shift == 0);
+
+    shift = 0;
+    CHECK(vsync_pacing::flip_executed(kClock, shift, 40, due_time + kClock.period - 1, 4) == 40);
+    CHECK(shift == 0);
+
+    shift = 0;
+    const int64_t t = due_time + kClock.period;
+    const uint64_t at = vsync_pacing::flip_executed(kClock, shift, 40, t, 4);
+    CHECK(at != 40);
+    CHECK(shift > 0);
+    CHECK(kClock.time(at, shift) == t);
+    CHECK(kClock.index(t, shift) == at);
+
+    shift = 0;
+    CHECK(vsync_pacing::flip_executed(kClock, shift, 40, due_time + 16 * 1'000'000, 1) == 40);
+    CHECK(vsync_pacing::flip_executed(kClock, shift, 40, due_time + 17 * 1'000'000, 1) == 45);
+    CHECK(shift > 0);
+}
+
+static void test_keep_game_speed() {
+    constexpr vsync_pacing::Clock kClock{16'683'333, 4};
+    constexpr int64_t kStep = 33'366'666, kFrame = 16'683'333;
+    CHECK(logic_pass_elapsed(3'000'000, 0, 0, 16'683'333) == 16'683'333);
+    CHECK(logic_pass_elapsed(25'000'000, 0, 0, 16'683'333) == 25'000'000);
+    CHECK(logic_pass_elapsed(10'000'000, 8'000'000, 0, 20'000'000) == 28'000'000);
+    CHECK(one_frame_budget(kStep, kFrame) == kStep + kFrame);
+    CHECK(wait_after_drop(true) == false);
+    CHECK(wait_after_drop(false) == true);
+    CHECK(keep_window(kStep, kFrame, true) == 2 * kStep);
+    CHECK(keep_window(kStep, kFrame, false) == kStep);
+
+    const int64_t budget = 35'333'333;
+    CHECK(skip_to(1, 7, 10'000'000, 4'400'000, budget) == 2);
+    CHECK(skip_to(0, 7, 34'000'000, 4'400'000, budget) == 6);
+    CHECK(skip_to(3, 3, 0, 1, budget) == 2);
+
+    CHECK(slot_step_start(10, 100, 20, 1000, true).how == StepStart::kWait);
+    CHECK(slot_step_start(10, 100, 20, 1000, true).start == 80);
+    CHECK(slot_step_start(10, 100, 20, 1000, false).how == StepStart::kKeep);
+    CHECK(slot_step_start(500, 100, 20, 1000, true).how == StepStart::kKeep);
+    CHECK(slot_step_start(500, 100, 20, 1000, true).start == 80);
+    CHECK(slot_step_start(1080, 100, 20, 1000, true).how == StepStart::kLate);
+    CHECK(slot_step_start(1080, 100, 20, 1000, true).start == 1080);
+
+    const int64_t window = keep_window(kStep, kFrame, true);
+    const int64_t slot = 1'000'000'000;
+    const int64_t start = slot - kFrame;
+    CHECK(slot_step_start(start + 2 * kStep - 1, slot, kFrame, kStep, true, window).how == StepStart::kKeep);
+    CHECK(slot_step_start(start + 2 * kStep, slot, kFrame, kStep, true, window).how == StepStart::kLate);
+    CHECK(slot_step_start(start + kStep, slot, kFrame, kStep, true, keep_window(kStep, kFrame, false)).how == StepStart::kLate);
+
+    CHECK(vsync_pacing::slot_tick(kClock, kClock.time(40, 0), 0, 1) == 40);
+    CHECK(vsync_pacing::slot_tick(kClock, kClock.time(40, 0) + 1, 0, 1) == 41);
+    CHECK(vsync_pacing::step_due(kClock, 35, kClock.time(40, 0), 0, 1) == 40);
+    CHECK(vsync_pacing::step_due(kClock, 45, kClock.time(40, 0), 0, 1) == 45);
+    CHECK(vsync_pacing::step_due(kClock, 35, -1, 0, 1) == 35);
+    const int64_t step_slot = kClock.time(40, 0);
+    const int64_t step_ns = 2 * kClock.period;
+    CHECK(vsync_pacing::next_slot(step_slot, step_slot + 2 * step_ns - 1, step_ns, kFrame) == step_slot + step_ns);
+    CHECK(vsync_pacing::next_slot(step_slot, step_slot + 2 * step_ns, step_ns, kFrame) == step_slot + 2 * step_ns + kFrame);
+}
+
+static void test_even_schedule() {
+    CHECK(!even_pacing_enabled(false, nullptr));
+    CHECK(even_pacing_enabled(true, nullptr));
+    CHECK(!even_pacing_enabled(true, "0"));
+    CHECK(even_pacing_enabled(false, "1"));
+    CHECK(!even_pacing_enabled(true, ""));
+
+    const int64_t interval = present_period_ns(60);
+    CHECK(interval > 10'000'000);
+    CHECK(present_period_ns(120) <= 10'000'000);
+    EvenSchedule first;
+    CHECK(first.plan(0, interval) == 0);
+    const int64_t early = interval / 2;
+    const int64_t held = first.plan(early, interval);
+    CHECK(held == interval - first.leak(interval));
+    CHECK(held > early);
+    CHECK(held - early <= interval);
+    const int64_t late = held + interval + 5'000'000;
+    CHECK(first.plan(late, interval) == late);
+
+    constexpr int64_t kMs = 1'000'000;
+    const int64_t step = 2 * 16'683'333;
+    const int64_t paced = step / 2;
+    std::mt19937 rng(7);
+    std::uniform_int_distribution<int64_t> jitter(-kMs / 2, kMs / 2);
+    auto ready_at = [&](int i, int64_t extra) {
+        const int64_t s = (i / 2) * step;
+        return (i % 2 ? s + step - kMs / 3 : s + 20 * kMs) + jitter(rng) + extra;
+    };
+    EvenSchedule e;
+    std::vector<int64_t> out, ready;
+    for (int i = 0; i < 600; ++i) {
+        const int64_t r = ready_at(i, i == 300 ? 9 * kMs : 0);
+        const int64_t t = e.plan(r, paced);
+        CHECK(t >= r);
+        CHECK(t - r <= paced);
+        ready.push_back(r);
+        out.push_back(t);
+    }
+    int uneven = 0, unevenBefore = 0;
+    double maxHold = 0;
+    for (size_t i = 21; i < out.size(); ++i) {
+        const int64_t d = out[i] - out[i - 1];
+        if (std::llabs(d - paced) > 3 * kMs / 2 && !(i >= 300 && i <= 302)) uneven++;
+        if (std::llabs((ready[i] - ready[i - 1]) - paced) > 3 * kMs / 2) unevenBefore++;
+        if (i > 450) maxHold = std::max(maxHold, double(out[i] - ready[i]) / kMs);
+    }
+    CHECK(unevenBefore > 400);
+    CHECK(uneven <= 6);
+    CHECK(maxHold < 5.0);
+    CHECK(out.back() - ready.back() <= paced);
+    {
+        EvenSchedule l;
+        l.plan(0, paced);
+        CHECK(l.plan(paced + 5 * kMs, paced) == paced + 5 * kMs);
+        CHECK(l.plan(paced + 6 * kMs, paced) == paced + 5 * kMs + paced - EvenSchedule{}.leak(paced));
+    }
+    {
+        EvenSchedule z;
+        z.plan(0, paced);
+        CHECK(z.plan(2 * kMs, 0) == 2 * kMs);
+        CHECK(z.plan(3 * kMs, paced) == 3 * kMs);
+    }
+}
+
 static void test_blend_off_paces_at_60() {
     CHECK(pace_fps(120, true, false) == 120);
     CHECK(pace_fps(30, false, false) == 30);
@@ -451,6 +590,9 @@ int main() {
     test_present_sample_order();
     test_camera_hold_stays_ahead();
     test_present_spacing();
+    test_late_flip();
+    test_keep_game_speed();
+    test_even_schedule();
     if (g_failed) {
         std::fprintf(stderr, "interp_pacing_test: %d check(s) failed\n", g_failed);
         return 1;

@@ -50,9 +50,12 @@ An old 82 MB cache still resolved.
 This is the open boot-time lead in [performance.md](performance.md).
 `cache_load` decompiles every cached shader before the first draw.
 
-Port the narrow key, the verify flag, and the wide-key alias for old caches.
+The narrow key, `NSMBU_MTL_SHADER_KEY_VERIFY`, and `NSMBU_MTL_WIDE_SHADER_KEYS` are in
+`runtime/src/gfx/metal/metal_draw.mm`.
+The `[gfx shader key]` line is the report. The numbers are in [performance.md](performance.md).
 Dumped frames of 1-1 and the world map must match the wide-key build.
 A warm cache from a previous build must still load.
+This item stays here until that report passes. The Linux session that added the key could not build Metal.
 
 ### 2. Flip a late frame when it is ready
 

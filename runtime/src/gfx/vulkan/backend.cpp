@@ -22,6 +22,7 @@
 #include "android_driver.h"
 #include "buffer_cache.h"
 #include "gfx/render_prof.h"
+#include "gfx/background_shaders.h"
 #include "crash/report_header.h"
 #include "present.h"
 #include "gfx/display.h"
@@ -1703,6 +1704,7 @@ void present_while_shader_pending() {
   }
 }
 void swap() {
+  bgshaders::log_frame_omissions(R.frame);
   const int64_t delay = interp::pacing::bunched_present_delay_ns(
       interp::course_play_active(), interp::output_fps(), render::since_host_present_ns());
   if (delay > 0) render::arm_deferred_present_in(delay);

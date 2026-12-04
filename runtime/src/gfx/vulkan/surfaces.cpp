@@ -24,6 +24,7 @@
 #include "gx2/gx2.h"
 #include "gx2_texture_regs.h"
 #include "core/runtime.h"
+#include "gfx/background_shaders.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -1888,6 +1889,7 @@ static void write_back_linear_copy(Surface* img,uint32_t layer,GX2Surface* d,uin
     LatteAddrLib::GX2CalculateSurfaceInfo(d->format,d->width,d->height,d->depth,d->dim,d->tileMode,d->aa,dstMip,&di);
     auto dtm=static_cast<Latte::E_HWTILEMODE>(di.hwTileMode);
     if(!linear_tile_mode(dtm)||dstSlice>=di.depth||!can_write_back(img))return;
+    if(bgshaders::enabled())bgshaders::tracker().read_back(img->addr,R.frame);
     const uint32_t bytes=img->fmt.bytesPerBlock;
     const uint64_t r0=rprof::now_ns();
     auto texels=read_guest_texels(img,layer,w,h);
@@ -1904,6 +1906,7 @@ void write_back_linear_targets() {
         if(!s->gpuWritten||s->writtenBackSeq==s->writeSeq||!s->image)continue;
         s->writtenBackSeq=s->writeSeq;
         if(s->arrayLayers!=1||!can_write_back(s))continue;
+        if(bgshaders::enabled())bgshaders::tracker().read_back(s->addr,R.frame);
         const uint32_t addr=s->addr;
         const uint32_t bytes=s->fmt.bytesPerBlock,pitch=std::max(s->pitch,s->width);
         const uint64_t r0=rprof::now_ns();
@@ -1932,6 +1935,7 @@ void copy_surface_impl(uint32_t srcAddr,uint32_t srcMip,uint32_t srcSlice,uint32
             if(better(image.get())){gpuSrc=image.get();gpuLevel=srcMip;}
     }
     if(gpuSrc&&gpuLevel==0)gpuSrc=adopt_newer_alias(gpuSrc);
+    if(gpuSrc&&bgshaders::enabled())bgshaders::tracker().copied(gpuSrc->addr,R.frame);
     if(gpuSrc) {
         if(gpuSrc->imageType==VK_IMAGE_TYPE_3D)throw std::runtime_error("Vulkan GPU GX2CopySurface volume slices are unsupported");
         SurfaceDesc dd;dd.addr=dbase;dd.width=dw;dd.height=dh;dd.pitch=d->pitch;dd.format=uint32_t(d->format.value());
@@ -2116,6 +2120,7 @@ void invalidate(uint32_t flags,uint32_t addr,uint32_t size) {
     }
 }
 void ss_reset_surfaces() {
+    bgshaders::tracker().forget();
     R.mainDepthAddr = 0;
     for(auto& [addr,s]:R.surfaces){s->guestLayout.reset();s->dirty=true;s->dirtyOob=true;s->lastCheckedFrame=~0ull;}
     ++g_spanStamp;

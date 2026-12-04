@@ -17,6 +17,7 @@
 #include "gx2_texture_regs.h"
 #include "metal.h"
 #include "core/runtime.h"
+#include "gfx/background_shaders.h"
 #include "core/write_watch.h"
 #include "core/env.h"
 #include "gfx/res_presets.h"
@@ -895,6 +896,7 @@ static void write_back_linear_copy(Surface* img, GX2Surface* d, uint32_t dbase, 
     if ((dtm != Latte::E_HWTILEMODE::TM_LINEAR_GENERAL && dtm != Latte::E_HWTILEMODE::TM_LINEAR_ALIGNED) || dstSlice >= di.depth ||
         !can_write_back(img))
         return;
+    if (bgshaders::enabled()) bgshaders::tracker().read_back(img->addr, R.frame);
     const uint32_t bytes = img->fmt.bytesPerBlock;
     const uint64_t r0 = rprof::now_ns();
     auto texels = read_guest_texels(img, w, h);
@@ -915,6 +917,7 @@ void write_back_linear_targets() {
         if (!s->gpuWritten || s->writtenBackSeq == s->writeSeq || !s->tex) continue;
         s->writtenBackSeq = s->writeSeq;
         if (s->slices != 1 || !can_write_back(s)) continue;
+        if (bgshaders::enabled()) bgshaders::tracker().read_back(s->addr, R.frame);
         const uint32_t addr = s->addr;
         const uint32_t bytes = s->fmt.bytesPerBlock, pitch = std::max(s->pitch, s->width);
         const uint64_t r0 = rprof::now_ns();
@@ -947,6 +950,7 @@ void copy_surface_impl(uint32_t srcAddr, uint32_t srcMip, uint32_t srcSlice, uin
     }
     if (gpuSrc) {
         Surface* src = adopt_newer_alias(gpuSrc);
+        if (bgshaders::enabled()) bgshaders::tracker().copied(src->addr, R.frame);
         SurfaceDesc dd;
         dd.addr = dbase;
         dd.width = std::max<uint32_t>(d->width >> dstMip, 1);
@@ -1015,6 +1019,7 @@ namespace gfx {
 // a save state replaced guest memory: every CPU-side texture gets a full check on next use (render
 // targets keep their GPU contents; the next frame redraws them)
 void ss_reset_surfaces() {
+    bgshaders::tracker().forget();
     R.mainDepthAddr = 0;
     for (auto& [a, s] : R.surfaces) {
         s->dirty = true;

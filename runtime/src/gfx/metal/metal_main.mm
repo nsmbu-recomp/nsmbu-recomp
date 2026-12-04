@@ -1,4 +1,5 @@
 #include "gfx/depth_peek.h"
+#include "gfx/background_shaders.h"
 
 #include "core/env.h"
 #include <TargetConditionals.h>
@@ -39,6 +40,7 @@ void peek_z(const uint32_t* cells, uint32_t n) {
     }
     uint32_t points = std::min(n / 3,64u);
     if (!depth || !points) return;
+    if (bgshaders::enabled()) bgshaders::tracker().read_back(depth->addr, R.frame);
     auto format = depth->tex.pixelFormat;
     if (format != MTLPixelFormatDepth16Unorm && format != MTLPixelFormatDepth32Float &&
         format != MTLPixelFormatDepth32Float_Stencil8) return;
@@ -514,6 +516,7 @@ void swap() {
     if (sync_gpu) wait_idle();
     end_encoder();
     if (log_this_frame()) LOG("[frame] end %llu", (unsigned long long)R.frame);
+    bgshaders::log_frame_omissions(R.frame);
     R.frame++;
     latch_res_scale();
     const uint64_t scripted_frame = script_frame::frame(R.frame);
@@ -548,8 +551,21 @@ void swap() {
         flush();
     }
     perf::gpu_advance(R.frame);
-    if (R.frame % 300 == 1) {
-
+    void report_skips();
+    const bool window = R.frame % 300 == 1;
+    static const uint64_t exitAt = [] {
+        const char* e = env::EXIT_AT_FRAME();
+        return e ? strtoull(e, nullptr, 10) : 0ull;
+    }();
+    bool exitReport = false;
+    if (exitAt && R.frame >= exitAt) {
+        static bool reported = false;
+        if (!reported) {
+            reported = true;
+            exitReport = true;
+        }
+    }
+    if (window) {
         timespec ts{};
         clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts);
         static uint64_t lastCpu = 0;
@@ -557,9 +573,8 @@ void swap() {
         LOG("[gfx] frame %llu, %llu draws so far, GPU %.1f ms/frame, render thread CPU %.2f ms/frame", (unsigned long long)R.frame,
             (unsigned long long)R.drawCount, g_gpu_ns.exchange(0) / 1e6 / 300.0, lastCpu ? (cpu - lastCpu) / 1e6 / 300.0 : 0.0);
         lastCpu = cpu;
-        void report_skips();
-        report_skips();
     }
+    if (window || exitReport) report_skips();
 }
 
 extern uint64_t g_stat_invalidates, g_stat_invalidated_surfaces;

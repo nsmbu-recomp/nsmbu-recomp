@@ -2,6 +2,7 @@
 #include "gfx/aspect_panes.h"
 #include "gfx/aspect_view.h"
 #include "gfx/renderer.h"
+#include "gfx/background_shaders.h"
 
 #include "Cafe/HW/Latte/Core/FetchShader.h"
 #include "Cafe/HW/Latte/Core/LatteCachedFBO.h"
@@ -785,6 +786,8 @@ std::unordered_set<PipelineKey, PipelineKeyHash> g_pipePending;
 int g_pipeInFlight = 0;
 bool g_pipeStop = false;
 std::thread g_pipeThread;
+PipelineKey g_blockedKey{};
+bool g_blocked = false;
 
 void adopt_deferred_pipelines() {
   std::vector<std::shared_ptr<DeferredPipeline>> done;
@@ -841,6 +844,7 @@ void pipeline_compile_worker() {
       --g_pipeInFlight;
       g_pipeDone.push_back(std::move(job));
     }
+    g_pipeWake.notify_all();
   }
 }
 
@@ -856,7 +860,9 @@ void enqueue_deferred_pipeline(std::shared_ptr<DeferredPipeline> job) {
   g_pipeWake.notify_one();
 }
 
-Pipeline &pipeline_not_ready() {
+Pipeline &pipeline_not_ready(const PipelineKey& key) {
+  g_blockedKey = key;
+  g_blocked = true;
   static Pipeline missing;
   missing = {};
   return missing;
@@ -864,7 +870,9 @@ Pipeline &pipeline_not_ready() {
 
 Pipeline &pipeline(const uint32_t *r, vk::Shader *vs, vk::Shader *ps,
                    LatteFetchShader *fs, VkPrimitiveTopology topology,
-                   const std::array<Surface *, 8> &colors, Surface *depth) {
+                   const std::array<Surface *, 8> &colors, Surface *depth,
+                   bool fastSkippable = false) {
+  g_blocked = false;
   adopt_deferred_pipelines();
   if(preparation_stats_enabled())++R.cpuPreparation.pipelineLookups;
   const PipelineKey key = pipeline_key(r, vs, ps, fs, topology, colors, depth);
@@ -900,7 +908,7 @@ Pipeline &pipeline(const uint32_t *r, vk::Shader *vs, vk::Shader *ps,
   if (auto it = pipelines.find(key); it != pipelines.end())
     return remember(it->second);
   if (g_pipePending.contains(key))
-    return pipeline_not_ready();
+    return pipeline_not_ready(key);
   Pipeline p;
   vk::Shader *shaders[] = {vs, ps};
   uint32_t uniformBindings = 0;
@@ -1225,7 +1233,9 @@ Pipeline &pipeline(const uint32_t *r, vk::Shader *vs, vk::Shader *ps,
   ci.pColorBlendState = &bs;
   ci.pDynamicState = &dy;
   ci.layout = p.layout;
-  const bool deferCompile = R.pipelineCompileControl && pipeline_compile_busy();
+  // Fast leaves a skippable draw out after the frame budget, so that compile runs on the worker
+  // instead of inside this call. Off and exact waits still compile here unless one is already running.
+  const bool deferCompile = fastSkippable || (R.pipelineCompileControl && pipeline_compile_busy());
   VkResult result = VK_SUCCESS;
   if (!deferCompile) {
     if (R.pipelineCompileControl)
@@ -1266,7 +1276,7 @@ Pipeline &pipeline(const uint32_t *r, vk::Shader *vs, vk::Shader *ps,
     job->ci = ci;
     job->ci.renderPass = ci.renderPass;
     enqueue_deferred_pipeline(std::move(job));
-    return pipeline_not_ready();
+    return pipeline_not_ready(key);
   }
   for (auto m : modules)
     vkDestroyShaderModule(R.device, m, nullptr);
@@ -2344,8 +2354,94 @@ void resolve_color_target_sizes(std::array<Surface*, 8>& colors, uint32_t width,
 
 void reset_pipeline_lookup_cache() { lastPipelineLookup = {}; pipelineLookaside = {}; samplerMemo = {}; drawBatchState = {}; }
 uint64_t draw_batch_submissions() { return drawBatchSubmissions; }
+
+bool writes_color(const uint32_t* r, int i) { return (r[REGADDR::CB_TARGET_MASK] >> (4 * i)) & 15; }
+bool writes_depth(const uint32_t* r, const Surface* depth) {
+  const uint32_t dc = r[REGADDR::DB_DEPTH_CONTROL];
+  return depth && ((dc & 4) || ((dc & 1) && depth->fmt.stencil));
+}
+struct CompileOmit {
+  uint32_t addrs[9]{};
+  int count = 0;
+  void add(uint32_t addr) {
+    if (!addr) return;
+    for (int i = 0; i < count; i++) if (addrs[i] == addr) return;
+    if (count < 9) addrs[count++] = addr;
+  }
+  void leave() const {
+    auto& t = bgshaders::tracker();
+    for (int i = 0; i < count; i++) t.left_out(addrs[i], R.frame);
+    bgshaders::note_omitted(R.frame);
+  }
+};
+bgshaders::Verdict compile_verdict(const uint32_t* r, const std::array<Surface*, 8>& colors, Surface* depth,
+                                   CompileOmit& omit) {
+  if (!bgshaders::enabled()) return bgshaders::kOff;
+  bgshaders::TargetFacts written[8], depthFacts;
+  int n = 0;
+  auto& t = bgshaders::tracker();
+  for (int i = 0; i < 8; i++)
+    if (colors[i] && writes_color(r, i)) {
+      written[n++] = t.facts(colors[i]->addr, R.frame);
+      omit.add(colors[i]->addr);
+    }
+  const bool depthWritten = writes_depth(r, depth);
+  if (depthWritten) {
+    depthFacts = t.facts(depth->addr, R.frame);
+    omit.add(depth->addr);
+  }
+  return bgshaders::classify(bgshaders::level(), written, n, depthWritten ? &depthFacts : nullptr);
+}
+void track_drawn_targets(const uint32_t* r, const std::array<Surface*, 8>& colors, Surface* depth) {
+  if (!bgshaders::enabled()) return;
+  auto& t = bgshaders::tracker();
+  for (int i = 0; i < 8; i++)
+    if (colors[i] && writes_color(r, i)) t.drawn(colors[i]->addr, R.frame);
+  if (writes_depth(r, depth)) t.drawn(depth->addr, R.frame);
+}
+bool wait_blocked_pipeline(uint64_t budgetNs, bool present) {
+  if (!g_blocked) return false;
+  const PipelineKey key = g_blockedKey;
+  const bool unlimited = budgetNs == ~uint64_t{0};
+  const auto deadline = std::chrono::steady_clock::now() + std::chrono::nanoseconds(unlimited ? 0 : budgetNs);
+  for (;;) {
+    adopt_deferred_pipelines();
+    if (pipelines.find(key) != pipelines.end()) return true;
+    if (!unlimited && std::chrono::steady_clock::now() >= deadline) return false;
+    if (present) present_while_shader_pending();
+    std::unique_lock lock(g_pipeMu);
+    if (!g_pipePending.contains(key) && g_pipeDone.empty() && g_pipeInFlight == 0) return false;
+    auto arrived = [&] { return !g_pipeDone.empty() || g_pipeStop; };
+    if (unlimited)
+      g_pipeWake.wait_for(lock, std::chrono::milliseconds(1), arrived);
+    else if (std::chrono::steady_clock::now() >= deadline)
+      return false;
+    else
+      g_pipeWake.wait_until(lock, deadline, arrived);
+  }
+}
+bool finish_shader(vk::Shader* shader, bgshaders::Verdict verdict, const CompileOmit& omit) {
+  if (!shader || !shader->compiling()) return true;
+  const bool skippable = bgshaders::enabled() && verdict == bgshaders::kSkippable;
+  if (!skippable) {
+    bgshaders::exact(bgshaders::enabled() ? verdict : bgshaders::kOff);
+    vk::wait_shader(*shader, R.frame);
+    return !shader->compiling();
+  }
+  const auto started = std::chrono::steady_clock::now();
+  const uint64_t left = bgshaders::budget_left_ns(R.frame);
+  const bool ready = left && vk::wait_shader(*shader, R.frame, left, false);
+  const uint64_t ns = uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(
+      std::chrono::steady_clock::now() - started).count());
+  bgshaders::spent(R.frame, ns, !ready);
+  if (ready) return true;
+  omit.leave();
+  return false;
+}
+
 void draw(const uint32_t *r, uint32_t prim, uint32_t count, uint32_t indexType,
           uint32_t indexAddr, uint32_t baseVertex, uint32_t instances) {
+  bgshaders::ensure_started();
   if (!count || !instances || ((prim == 0x13 || prim == 0x14) && count < 4))
     return;
   if (r[REGADDR::PA_CL_CLIP_CNTL] & (1 << 22))
@@ -2356,12 +2452,18 @@ void draw(const uint32_t *r, uint32_t prim, uint32_t count, uint32_t indexType,
   if (!fs)
     throw std::runtime_error("missing Vulkan fetch shader");
   auto *vs = vk::translate(r, true, fs, fsKey, R.frame, g_shader_state_gen);
-  if (vs && vs->compiling()) return;
   auto *ps = vk::translate(r, false, fs, fsKey, R.frame, g_shader_state_gen,
-                           vs && vs->ready() ? vs : nullptr);
-  if (ps && ps->compiling()) return;
+                           vs && vs->dec ? vs : nullptr);
+  if (!bgshaders::enabled()) {
+    if ((vs && vs->compiling()) || (ps && ps->compiling())) bgshaders::exact(bgshaders::kOff);
+    if (vs && vs->compiling()) vk::wait_shader(*vs, R.frame);
+    if (ps && ps->compiling()) vk::wait_shader(*ps, R.frame);
+  }
   rprof::mark(rprof::kShader);
-  if (!vs || !vs->ready() || !ps || !ps->ready())
+  auto shader_unusable = [](vk::Shader* s) {
+    return !s || !s->dec || (!s->compiling() && !s->ready());
+  };
+  if (shader_unusable(vs) || shader_unusable(ps))
     throw std::runtime_error("Vulkan shader translation failed: " +
                              (vs && !vs->ready() ? vs->error
                               : ps               ? ps->error
@@ -2544,10 +2646,35 @@ void draw(const uint32_t *r, uint32_t prim, uint32_t count, uint32_t indexType,
   if (depth && (depth->extent.width < width || depth->extent.height < height))
     depth = nullptr;
   rprof::mark(rprof::kTargets);
-  auto &p = pipeline(r, vs, ps, fs, topology, colors, depth);
-  rprof::mark(rprof::kPipeline);
-  if (!p.pipeline)
+  CompileOmit omit;
+  const bgshaders::Verdict verdict = compile_verdict(r, colors, depth, omit);
+  if (bgshaders::enabled()) {
+    if (!finish_shader(vs, verdict, omit) || !finish_shader(ps, verdict, omit)) return;
+    if (!vs->ready() || !ps->ready())
+      throw std::runtime_error("Vulkan shader translation failed: " +
+                               (vs && !vs->ready() ? vs->error : ps ? ps->error : "missing shader"));
+  }
+  const bool fastSkip = verdict == bgshaders::kSkippable;
+  Pipeline* chosen = &pipeline(r, vs, ps, fs, topology, colors, depth, fastSkip);
+  if (!chosen->pipeline && g_blocked) {
+    if (fastSkip) {
+      const auto started = std::chrono::steady_clock::now();
+      const uint64_t left = bgshaders::budget_left_ns(R.frame);
+      const bool ready = left && wait_blocked_pipeline(left, false);
+      const uint64_t ns = uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(
+          std::chrono::steady_clock::now() - started).count());
+      bgshaders::spent(R.frame, ns, !ready);
+      if (!ready) { omit.leave(); return; }
+    } else {
+      bgshaders::exact(bgshaders::enabled() ? verdict : bgshaders::kOff);
+      wait_blocked_pipeline(~uint64_t{0}, true);
+    }
+    chosen = &pipeline(r, vs, ps, fs, topology, colors, depth, false);
+  }
+  if (!chosen->pipeline)
     return;
+  Pipeline& p = *chosen;
+  track_drawn_targets(r, colors, depth);
   if(feedback_stats_enabled()) report_feedback_stats();
   if(vertex_window_stats_enabled()) report_vertex_window_stats();
   FeedbackStatsProbe feedbackProbe;

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 
 namespace interp {
 namespace pacing {
@@ -309,6 +310,79 @@ inline SwapAlign align_swap(int64_t elapsed_ns, int64_t period_ns, int64_t offse
     if (elapsed_us < offset_us) out.sleep_ns = (offset_us - elapsed_us) * 1000;
     return out;
 }
+
+// Time from the step start that the logic pass counts as, at least its recent duration.
+// The in-between decision runs before the pass waits for its flip, so a short render stall
+// still counts.
+inline int64_t logic_pass_elapsed(int64_t now, int64_t pass_start, int64_t step_start, int64_t logic_pass) {
+    return std::max(now, pass_start + std::max<int64_t>(logic_pass, 0)) - step_start;
+}
+
+inline int64_t one_frame_budget(int64_t step, int64_t frame) { return step + frame; }
+
+// After a dropped in-between frame at 60 fps (one_frame), the next logic pass starts at once.
+inline bool wait_after_drop(bool one_frame) { return !one_frame; }
+
+// Skip as few blended passes as make the rest fit. At least the record pass is left.
+inline int skip_to(int phase, int n, int64_t elapsed, int64_t pass, int64_t budget) {
+    pass = std::max<int64_t>(pass, 1);
+    const int64_t fit = std::clamp<int64_t>((budget - elapsed) / pass, 1, std::max(1, n - phase));
+    return n - int(fit);
+}
+
+// A logic pass with a step slot starts one drawn frame before the slot. It waits when it is
+// early, keeps the schedule when it is less than `window` late, and starts a new schedule after that.
+enum class StepStart { kWait, kKeep, kLate };
+struct StepPlan {
+    int64_t start = 0;
+    StepStart how = StepStart::kLate;
+};
+inline StepPlan slot_step_start(int64_t now, int64_t slot, int64_t frame, int64_t step, bool wait, int64_t window = 0) {
+    const int64_t start = slot - frame;
+    if (wait && now < start) return {start, StepStart::kWait};
+    if (now - start < (window > 0 ? window : step)) return {start, StepStart::kKeep};
+    return {now, StepStart::kLate};
+}
+
+// At 60 fps a step up to two steps late keeps the schedule. Later than that starts a new one.
+// Higher rates keep one step. `frame` is unused.
+inline int64_t keep_window(int64_t step, int64_t /*frame*/, bool one_frame) { return one_frame ? 2 * step : step; }
+
+// Even present holds. Android by default; NSMBU_INTERP_EVEN_PACING=0 or 1 overrides.
+// The game does not wait on the hold: the present call waits, and a frame is never held
+// longer than one interval. A late frame goes out at once. The slot is one interval after
+// the previous present, minus 1/128 of that interval.
+inline bool even_pacing_enabled(bool android, const char* env_value) {
+    if (env_value) return std::atoi(env_value) != 0;
+    return android;
+}
+
+struct EvenSchedule {
+    int64_t last = 0;
+    int64_t interval = 0;
+    bool valid = false;
+    void reset() { valid = false; }
+    int64_t leakDivisor = 128;
+    int64_t leak(int64_t frameInterval) const { return frameInterval / std::max<int64_t>(1, leakDivisor); }
+    int64_t plan(int64_t ready, int64_t frameInterval) {
+        interval = frameInterval;
+        if (frameInterval <= 0) {
+            valid = false;
+            return ready;
+        }
+        int64_t t = ready;
+        if (valid) {
+            const int64_t slot = last + frameInterval - leak(frameInterval);
+            if (slot > ready && slot - ready <= frameInterval) t = slot;
+        }
+        last = t;
+        valid = true;
+        return t;
+    }
+    void presented(int64_t due, int64_t at) {
+        if (valid && (at < due || at - due > interval / 8)) last = at;
+    }
+};
 
 }
 }

@@ -288,8 +288,61 @@ Ranked by expected payoff. Sample counts are from the 20 s run above.
    - spread the decompiles across worker threads (the decompiler would need to be checked for
      shared state first);
    - store the translated MSL, so replay skips the decompile;
-   - narrow the Metal key. The Wind Waker port already did this, with a verify
-     mode and a wide-key alias for old caches. See [wwhd-performance.md](wwhd-performance.md).
+   - narrow the Metal key. The lookup in `runtime/src/gfx/metal/metal_draw.mm` now uses a linkage key
+     and a variant key. `Shader::key` is still the wide hash, so an old `shaders.bin` can still resolve.
+     `NSMBU_MTL_WIDE_SHADER_KEYS=1` restores one translation per wide key.
+     `NSMBU_MTL_SHADER_KEY_VERIFY=1` logs `[gfx shader key] VIOLATION` when the MSL differs.
+     See [wwhd-performance.md](wwhd-performance.md).
+
+### Metal narrow key report
+
+The before side is `NSMBU_MTL_WIDE_SHADER_KEYS=1`. The after side is the default narrow key.
+`NSMBU_SHADER_CACHE` is the `shaders.bin` file, not a directory.
+Set `NSMBU_HEADSTART=0` and `NSMBU_SYNC_SHADERS=1`.
+Use one Metal binary. Give each side an empty cache file.
+Read the last `[gfx shader key]` line.
+
+This session ran on Linux. `metal_draw.mm` is not in the Linux build.
+No Apple build was available, so the cells below are empty.
+Do not fill them from a Vulkan run.
+
+| Metal, empty cache | wide key | narrow key |
+|---|---|---|
+| 1-1 translations | not measured | not measured |
+| 1-1 pipelines | not measured | not measured |
+| 1-1 decompile ms | not measured | not measured |
+| 1-1 shaders.bin bytes | not measured | not measured |
+| 1-1 replay ms | not measured | not measured |
+| world map translations | not measured | not measured |
+| world map pipelines | not measured | not measured |
+| world map decompile ms | not measured | not measured |
+| world map shaders.bin bytes | not measured | not measured |
+| world map replay ms | not measured | not measured |
+
+Checks, also not measured:
+
+- Verify violations on the narrow 1-1 run: not measured. A count above zero fails the change.
+- Dumped frames: not compared.
+- Old wide-key cache on the narrow key: not replayed.
+
+Commands for a Mac, from the repo root. Create the cache parent first.
+`NSMBU_SHADER_CACHE` must be the file path.
+
+```sh
+mkdir -p .tmp/shader-key/wide-11 .tmp/shader-key/narrow-11
+NSMBU_SHADER_CACHE=$PWD/.tmp/shader-key/wide-11/shaders.bin \
+NSMBU_MTL_WIDE_SHADER_KEYS=1 NSMBU_HEADSTART=0 NSMBU_SYNC_SHADERS=1 \
+NSMBU_STATE_LOAD_AT=700:1 NSMBU_EXIT_AT_FRAME=1100 NSMBU_DUMP_FRAMES=1000 \
+NSMBU_RENDERER_RUNTIME=metal \
+  nsmbu scripted shader-key-wide-11
+```
+
+Repeat with the cache path `.tmp/shader-key/narrow-11/shaders.bin` and without `NSMBU_MTL_WIDE_SHADER_KEYS`.
+Repeat both for the world map with the same press path and the same dump frames.
+For the verify run, add `NSMBU_MTL_SHADER_KEY_VERIFY=1` on the narrow 1-1 cache.
+For the old cache, copy the wide-key `shaders.bin` to a new file and start the narrow key on that file.
+Compare `frame_1000.png` from the two 1-1 runs.
+Keep this lead open until both scenes show fewer translations, the pictures match, the violation count is zero, and the old cache still loads.
 2. **`OSSendMessage` (~300 samples, measured, not worth changing).** One job queue carries ~26,000
    messages a second (sender `0276035C`, one worker receiving). The `notify_all` almost always wakes
    a worker that is really waiting, which is necessary; macOS already skips the kernel call when no

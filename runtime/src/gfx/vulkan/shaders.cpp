@@ -890,19 +890,32 @@ void poll_pending_shaders(uint64_t frame) {
     }
     pendingShaderRecords.resize(retained);
 }
-void wait_shader(Shader& shader, uint64_t frame) {
+bool wait_shader(Shader& shader, uint64_t frame, uint64_t budgetNs, bool present) {
+    const bool unlimited = budgetNs == ~uint64_t{0};
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::nanoseconds(unlimited ? 0 : budgetNs);
     while (shader.compiling()) {
+        if (!unlimited && std::chrono::steady_clock::now() >= deadline) return false;
         prioritize_spirv_compile(shader.compile);
         {
             std::unique_lock lock(shader.compile->mutex);
-            if (!shader.compile->done)
-                shader.compile->wake.wait_for(lock, std::chrono::milliseconds(1),
-                                               [&] { return shader.compile->done; });
+            if (!shader.compile->done) {
+                if (unlimited)
+                    shader.compile->wake.wait_for(lock, std::chrono::milliseconds(1),
+                                                   [&] { return shader.compile->done; });
+                else if (std::chrono::steady_clock::now() >= deadline)
+                    return false;
+                else
+                    shader.compile->wake.wait_until(lock, deadline,
+                                                     [&] { return shader.compile->done; });
+            }
         }
         collect_shader(shader, frame);
-        if (shader.compiling() && frame != ~uint64_t{0})
+        if (!shader.compiling()) return true;
+        if (!unlimited && std::chrono::steady_clock::now() >= deadline) return false;
+        if (present && frame != ~uint64_t{0})
             gfxvk::present_while_shader_pending();
     }
+    return true;
 }
 bool retain_shader_source() { return key_verify_rate() != 0; }
 void release_shader_text(Shader& shader) {

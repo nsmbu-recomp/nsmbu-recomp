@@ -15,6 +15,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   Back or Skip leaves this step.
   The game can compile other shaders during play.
 
+### Changed
+
+- A frame that finishes just after its screen refresh is shown then.
+  It no longer waits for the next refresh.
+- On Android, a 60 fps frame that is ready early waits so the pictures stay evenly spaced.
+- On Mac, the shader cache keeps one translation for the states that change the shader.
+  The first start compiles fewer copies of the same program.
+
 ### Fixed
 
 - The second player uses the controller SDL already knows, instead of a second Windows entry with a guessed button map (#98).

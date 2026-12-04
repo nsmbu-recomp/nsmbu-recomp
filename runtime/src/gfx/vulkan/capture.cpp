@@ -1,4 +1,5 @@
 #include "gfx/depth_peek.h"
+#include "gfx/background_shaders.h"
 #include "core/runtime.h"
 #include "backend.h"
 #include "gx2/gx2.h"
@@ -25,6 +26,7 @@ void peek_z(const uint32_t* cells, uint32_t n) {
     }
     uint32_t points = std::min(n / 3, 64u);
     if (!depth || !points) return;
+    if (bgshaders::enabled()) bgshaders::tracker().read_back(depth->addr, R.frame);
     VkFormat format = depth->fmt.pixel;
     if (format != VK_FORMAT_D32_SFLOAT && format != VK_FORMAT_D32_SFLOAT_S8_UINT &&
         format != VK_FORMAT_D16_UNORM) return;
