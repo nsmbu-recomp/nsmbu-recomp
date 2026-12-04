@@ -16,6 +16,7 @@ Notes for building, profiling, and changing the port.
 | Replay file format | [replay-format.md](replay-format.md) |
 | Decomp | [decomp.md](decomp.md) |
 | Course runtime | [course.md](course.md) |
+| Odin host port | [odin-port.md](odin-port.md) |
 | Android engineer notes | [android/](android/) |
 
 Player feature guides are in [features/](../features/).

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/env.h"
+
 #include <cmath>
 #include <cstddef>
 
@@ -26,17 +28,34 @@ inline constexpr std::size_t res_preset_count() {
     return sizeof kResPresets / sizeof kResPresets[0];
 }
 
-inline float clamp_res_scale(float f) {
+inline float clamp_res_scale_cxx(float f) {
     if (!std::isfinite(f) || f <= 0.0f) f = 1.0f;
     if (f < kResScaleMin) return kResScaleMin;
     if (f > kResScaleMax) return kResScaleMax;
     return f;
 }
 
-inline float next_res_preset(float cur) {
+inline float next_res_preset_cxx(float cur) {
     for (const ResPreset& p : kResPresets)
         if (cur < p.scale - 0.01f) return p.scale;
     return kResPresets[0].scale;
+}
+
+void odin_compare_clamp_res_scale(float f, float cxx);
+void odin_compare_next_res_preset(float cur, float cxx);
+
+inline float clamp_res_scale(float f) {
+    const float cxx = clamp_res_scale_cxx(f);
+    if (env::ODIN.enabled())
+        odin_compare_clamp_res_scale(f, cxx);
+    return cxx;
+}
+
+inline float next_res_preset(float cur) {
+    const float cxx = next_res_preset_cxx(cur);
+    if (env::ODIN.enabled())
+        odin_compare_next_res_preset(cur, cxx);
+    return cxx;
 }
 
 }

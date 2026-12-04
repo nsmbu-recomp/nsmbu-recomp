@@ -339,6 +339,9 @@ ENV(TEST_SCREENSHOT, "NSMBU_TEST_SCREENSHOT")
 ENV(TEST_STATUS_TRACE, "NSMBU_TEST_STATUS_TRACE")
 ENV(TEST_STICK, "NSMBU_TEST_STICK")
 ENV(TEST_TOUCH, "NSMBU_TEST_TOUCH")
+
+// Odin host compare. NSMBU_ODIN=1 logs each compared call as [odin].
+ENV(ODIN, "NSMBU_ODIN")
 #undef ENV
 
 inline constexpr int vulkan_cpu_path_count = 15;

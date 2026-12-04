@@ -1,0 +1,60 @@
+find_program(NSMBU_ODIN odin)
+if(NSMBU_ODIN)
+  set(NSMBU_HAS_ODIN 1)
+else()
+  set(NSMBU_HAS_ODIN 0)
+endif()
+
+set(NSMBU_ODIN_HOST_A "${CMAKE_BINARY_DIR}/generated/libodin_host.a")
+if(NSMBU_HAS_ODIN)
+  file(GLOB NSMBU_ODIN_HOST_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/runtime/odin/host/*.odin")
+  add_custom_command(
+    OUTPUT "${NSMBU_ODIN_HOST_A}"
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_BINARY_DIR}/generated"
+    COMMAND "${NSMBU_ODIN}" build "${CMAKE_SOURCE_DIR}/runtime/odin/host"
+            -build-mode:static -no-entry-point
+            -out:${NSMBU_ODIN_HOST_A}
+    DEPENDS ${NSMBU_ODIN_HOST_SOURCES}
+    COMMENT "Odin host"
+    VERBATIM)
+  add_custom_target(nsmbu_odin_host_build DEPENDS "${NSMBU_ODIN_HOST_A}")
+  add_library(nsmbu_odin_host STATIC IMPORTED GLOBAL)
+  set_target_properties(nsmbu_odin_host PROPERTIES IMPORTED_LOCATION "${NSMBU_ODIN_HOST_A}")
+  add_dependencies(nsmbu_odin_host nsmbu_odin_host_build)
+endif()
+
+function(nsmbu_whole_archive_host target)
+  if(NOT NSMBU_HAS_ODIN)
+    return()
+  endif()
+  add_dependencies(${target} nsmbu_odin_host_build)
+  if(APPLE)
+    target_link_libraries(${target} PRIVATE "-Wl,-force_load,$<TARGET_FILE:nsmbu_odin_host>")
+  elseif(MSVC)
+    target_link_libraries(${target} PRIVATE "-WHOLEARCHIVE:$<TARGET_FILE:nsmbu_odin_host>")
+  else()
+    target_link_libraries(${target} PRIVATE
+      "-Wl,--whole-archive" "$<TARGET_FILE:nsmbu_odin_host>" "-Wl,--no-whole-archive")
+  endif()
+  target_link_libraries(${target} PRIVATE Threads::Threads)
+endfunction()
+
+function(nsmbu_link_odin_unit target cpp)
+  target_sources(${target} PRIVATE "${cpp}")
+  target_compile_definitions(${target} PRIVATE NSMBU_HAS_ODIN=${NSMBU_HAS_ODIN})
+  nsmbu_whole_archive_host(${target})
+endfunction()
+
+function(nsmbu_link_odin_color_seed target)
+  nsmbu_link_odin_unit(${target} "${CMAKE_SOURCE_DIR}/runtime/src/gfx/odin_color_seed.cpp")
+endfunction()
+
+function(nsmbu_link_odin_host target)
+  target_compile_definitions(${target} PRIVATE NSMBU_HAS_ODIN=${NSMBU_HAS_ODIN})
+  target_sources(${target} PRIVATE
+    "${CMAKE_SOURCE_DIR}/runtime/src/gfx/odin_color_seed.cpp"
+    "${CMAKE_SOURCE_DIR}/runtime/src/gfx/odin_res_presets.cpp"
+    "${CMAKE_SOURCE_DIR}/runtime/src/audio/odin_output.cpp"
+    "${CMAKE_SOURCE_DIR}/runtime/src/gfx/odin_aspect.cpp")
+  nsmbu_whole_archive_host(${target})
+endfunction()

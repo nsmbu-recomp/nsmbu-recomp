@@ -1,4 +1,6 @@
 #pragma once
+#include "core/env.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -7,14 +9,30 @@ namespace aspect::view {
 constexpr float kBase = 16.0f / 9.0f;
 constexpr float kMinScreen = 160.0f;
 
+inline bool near_base_cxx(float aspect) { return std::fabs(aspect - kBase) <= 0.01f * kBase; }
+
+void odin_compare_near_base(float aspect, bool cxx);
+
 inline bool near_base(float aspect) {
-    return std::fabs(aspect - kBase) <= 0.01f * kBase;
+    const bool cxx = near_base_cxx(aspect);
+    if (env::ODIN.enabled())
+        odin_compare_near_base(aspect, cxx);
+    return cxx;
 }
 
-inline bool gamepad_target(uint32_t width, uint32_t height) {
+inline bool gamepad_target_cxx(uint32_t width, uint32_t height) {
     for (uint32_t w = 854, h = 480; w >= 32; w >>= 1, h >>= 1)
         if ((width == w || width == w + 1) && height == h) return true;
     return false;
+}
+
+void odin_compare_gamepad_target(uint32_t width, uint32_t height, bool cxx);
+
+inline bool gamepad_target(uint32_t width, uint32_t height) {
+    const bool cxx = gamepad_target_cxx(width, height);
+    if (env::ODIN.enabled())
+        odin_compare_gamepad_target(width, height, cxx);
+    return cxx;
 }
 
 inline bool near_px(float value, float size) { return std::fabs(value - size) <= 1.0f; }
@@ -28,9 +46,17 @@ inline bool framebuffer_ortho(float top, float bottom, float left, float right) 
     return false;
 }
 
-inline void factors(float aspect, float& kx, float& ky) {
+inline void factors_cxx(float aspect, float& kx, float& ky) {
     kx = aspect >= kBase ? aspect / kBase : 1.0f;
     ky = aspect >= kBase ? 1.0f : kBase / aspect;
+}
+
+void odin_compare_factors(float aspect, float cxx_kx, float cxx_ky);
+
+inline void factors(float aspect, float& kx, float& ky) {
+    factors_cxx(aspect, kx, ky);
+    if (env::ODIN.enabled())
+        odin_compare_factors(aspect, kx, ky);
 }
 
 struct Ortho {

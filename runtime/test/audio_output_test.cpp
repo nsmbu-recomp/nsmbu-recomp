@@ -3,11 +3,51 @@
 #include "audio/audio_output_mode.h"
 
 #include <cassert>
+#include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
+#include <string>
+#include <vector>
 
 using audio::Fader;
 using audio::OutputSelect;
+
+static int g_failed = 0;
+static std::vector<std::string> g_logs;
+
+void log_msg(const char* fmt, ...) {
+    char buf[512];
+    va_list ap;
+    va_start(ap, fmt);
+    std::vsnprintf(buf, sizeof buf, fmt, ap);
+    va_end(ap);
+    g_logs.emplace_back(buf);
+    std::fprintf(stderr, "%s\n", buf);
+}
+
+#define CHECK(cond)                                                                                        \
+    do {                                                                                                   \
+        if (!(cond)) {                                                                                     \
+            std::fprintf(stderr, "%s:%d: CHECK failed: %s\n", __FILE__, __LINE__, #cond);                  \
+            g_failed++;                                                                                    \
+        }                                                                                                  \
+    } while (0)
+
+static void put_env(const char* name, const char* value) {
+#ifdef _WIN32
+    _putenv_s(name, value);
+#else
+    setenv(name, value, 1);
+#endif
+}
+
+static void clear_env(const char* name) {
+#ifdef _WIN32
+    _putenv_s(name, "");
+#else
+    unsetenv(name);
+#endif
+}
 
 struct GameFader {
     Fader f;
@@ -62,7 +102,47 @@ static Levels run(Game& g, OutputSelect& o, int ms) {
     return L;
 }
 
+static void check_odin_parity() {
+    (void)OutputSelect::parse(nullptr);
+    (void)OutputSelect::parse("tv");
+    (void)OutputSelect::parse("gamepad");
+    (void)OutputSelect::parse("nope");
+
+    Fader tv_full;
+    tv_full.value = 1;
+    Fader drc_silent;
+    drc_silent.value = 0;
+    CHECK(!audio::gamepad_audible(tv_full, drc_silent));
+
+    Fader tv_low;
+    tv_low.value = 0.5f;
+    Fader drc_on;
+    drc_on.value = 1;
+    CHECK(audio::gamepad_audible(tv_low, drc_on));
+
+    Fader tv_on;
+    tv_on.value = 1;
+    Fader drc_active;
+    drc_active.value = 1;
+
+    OutputSelect auto_sel;
+    auto_sel.source = OutputSelect::kAuto;
+    auto_sel.update(true, tv_low, drc_active);
+    CHECK(auto_sel.play_tv && auto_sel.play_drc);
+
+    OutputSelect tv_sel;
+    tv_sel.source = OutputSelect::kTv;
+    tv_sel.update(true, tv_on, drc_active);
+    CHECK(tv_sel.play_tv && !tv_sel.play_drc);
+
+    OutputSelect pad_sel;
+    pad_sel.source = OutputSelect::kGamePad;
+    pad_sel.update(false, Fader{}, Fader{});
+    CHECK(!pad_sel.play_tv && pad_sel.play_drc);
+}
+
 int main() {
+    clear_env(env::ODIN.name());
     {
 
         OutputSelect o;
@@ -162,6 +242,27 @@ int main() {
         o.update(false, Fader{}, Fader{});
         assert(!o.play_tv && o.play_drc);
         printf("overrides: tv / gamepad\n");
+    }
+
+    CHECK(g_logs.empty());
+
+    put_env(env::ODIN.name(), "1");
+    g_logs.clear();
+    check_odin_parity();
+    CHECK(g_logs.size() == 9);
+    for (const std::string& line : g_logs) {
+        CHECK(line.find("[odin] ") == 0);
+#if NSMBU_HAS_ODIN
+        CHECK(line.find(" match") != std::string::npos);
+        CHECK(line.find(" differ") == std::string::npos);
+#else
+        CHECK(line.find(" odin=absent") != std::string::npos);
+#endif
+    }
+
+    if (g_failed) {
+        std::fprintf(stderr, "audio_output_test: %d check(s) failed\n", g_failed);
+        return 1;
     }
     printf("audio output: all passed\n");
     return 0;

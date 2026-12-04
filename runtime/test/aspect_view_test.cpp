@@ -1,7 +1,11 @@
 #include "gfx/aspect_view.h"
+
 #include <cmath>
+#include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
+#include <string>
+#include <vector>
 
 static void check(bool ok) {
     if (!ok) {
@@ -12,7 +16,36 @@ static void check(bool ok) {
 
 static bool same(float a, float b) { return std::fabs(a - b) <= 1e-4f * std::fmax(1.0f, std::fabs(a)); }
 
+static std::vector<std::string> g_logs;
+
+void log_msg(const char* fmt, ...) {
+    char buf[512];
+    va_list ap;
+    va_start(ap, fmt);
+    std::vsnprintf(buf, sizeof buf, fmt, ap);
+    va_end(ap);
+    g_logs.emplace_back(buf);
+    std::fprintf(stderr, "%s\n", buf);
+}
+
+static void put_env(const char* name, const char* value) {
+#ifdef _WIN32
+    _putenv_s(name, value);
+#else
+    setenv(name, value, 1);
+#endif
+}
+
+static void clear_env(const char* name) {
+#ifdef _WIN32
+    _putenv_s(name, "");
+#else
+    unsetenv(name);
+#endif
+}
+
 int main() {
+    clear_env(env::ODIN.name());
     using namespace aspect::view;
     const float wide = 64.0f / 27.0f, tall = 16.0f / 10.0f;
     Ortho screen = expand_ortho(360, -360, -640, 640, kBase);
@@ -129,6 +162,29 @@ int main() {
     check(!center_framebuffer_draw(true, true, true));
     check(!center_framebuffer_draw(false, true, false));
     check(!center_framebuffer_draw(true, false, false));
+
+    put_env(env::ODIN.name(), "1");
+    g_logs.clear();
+    (void)near_base(kBase);
+    (void)near_base(wide);
+    (void)near_base(tall);
+    (void)gamepad_target(854, 480);
+    (void)gamepad_target(428, 240);
+    (void)gamepad_target(100, 100);
+    float kx = 0.0f;
+    factors(kBase, kx, ky);
+    factors(wide, kx, ky);
+    factors(tall, kx, ky);
+    check(g_logs.size() == 9);
+    for (const std::string& line : g_logs) {
+        check(line.rfind("[odin] ", 0) == 0);
+#if NSMBU_HAS_ODIN
+        check(line.find(" match") != std::string::npos);
+        check(line.find(" differ") == std::string::npos);
+#else
+        check(line.find(" odin=absent") != std::string::npos);
+#endif
+    }
 
     std::puts("aspect view: ortho and perspective passed");
 }
