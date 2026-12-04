@@ -1,13 +1,13 @@
 ---
 name: release
-description: "Ship or prepare an NSMBU release. Use when preparing a release, publishing a v* tag, or a named test build such as issue-60. Read the checkout and finish the stage that is not done yet."
+description: "Ship or prepare an NSMBU release. Use when preparing a release or publishing a v* tag. Read the checkout and finish the stage that is not done yet. A named test build such as issue-60 uses the test-release skill."
 ---
 
 # Release
 
 Ship a GitHub Release from `/home/econn/git/nsmbu-recomp`.
 Read the request and the checkout, then do the first stage whose done condition is still false.
-A named test build uses the section at the end.
+A named test build uses the `test-release` skill.
 Every other request is a versioned release.
 
 ## Version
@@ -63,21 +63,3 @@ Continue through the tag when the user asked to publish or tag.
    On failure, report the run URL and the failing step from `gh run view <id> --log-failed`, then stop.
    After a person lands a fix on `origin/main`, return to the tag stage.
    Done when the tag is on `origin`, the release workflow conclusion is `success`, and the GitHub Release exists and is not a draft.
-
-## Named test build
-
-Use this when the user wants a pre-release for one fix and the rolling `devel-build` tag stays as it is.
-The workflow is `.github/workflows/test-release.yml`.
-It starts `release.yml` with `test_name`.
-The git tag is the name, for example `issue-60`, and it is marked as a pre-release.
-Re-running the same name replaces only that tag.
-
-1. Confirm the name.
-   A bare issue number becomes `issue-` plus that number, for example `60` becomes `issue-60`.
-   A name that starts with `v`, or the name `devel-build`, uses the versioned stages above.
-2. Dispatch on the ref that contains the fix.
-   That ref must already contain this workflow.
-   `gh workflow run "test release" --ref <branch> -f name=issue-60`
-3. Watch the `release` run that step starts, not the short test-release run.
-   `gh run list --workflow=release.yml --limit 3`, then `gh run watch <id> --exit-status`.
-4. Done when `gh release view <name> --json isPrerelease,url` shows a pre-release URL, and `gh release view devel-build --json tagName` is still `devel-build`.
