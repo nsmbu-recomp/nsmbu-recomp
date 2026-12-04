@@ -175,9 +175,12 @@ void set_pip_opacity(float o) { gfx::display_set_pip(gfx::g_corner, gfx::g_pip_s
 bool drc_available() { return gfx::drc_window_available(); }
 bool drc_shown() { return gfx::drc_window_shown(); }
 void show_drc(bool on) { gfx::show_drc_window(on); }
+void set_act_as(int kind) {
+    input::set_act_as((input::ActAs)kind);
+    gfx::show_drc_window(input::gamepad_controller());
+}
 void set_pro_controller(bool on) {
-    input::set_pro_controller(on);
-    gfx::show_drc_window(!on);
+    set_act_as(on ? (int)input::ActAs::Pro : (int)input::ActAs::GamePad);
 }
 const char* name() { return "UIKit"; }
 void set_clipboard(const std::string& text) { UIPasteboard.generalPasteboard.string = @(text.c_str()); }
