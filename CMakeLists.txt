@@ -450,7 +450,7 @@ target_compile_options(rumble_test PRIVATE -UNDEBUG)
 target_link_libraries(rumble_test PRIVATE Threads::Threads)
 
 if(NSMBU_SDL_HOST)
-  add_executable(input_sdl_test runtime/test/input_sdl_test.cpp runtime/src/input/input_map.cpp runtime/src/input/rumble.cpp runtime/src/platform/input_sdl.cpp runtime/src/platform/mouse_sdl.cpp runtime/src/core/env.cpp runtime/src/test/script_frame.cpp ${MOTION_SOURCES})
+  add_executable(input_sdl_test runtime/test/input_sdl_test.cpp runtime/src/input/act_as.cpp runtime/src/input/input_map.cpp runtime/src/input/rumble.cpp runtime/src/platform/input_sdl.cpp runtime/src/platform/mouse_sdl.cpp runtime/src/core/env.cpp runtime/src/test/script_frame.cpp ${MOTION_SOURCES})
   target_include_directories(input_sdl_test PRIVATE runtime/src runtime/include ${CEMU_DIR} ${CEMU_DIR}/Cafe ${FMT_INCLUDE})
   target_compile_definitions(input_sdl_test PRIVATE NSMBU_HAS_VULKAN=1 NSMBU_SDL_HOST=1)
   target_link_libraries(input_sdl_test PRIVATE SDL3::SDL3 Threads::Threads)
