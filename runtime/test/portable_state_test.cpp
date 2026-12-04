@@ -92,12 +92,20 @@ int main() {
     CHECK(legacy.controller == 0);
     CHECK(!ss::restored_pro_controller(legacy.controller, false));
     CHECK(ss::restored_pro_controller(legacy.controller, true));
-    for (const char* invalid : {"-1", "3", "Pro", "999999999999999999999"}) {
+    for (const char* invalid : {"-1", "4", "Pro", "999999999999999999999"}) {
         State x;
         CHECK(!read(reseal(replace(text, "controller = 2", std::string("controller = ") + invalid)), x, why));
     }
+    State remote = s;
+    remote.controller = 3;
+    std::string remote_text = write(remote, why);
+    CHECK(!remote_text.empty());
+    State remote_read;
+    CHECK(read(remote_text, remote_read, why));
+    CHECK(remote_read.controller == 3);
+    CHECK(!ss::restored_pro_controller(remote_read.controller, false));
     State bad_mode = s;
-    bad_mode.controller = 3;
+    bad_mode.controller = 4;
     CHECK(write(bad_mode, why).empty());
     CHECK(r.file_slot == 1 && r.player_name == "Mario" && r.stage == "1-1");
     CHECK(r.start_point == 0 && r.start_room == 44 && r.layer == -1 && r.room == 44);

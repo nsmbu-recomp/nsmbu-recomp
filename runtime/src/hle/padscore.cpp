@@ -2,7 +2,9 @@
 
 #include "crash/crashrec.h"
 #include "core/runtime.h"
+#include "hle/guest_pad.h"
 #include "hle/pad_players.h"
+#include "hle/remote_hold.h"
 #include "input/input.h"
 #include "../input/motion/motion.h"
 #include "input/rumble.h"
@@ -13,7 +15,7 @@ namespace interp { bool repeat_input(); uint64_t logic_steps(); }
 namespace {
 constexpr int32_t kWpadErrNone = 0, kWpadErrNoController = -1;
 constexpr int32_t kKpadErrNone = 0, kKpadErrNoController = -2;
-constexpr uint8_t kDevURCC = 31, kDevNone = 253, kFormatURCC = 22;
+constexpr uint8_t kDevCore = 0, kDevURCC = 31, kDevNone = 253, kFormatCore = 0, kFormatURCC = 22;
 
 int player_for_channel(uint32_t chan) {
     return kpad_player(chan, gamepad_is_player_one());
@@ -38,6 +40,11 @@ uint32_t pro_buttons(uint32_t v) {
     for (auto& m : map)
         if (v & m[0]) out |= m[1];
     return out;
+}
+
+bool kpad_is_remote() {
+    if (input::act_as() == input::ActAs::Remote) return true;
+    return !guest_has_pro_controller();
 }
 }
 
@@ -65,17 +72,9 @@ HLE(padscore, WPADProbe) {
 
     uint32_t chan = arg(c, 0), type = arg(c, 1);
     bool on = connected(chan);
-    if (chan < 4) {
-        static int seen[4] = {-1, -1, -1, -1};
-        const int now = on ? 1 : 0;
-        if (seen[chan] != now) {
-            const int player = player_for_channel(chan);
-            LOG("[pad] probe chan=%u %s host_player=%d", chan, on ? "connected" : "absent", player >= 0 ? player + 1 : 0);
-            seen[chan] = now;
-        }
-    }
-    TRACE("[pad] WPADProbe(%u) -> %s", chan, on ? "pro" : "none");
-    if (type) st32(type, on ? kDevURCC : kDevNone);
+    const bool remote = on && kpad_is_remote();
+    TRACE("[pad] WPADProbe(%u) -> %s", chan, on ? (remote ? "remote" : "pro") : "none");
+    if (type) st32(type, on ? (remote ? kDevCore : kDevURCC) : kDevNone);
     ret(c, (uint32_t)(on ? kWpadErrNone : kWpadErrNoController));
 }
 
@@ -96,32 +95,24 @@ HLE(padscore, KPADReadEx) {
     if (!repeat) p.buttons |= mods::pad_inject::active(interp::logic_steps());
     last_p[chan] = p;
     if (!repeat && player == 0) motion::right_stick(p.rx, p.ry);
-    uint32_t hold = pro_buttons(p.buttons);
+    const bool remote = kpad_is_remote();
+    uint32_t hold = remote ? remote_buttons(p.buttons, p.lx, p.ly) : pro_buttons(p.buttons);
+    const uint32_t pressed = hold & ~last[chan];
+    const uint32_t released = last[chan] & ~hold;
     memset(mem::ptr(st), 0, 0xF0);
-    st8(st + 0x5C, kDevURCC);
+    st8(st + 0x5C, remote ? kDevCore : kDevURCC);
     st8(st + 0x5D, 0);
-    st8(st + 0x5F, kFormatURCC);
+    st8(st + 0x5F, remote ? kFormatCore : kFormatURCC);
+    st32(st + 0x00, hold);
+    st32(st + 0x04, pressed);
+    st32(st + 0x08, released);
     st32(st + 0x60, hold);
-    st32(st + 0x64, hold & ~last[chan]);
-    st32(st + 0x68, last[chan] & ~hold);
+    st32(st + 0x64, pressed);
+    st32(st + 0x68, released);
     last[chan] = hold;
-    stf32(st + 0x6C, p.lx); stf32(st + 0x70, p.ly);
-    stf32(st + 0x74, p.rx); stf32(st + 0x78, p.ry);
-    if (chan < (uint32_t)input::kMaxPlayers) {
-        auto side = [](float v) { return v >= 0.5f ? 1 : v <= -0.5f ? -1 : 0; };
-        const int bucket = side(p.lx) | (side(p.ly) << 2) | (side(p.rx) << 4) | (side(p.ry) << 6);
-        static uint32_t seen_hold[input::kMaxPlayers]{};
-        static int seen_bucket[input::kMaxPlayers]{};
-        static uint8_t seen_init[input::kMaxPlayers]{};
-        if (!seen_init[chan] || hold != seen_hold[chan] || bucket != seen_bucket[chan]) {
-            const uint32_t game = ld32(GD(0x101E7D7C));
-            const int flag = game ? ld8(game + 0x14) : -1;
-            LOG("[pad] kpad chan=%u host_player=%d gamepad_flag=%d hold=%08X buttons=%08X lx=%.2f ly=%.2f rx=%.2f ry=%.2f",
-                chan, player >= 0 ? player + 1 : 0, flag, hold, p.buttons, p.lx, p.ly, p.rx, p.ry);
-            seen_hold[chan] = hold;
-            seen_bucket[chan] = bucket;
-            seen_init[chan] = 1;
-        }
+    if (!remote) {
+        stf32(st + 0x6C, p.lx); stf32(st + 0x70, p.ly);
+        stf32(st + 0x74, p.rx); stf32(st + 0x78, p.ry);
     }
     st32(st + 0x7C, 1);
     st32(st + 0x80, 1);

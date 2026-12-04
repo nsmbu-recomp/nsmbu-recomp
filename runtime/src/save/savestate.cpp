@@ -486,7 +486,7 @@ bool do_save(int slot) {
     build_uuid(h.build);
     h.game_id = game_id();
     h.cpu_size = sizeof(Cpu);
-    h.controller = input::pro_controller() ? 2 : 1;
+    h.controller = input::saved_controller_mode();
     threads::thaw();
     double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
     LOG("[savestate] slot %d: captured %.1f MB in %.1f ms (stage %s)", slot, payload->b.size() / 1048576.0, ms, stage.c_str());
@@ -561,7 +561,7 @@ bool do_load(const std::shared_ptr<Snapshot>& s) {
         return true;
     }
     restore_memory(*s);
-    if (s->h.controller) input::set_pro_controller(restored_pro_controller(s->h.controller, input::pro_controller()));
+    if (s->h.controller) input::set_saved_controller(s->h.controller);
     Reader r = s->section(kSecAllocs);
     mem::raise_runtime_top(r.u32());
     r = s->section(kSecHeaps);
@@ -824,7 +824,7 @@ bool capture_portable(Cpu* c, pstate::State& s, std::string& why) {
     s.game_hash = hex64(game_id());
     s.runtime = std::string(build::version()) + " (" + build::commit() + ")";
     s.created = now_text();
-    s.controller = input::pro_controller() ? 2 : 1;
+    s.controller = input::saved_controller_mode();
     s.player_name.clear();
     return true;
 }
@@ -854,7 +854,7 @@ bool apply_portable(Cpu* c, const pstate::State& s, std::string& why, bool& retr
             retry = load_waits(err);
             return false;
         }
-        if (s.controller) input::set_pro_controller(restored_pro_controller(s.controller, input::pro_controller()));
+        if (s.controller) input::set_saved_controller(s.controller);
         arm_arrival(s);
         return true;
     }
@@ -863,7 +863,7 @@ bool apply_portable(Cpu* c, const pstate::State& s, std::string& why, bool& retr
     if (!player_has_control(c, why)) { retry = true; return false; }
     if (!restore_savedata(s, why)) return false;
     ensure_cpu(c);
-    if (s.controller) input::set_pro_controller(restored_pro_controller(s.controller, input::pro_controller()));
+    if (s.controller) input::set_saved_controller(s.controller);
     if (s.place == "map") {
         if (!nsmbu_apply_map_pose(s.world, s.section, s.node, s.course)) {
             why = "the map place is not ready";

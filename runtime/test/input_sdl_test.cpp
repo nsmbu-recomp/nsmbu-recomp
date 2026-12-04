@@ -77,7 +77,9 @@ int main(){
  auto map=input_map::Mapping::defaults();map.keys[input_map::kA]={input_map::key_from_id("J"),input_map::kNoKey};map.keys[input_map::kB]={input_map::kNoKey,input_map::kNoKey};input_map::set_current(map,false);
  key(SDL_SCANCODE_J,true);assert(input::read().buttons==input::kA);
  input::set_touch(true,0.25f,0.75f);auto pad=input::read();assert(pad.touch&&pad.tx==0.25f&&pad.ty==0.75f);
- input::set_pro_controller(true);assert(input::pro_controller());input::set_pro_controller(false);
+ input::set_pro_controller(true);assert(input::pro_controller());assert(!input::gamepad_controller());
+ input::set_act_as(input::ActAs::Remote);assert(input::act_as()==input::ActAs::Remote);assert(input::saved_controller_mode()==3);
+ input::set_saved_controller(1);assert(input::gamepad_controller());input::set_pro_controller(false);
  bool held[256];input::held_keys(held);assert(held[input_map::key_from_id("J")]);
  input::release_keys();input::held_keys(held);assert(!held[input_map::key_from_id("J")]);
  input::update();float values[input_map::kPadCount];input::controller_values(values);assert(values[input_map::kPadA]==0);

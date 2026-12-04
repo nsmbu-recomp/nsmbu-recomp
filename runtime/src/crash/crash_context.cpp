@@ -66,7 +66,7 @@ void refresh() {
     out << "\n--- crash context (latest game-thread snapshot) ---\n";
     out << "renderer=" << render::api_name(render::active()) << "\nresolution=" << (render::g_backend ? render::res_scale() : 1.f)
         << "\nframe_mode=" << interp::mode_name() << "\nframe_target=" << interp::fps()
-        << "\ncontroller=" << (input::pro_controller() ? "Pro" : "GamePad") << '\n';
+        << "\ncontroller=" << input::act_as_name() << '\n';
     for (const auto& package : mods::packages::list()) if (package.enabled || package.active)
         out << "package=" << package.id << " version=" << package.version << " enabled=" << package.enabled << " active=" << package.active << '\n';
     environment(out); publish(out.str());

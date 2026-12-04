@@ -26,8 +26,16 @@ struct PadState {
 
 void set_touch(bool down, float x, float y);
 
+enum class ActAs : int { GamePad = 0, Pro = 1, Remote = 2 };
+
+ActAs act_as();
+void set_act_as(ActAs kind);
+const char* act_as_name();
+bool gamepad_controller();
 bool pro_controller();
 void set_pro_controller(bool on);
+int saved_controller_mode();
+void set_saved_controller(int mode);
 
 void init();
 PadState read();

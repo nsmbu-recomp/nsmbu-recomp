@@ -4,6 +4,7 @@
 #include "overlay.h"
 #include "perf_average.h"
 #include "core/env.h"
+#include "hle/guest_pad.h"
 #ifdef __ANDROID__
 #include "android_telemetry.h"
 #endif
@@ -453,28 +454,13 @@ void read_controller() {
         U.options_latched = false;
     }
     if (g_wait_release.load()) {
-        uint32_t mask = 0;
-        char line[512];
-        int n = snprintf(line, sizeof line, "[pad] settings wait holds");
+        bool any = false;
         for (int p = 1; p < kPadCount; p++) {
             // A resting stick or trigger must not keep the game blank. Only a held button does.
             if (p >= kPadLSUp || p == kPadLT || p == kPadRT) continue;
-            if (U.values[p] <= 0.3f) continue;
-            mask |= 1u << p;
-            if (n > 0 && n < (int)sizeof line - 1)
-                n += snprintf(line + n, sizeof line - n, " %s=%.2f", pad_label(p), U.values[p]);
+            any |= U.values[p] > 0.3f;
         }
-        static uint32_t last_mask = 0;
-        static double last_log = 0;
-        if (!mask) {
-            g_wait_release = false;
-            last_mask = 0;
-            LOG("[pad] settings wait clear; game input can resume");
-        } else if (mask != last_mask || t - last_log >= 1.0) {
-            LOG("%s", line);
-            last_mask = mask;
-            last_log = t;
-        }
+        if (!any) g_wait_release = false;
     }
 }
 
@@ -1758,7 +1744,9 @@ void analog_view(int player, float deadzone) {
 
 void tab_controls() {
     bool v;
-    const bool pro = input::pro_controller();
+    const bool has_pro = guest_has_pro_controller();
+    const input::ActAs act = !has_pro && input::act_as() == input::ActAs::Pro ? input::ActAs::Remote : input::act_as();
+    const bool others_remote = act == input::ActAs::Remote || !has_pro;
     if (input_map::sync_players()) input_map::set_sync_players(false);
     const int p = std::clamp(U.control_player, 0, input_map::kPlayers - 1);
     input_map::Mapping m = input_map::player(p);
@@ -1917,33 +1905,38 @@ void tab_controls() {
 
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted("Keyboard and controllers act as");
+    auto choose = [](const char* label, bool on, input::ActAs kind, const char* saved) {
+#ifdef __ANDROID__
+        flow::next(flow::check(label));
+#else
+        ImGui::SameLine();
+#endif
+        if (radio(label, on))
+            hostui::post([kind, saved] {
+                hostui::set_act_as((int)kind);
+                hostui::set("proController", saved);
+            });
+    };
     if (p == 0) {
-#ifdef __ANDROID__
-        flow::next(flow::check("Wii U GamePad"));
-#else
-        ImGui::SameLine();
-#endif
-        if (radio("Wii U GamePad", !pro))
-            hostui::post([] { hostui::set_pro_controller(false); hostui::set("proController", "0"); });
-#ifdef __ANDROID__
-        flow::next(flow::check("Wii U Pro Controller"));
-#else
-        ImGui::SameLine();
-#endif
-        if (radio("Wii U Pro Controller", pro))
-            hostui::post([] { hostui::set_pro_controller(true); hostui::set("proController", "1"); });
-        help("Only Player 1 can be the Wii U GamePad.\n"
-             "With the GamePad, Players 2–4 join as Pro Controllers.");
+        choose("Wii U GamePad", act == input::ActAs::GamePad, input::ActAs::GamePad, "0");
+        if (has_pro) choose("Wii U Pro Controller", act == input::ActAs::Pro, input::ActAs::Pro, "1");
+        choose("Wii Remote", act == input::ActAs::Remote, input::ActAs::Remote, "2");
+        help(has_pro ? "Only Player 1 can be the Wii U GamePad.\n"
+                       "With the GamePad, Players 2–4 join as Pro Controllers.\n"
+                       "Wii Remote uses the sideways remote for every player."
+                     : "Only Player 1 can be the Wii U GamePad.\n"
+                       "This disc has no Pro Controller. With the GamePad, Players 2–4 join as Wii Remotes.");
     } else {
 #ifdef __ANDROID__
-        flow::next(flow::check("Wii U Pro Controller"));
+        flow::next(flow::check(others_remote ? "Wii Remote" : "Wii U Pro Controller"));
 #else
         ImGui::SameLine();
 #endif
         ImGui::BeginDisabled();
-        radio("Wii U Pro Controller", true);
+        radio(others_remote ? "Wii Remote" : "Wii U Pro Controller", true);
         ImGui::EndDisabled();
-        help("Only Player 1 can be the Wii U GamePad. This player always uses a Pro Controller.");
+        help(others_remote ? "Only Player 1 can be the Wii U GamePad. This player uses a Wii Remote."
+                           : "Only Player 1 can be the Wii U GamePad. This player uses a Pro Controller.");
     }
 #ifdef __ANDROID__
     heading("Touch controls");
@@ -2700,7 +2693,7 @@ void set_open(bool open) {
         U.slots_time = -1;
         U.gamepad_navigation.reset();
     }
-    LOG("[overlay] %s", open ? "opened" : "closed; game input waits until every control is at rest");
+    LOG("[overlay] %s", open ? "opened" : "closed");
 }
 bool blocks_input() { return captures() || g_wait_release.load(std::memory_order_relaxed); }
 bool captures() { return is_open() || text_entry::active(); }
@@ -2821,12 +2814,20 @@ ImDrawData* frame(float pw, float ph, void (*renderer_init)()) {
         if (hostui::get("infiniteLives", v)) cheats::set_infinite_lives(v == "1");
         if (hostui::get("invincible", v)) cheats::set_invincible(v == "1");
 
-        if (env::PRO_CONTROLLER.on())
-            hostui::post([] { hostui::set_pro_controller(true); });
-        else if (hostui::get("proController", v))
-            hostui::post([pro = v == "1"] { hostui::set_pro_controller(pro); });
-        else
-            hostui::post([] { hostui::set_pro_controller(false); });
+        auto apply_act = [](input::ActAs kind) {
+            if (kind == input::ActAs::Pro && !guest_has_pro_controller()) kind = input::ActAs::Remote;
+            hostui::post([kind] { hostui::set_act_as((int)kind); });
+        };
+        const char* forced = env::PRO_CONTROLLER();
+        if (forced && *forced && std::strcmp(forced, "0") != 0) {
+            const bool remote = std::strcmp(forced, "2") == 0 || std::strcmp(forced, "remote") == 0 ||
+                                std::strcmp(forced, "wiimote") == 0;
+            apply_act(remote ? input::ActAs::Remote : input::ActAs::Pro);
+        } else if (hostui::get("proController", v)) {
+            const input::ActAs kind = v == "2" ? input::ActAs::Remote : v == "1" ? input::ActAs::Pro : input::ActAs::GamePad;
+            apply_act(kind);
+        } else
+            apply_act(input::ActAs::GamePad);
 
         if (!rumble::env_override() && hostui::get("rumble", v)) rumble::set_enabled(v != "0");
 #ifdef __ANDROID__

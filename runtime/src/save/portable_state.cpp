@@ -231,7 +231,7 @@ bool nsmbu_savedata_ok(const std::vector<uint8_t>& block) {
 std::string write(const State& s, std::string& why) {
     const bool nsmbu = s.place == "course" || s.place == "map";
     if (!nsmbu && !s.place.empty()) { why = "invalid place"; return ""; }
-    if (s.controller < 0 || s.controller > 2) { why = "invalid controller"; return ""; }
+    if (s.controller < 0 || s.controller > 3) { why = "invalid controller"; return ""; }
     if (nsmbu) {
         if (s.savedata.size() != kNsmbuSaveDataSize) {
             why = "field savedata has " + std::to_string(s.savedata.size()) + " bytes, expected " +
@@ -381,7 +381,7 @@ bool read(const std::string& text, State& out, std::string& why) {
         dst = (int)n;
         return true;
     };
-    if (m.count("controller") && !get_int("controller", 0, 2, s.controller)) return false;
+    if (m.count("controller") && !get_int("controller", 0, 3, s.controller)) return false;
     if (m.count("place")) {
         s.place = m["place"];
         if (s.place != "course" && s.place != "map") { why = "invalid place"; return false; }

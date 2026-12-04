@@ -18,7 +18,7 @@ Open Settings and go to Controls, then scroll to Gyro.
   Mouse movement turns the GamePad while the game aims.
   This is for Steam Input's gyro-to-mouse output, and it also works with a plain mouse.
 
-It works with both controller choices (Input, then Wii U GamePad or Wii U Pro Controller, issue #71).
+It works with each controller choice (Input, then Wii U GamePad, Wii U Pro Controller, or Wii Remote, issue #71).
 In Pro Controller mode the game's own Options, then Gyroscope switch stays in the options menu and can be changed as usual.
 Its help text still says it will have no effect when using the Wii U Pro Controller, which is the Wii U's behaviour.
 In the port it does apply while a gyro source is on.

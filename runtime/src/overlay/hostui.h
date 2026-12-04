@@ -39,6 +39,7 @@ void set_pip_opacity(float o);
 bool drc_available();
 bool drc_shown();
 void show_drc(bool on);
+void set_act_as(int kind);
 void set_pro_controller(bool on);
 
 const char* name();
