@@ -26,6 +26,7 @@ extern "C" void input_map_apply_face_layout(int layout, int a, int b, int x, int
 extern "C" int input_map_position_pad(int action);
 extern "C" int input_map_key_users(const int* keys, int code, int except, int* out, int cap);
 extern "C" int input_map_pad_users(const int* pads, int pad, int except, int* out, int cap);
+extern "C" int input_map_has_conflict(const int* keys, const int* pads, int action);
 #endif
 
 void input_map::odin_compare_action_bit(int a, uint32_t cxx) {
@@ -294,5 +295,19 @@ void input_map::odin_compare_pad_users(const int* pads, int pad, int except, con
     (void)except;
     (void)cxx;
     (void)n;
+#endif
+}
+
+void input_map::odin_compare_has_conflict(const int* keys, const int* pads, int action, bool cxx) {
+#if NSMBU_HAS_ODIN
+    const int odin = input_map_has_conflict(keys, pads, action);
+    const int cpp = cxx ? 1 : 0;
+    if (cpp != odin)
+        log_msg("[odin] DIFFER has_conflict action=%d cpp=%d odin=%d", action, cpp, odin);
+#else
+    (void)keys;
+    (void)pads;
+    (void)action;
+    (void)cxx;
 #endif
 }

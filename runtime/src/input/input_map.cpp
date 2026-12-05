@@ -395,11 +395,18 @@ std::vector<int> pad_users(const Mapping& m, int pad, int except) {
     return result;
 }
 
-bool has_conflict(const Mapping& m, int a) {
+bool has_conflict_cxx(const Mapping& m, int a) {
     if (a < 0 || a >= kActionCount) return false;
     for (int k : m.keys[a])
         if (k != kNoKey && !key_users(m, k, a).empty()) return true;
     return m.pad[a] != kPadNone && !pad_users(m, m.pad[a], a).empty();
+}
+
+bool has_conflict(const Mapping& m, int a) {
+    const bool result = has_conflict_cxx(m, a);
+    if (env::ODIN.enabled())
+        odin_compare_has_conflict(&m.keys[0][0], m.pad.data(), a, result);
+    return result;
 }
 
 int conflict_count(const Mapping& m) {

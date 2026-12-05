@@ -626,3 +626,29 @@ input_map_pad_users :: proc(pads: [^]c.int, pad, except: c.int, out: [^]c.int, c
 	}
 	return c.int(n)
 }
+
+@(export)
+input_map_has_conflict :: proc(keys, pads: [^]c.int, action: c.int) -> c.int {
+	if keys == nil || pads == nil {
+		return 0
+	}
+	if action < 0 || action >= K_ACTION_COUNT {
+		return 0
+	}
+	a := int(action)
+	for k in 0 ..< K_KEYS_PER_ACTION {
+		code := keys[a * K_KEYS_PER_ACTION + k]
+		if code != K_NO_KEY {
+			if input_map_key_users(keys, code, action, nil, 0) > 0 {
+				return 1
+			}
+		}
+	}
+	pad := pads[a]
+	if pad != 0 {
+		if input_map_pad_users(pads, pad, action, nil, 0) > 0 {
+			return 1
+		}
+	}
+	return 0
+}

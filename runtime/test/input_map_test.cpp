@@ -645,6 +645,17 @@ int main() {
         CHECK(pad_users(m, kPadNone).empty());
     }
 
+    g_logs.clear();
+    {
+        Mapping m = Mapping::defaults();
+        for (int a = -1; a <= kActionCount; a++) (void)has_conflict(m, a);
+        if (m.keys[kB][0] != kNoKey) m.keys[kA][0] = m.keys[kB][0];
+        (void)has_conflict(m, kA);
+        (void)has_conflict(m, kB);
+        CHECK(g_logs.empty());
+        CHECK(!has_conflict(Mapping::defaults(), kA));
+    }
+
     printf("input_map_test: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }
