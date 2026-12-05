@@ -70,6 +70,25 @@ int main(int argc, char** argv) {
     assert(game_lang::carried(1) && game_lang::carried(2) && !game_lang::carried(5) && !game_lang::carried(3));
     assert(game_lang::usable(2) == 2 && game_lang::usable(5) == 1 && game_lang::usable(3) == 1 &&
            game_lang::usable(12) == 1 && game_lang::usable(-1) == 1);
+    put_env(env::ODIN.name(), "1");
+    g_logs.clear();
+    assert(game_lang::usable(2) == 2 && game_lang::usable(5) == 1 && game_lang::usable(12) == 1 &&
+           game_lang::usable(-1) == 1);
+    assert(g_logs.empty());
+    clear_env(env::ODIN.name());
+    put_env(env::ODIN_ONLY.name(), "1");
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    assert(game_lang::usable(2) == 2);
+#if NSMBU_HAS_ODIN
+    assert(!g_logs.empty());
+    for (const std::string& line : g_logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(g_logs.empty());
+#endif
+    clear_env(env::ODIN_ONLY.name());
     assert(game_lang::choose(7).language == 1);
     assert(game_lang::choose(2).language == 2);
 

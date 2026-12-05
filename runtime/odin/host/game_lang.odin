@@ -17,3 +17,15 @@ game_lang_name :: proc(language: c.int, out: ^cstring) {
 	}
 	out^ = cast(cstring)raw_data(names[language])
 }
+
+@(export)
+game_lang_usable :: proc(language: c.int, carried: c.bool, out: ^c.int) {
+	if out == nil {
+		return
+	}
+	if carried == true {
+		out^ = language
+		return
+	}
+	out^ = 1
+}

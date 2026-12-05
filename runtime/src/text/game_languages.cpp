@@ -79,11 +79,28 @@ bool carried(int language) {
     return g_carried[language];
 }
 
-int usable(int language) { return carried(language) ? language : 1; }
+bool odin_take_usable(int language, bool carried_flag, int* out);
+void odin_compare_usable(int language, bool carried_flag, int cxx);
+
+int usable_cxx(int language) { return carried(language) ? language : 1; }
+
+int usable(int language) {
+    const bool has = carried(language);
+    if (env::ODIN_ONLY.enabled()) {
+        int odin = 1;
+        if (odin_take_usable(language, has, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const int cxx = has ? language : 1;
+    if (env::ODIN.enabled())
+        odin_compare_usable(language, has, cxx);
+    return cxx;
+}
 
 Start choose(int language) {
     Start s;
-    s.language = usable(language);
+    s.language = usable_cxx(language);
     return s;
 }
 
