@@ -669,6 +669,10 @@ int main() {
     (void)wait_after_drop(false);
     CHECK(g_logs.empty());
 
+    g_logs.clear();
+    (void)one_frame_budget(33366666, 16683333);
+    CHECK(g_logs.empty());
+
     if (g_failed) {
         std::fprintf(stderr, "interp_pacing_test: %d check(s) failed\n", g_failed);
         return 1;

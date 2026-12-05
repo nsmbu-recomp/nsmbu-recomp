@@ -348,7 +348,16 @@ inline int64_t logic_pass_elapsed(int64_t now, int64_t pass_start, int64_t step_
     return std::max(now, pass_start + std::max<int64_t>(logic_pass, 0)) - step_start;
 }
 
-inline int64_t one_frame_budget(int64_t step, int64_t frame) { return step + frame; }
+inline int64_t one_frame_budget_cxx(int64_t step, int64_t frame) { return step + frame; }
+
+void odin_compare_one_frame_budget(int64_t step, int64_t frame, int64_t cxx);
+
+inline int64_t one_frame_budget(int64_t step, int64_t frame) {
+    const int64_t cxx = one_frame_budget_cxx(step, frame);
+    if (env::ODIN.enabled())
+        odin_compare_one_frame_budget(step, frame, cxx);
+    return cxx;
+}
 
 // After a dropped in-between frame at 60 fps (one_frame), the next logic pass starts at once.
 inline bool wait_after_drop_cxx(bool one_frame) { return !one_frame; }
