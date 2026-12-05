@@ -210,6 +210,7 @@ These packages keep the C++ result until `NSMBU_ODIN_ONLY=1`. `NSMBU_ODIN=1` log
 | `parked_hud` | `aspect_panes_test` |
 | `projected_root_name` | `aspect_panes_test` |
 | `edge_anchor` | `aspect_panes_test` |
+| `mode_from_text` | `aspect_panes_test` |
 
 ## Move the next pure packages
 

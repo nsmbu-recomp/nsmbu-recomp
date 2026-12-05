@@ -1,5 +1,7 @@
 
 #pragma once
+#include "core/env.h"
+
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -11,7 +13,10 @@ int mode();
 void set_mode(int m);
 const char* mode_name(int m);
 float mode_value(int m);
-inline int mode_from_text(const char* text, float& custom) {
+bool odin_take_mode_from_text(const char* text, float* custom, int* out);
+void odin_compare_mode_from_text(const char* text, float before, float custom, int cxx);
+
+inline int mode_from_text_cxx(const char* text, float& custom) {
     if (!text || !*text) return kOriginal;
     if (!strcmp(text, "window") || !strcmp(text, "match")) return kWindow;
     if (!strcmp(text, "16:9")) return kOriginal;
@@ -24,6 +29,23 @@ inline int mode_from_text(const char* text, float& custom) {
     if (!(a > 0.5f && a < 8.0f)) return kOriginal;
     custom = a;
     return kCustom;
+}
+
+inline int mode_from_text(const char* text, float& custom) {
+    const float before = custom;
+    if (env::ODIN_ONLY.enabled()) {
+        int odin = kOriginal;
+        float value = custom;
+        if (odin_take_mode_from_text(text, &value, &odin)) {
+            custom = value;
+            return odin;
+        }
+    }
+    env::odin_only_note_fallback();
+    const int cxx = mode_from_text_cxx(text, custom);
+    if (env::ODIN.enabled())
+        odin_compare_mode_from_text(text, before, custom, cxx);
+    return cxx;
 }
 inline void text_from_mode(int m, float custom, char* out, size_t n) {
     if (!out || !n) return;

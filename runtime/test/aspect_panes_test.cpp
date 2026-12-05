@@ -119,6 +119,15 @@ int main() {
           projected_root_name("P_SetSeatASpecial_00"));
     check(edge_anchor("N_L_00") && edge_anchor("N_R_00") && edge_anchor("P_ArrowL_00") && edge_anchor("N_Coin_00"));
     check(!edge_anchor("N_Arrow_00") && !edge_anchor("W_Frame_00") && !edge_anchor("T_100_00") && !edge_anchor("N_Btn_00"));
+    float mode_custom = 0;
+    check(aspect::mode_from_text("21:9", mode_custom) == aspect::k21x9);
+    check(aspect::mode_from_text("window", mode_custom) == aspect::kWindow);
+    check(aspect::mode_from_text("match", mode_custom) == aspect::kWindow);
+    check(aspect::mode_from_text("16:10", mode_custom) == aspect::k16x10);
+    check(aspect::mode_from_text("2.5", mode_custom) == aspect::kCustom && std::fabs(mode_custom - 2.5f) < 1e-4f);
+    check(aspect::mode_from_text("4:3", mode_custom) == aspect::kCustom && std::fabs(mode_custom - 4.f / 3.f) < 1e-4f);
+    check(aspect::mode_from_text("", mode_custom) == aspect::kOriginal);
+    check(aspect::mode_from_text(nullptr, mode_custom) == aspect::kOriginal);
     check(g_logs.empty());
     clear_env(env::ODIN.name());
     put_env(env::ODIN_ONLY.name(), "1");
@@ -200,6 +209,22 @@ int main() {
     env::odin_only_fallback_count() = 0;
     g_logs.clear();
     check(edge_anchor("N_L_00"));
+#if NSMBU_HAS_ODIN
+    check(!g_logs.empty());
+    for (const std::string& line : g_logs)
+        check(line.compare(0, 12, "[odin] ONLY ") == 0);
+    check(env::odin_only_fallback_count() == 0);
+#else
+    check(g_logs.empty());
+#endif
+    clear_env(env::ODIN_ONLY.name());
+    put_env(env::ODIN_ONLY.name(), "1");
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    {
+        float custom = 0;
+        check(aspect::mode_from_text("21:9", custom) == aspect::k21x9);
+    }
 #if NSMBU_HAS_ODIN
     check(!g_logs.empty());
     for (const std::string& line : g_logs)

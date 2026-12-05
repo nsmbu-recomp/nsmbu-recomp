@@ -1,3 +1,4 @@
+#include "gfx/aspect.h"
 #include "gfx/aspect_panes.h"
 
 #include "core/odin_log.h"
@@ -15,6 +16,7 @@ extern "C" void aspect_pane_clip(uint32_t w, uint32_t h, float kx, float ky, uin
 extern "C" void aspect_pane_parked(float x, float y, bool* out);
 extern "C" void aspect_pane_projected(const uint8_t* name, int n, bool* out);
 extern "C" void aspect_pane_edge(const uint8_t* name, int n, bool* out);
+extern "C" void aspect_mode_from_text(const char* text, float* custom, int* out);
 #endif
 
 namespace aspect::panes {
@@ -229,3 +231,41 @@ void odin_compare_edge_anchor(std::string_view name, bool cxx) {
 }
 
 }  // namespace aspect::panes
+
+namespace aspect {
+
+bool odin_take_mode_from_text(const char* text, float* custom, int* out) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("mode_from_text");
+    if (!custom || !out)
+        return false;
+    aspect_mode_from_text(text, custom, out);
+    return true;
+#else
+    (void)text;
+    (void)custom;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_mode_from_text(const char* text, float before, float custom, int cxx) {
+#if NSMBU_HAS_ODIN
+    int odin = 0;
+    float value = before;
+    aspect_mode_from_text(text, &value, &odin);
+    if (cxx != odin) {
+        log_msg("[odin] DIFFER mode_from_text field=mode cpp=%d odin=%d", cxx, odin);
+        return;
+    }
+    if (cxx == kCustom && std::fabs(custom - value) > 1e-5f)
+        log_msg("[odin] DIFFER mode_from_text field=custom cpp=%g odin=%g", custom, value);
+#else
+    (void)text;
+    (void)before;
+    (void)custom;
+    (void)cxx;
+#endif
+}
+
+}  // namespace aspect
