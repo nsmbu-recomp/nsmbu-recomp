@@ -1,5 +1,7 @@
 #include "core/env.h"
 
+#include "core/odin_log.h"
+
 #include <string>
 
 #if defined(_WIN32)
@@ -8,10 +10,10 @@
 
 namespace env {
 
-const char* expand_path(const char* path) {
-    if (!path || !path[0]) return path;
-    if (path[0] != '~') return path;
-    if (path[1] && path[1] != '/') return path;
+bool odin_take_expand_path(const char* path, const char* home, char* out, size_t cap, int* mode);
+void odin_compare_expand_path(const char* path, const char* home, const char* cxx);
+
+const char* expand_home() {
     const char* home = nullptr;
 #if defined(_WIN32)
     home = getenv("USERPROFILE");
@@ -20,14 +22,42 @@ const char* expand_path(const char* path) {
     home = getenv("HOME");
 #endif
     if (!home) home = ".";
+    return home;
+}
+
+const char* expand_path_cxx(const char* path) {
+    if (!path || !path[0]) return path;
+    if (path[0] != '~') return path;
+    if (path[1] && path[1] != '/') return path;
+    const char* home = expand_home();
     static thread_local std::string out;
     out = path[1] == '/' ? std::string(home) + (path + 1) : home;
     return out.c_str();
 }
 
+const char* expand_path(const char* path) {
+    const char* home = expand_home();
+    if (env::ODIN_ONLY.enabled()) {
+        char buf[4096];
+        int mode = 0;
+        if (odin_take_expand_path(path, home, buf, sizeof buf, &mode)) {
+            if (mode == 0)
+                return path;
+            static thread_local std::string odin;
+            odin = buf;
+            return odin.c_str();
+        }
+    }
+    env::odin_only_note_fallback();
+    const char* cxx = expand_path_cxx(path);
+    if (env::ODIN.enabled())
+        odin_compare_expand_path(path, home, cxx);
+    return cxx;
+}
+
 const char* path(const Var& var) {
     const char* e = var();
-    return expand_path(e);
+    return expand_path_cxx(e);
 }
 
 const Var vulkan_cpu_paths[vulkan_cpu_path_count] = {

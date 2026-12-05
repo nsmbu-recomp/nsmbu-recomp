@@ -415,7 +415,10 @@ nsmbu_link_odin_unit(quit_prompt_test "${CMAKE_SOURCE_DIR}/runtime/src/overlay/o
 target_sources(quit_prompt_test PRIVATE "${CMAKE_SOURCE_DIR}/runtime/src/gfx/vulkan/odin_shader_disk_cache.cpp")
 
 add_executable(env_test runtime/test/env_test.cpp runtime/src/core/env.cpp)
-target_include_directories(env_test PRIVATE runtime/src)
+target_include_directories(env_test PRIVATE runtime/src ${CMAKE_SOURCE_DIR}/vendor/xxHash)
+target_link_libraries(env_test PRIVATE ZLIB::ZLIB)
+nsmbu_link_odin_unit(env_test "${CMAKE_SOURCE_DIR}/runtime/src/core/odin_env.cpp")
+target_sources(env_test PRIVATE "${CMAKE_SOURCE_DIR}/runtime/src/gfx/vulkan/odin_shader_disk_cache.cpp")
 target_compile_options(env_test PRIVATE -UNDEBUG)
 add_executable(gpu_choice_test runtime/test/gpu_choice_test.cpp)
 target_include_directories(gpu_choice_test PRIVATE runtime/src)

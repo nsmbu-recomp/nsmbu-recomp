@@ -4,9 +4,23 @@
 static_assert(gfxvk::kPresentFifo == 0);
 static_assert(gfxvk::kPresentImmediate != gfxvk::kPresentFifo);
 
+#include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string>
+#include <vector>
+
+static std::vector<std::string> g_logs;
+void log_msg(const char* fmt, ...) {
+    char buf[512];
+    va_list ap;
+    va_start(ap, fmt);
+    std::vsnprintf(buf, sizeof buf, fmt, ap);
+    va_end(ap);
+    g_logs.emplace_back(buf);
+    std::fprintf(stderr, "%s\n", buf);
+}
 
 static int failures = 0;
 
@@ -27,6 +41,8 @@ static void put_env(const char* name, const char* value, int overwrite) {
 }
 
 int main() {
+    env::unset(env::ODIN);
+    env::unset(env::ODIN_ONLY);
     check(std::strcmp(env::NO_HOST_INPUT.name(), "NSMBU_NO_HOST_INPUT") == 0, "no_host_input name");
     check(std::strcmp(env::VK_STATS.name(), "NSMBU_VK_STATS") == 0, "vk_stats name");
 
@@ -52,6 +68,35 @@ int main() {
     put_env(env::RECORD_INPUT.name(), "~/rec.txt", 1);
     check(std::strcmp(env::path(env::RECORD_INPUT), "/home/test/rec.txt") == 0, "path from env");
 #endif
+#ifdef _WIN32
+    const char* home = "C:/home/test";
+    const char* git = "C:/home/test/git/foo";
+#else
+    const char* home = "/home/test";
+    const char* git = "/home/test/git/foo";
+#endif
+    put_env(env::ODIN.name(), "1", 1);
+    g_logs.clear();
+    check(std::strcmp(env::expand_path("/abs"), "/abs") == 0, "odin shadow absolute");
+    check(std::strcmp(env::expand_path("~/git/foo"), git) == 0, "odin shadow tilde");
+    check(std::strcmp(env::expand_path("~"), home) == 0, "odin shadow home");
+    check(std::strcmp(env::expand_path("~foo"), "~foo") == 0, "odin shadow bare tilde");
+    check(env::expand_path(nullptr) == nullptr, "odin shadow empty");
+    check(g_logs.empty(), "odin shadow logs");
+    env::unset(env::ODIN);
+    put_env(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    check(std::strcmp(env::expand_path("~/git/foo"), git) == 0, "odin only tilde");
+#if NSMBU_HAS_ODIN
+    check(!g_logs.empty(), "odin only log");
+    for (const std::string& line : g_logs)
+        check(line.compare(0, 12, "[odin] ONLY ") == 0, "odin only prefix");
+    check(env::odin_only_fallback_count() == 0, "odin only no fallback");
+#else
+    check(g_logs.empty(), "odin absent");
+#endif
+    env::unset(env::ODIN_ONLY);
     env::unset(env::RECORD_INPUT);
 
     env::unset(env::VK_PRESENT_MODE);
