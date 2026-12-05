@@ -52,12 +52,35 @@ static inline int guest_code_valid_body(uint32_t a) {
     }
     return 1;
 }
+static inline int guest_code_range_ok_body(uint32_t canon_lo, uint32_t canon_hi) {
+    if (!guest_code_valid_body(canon_lo) || !guest_code_valid_body(canon_hi)) return 0;
+    const uint32_t shifted_hi = guest_shift_body(g_guest_code_steps, g_guest_code_step_count, canon_hi);
+    const uint32_t shifted_lo = guest_shift_body(g_guest_code_steps, g_guest_code_step_count, canon_lo);
+    return (int32_t)(shifted_hi - shifted_lo) == (int32_t)(canon_hi - canon_lo);
+}
+#ifndef __cplusplus
+static inline int guest_code_range_ok(uint32_t canon_lo, uint32_t canon_hi) {
+    return guest_code_range_ok_body(canon_lo, canon_hi);
+}
+#endif
 #ifdef __cplusplus
 #include "core/env.h"
 bool odin_take_guest_code_valid(uint32_t a, int* out);
 void odin_compare_guest_code_valid(uint32_t a, int cxx);
 bool odin_take_guest_shift(const GuestStep* steps, unsigned n, uint32_t canon, uint32_t* out);
 void odin_compare_guest_shift(const GuestStep* steps, unsigned n, uint32_t canon, uint32_t cxx);
+bool odin_take_guest_code_range(uint32_t canon_lo, uint32_t canon_hi, int* out);
+void odin_compare_guest_code_range(uint32_t canon_lo, uint32_t canon_hi, int cxx);
+inline int guest_code_range_ok(uint32_t canon_lo, uint32_t canon_hi) {
+    if (env::ODIN_ONLY.enabled()) {
+        int odin = 0;
+        if (odin_take_guest_code_range(canon_lo, canon_hi, &odin)) return odin;
+    }
+    env::odin_only_note_fallback();
+    const int cxx = guest_code_range_ok_body(canon_lo, canon_hi);
+    if (env::ODIN.enabled()) odin_compare_guest_code_range(canon_lo, canon_hi, cxx);
+    return cxx;
+}
 inline uint32_t guest_shift(const GuestStep* steps, unsigned n, uint32_t canon) {
     if (env::ODIN_ONLY.enabled()) {
         uint32_t odin = 0;
@@ -97,11 +120,6 @@ static inline uint32_t guest_code(uint32_t canon) {
 static inline uint32_t guest_data(uint32_t canon) {
     if (!guest_data_valid(canon)) guest_bad_address(canon, "data");
     return guest_shift(g_guest_data_steps, g_guest_data_step_count, canon);
-}
-
-static inline int guest_code_range_ok(uint32_t canon_lo, uint32_t canon_hi) {
-    if (!guest_code_valid(canon_lo) || !guest_code_valid(canon_hi)) return 0;
-    return (int32_t)(guest_code(canon_hi) - guest_code(canon_lo)) == (int32_t)(canon_hi - canon_lo);
 }
 
 #define GC(a) guest_code((uint32_t)(a))

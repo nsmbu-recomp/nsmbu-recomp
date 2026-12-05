@@ -92,4 +92,30 @@ int main() {
     assert(logs.empty());
 #endif
     unsetenv(env::ODIN_ONLY.name());
+    const uint32_t ends[] = {0u, 1u, 0x02593B10u, 0x02593B18u, 0xFFFFFFFFu, g_guest_code_lo, g_guest_code_hi};
+    std::vector<int> saved_range;
+    for (uint32_t lo : ends)
+        for (uint32_t hi : ends)
+            saved_range.push_back(guest_code_range_ok(lo, hi));
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    size_t range_at = 0;
+    for (uint32_t lo : ends)
+        for (uint32_t hi : ends)
+            assert(guest_code_range_ok(lo, hi) == saved_range[range_at++]);
+    assert(logs.empty());
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    logs.clear();
+    assert(guest_code_range_ok(0x02593B10u, 0x02593B18u));
+#if NSMBU_HAS_ODIN
+    assert(!logs.empty());
+    for (const std::string& line : logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(logs.empty());
+#endif
+    unsetenv(env::ODIN_ONLY.name());
 }

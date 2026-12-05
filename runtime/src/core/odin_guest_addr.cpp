@@ -8,6 +8,9 @@ void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 extern "C" void guest_code_valid_odin(uint32_t addr, uint32_t lo, uint32_t hi, const GuestChanged* ranges,
                                       unsigned count, int* out);
 extern "C" void guest_shift_odin(const GuestStep* steps, unsigned n, uint32_t canon, uint32_t* out);
+extern "C" void guest_code_range_odin(uint32_t canon_lo, uint32_t canon_hi, uint32_t code_lo, uint32_t code_hi,
+                                     const GuestChanged* ranges, unsigned range_count, const GuestStep* steps,
+                                     unsigned step_count, int* out);
 #endif
 
 bool odin_take_guest_code_valid(uint32_t a, int* out) {
@@ -50,6 +53,36 @@ void odin_compare_guest_shift(const GuestStep* steps, unsigned n, uint32_t canon
     (void)steps;
     (void)n;
     (void)canon;
+    (void)cxx;
+#endif
+}
+
+bool odin_take_guest_code_range(uint32_t canon_lo, uint32_t canon_hi, int* out) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("guest_code_range_ok");
+    if (!out)
+        return false;
+    guest_code_range_odin(canon_lo, canon_hi, g_guest_code_lo, g_guest_code_hi, g_guest_changed_code,
+                          g_guest_changed_code_count, g_guest_code_steps, g_guest_code_step_count, out);
+    return true;
+#else
+    (void)canon_lo;
+    (void)canon_hi;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_guest_code_range(uint32_t canon_lo, uint32_t canon_hi, int cxx) {
+#if NSMBU_HAS_ODIN
+    int odin = 0;
+    guest_code_range_odin(canon_lo, canon_hi, g_guest_code_lo, g_guest_code_hi, g_guest_changed_code,
+                          g_guest_changed_code_count, g_guest_code_steps, g_guest_code_step_count, &odin);
+    if (cxx != odin)
+        log_msg("[odin] DIFFER guest_code_range_ok lo=%08X hi=%08X cpp=%d odin=%d", canon_lo, canon_hi, cxx, odin);
+#else
+    (void)canon_lo;
+    (void)canon_hi;
     (void)cxx;
 #endif
 }
