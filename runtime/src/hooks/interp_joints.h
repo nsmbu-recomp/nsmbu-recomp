@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdint>
 #include <cstring>
+#include <utility>
 
 #include "hooks/interp_pacing.h"
 
@@ -9,20 +10,68 @@ namespace interp::joints {
 constexpr uint32_t kWords = 12;
 constexpr float kCutDist = 400.f;
 
-inline bool stale(bool hidden, const uint32_t* rec, const uint32_t* before) {
+inline bool stale_cxx(bool hidden, const uint32_t* rec, const uint32_t* before) {
     return hidden && (!before || std::memcmp(rec, before, 4 * kWords) == 0);
 }
 
-inline float word_f(uint32_t w) {
+bool odin_take_stale(bool hidden, const uint32_t* rec, const uint32_t* before, bool* out);
+void odin_compare_stale(bool hidden, const uint32_t* rec, const uint32_t* before, bool cxx);
+
+inline bool stale(bool hidden, const uint32_t* rec, const uint32_t* before) {
+    if (env::ODIN_ONLY.enabled()) {
+        bool odin = false;
+        if (odin_take_stale(hidden, rec, before, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const bool cxx = stale_cxx(hidden, rec, before);
+    if (env::ODIN.enabled())
+        odin_compare_stale(hidden, rec, before, cxx);
+    return cxx;
+}
+
+inline float word_f_cxx(uint32_t w) {
     w = __builtin_bswap32(w);
     float f;
     std::memcpy(&f, &w, 4);
     return f;
 }
-inline uint32_t f_word(float f) {
+
+bool odin_take_word_f(uint32_t w, float* out);
+void odin_compare_word_f(uint32_t w, float cxx);
+
+inline float word_f(uint32_t w) {
+    if (env::ODIN_ONLY.enabled()) {
+        float odin = 0.f;
+        if (odin_take_word_f(w, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const float cxx = word_f_cxx(w);
+    if (env::ODIN.enabled())
+        odin_compare_word_f(w, cxx);
+    return cxx;
+}
+inline uint32_t f_word_cxx(float f) {
     uint32_t w;
     std::memcpy(&w, &f, 4);
     return __builtin_bswap32(w);
+}
+
+bool odin_take_f_word(float f, uint32_t* out);
+void odin_compare_f_word(float f, uint32_t cxx);
+
+inline uint32_t f_word(float f) {
+    if (env::ODIN_ONLY.enabled()) {
+        uint32_t odin = 0;
+        if (odin_take_f_word(f, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const uint32_t cxx = f_word_cxx(f);
+    if (env::ODIN.enabled())
+        odin_compare_f_word(f, cxx);
+    return cxx;
 }
 
 struct Result {
@@ -31,9 +80,16 @@ struct Result {
     uint32_t shown = 0;
 };
 
+using BlendFn = void (*)(const float* a, const float* b, float* out, float t, void* ctx);
+
+bool odin_take_blend(const uint32_t* prev, const uint32_t* cur, const uint8_t* stale_flags, uint32_t n, float cut_dist,
+                     float t, uint32_t* out, BlendFn blend, void* ctx, bool* cut, uint32_t* cut_joint, uint32_t* shown);
+void odin_compare_blend(const uint32_t* prev, const uint32_t* cur, const uint8_t* stale_flags, uint32_t n,
+                        float cut_dist, float t, const uint32_t* cxx_out, BlendFn blend, void* ctx, const Result& cxx);
+
 template <class Blend>
-Result blend(const uint32_t* prev, const uint32_t* cur, const uint8_t* stale_flags, uint32_t n, float cut_dist, float t,
-             uint32_t* out, Blend&& blend_mtx) {
+Result blend_cxx(const uint32_t* prev, const uint32_t* cur, const uint8_t* stale_flags, uint32_t n, float cut_dist,
+                 float t, uint32_t* out, Blend&& blend_mtx) {
     Result r;
     for (uint32_t m = 0; m < n; m++) {
         const uint32_t* pa = prev + kWords * m;
@@ -62,8 +118,46 @@ Result blend(const uint32_t* prev, const uint32_t* cur, const uint8_t* stale_fla
     return r;
 }
 
+template <class Blend>
+Result blend(const uint32_t* prev, const uint32_t* cur, const uint8_t* stale_flags, uint32_t n, float cut_dist, float t,
+             uint32_t* out, Blend&& blend_mtx) {
+    auto call = [&](const float* a, const float* b, float* o, float blend_t) { blend_mtx(a, b, o, blend_t); };
+    using Call = decltype(call);
+    BlendFn thunk = [](const float* a, const float* b, float* o, float blend_t, void* ctx) {
+        (*static_cast<Call*>(ctx))(a, b, o, blend_t);
+    };
+    if (env::ODIN_ONLY.enabled()) {
+        bool cut = false;
+        uint32_t cut_joint = 0;
+        uint32_t shown = 0;
+        if (odin_take_blend(prev, cur, stale_flags, n, cut_dist, t, out, thunk, &call, &cut, &cut_joint, &shown))
+            return Result{cut, cut_joint, shown};
+    }
+    env::odin_only_note_fallback();
+    const Result cxx = blend_cxx(prev, cur, stale_flags, n, cut_dist, t, out, std::forward<Blend>(blend_mtx));
+    if (env::ODIN.enabled())
+        odin_compare_blend(prev, cur, stale_flags, n, cut_dist, t, out, thunk, &call, cxx);
+    return cxx;
+}
+
+inline void blend_mtx_cxx(const float* a, const float* b, float* out, float t) {
+    for (int k = 0; k < 12; k++) out[k] = pacing::lerp_f_cxx(a[k], b[k], t);
+}
+
+bool odin_take_blend_mtx(const float* a, const float* b, float* out, float t);
+void odin_compare_blend_mtx(const float* a, const float* b, const float* cxx, float t);
+
 inline void blend_mtx(const float* a, const float* b, float* out, float t) {
-    for (int k = 0; k < 12; k++) out[k] = pacing::lerp_f(a[k], b[k], t);
+    if (env::ODIN_ONLY.enabled()) {
+        if (odin_take_blend_mtx(a, b, out, t))
+            return;
+    }
+    env::odin_only_note_fallback();
+    float cxx[12];
+    blend_mtx_cxx(a, b, cxx, t);
+    for (int k = 0; k < 12; k++) out[k] = cxx[k];
+    if (env::ODIN.enabled())
+        odin_compare_blend_mtx(a, b, cxx, t);
 }
 
 }

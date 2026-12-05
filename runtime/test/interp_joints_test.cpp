@@ -1,11 +1,43 @@
+#include "core/env.h"
 #include "hooks/interp_joints.h"
 
 #include <cassert>
 #include <cmath>
+#include <cstdarg>
 #include <cstdio>
+#include <cstdlib>
+#include <string>
 #include <vector>
 
 using namespace interp::joints;
+
+static std::vector<std::string> g_logs;
+
+void log_msg(const char* fmt, ...) {
+    char buf[512];
+    va_list ap;
+    va_start(ap, fmt);
+    std::vsnprintf(buf, sizeof buf, fmt, ap);
+    va_end(ap);
+    g_logs.emplace_back(buf);
+    std::fprintf(stderr, "%s\n", buf);
+}
+
+static void put_env(const char* name, const char* value) {
+#ifdef _WIN32
+    _putenv_s(name, value);
+#else
+    setenv(name, value, 1);
+#endif
+}
+
+static void clear_env(const char* name) {
+#ifdef _WIN32
+    _putenv_s(name, "");
+#else
+    unsetenv(name);
+#endif
+}
 
 namespace {
 std::vector<uint32_t> at(float x, float y, float z) {
@@ -32,6 +64,9 @@ std::vector<uint32_t> words_of(const float* m, int n) {
 }
 
 int main() {
+    clear_env(env::ODIN.name());
+    clear_env(env::ODIN_ONLY.name());
+
     {
         auto a = at(1, 2, 3), b = at(1, 2, 3.5f);
         assert(stale(true, a.data(), a.data()));
@@ -135,6 +170,80 @@ int main() {
         assert(near(word_f(out[5]), 0.75f));
         assert(near(word_f(out[3]), 2.5f));
     }
+
+    put_env(env::ODIN.name(), "1");
+    g_logs.clear();
+    (void)word_f(0);
+    (void)word_f(0x0000803fu);
+    (void)word_f(0xffffffffu);
+    assert(g_logs.empty());
+
+    g_logs.clear();
+    (void)f_word(0.f);
+    (void)f_word(1.f);
+    (void)f_word(-1.f);
+    (void)f_word(2.5f);
+    assert(g_logs.empty());
+
+    g_logs.clear();
+    uint32_t same[12] = {};
+    uint32_t other[12] = {};
+    other[0] = 1;
+    (void)stale(true, same, same);
+    (void)stale(true, same, nullptr);
+    (void)stale(true, other, same);
+    (void)stale(false, same, same);
+    (void)stale(false, same, nullptr);
+    assert(g_logs.empty());
+
+    g_logs.clear();
+    {
+        const float ident[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+        const float turn[12] = {0, -1, 0, 10, 1, 0, 0, 0, 0, 0, 1, 0};
+        float out[12];
+        for (float t : {0.f, 0.25f, 0.5f})
+            blend_mtx(ident, turn, out, t);
+    }
+    assert(g_logs.empty());
+
+    g_logs.clear();
+    {
+        auto prev_odin = cat({at(0, 0, 0), at(10, 0, 0)});
+        auto cur_odin = cat({at(10, 0, 0), at(20, 0, 0)});
+        const uint8_t flags_odin[2] = {0, 1};
+        std::vector<uint32_t> out_odin(24);
+        (void)blend(prev_odin.data(), cur_odin.data(), flags_odin, 2, kCutDist, 0.5f, out_odin.data(), lerp);
+    }
+    assert(g_logs.empty());
+
+    clear_env(env::ODIN.name());
+    put_env(env::ODIN_ONLY.name(), "1");
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    (void)word_f(0);
+    (void)f_word(1.f);
+    (void)stale(true, nullptr, nullptr);
+    {
+        const float ident[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+        const float turn[12] = {0, -1, 0, 10, 1, 0, 0, 0, 0, 0, 1, 0};
+        float out[12];
+        blend_mtx(ident, turn, out, 0.25f);
+    }
+    {
+        auto prev_only = cat({at(0, 0, 0), at(10, 0, 0)});
+        auto cur_only = cat({at(10, 0, 0), at(20, 0, 0)});
+        const uint8_t flags_only[2] = {0, 1};
+        std::vector<uint32_t> out_only(24);
+        (void)blend(prev_only.data(), cur_only.data(), flags_only, 2, kCutDist, 0.5f, out_only.data(), lerp);
+    }
+#if NSMBU_HAS_ODIN
+    assert(!g_logs.empty());
+    for (const std::string& line : g_logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(g_logs.empty());
+#endif
 
     puts("interp_joints_test: ok");
     return 0;

@@ -58,6 +58,12 @@ function(nsmbu_link_odin_host target)
     "${CMAKE_SOURCE_DIR}/runtime/src/audio/odin_output.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/gfx/odin_aspect.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/hooks/odin_interp_pacing.cpp"
+    "${CMAKE_SOURCE_DIR}/runtime/src/hooks/odin_interp_joints.cpp"
+    "${CMAKE_SOURCE_DIR}/runtime/src/hooks/odin_interp_area.cpp"
+    "${CMAKE_SOURCE_DIR}/runtime/src/hooks/odin_interp_picture.cpp"
+    "${CMAKE_SOURCE_DIR}/runtime/src/hooks/odin_cannon_guard.cpp"
+    "${CMAKE_SOURCE_DIR}/runtime/src/hooks/odin_mii_draw.cpp"
+    "${CMAKE_SOURCE_DIR}/runtime/src/hooks/odin_map_menu.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/save/odin_portable_state.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/input/motion/odin_fusion.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/input/odin_input_map.cpp")

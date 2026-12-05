@@ -674,6 +674,220 @@ int main() {
     (void)one_frame_budget(33366666, 16683333);
     CHECK(g_logs.empty());
 
+    g_logs.clear();
+    (void)logic_pass_elapsed(3'000'000, 0, 0, 16'683'333);
+    (void)logic_pass_elapsed(25'000'000, 0, 0, 16'683'333);
+    (void)logic_pass_elapsed(10'000'000, 8'000'000, 0, 20'000'000);
+    CHECK(g_logs.empty());
+
+    g_logs.clear();
+    {
+        constexpr int64_t kStep = 33'366'666, kFrame = 16'683'333;
+        const int64_t budget = one_frame_budget(kStep, kFrame);
+        (void)skip_to(1, 7, 10'000'000, 4'400'000, budget);
+        (void)skip_to(0, 7, 34'000'000, 4'400'000, budget);
+        (void)skip_to(3, 3, 0, 1, budget);
+    }
+    CHECK(g_logs.empty());
+
+    g_logs.clear();
+    {
+        constexpr int64_t kStep = 33'366'666, kFrame = 16'683'333;
+        (void)slot_step_start(10, 100, 20, 1000, true);
+        (void)slot_step_start(10, 100, 20, 1000, false);
+        (void)slot_step_start(500, 100, 20, 1000, true);
+        (void)slot_step_start(1080, 100, 20, 1000, true);
+        const int64_t window = keep_window(kStep, kFrame, true);
+        const int64_t slot = 1'000'000'000;
+        const int64_t start = slot - kFrame;
+        (void)slot_step_start(start + 2 * kStep - 1, slot, kFrame, kStep, true, window);
+        (void)slot_step_start(start + 2 * kStep, slot, kFrame, kStep, true, window);
+        (void)slot_step_start(start + kStep, slot, kFrame, kStep, true, keep_window(kStep, kFrame, false));
+    }
+    CHECK(g_logs.empty());
+
+    g_logs.clear();
+    (void)lerp_f(100.f, 200.f, 0.5f);
+    (void)lerp_f(100.f, 200.f, 1.0f);
+    (void)lerp_f(-1000.f, 1000.f, 0.25f);
+    (void)lerp_f(-1000.f, 1000.f, 0.0f);
+    CHECK(g_logs.empty());
+
+    g_logs.clear();
+    (void)lerp_s16(32000, -32000, 0.25f);
+    (void)lerp_s16(-32000, 32000, 0.75f);
+    (void)lerp_s16(0, 100, 0.5f);
+    (void)lerp_s16(10, 20, 1.0f);
+    CHECK(g_logs.empty());
+
+    g_logs.clear();
+    (void)lerp_u8(0, 255, 0.5f);
+    (void)lerp_u8(0, 255, 0.25f);
+    (void)lerp_u8(200, 100, 0.125f);
+    (void)lerp_u8(10, 20, 1.0f);
+    CHECK(g_logs.empty());
+
+    g_logs.clear();
+    {
+        float wa, wb;
+        slerp_weights(0.3f, 0.5f, wa, wb);
+        slerp_weights(1.0f, 0.25f, wa, wb);
+        slerp_weights(0.0f, 0.25f, wa, wb);
+    }
+    CHECK(g_logs.empty());
+
+    g_logs.clear();
+    (void)clamp_custom_fps(1);
+    (void)clamp_custom_fps(30);
+    (void)clamp_custom_fps(59);
+    (void)clamp_custom_fps(60);
+    (void)clamp_custom_fps(90);
+    (void)clamp_custom_fps(1000);
+    (void)clamp_custom_fps(1001);
+    CHECK(g_logs.empty());
+
+    g_logs.clear();
+    (void)valid_fps(0);
+    (void)valid_fps(30);
+    (void)valid_fps(44);
+    (void)valid_fps(45);
+    (void)valid_fps(59);
+    (void)valid_fps(100);
+    (void)valid_fps(150);
+    (void)valid_fps(360);
+    CHECK(g_logs.empty());
+
+    g_logs.clear();
+    (void)cap_fps(240, 120, true);
+    (void)cap_fps(240, 60, false);
+    (void)cap_fps(240, 0, true);
+    (void)cap_fps(100, 240, true);
+    (void)cap_fps(30, 165, true);
+    CHECK(g_logs.empty());
+
+    g_logs.clear();
+    (void)clamp_dt_ns(-1);
+    (void)clamp_dt_ns(0);
+    (void)clamp_dt_ns(100'000'000);
+    (void)clamp_dt_ns(100'000'001);
+    CHECK(g_logs.empty());
+
+    g_logs.clear();
+    (void)blend_t(0);
+    (void)blend_t(-1);
+    (void)blend_t(16666666);
+    (void)blend_t(16666666 / 4);
+    CHECK(g_logs.empty());
+
+    g_logs.clear();
+    (void)present_t(0, 0.4f);
+    (void)present_t(1, 0.4f);
+    CHECK(g_logs.empty());
+
+    g_logs.clear();
+    (void)present_sample_t(true, 1.f);
+    (void)present_sample_t(false, 0.5f);
+    (void)present_sample_t(false, -1.f);
+    (void)present_sample_t(false, 2.f);
+    CHECK(g_logs.empty());
+
+    g_logs.clear();
+    (void)camera_shift(true, true, 5, 5, false);
+    (void)camera_shift(true, true, 4, 5, false);
+    (void)camera_shift(true, true, 4, 5, true);
+    (void)camera_shift(false, true, 5, 5, false);
+    CHECK(g_logs.empty());
+
+    g_logs.clear();
+    (void)logic_step_budget(0);
+    (void)logic_step_budget(1);
+    (void)logic_step_budget(4, 2);
+    CHECK(g_logs.empty());
+
+    g_logs.clear();
+    (void)present_granule(90);
+    (void)present_granule(30);
+    (void)present_granule(60);
+    (void)present_granule(120);
+    (void)present_granule(240);
+    (void)present_granule(0);
+    CHECK(g_logs.empty());
+
+    g_logs.clear();
+    (void)skip_extra_course_draw(true, true, 2);
+    (void)skip_extra_course_draw(true, true, 1);
+    (void)skip_extra_course_draw(false, true, 2);
+    (void)skip_extra_course_draw(true, false, 2);
+    CHECK(g_logs.empty());
+
+    g_logs.clear();
+    (void)skip_settled_map_draw(true, true, false);
+    (void)skip_settled_map_draw(true, true, true);
+    (void)skip_settled_map_draw(false, true, false);
+    (void)skip_settled_map_draw(true, false, false);
+    CHECK(g_logs.empty());
+
+    g_logs.clear();
+    (void)shed_slot_ns(30);
+    (void)shed_slot_ns(60);
+    (void)shed_slot_ns(120);
+    (void)shed_slot_ns(240);
+    CHECK(g_logs.empty());
+
+    g_logs.clear();
+    (void)repeat_period_ns(false, 165);
+    (void)repeat_period_ns(true, 165);
+    CHECK(g_logs.empty());
+
+    g_logs.clear();
+    (void)bunched_present_delay_ns(false, 165, 1000000);
+    (void)bunched_present_delay_ns(false, 165, 5000000);
+    CHECK(g_logs.empty());
+
+    g_logs.clear();
+    (void)skip_bunched_present(false, 165, 1000000);
+    (void)skip_bunched_present(false, 165, 5000000);
+    CHECK(g_logs.empty());
+
+    g_logs.clear();
+    (void)collapse_duplicate_vsync(false, true, 1000000);
+    (void)collapse_duplicate_vsync(false, true, 5000000);
+    (void)collapse_duplicate_vsync(true, true, 1000000);
+    (void)collapse_duplicate_vsync(false, false, 1000000);
+    CHECK(g_logs.empty());
+
+    g_logs.clear();
+    (void)yield_blocked_draw_lock(true, 0);
+    (void)yield_blocked_draw_lock(false, 32000000);
+    (void)yield_blocked_draw_lock(false, 31999999);
+    CHECK(g_logs.empty());
+
+    g_logs.clear();
+    (void)absorb_late_wake(0, 8333333, 16666666);
+    (void)absorb_late_wake(0, 16666666 + 5555555, 16666666);
+    (void)absorb_late_wake(0, 16666666 * 3 + 100, 16666666);
+    CHECK(g_logs.empty());
+
+    g_logs.clear();
+    (void)pace_present(1000, 0, false, 16666666);
+    (void)pace_present(1000000, 0, true, 16666666);
+    (void)pace_present(16666666 + 2000000, 0, true, 16666666);
+    CHECK(g_logs.empty());
+
+    g_logs.clear();
+    (void)align_swap(400000, present_period_ns(165), 2500000);
+    (void)align_swap(4000000, present_period_ns(165), 2500000);
+    (void)align_swap(present_period_ns(60) / 2 + 1, present_period_ns(60), 2500000);
+    (void)align_swap(1000000, present_period_ns(60), 2500000);
+    CHECK(g_logs.empty());
+
+    g_logs.clear();
+    (void)advance_accumulator(0, 16666666 * 3, false);
+    (void)advance_accumulator(0, 16666666 / 4, true);
+    (void)advance_accumulator(0, 200000000, true);
+    (void)advance_accumulator(0, 16666666 * 2 + 16666666 / 3, true);
+    CHECK(g_logs.empty());
+
     clear_env(env::ODIN.name());
     put_env(env::ODIN_ONLY.name(), "1");
     env::odin_only_fallback_count() = 0;
