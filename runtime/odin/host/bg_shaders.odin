@@ -112,3 +112,19 @@ bg_level_value :: proc(level: c.uint8_t, out: ^cstring) {
 	text := "0"
 	out^ = cast(cstring)raw_data(text)
 }
+
+@(export)
+bg_must_wait :: proc(valid, first_frame: c.bool, last_frame, frame: c.uint64_t, out: ^c.int) {
+	if out == nil {
+		return
+	}
+	on := true
+	if valid == true {
+		if frame == last_frame {
+			on = first_frame == true
+		} else {
+			on = frame < last_frame || frame - last_frame != 1
+		}
+	}
+	out^ = 1 if on else 0
+}

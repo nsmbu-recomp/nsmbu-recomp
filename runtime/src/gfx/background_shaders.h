@@ -33,7 +33,12 @@
 #include <string>
 #include <unordered_map>
 
+#include "core/env.h"
+
 namespace gfx {
+bool odin_take_must_wait(bool valid, bool first_frame, uint64_t last_frame, uint64_t frame, int* out);
+void odin_compare_must_wait(bool valid, bool first_frame, uint64_t last_frame, uint64_t frame, int cxx);
+
 // Every draw in a target's first frame must finish compiling: later draws may be
 // the only opportunity to render into a target, even after an earlier draw ran.
 struct TargetDrawHistory {
@@ -41,10 +46,22 @@ struct TargetDrawHistory {
     bool first_frame = false;
     uint64_t last_frame = 0;
 
-    bool must_wait(uint64_t frame) const {
+    bool must_wait_cxx(uint64_t frame) const {
         if (!valid) return true;
         if (frame == last_frame) return first_frame;
         return frame < last_frame || frame - last_frame != 1;
+    }
+    bool must_wait(uint64_t frame) const {
+        if (env::ODIN_ONLY.enabled()) {
+            int odin = 0;
+            if (odin_take_must_wait(valid, first_frame, last_frame, frame, &odin))
+                return odin != 0;
+        }
+        env::odin_only_note_fallback();
+        const bool cxx = must_wait_cxx(frame);
+        if (env::ODIN.enabled())
+            odin_compare_must_wait(valid, first_frame, last_frame, frame, cxx ? 1 : 0);
+        return cxx;
     }
     void drawn(uint64_t frame) {
         first_frame = must_wait(frame);

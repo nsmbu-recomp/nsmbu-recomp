@@ -13,6 +13,7 @@ extern "C" void bg_parse_level(const char* text, uint8_t* out);
 extern "C" void bg_verdict_name(uint8_t verdict, const char** out);
 extern "C" void bg_level_name(uint8_t level, const char** out);
 extern "C" void bg_level_value(uint8_t level, const char** out);
+extern "C" void bg_must_wait(bool valid, bool first_frame, uint64_t last_frame, uint64_t frame, int* out);
 #endif
 
 namespace bgshaders {
@@ -159,3 +160,41 @@ void odin_compare_level_value(uint8_t level, const char* cxx) {
 }
 
 }  // namespace bgshaders
+
+namespace gfx {
+
+bool odin_take_must_wait(bool valid, bool first_frame, uint64_t last_frame, uint64_t frame, int* out) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("must_wait");
+    if (!out)
+        return false;
+    bg_must_wait(valid, first_frame, last_frame, frame, out);
+    return true;
+#else
+    (void)valid;
+    (void)first_frame;
+    (void)last_frame;
+    (void)frame;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_must_wait(bool valid, bool first_frame, uint64_t last_frame, uint64_t frame, int cxx) {
+#if NSMBU_HAS_ODIN
+    int odin = 0;
+    bg_must_wait(valid, first_frame, last_frame, frame, &odin);
+    if (cxx != odin)
+        log_msg("[odin] DIFFER must_wait valid=%d first=%d last=%llu frame=%llu cpp=%d odin=%d",
+                valid ? 1 : 0, first_frame ? 1 : 0,
+                static_cast<unsigned long long>(last_frame), static_cast<unsigned long long>(frame), cxx, odin);
+#else
+    (void)valid;
+    (void)first_frame;
+    (void)last_frame;
+    (void)frame;
+    (void)cxx;
+#endif
+}
+
+}  // namespace gfx

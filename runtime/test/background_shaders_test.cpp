@@ -334,6 +334,50 @@ int main(int argc, char** argv) {
     assert(logs.empty());
 #endif
     unsetenv(env::ODIN_ONLY.name());
+    struct WaitCase {
+        bool valid, first;
+        uint64_t last, frame;
+    };
+    const WaitCase waits[] = {
+        {false, false, 0, 1}, {true, true, 5, 5}, {true, false, 5, 5}, {true, false, 5, 4},
+        {true, false, 5, 6},  {true, false, 5, 7}, {true, true, 0, 0},
+    };
+    bool saved_wait[7];
+    for (int i = 0; i < 7; i++) {
+        gfx::TargetDrawHistory history;
+        history.valid = waits[i].valid;
+        history.first_frame = waits[i].first;
+        history.last_frame = waits[i].last;
+        saved_wait[i] = history.must_wait(waits[i].frame);
+    }
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    for (int i = 0; i < 7; i++) {
+        gfx::TargetDrawHistory history;
+        history.valid = waits[i].valid;
+        history.first_frame = waits[i].first;
+        history.last_frame = waits[i].last;
+        assert(history.must_wait(waits[i].frame) == saved_wait[i]);
+    }
+    assert(logs.empty());
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    logs.clear();
+    gfx::TargetDrawHistory next;
+    next.valid = true;
+    next.first_frame = false;
+    next.last_frame = 5;
+    assert(!next.must_wait(6));
+#if NSMBU_HAS_ODIN
+    assert(!logs.empty());
+    for (const std::string& line : logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(logs.empty());
+#endif
+    unsetenv(env::ODIN_ONLY.name());
     test_tracker();
     test_budget_and_counters();
     assert(has(report_line(), "Shader compile: off (setting)"));
