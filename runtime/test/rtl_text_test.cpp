@@ -1,11 +1,25 @@
 
 
 #include <cassert>
+#include <cstdarg>
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
+#include "core/env.h"
 #include "text/rtl_text.h"
+
+static std::vector<std::string> g_logs;
+void log_msg(const char* fmt, ...) {
+    char buf[512];
+    va_list ap;
+    va_start(ap, fmt);
+    std::vsnprintf(buf, sizeof buf, fmt, ap);
+    va_end(ap);
+    g_logs.emplace_back(buf);
+    std::fprintf(stderr, "%s\n", buf);
+}
 
 using rtl::Form;
 
@@ -62,11 +76,37 @@ std::u16string visual(const std::u16string& s, const rtl::HasGlyph& has = full_f
 }
 
 void forms() {
+    unsetenv(env::ODIN.name());
+    unsetenv(env::ODIN_ONLY.name());
     assert(rtl::joining_type(0x0628) == rtl::Joining::Dual);
     assert(rtl::joining_type(0x0627) == rtl::Joining::Right);
     assert(rtl::joining_type(0x0621) == rtl::Joining::None);
     assert(rtl::joining_type(0x064E) == rtl::Joining::Transparent);
     assert(rtl::joining_type(0x0640) == rtl::Joining::Causing);
+    setenv(env::ODIN.name(), "1", 1);
+    g_logs.clear();
+    assert(rtl::joining_type(0x0628) == rtl::Joining::Dual);
+    assert(rtl::joining_type(0x0627) == rtl::Joining::Right);
+    assert(rtl::joining_type(0x0621) == rtl::Joining::None);
+    assert(rtl::joining_type(0x064E) == rtl::Joining::Transparent);
+    assert(rtl::joining_type(0x0640) == rtl::Joining::Causing);
+    assert(rtl::joining_type(0x06CC) == rtl::Joining::Dual);
+    assert(rtl::joining_type(0x0041) == rtl::Joining::None);
+    assert(g_logs.empty());
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    assert(rtl::joining_type(0x0628) == rtl::Joining::Dual);
+#if NSMBU_HAS_ODIN
+    assert(!g_logs.empty());
+    for (const std::string& line : g_logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(g_logs.empty());
+#endif
+    unsetenv(env::ODIN_ONLY.name());
     assert(rtl::presentation_form(0x0628, Form::Isolated) == 0xFE8F);
     assert(rtl::presentation_form(0x0628, Form::Medial) == 0xFE92);
     assert(rtl::presentation_form(0x0627, Form::Final) == 0xFE8E);

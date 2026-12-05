@@ -2,6 +2,8 @@
 
 #include "text/rtl_text.h"
 
+#include "core/env.h"
+
 #include <algorithm>
 
 namespace rtl {
@@ -83,11 +85,27 @@ bool hebrew_letter(uint32_t cp) { return (cp >= 0x05D0 && cp <= 0x05EA) || (cp >
 
 }
 
-Joining joining_type(uint32_t cp) {
+bool odin_take_joining_type(uint32_t cp, uint8_t* out);
+void odin_compare_joining_type(uint32_t cp, uint8_t cxx);
+
+Joining joining_type_cxx(uint32_t cp) {
     if (cp >= 0x0621 && cp <= 0x064A) return kLetters[cp - 0x0621].join;
     if (is_rtl_mark(cp) && cp >= 0x0600) return Joining::Transparent;
     if (const Extra* e = extra(cp)) return e->join;
     return Joining::None;
+}
+
+Joining joining_type(uint32_t cp) {
+    if (env::ODIN_ONLY.enabled()) {
+        uint8_t odin = 0;
+        if (odin_take_joining_type(cp, &odin))
+            return (Joining)odin;
+    }
+    env::odin_only_note_fallback();
+    const Joining cxx = joining_type_cxx(cp);
+    if (env::ODIN.enabled())
+        odin_compare_joining_type(cp, (uint8_t)cxx);
+    return cxx;
 }
 
 uint32_t presentation_form(uint32_t cp, Form form) {
