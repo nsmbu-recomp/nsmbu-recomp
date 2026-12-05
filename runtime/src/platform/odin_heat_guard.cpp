@@ -1,0 +1,55 @@
+#include "platform/heat_guard.h"
+
+#include "core/odin_log.h"
+
+#include <cmath>
+
+void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
+
+#if NSMBU_HAS_ODIN
+extern "C" void heat_limits(int device, int setting, bool* active, float* pause, float* resume);
+#endif
+
+namespace heat_guard {
+
+bool odin_take_limits(int device, int setting, Limits* out) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("limits");
+    if (!out)
+        return false;
+    bool active = false;
+    heat_limits(device, setting, &active, &out->pause, &out->resume);
+    out->active = active;
+    return true;
+#else
+    (void)device;
+    (void)setting;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_limits(int device, int setting, const Limits& cxx) {
+#if NSMBU_HAS_ODIN
+    Limits odin{};
+    bool active = false;
+    heat_limits(device, setting, &active, &odin.pause, &odin.resume);
+    odin.active = active;
+    if (cxx.active != odin.active) {
+        log_msg("[odin] DIFFER limits field=active cpp=%d odin=%d", int(cxx.active), int(odin.active));
+        return;
+    }
+    if (std::fabs(cxx.pause - odin.pause) > 1e-5f) {
+        log_msg("[odin] DIFFER limits field=pause cpp=%g odin=%g", cxx.pause, odin.pause);
+        return;
+    }
+    if (std::fabs(cxx.resume - odin.resume) > 1e-5f)
+        log_msg("[odin] DIFFER limits field=resume cpp=%g odin=%g", cxx.resume, odin.resume);
+#else
+    (void)device;
+    (void)setting;
+    (void)cxx;
+#endif
+}
+
+}  // namespace heat_guard

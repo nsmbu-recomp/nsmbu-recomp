@@ -2,12 +2,28 @@
 
 #include <cassert>
 #include <cmath>
+#include <cstdarg>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <initializer_list>
 #include <string>
+#include <vector>
 
 using namespace heat_guard;
+
+static std::vector<std::string> g_logs;
+void log_msg(const char* fmt, ...) {
+    char buf[512];
+    va_list ap;
+    va_start(ap, fmt);
+    std::vsnprintf(buf, sizeof buf, fmt, ap);
+    va_end(ap);
+    g_logs.emplace_back(buf);
+    std::fprintf(stderr, "%s\n", buf);
+}
+static void put_env(const char* name, const char* value) { setenv(name, value, 1); }
+static void clear_env(const char* name) { unsetenv(name); }
 
 namespace {
 std::string run(DeviceClass device, Setting setting, std::initializer_list<float> headrooms) {
@@ -29,6 +45,8 @@ void expect(const std::string& got, const char* want, const char* what) {
 }
 
 int main() {
+    clear_env(env::ODIN.name());
+    clear_env(env::ODIN_ONLY.name());
     {
         Limits l = limits(kPhone, kNormal);
         assert(l.active && l.pause == 0.72f && l.resume == 0.60f);
@@ -67,6 +85,39 @@ int main() {
     assert(to_device(1) == kFanHandheld && to_device(0) == kPhone && to_device(7) == kPhone);
     assert(to_setting(2) == kOff && to_setting(-1) == kNormal);
     assert(!std::strcmp(env::HEAT_GUARD.name(), "NSMBU_HEAT_GUARD"));
+
+    put_env(env::ODIN.name(), "1");
+    g_logs.clear();
+    {
+        Limits phone = limits(kPhone, kNormal);
+        assert(phone.active && phone.pause == 0.72f && phone.resume == 0.60f);
+        Limits fan = limits(kFanHandheld, kNormal);
+        assert(fan.active && fan.pause == 1.00f && fan.resume == 0.90f);
+        Limits relaxed = limits(kPhone, kRelaxed);
+        assert(relaxed.active && relaxed.pause == 0.90f && relaxed.resume == 0.80f);
+        Limits hand = limits(kFanHandheld, kRelaxed);
+        assert(hand.active && hand.pause == 1.10f && hand.resume == 1.00f);
+        assert(!limits(kPhone, kOff).active && !limits(kFanHandheld, kOff).active);
+    }
+    assert(g_logs.empty());
+    clear_env(env::ODIN.name());
+    put_env(env::ODIN_ONLY.name(), "1");
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    {
+        Limits phone = limits(kPhone, kNormal);
+        assert(phone.active && phone.pause == 0.72f && phone.resume == 0.60f);
+    }
+#if NSMBU_HAS_ODIN
+    assert(!g_logs.empty());
+    for (const std::string& line : g_logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(g_logs.empty());
+#endif
+    clear_env(env::ODIN_ONLY.name());
+
     std::puts("heat guard policy: ok");
     return 0;
 }

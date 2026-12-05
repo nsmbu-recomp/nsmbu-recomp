@@ -351,8 +351,11 @@ target_compile_options(game_languages_test PRIVATE -UNDEBUG)
 target_link_libraries(game_languages_test PRIVATE Threads::Threads)
 
 add_executable(heat_guard_test runtime/test/heat_guard_test.cpp)
-target_include_directories(heat_guard_test PRIVATE runtime/src)
+target_include_directories(heat_guard_test PRIVATE runtime/src ${CMAKE_SOURCE_DIR}/vendor/xxHash)
+target_link_libraries(heat_guard_test PRIVATE ZLIB::ZLIB)
 target_compile_options(heat_guard_test PRIVATE -UNDEBUG)
+nsmbu_link_odin_unit(heat_guard_test "${CMAKE_SOURCE_DIR}/runtime/src/platform/odin_heat_guard.cpp")
+target_sources(heat_guard_test PRIVATE "${CMAKE_SOURCE_DIR}/runtime/src/gfx/vulkan/odin_shader_disk_cache.cpp")
 
 add_executable(touch_controls_test runtime/test/touch_controls_test.cpp)
 target_include_directories(touch_controls_test PRIVATE runtime/src)

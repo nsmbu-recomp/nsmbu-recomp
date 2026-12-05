@@ -15,11 +15,27 @@ struct Limits {
     float resume;
 };
 
-inline Limits limits(DeviceClass device, Setting setting) {
+bool odin_take_limits(int device, int setting, Limits* out);
+void odin_compare_limits(int device, int setting, const Limits& cxx);
+
+inline Limits limits_cxx(DeviceClass device, Setting setting) {
     if (setting == kOff) return {false, 0.0f, 0.0f};
     if (device == kFanHandheld) return setting == kRelaxed ? Limits{true, 1.10f, 1.00f} : Limits{true, 1.00f, 0.90f};
     if (setting == kRelaxed) return {true, 0.90f, 0.80f};
     return {true, 0.72f, 0.60f};
+}
+
+inline Limits limits(DeviceClass device, Setting setting) {
+    if (env::ODIN_ONLY.enabled()) {
+        Limits odin{};
+        if (odin_take_limits(device, setting, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const Limits cxx = limits_cxx(device, setting);
+    if (env::ODIN.enabled())
+        odin_compare_limits(device, setting, cxx);
+    return cxx;
 }
 
 inline bool next_paused(bool paused, float headroom, Limits l) {
