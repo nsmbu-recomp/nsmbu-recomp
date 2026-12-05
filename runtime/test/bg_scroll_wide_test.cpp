@@ -67,6 +67,10 @@ int main() {
     check(same(shadow_skew.left, 80.0f + (0.0f - 80.0f) * 2.0f));
     Edges shadow_narrow = widen(-400.0f, 400.0f, 0.0f, 0.75f);
     check(shadow_narrow.left == -400.0f && shadow_narrow.width == 800.0f);
+    check(aspect::scroll::should_widen(796.444458f, 448.0f, kx));
+    check(!aspect::scroll::should_widen(796.444458f * kx, 448.0f, kx));
+    check(!aspect::scroll::should_widen(796.444458f, 448.0f, 1.0f));
+    check(!aspect::scroll::should_widen(200.0f, 448.0f, kx));
     check(g_logs.empty());
     clear_env(env::ODIN.name());
     put_env(env::ODIN_ONLY.name(), "1");
@@ -74,6 +78,19 @@ int main() {
     g_logs.clear();
     Edges only_wide = widen(-640.0f, 640.0f, 0.0f, kx);
     check(same(only_wide.left, -853.333333f) && same(only_wide.right, 853.333333f));
+#if NSMBU_HAS_ODIN
+    check(!g_logs.empty());
+    for (const std::string& line : g_logs)
+        check(line.compare(0, 12, "[odin] ONLY ") == 0);
+    check(env::odin_only_fallback_count() == 0);
+#else
+    check(g_logs.empty());
+#endif
+    clear_env(env::ODIN_ONLY.name());
+    put_env(env::ODIN_ONLY.name(), "1");
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    check(aspect::scroll::should_widen(796.444458f, 448.0f, kx));
 #if NSMBU_HAS_ODIN
     check(!g_logs.empty());
     for (const std::string& line : g_logs)

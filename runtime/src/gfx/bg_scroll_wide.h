@@ -11,6 +11,8 @@ struct Edges {
 
 bool odin_take_widen(float left, float right, float center, float kx, Edges* out);
 void odin_compare_widen(float left, float right, float center, float kx, const Edges& cxx);
+bool odin_take_should_widen(float width, float height, float kx, bool* out);
+void odin_compare_should_widen(float width, float height, float kx, bool cxx);
 
 inline Edges widen_cxx(float left, float right, float center, float kx) {
     Edges e{left, right, right - left};
@@ -35,12 +37,25 @@ inline Edges widen(float left, float right, float center, float kx) {
     return cxx;
 }
 
-inline bool should_widen(float width, float height, float kx) {
+inline bool should_widen_cxx(float width, float height, float kx) {
     if (!(height > 1.0f) || !(width > 1.0f) || !(kx > 1.0f))
         return false;
     float aspect = width / height;
     float base = 16.0f / 9.0f;
     return std::fabs(aspect - base) <= 0.02f * base;
+}
+
+inline bool should_widen(float width, float height, float kx) {
+    if (env::ODIN_ONLY.enabled()) {
+        bool odin = false;
+        if (odin_take_should_widen(width, height, kx, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const bool cxx = should_widen_cxx(width, height, kx);
+    if (env::ODIN.enabled())
+        odin_compare_should_widen(width, height, kx, cxx);
+    return cxx;
 }
 
 }

@@ -9,6 +9,7 @@ void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 #if NSMBU_HAS_ODIN
 extern "C" void aspect_scroll_widen(float left, float right, float center, float kx, float* oleft, float* oright,
                                     float* owidth);
+extern "C" void aspect_scroll_should_widen(float width, float height, float kx, bool* out);
 #endif
 
 namespace aspect::scroll {
@@ -41,6 +42,36 @@ void odin_compare_widen(float left, float right, float center, float kx, const E
     (void)left;
     (void)right;
     (void)center;
+    (void)kx;
+    (void)cxx;
+#endif
+}
+
+bool odin_take_should_widen(float width, float height, float kx, bool* out) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("should_widen");
+    if (!out)
+        return false;
+    aspect_scroll_should_widen(width, height, kx, out);
+    return true;
+#else
+    (void)width;
+    (void)height;
+    (void)kx;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_should_widen(float width, float height, float kx, bool cxx) {
+#if NSMBU_HAS_ODIN
+    bool odin = false;
+    aspect_scroll_should_widen(width, height, kx, &odin);
+    if (cxx != odin)
+        log_msg("[odin] DIFFER should_widen field=widen cpp=%d odin=%d", int(cxx), int(odin));
+#else
+    (void)width;
+    (void)height;
     (void)kx;
     (void)cxx;
 #endif
