@@ -118,6 +118,16 @@ int main() {
     CHECK(decide(shadow) == Action::Ask);
     CHECK(!gameplay_stage(""));
     CHECK(gameplay_stage("1-1"));
+    g_env.clear();
+    CHECK(test_answer(fake_env) == Answer::None);
+    g_env = {{env::TEST_QUIT_ANSWER.name(), "quit"}};
+    CHECK(test_answer(fake_env) == Answer::Quit);
+    g_env = {{env::TEST_QUIT_ANSWER.name(), "cancel"}};
+    CHECK(test_answer(fake_env) == Answer::Cancel);
+    g_env = {{env::TEST_QUIT_ANSWER.name(), "save"}};
+    CHECK(test_answer(fake_env) == Answer::SaveAndQuit);
+    g_env = {{env::TEST_QUIT_ANSWER.name(), "maybe"}};
+    CHECK(test_answer(fake_env) == Answer::None);
     CHECK(g_logs.empty());
     clear_env(env::ODIN.name());
     put_env(env::ODIN_ONLY.name(), "1");
@@ -137,6 +147,20 @@ int main() {
     env::odin_only_fallback_count() = 0;
     g_logs.clear();
     CHECK(gameplay_stage("1-1"));
+#if NSMBU_HAS_ODIN
+    CHECK(!g_logs.empty());
+    for (const std::string& line : g_logs)
+        CHECK(line.compare(0, 12, "[odin] ONLY ") == 0);
+    CHECK(env::odin_only_fallback_count() == 0);
+#else
+    CHECK(g_logs.empty());
+#endif
+    clear_env(env::ODIN_ONLY.name());
+    put_env(env::ODIN_ONLY.name(), "1");
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    g_env = {{env::TEST_QUIT_ANSWER.name(), "quit"}};
+    CHECK(test_answer(fake_env) == Answer::Quit);
 #if NSMBU_HAS_ODIN
     CHECK(!g_logs.empty());
     for (const std::string& line : g_logs)

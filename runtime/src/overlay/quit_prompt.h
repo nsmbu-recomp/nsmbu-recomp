@@ -36,13 +36,29 @@ inline bool suppressed(Env env) {
 }
 
 enum class Answer { None, Quit, Cancel, SaveAndQuit };
-inline Answer test_answer(Env env) {
-    const char* v = env(env::TEST_QUIT_ANSWER);
+bool odin_take_test_answer(const char* text, int* out);
+void odin_compare_test_answer(const char* text, int cxx);
+
+inline Answer test_answer_cxx(const char* v) {
     if (!v) return Answer::None;
     if (!strcmp(v, "quit")) return Answer::Quit;
     if (!strcmp(v, "cancel")) return Answer::Cancel;
     if (!strcmp(v, "save")) return Answer::SaveAndQuit;
     return Answer::None;
+}
+
+inline Answer test_answer(Env env) {
+    const char* text = env(env::TEST_QUIT_ANSWER);
+    if (env::ODIN_ONLY.enabled()) {
+        int odin = int(Answer::None);
+        if (odin_take_test_answer(text, &odin))
+            return Answer(odin);
+    }
+    env::odin_only_note_fallback();
+    const Answer cxx = test_answer_cxx(text);
+    if (env::ODIN.enabled())
+        odin_compare_test_answer(text, int(cxx));
+    return cxx;
 }
 
 enum class Action { Quit, Ask, Ignore };

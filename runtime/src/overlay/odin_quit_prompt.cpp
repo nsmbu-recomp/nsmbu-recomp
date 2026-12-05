@@ -10,6 +10,7 @@ void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 extern "C" void quit_decide(bool confirmed, bool busy, bool game_window, bool gameplay, bool suppressed,
                             bool test_answer, int* out);
 extern "C" void quit_gameplay_stage(const uint8_t* text, int n, bool* out);
+extern "C" void quit_test_answer(const char* text, int* out);
 #endif
 
 namespace quitprompt {
@@ -66,6 +67,32 @@ void odin_compare_gameplay_stage(const std::string& stage, bool cxx) {
         log_msg("[odin] DIFFER gameplay_stage field=stage cpp=%d odin=%d", int(cxx), int(odin));
 #else
     (void)stage;
+    (void)cxx;
+#endif
+}
+
+bool odin_take_test_answer(const char* text, int* out) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("test_answer");
+    if (!out)
+        return false;
+    quit_test_answer(text, out);
+    return true;
+#else
+    (void)text;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_test_answer(const char* text, int cxx) {
+#if NSMBU_HAS_ODIN
+    int odin = 0;
+    quit_test_answer(text, &odin);
+    if (cxx != odin)
+        log_msg("[odin] DIFFER test_answer field=answer cpp=%d odin=%d", cxx, odin);
+#else
+    (void)text;
     (void)cxx;
 #endif
 }
