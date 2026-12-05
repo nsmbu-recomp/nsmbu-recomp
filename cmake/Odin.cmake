@@ -75,6 +75,7 @@ function(nsmbu_link_odin_host target)
     "${CMAKE_SOURCE_DIR}/runtime/src/gfx/vulkan/odin_bc_reference.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/gfx/vulkan/odin_shader_disk_cache.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/gfx/vulkan/odin_shader_present_gate.cpp"
+    "${CMAKE_SOURCE_DIR}/runtime/src/gfx/vulkan/odin_range_allocator.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/save/odin_portable_state.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/input/motion/odin_fusion.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/input/odin_input_map.cpp")

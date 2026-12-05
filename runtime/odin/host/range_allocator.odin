@@ -1,0 +1,140 @@
+package host
+
+import "core:c"
+
+@(private = "file")
+range_allocate_copy_in :: proc(
+	count: c.int,
+	off, len, seq: [^]u64,
+	dst_off, dst_len, dst_seq: [^]u64,
+) {
+	for i in 0 ..< count {
+		dst_off[i] = off[i]
+		dst_len[i] = len[i]
+		dst_seq[i] = seq[i]
+	}
+}
+
+@(private = "file")
+range_allocate_fail :: proc(
+	count: c.int,
+	off, len, seq: [^]u64,
+	used: u64,
+	out_offset, out_used: ^u64,
+	new_off, new_len, new_seq: [^]u64,
+	new_count: ^c.int,
+) {
+	range_allocate_copy_in(count, off, len, seq, new_off, new_len, new_seq)
+	new_count^ = count
+	out_offset^ = ~u64(0)
+	out_used^ = used
+}
+
+@(export)
+gfx_range_allocate :: proc(
+	count: c.int,
+	off, len, seq: [^]u64,
+	size: u64,
+	used: u64,
+	out_offset, out_used: ^u64,
+	new_off, new_len, new_seq: [^]u64,
+	new_cap: c.int,
+	new_count: ^c.int,
+) {
+	if out_offset == nil || out_used == nil || new_count == nil {
+		return
+	}
+	if size == 0 {
+		range_allocate_fail(
+			count,
+			off,
+			len,
+			seq,
+			used,
+			out_offset,
+			out_used,
+			new_off,
+			new_len,
+			new_seq,
+			new_count,
+		)
+		return
+	}
+
+	found := false
+	best_i: c.int = -1
+	best_len: u64 = 0
+	best_seq: u64 = 0
+	for i in 0 ..< count {
+		l := len[i]
+		if l < size {
+			continue
+		}
+		s := seq[i]
+		if !found || l < best_len || (l == best_len && s < best_seq) {
+			found = true
+			best_i = i
+			best_len = l
+			best_seq = s
+		}
+	}
+	if !found {
+		range_allocate_fail(
+			count,
+			off,
+			len,
+			seq,
+			used,
+			out_offset,
+			out_used,
+			new_off,
+			new_len,
+			new_seq,
+			new_count,
+		)
+		return
+	}
+
+	chosen_off := off[best_i]
+	chosen_len := len[best_i]
+
+	max_seq: u64 = 0
+	for i in 0 ..< count {
+		if seq[i] > max_seq {
+			max_seq = seq[i]
+		}
+	}
+
+	new_n: c.int = count - 1
+	if chosen_len > size {
+		new_n = count
+	}
+	if new_cap < new_n {
+		return
+	}
+
+	w: c.int = 0
+	for i in 0 ..< count {
+		if i == best_i {
+			continue
+		}
+		new_off[w] = off[i]
+		new_len[w] = len[i]
+		new_seq[w] = seq[i]
+		w += 1
+	}
+	if chosen_len > size {
+		rem_seq: u64 = 0
+		if count != 0 {
+			rem_seq = max_seq + 1
+		}
+		new_off[w] = chosen_off + size
+		new_len[w] = chosen_len - size
+		new_seq[w] = rem_seq
+		w += 1
+	}
+
+	new_count^ = w
+	out_offset^ = chosen_off
+	out_used^ = used + size
+}

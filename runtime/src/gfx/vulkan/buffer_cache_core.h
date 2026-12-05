@@ -9,9 +9,37 @@
 #include <unordered_map>
 #include <vector>
 
+#include "core/env.h"
 #include "core/write_watch.h"
 
 namespace gfxvk::bufcache {
+
+bool odin_take_range_allocate(
+    int count,
+    const uint64_t* off,
+    const uint64_t* len,
+    const uint64_t* seq,
+    uint64_t size,
+    uint64_t used,
+    uint64_t* out_offset,
+    uint64_t* out_used,
+    uint64_t* new_off,
+    uint64_t* new_len,
+    uint64_t* new_seq,
+    int new_cap,
+    int* new_count);
+void odin_compare_range_allocate(
+    const uint64_t* off,
+    const uint64_t* len,
+    const uint64_t* seq,
+    int count,
+    uint64_t size,
+    uint64_t used,
+    uint64_t cxx_offset,
+    uint64_t cxx_used,
+    const uint64_t* cxx_off,
+    const uint64_t* cxx_len,
+    int cxx_count);
 
 class RangeAllocator {
  public:
@@ -23,15 +51,68 @@ class RangeAllocator {
     if (capacity) insert(0, capacity);
   }
   uint64_t allocate(uint64_t size) {
-    if (!size) return kFail;
-    auto it = bySize_.lower_bound(size);
-    if (it == bySize_.end()) return kFail;
-    const uint64_t length = it->first, offset = it->second;
-    bySize_.erase(it);
-    byOffset_.erase(offset);
-    if (length > size) insert(offset + size, length - size);
-    used_ += size;
-    return offset;
+    std::vector<uint64_t> off, len, seq;
+    uint64_t next_seq = 0;
+    for (auto it = bySize_.begin(); it != bySize_.end(); ++it, ++next_seq) {
+      off.push_back(it->second);
+      len.push_back(it->first);
+      seq.push_back(next_seq);
+    }
+    const int count = (int)off.size();
+    const uint64_t used_before = used_;
+    if (env::ODIN_ONLY.enabled()) {
+      uint64_t odin_offset = 0, odin_used = 0;
+      std::vector<uint64_t> new_off(count), new_len(count), new_seq(count);
+      int new_count = 0;
+      if (odin_take_range_allocate(
+              count,
+              off.data(),
+              len.data(),
+              seq.data(),
+              size,
+              used_before,
+              &odin_offset,
+              &odin_used,
+              new_off.data(),
+              new_len.data(),
+              new_seq.data(),
+              count,
+              &new_count)) {
+        byOffset_.clear();
+        bySize_.clear();
+        used_ = odin_used;
+        std::vector<int> order(new_count);
+        for (int i = 0; i < new_count; ++i)
+          order[i] = i;
+        std::sort(order.begin(), order.end(), [&](int a, int b) { return new_seq[a] < new_seq[b]; });
+        for (int i : order)
+          insert(new_off[i], new_len[i]);
+        return odin_offset;
+      }
+    }
+    env::odin_only_note_fallback();
+    const uint64_t cxx_offset = allocate_cxx(size);
+    if (env::ODIN.enabled()) {
+      std::vector<uint64_t> after_off, after_len;
+      uint64_t after_seq = 0;
+      for (auto it = bySize_.begin(); it != bySize_.end(); ++it, ++after_seq) {
+        after_off.push_back(it->second);
+        after_len.push_back(it->first);
+      }
+      odin_compare_range_allocate(
+          off.data(),
+          len.data(),
+          seq.data(),
+          count,
+          size,
+          used_before,
+          cxx_offset,
+          used_,
+          after_off.data(),
+          after_len.data(),
+          (int)after_off.size());
+    }
+    return cxx_offset;
   }
   void release(uint64_t offset, uint64_t size) {
     if (!size) return;
@@ -58,6 +139,17 @@ class RangeAllocator {
   size_t free_ranges() const { return byOffset_.size(); }
 
  private:
+  uint64_t allocate_cxx(uint64_t size) {
+    if (!size) return kFail;
+    auto it = bySize_.lower_bound(size);
+    if (it == bySize_.end()) return kFail;
+    const uint64_t length = it->first, offset = it->second;
+    bySize_.erase(it);
+    byOffset_.erase(offset);
+    if (length > size) insert(offset + size, length - size);
+    used_ += size;
+    return offset;
+  }
   void insert(uint64_t offset, uint64_t size) {
     byOffset_[offset] = size;
     bySize_.emplace(size, offset);

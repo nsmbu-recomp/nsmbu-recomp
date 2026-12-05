@@ -1,15 +1,47 @@
 
 
+#include "core/env.h"
 #include "gfx/vulkan/buffer_cache_core.h"
 
 #include <atomic>
 #include <chrono>
 #include <cassert>
+#include <cstdarg>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <random>
+#include <string>
 #include <thread>
 #include <vector>
+
+static std::vector<std::string> g_logs;
+
+void log_msg(const char* fmt, ...) {
+    char buf[512];
+    va_list ap;
+    va_start(ap, fmt);
+    std::vsnprintf(buf, sizeof buf, fmt, ap);
+    va_end(ap);
+    g_logs.emplace_back(buf);
+    std::fprintf(stderr, "%s\n", buf);
+}
+
+static void put_env(const char* name, const char* value) {
+#ifdef _WIN32
+    _putenv_s(name, value);
+#else
+    setenv(name, value, 1);
+#endif
+}
+
+static void clear_env(const char* name) {
+#ifdef _WIN32
+    _putenv_s(name, "");
+#else
+    unsetenv(name);
+#endif
+}
 
 #ifdef _WIN32
 #include <windows.h>
@@ -74,7 +106,14 @@ static Status use(Cache& c, uint32_t addr, uint32_t size, Entry** out = nullptr)
     return s;
 }
 
+static void run_allocator_checks();
+
 static void allocator_tests() {
+    run_allocator_checks();
+    printf("allocator: ok\n");
+}
+
+static void run_allocator_checks() {
     RangeAllocator a(1024);
     uint64_t x = a.allocate(256), y = a.allocate(256), z = a.allocate(512);
     assert(x == 0 && y == 256 && z == 512 && a.used() == 1024);
@@ -94,10 +133,11 @@ static void allocator_tests() {
     b.release(p2, 512);
     assert(b.allocate(512) == p2);
     (void)p1;
-    printf("allocator: ok\n");
 }
 
 int main() {
+    clear_env(env::ODIN.name());
+    clear_env(env::ODIN_ONLY.name());
 #ifdef _WIN32
     g_mem = (uint8_t*)VirtualAlloc(nullptr, kSize, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
 #else
@@ -110,6 +150,31 @@ int main() {
     g_page = host_page();
     for (uint64_t i = 0; i < kSize; i++) g_mem[i] = (uint8_t)(i * 13 + 5);
     allocator_tests();
+
+    put_env(env::ODIN.name(), "1");
+    g_logs.clear();
+    run_allocator_checks();
+    assert(g_logs.empty());
+
+    clear_env(env::ODIN.name());
+    put_env(env::ODIN_ONLY.name(), "1");
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    {
+        RangeAllocator only(1024);
+        assert(only.allocate(256) == 0);
+        assert(only.allocate(256) == 256);
+        assert(only.used() == 512);
+    }
+#if NSMBU_HAS_ODIN
+    assert(!g_logs.empty());
+    for (const std::string& line : g_logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(g_logs.empty());
+#endif
+    clear_env(env::ODIN_ONLY.name());
 
     TestBacking backing;
     Cache cache(backing);
