@@ -73,6 +73,7 @@ These packages keep the C++ result until `NSMBU_ODIN_ONLY=1`. `NSMBU_ODIN=1` log
 | `to_json` | `input_map_test` |
 | `from_json` | `input_map_test` |
 | `config_to_json` | `input_map_test` |
+| `config_from_json` | `input_map_test` |
 | `seal_savedata` | `portable_state_test` |
 | `seal_nsmbu_savedata` | `portable_state_test` |
 | `nsmbu_savedata_ok` | `portable_state_test` |

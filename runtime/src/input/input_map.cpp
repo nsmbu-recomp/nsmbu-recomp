@@ -1021,7 +1021,7 @@ std::string config_to_json(const Config& c) {
     return result;
 }
 
-bool config_from_json(const std::string& text, Config& out, std::string* error) {
+bool config_from_json_cxx(const std::string& text, Config& out, std::string* error) {
     Json root;
     if (!parse_json(text, root, error)) return false;
     Config c = Config::defaults();
@@ -1041,6 +1041,34 @@ bool config_from_json(const std::string& text, Config& out, std::string* error) 
     out = c;
     if (error) *error = warn;
     return true;
+}
+
+bool config_from_json(const std::string& text, Config& out, std::string* error) {
+    if (env::ODIN_ONLY.enabled()) {
+        bool ok = false;
+        if (odin_take_config_from_json(text.c_str(), out, error, &ok))
+            return ok;
+    }
+    env::odin_only_note_fallback();
+    Config snapshot = out;
+    const bool ok = config_from_json_cxx(text, out, error);
+    if (env::ODIN.enabled()) {
+        int keys[kPlayers * kActionCount * kKeysPerAction];
+        int pads[kPlayers * kActionCount];
+        float deadzones[kPlayers];
+        int inverts[kPlayers];
+        const Config& ref = ok ? out : snapshot;
+        for (int i = 0; i < kPlayers; i++) {
+            std::memcpy(&keys[i * kActionCount * kKeysPerAction], &ref.players[i].keys[0][0],
+                        kActionCount * kKeysPerAction * sizeof(int));
+            std::memcpy(&pads[i * kActionCount], ref.players[i].pad.data(), kActionCount * sizeof(int));
+            deadzones[i] = ref.players[i].deadzone;
+            inverts[i] = ref.players[i].invert_camera_y ? 1 : 0;
+        }
+        const char* err_msg = error ? error->c_str() : "";
+        odin_compare_config_from_json(text.c_str(), ok, keys, pads, deadzones, inverts, ref.sync ? 1 : 0, err_msg);
+    }
+    return ok;
 }
 
 bool load_file(const std::string& path, Mapping& out, std::string* error) {

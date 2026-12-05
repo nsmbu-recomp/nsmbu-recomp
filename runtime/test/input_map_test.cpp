@@ -37,6 +37,21 @@ void log_msg(const char* fmt, ...) {
         else { g_fail++; fprintf(stderr, "%s:%d: FAILED: %s\n", __FILE__, __LINE__, #x); } \
     } while (0)
 
+static void check_odin_logs(int pass) {
+    if (pass == 0) {
+        const bool quiet = g_logs.empty();
+        CHECK(quiet);
+        return;
+    }
+#if NSMBU_HAS_ODIN
+    for (const std::string& line : g_logs)
+        CHECK(line.compare(0, 12, "[odin] ONLY ") == 0);
+#else
+    const bool quiet = g_logs.empty();
+    CHECK(quiet);
+#endif
+}
+
 static input::PadState press(const Mapping& m, std::initializer_list<int> codes) {
     bool keys[256] = {};
     for (int c : codes) keys[c] = true;
@@ -510,7 +525,7 @@ int main() {
     (void)action_bit(kScreenshot);
     (void)action_bit(-1);
     (void)action_bit(kActionCount);
-    CHECK(g_logs.empty());
+    check_odin_logs(odin_pass);
     CHECK(action_bit(kA) == input::kA);
 
     g_logs.clear();
@@ -518,7 +533,7 @@ int main() {
     (void)action_from_id("A");
     (void)action_from_id("Nonsense");
     (void)action_from_id("");
-    CHECK(g_logs.empty());
+    check_odin_logs(odin_pass);
     CHECK(action_from_id("Screenshot") == kScreenshot);
 
     g_logs.clear();
@@ -526,7 +541,7 @@ int main() {
     (void)action_id(kScreenshot);
     (void)action_id(-1);
     (void)action_id(kActionCount);
-    CHECK(g_logs.empty());
+    check_odin_logs(odin_pass);
     CHECK(std::strcmp(action_id(kScreenshot), "Screenshot") == 0);
 
     g_logs.clear();
@@ -535,7 +550,7 @@ int main() {
     (void)pad_id(kPadRSRight);
     (void)pad_id(-1);
     (void)pad_id(kPadCount);
-    CHECK(g_logs.empty());
+    check_odin_logs(odin_pass);
     CHECK(std::strcmp(pad_id(kPadA), "A") == 0);
 
     g_logs.clear();
@@ -543,13 +558,13 @@ int main() {
     (void)pad_from_id("RightStickRight");
     (void)pad_from_id("");
     (void)pad_from_id("Nonsense");
-    CHECK(g_logs.empty());
+    check_odin_logs(odin_pass);
     CHECK(pad_from_id("A") == kPadA);
     CHECK(pad_from_id("") == kPadNone);
 
     g_logs.clear();
     for (int code = -1; code <= 256; code++) (void)key_id(code);
-    CHECK(g_logs.empty());
+    check_odin_logs(odin_pass);
     CHECK(key_id(kVK_ANSI_A) == "A");
     CHECK(key_id(93) == "Key93");
 
@@ -567,28 +582,28 @@ int main() {
         (void)key_from_id(key_id(code).c_str());
         (void)key_from_id(("Key" + std::to_string(code)).c_str());
     }
-    CHECK(g_logs.empty());
+    check_odin_logs(odin_pass);
     CHECK(key_from_id("A") == kVK_ANSI_A);
     CHECK(key_from_id("Nonsense") == kNoKey);
 
     g_logs.clear();
     for (int code = -1; code <= 256; code++) (void)key_label(code);
-    CHECK(g_logs.empty());
+    check_odin_logs(odin_pass);
     CHECK(key_label(kVK_ANSI_A) == "A");
 
     g_logs.clear();
     for (int a = -1; a <= kActionCount; a++) (void)action_label(a);
-    CHECK(g_logs.empty());
+    check_odin_logs(odin_pass);
     CHECK(std::strcmp(action_label(kA), "Jump") == 0);
 
     g_logs.clear();
     for (int p = -1; p <= kPadCount; p++) (void)pad_label(p);
-    CHECK(g_logs.empty());
+    check_odin_logs(odin_pass);
     CHECK(std::strcmp(pad_label(kPadA), "A / Cross / South") == 0);
 
     g_logs.clear();
     for (int code = -1; code <= 256; code++) (void)reserved_key(code);
-    CHECK(g_logs.empty());
+    check_odin_logs(odin_pass);
     CHECK(reserved_key(kVK_ANSI_M) != nullptr);
     CHECK(reserved_key(kVK_ANSI_R) == nullptr);
 
@@ -597,12 +612,12 @@ int main() {
     (void)face_layout_label(FaceLayout::kLabels);
     (void)face_layout_label(FaceLayout::kCustom);
     (void)face_layout_label(static_cast<FaceLayout>(-1));
-    CHECK(g_logs.empty());
+    check_odin_logs(odin_pass);
     CHECK(std::strcmp(face_layout_label(FaceLayout::kPosition), "by position (Nintendo)") == 0);
 
     g_logs.clear();
     for (int a = -1; a <= kActionCount; a++) (void)position_pad(a);
-    CHECK(g_logs.empty());
+    check_odin_logs(odin_pass);
     CHECK(position_pad(kA) == kPadB);
 
     g_logs.clear();
@@ -616,7 +631,7 @@ int main() {
         custom.pad[kA] = kPadLB;
         (void)face_layout(custom);
     }
-    CHECK(g_logs.empty());
+    check_odin_logs(odin_pass);
     CHECK(face_layout(Mapping::defaults()) == FaceLayout::kPosition);
 
     g_logs.clear();
@@ -627,16 +642,16 @@ int main() {
         apply_face_layout(m, FaceLayout::kPosition);
         CHECK(face_layout(m) == FaceLayout::kPosition);
     }
-    CHECK(g_logs.empty());
+    check_odin_logs(odin_pass);
 
     g_logs.clear();
     for (int p = -1; p <= kPadCount; p++) (void)pad_short_label(p);
-    CHECK(g_logs.empty());
+    check_odin_logs(odin_pass);
     CHECK(std::strcmp(pad_short_label(kPadLT), "LT") == 0);
 
     g_logs.clear();
     for (int code = -1; code <= 256; code++) (void)key_short_label(code);
-    CHECK(g_logs.empty());
+    check_odin_logs(odin_pass);
     CHECK(key_short_label(kVK_Shift) == "L ⇧");
     CHECK(key_short_label(kVK_ANSI_Keypad5) == "Num 5");
 
@@ -647,7 +662,7 @@ int main() {
         (void)key_users(m, kVK_ANSI_K, kA);
         (void)key_users(m, kNoKey);
         (void)key_users(m, 93);
-        CHECK(g_logs.empty());
+        check_odin_logs(odin_pass);
         CHECK(key_users(m, kNoKey).empty());
     }
 
@@ -658,7 +673,7 @@ int main() {
         (void)pad_users(m, kPadNone);
         (void)pad_users(m, kPadLB);
         (void)pad_users(m, kPadLB, kL);
-        CHECK(g_logs.empty());
+        check_odin_logs(odin_pass);
         CHECK(pad_users(m, kPadNone).empty());
     }
 
@@ -669,7 +684,7 @@ int main() {
         if (m.keys[kB][0] != kNoKey) m.keys[kA][0] = m.keys[kB][0];
         (void)has_conflict(m, kA);
         (void)has_conflict(m, kB);
-        CHECK(g_logs.empty());
+        check_odin_logs(odin_pass);
         CHECK(!has_conflict(Mapping::defaults(), kA));
     }
 
@@ -683,7 +698,7 @@ int main() {
         m.keys[kB][0] = code;
         m.keys[kB][1] = code;
         (void)conflict_count(m);
-        CHECK(g_logs.empty());
+        check_odin_logs(odin_pass);
         CHECK(conflict_count(Mapping::defaults()) == 0);
     }
 
@@ -701,7 +716,7 @@ int main() {
         std::memset(down, 0, sizeof down);
         down[kVK_UpArrow] = true;
         (void)keyboard_state(m, down);
-        CHECK(g_logs.empty());
+        check_odin_logs(odin_pass);
         std::memset(down, 0, sizeof down);
         down[kVK_ANSI_K] = true;
         CHECK(keyboard_state(m, down).buttons == input::kA);
@@ -757,7 +772,7 @@ int main() {
         (void)controller_state(m, v);
         set_menu_navigation(false);
     }
-    CHECK(g_logs.empty());
+    check_odin_logs(odin_pass);
 
     g_logs.clear();
     (void)to_json(Mapping::defaults());
@@ -769,7 +784,7 @@ int main() {
         m.pad[kHome] = kPadNone;
         (void)to_json(m);
     }
-    CHECK(g_logs.empty());
+    check_odin_logs(odin_pass);
     CHECK(to_json(Mapping::defaults()).find("\"version\": 1") != std::string::npos);
 
     g_logs.clear();
@@ -787,7 +802,7 @@ int main() {
         CHECK(r == before);
         CHECK(from_json("{}", r, &err) && r == Mapping::defaults());
     }
-    CHECK(g_logs.empty());
+    check_odin_logs(odin_pass);
 
     g_logs.clear();
     (void)config_to_json(Config::defaults());
@@ -797,11 +812,41 @@ int main() {
         c.players[1].deadzone = 0.25f;
         (void)config_to_json(c);
     }
-    CHECK(g_logs.empty());
+    check_odin_logs(odin_pass);
     CHECK(config_to_json(Config::defaults()).find("\"version\": 2") != std::string::npos);
+
+    g_logs.clear();
+    {
+        Config r, before;
+        std::string err;
+        r = Config::defaults();
+        CHECK(config_from_json(config_to_json(Config::defaults()), r, &err) && r == Config::defaults() && err.empty());
+        before = Config::defaults();
+        before.sync = false;
+        before.players[1].pad[kA] = kPadX;
+        before.players[2].deadzone = 0.25f;
+        r = Config::defaults();
+        CHECK(config_from_json(config_to_json(before), r, &err) && r == before && err.empty());
+        r = Config::defaults();
+        r.sync = false;
+        CHECK(config_from_json(to_json(Mapping::defaults()), r, &err) && err.empty());
+        CHECK(r.sync);
+        for (int i = 0; i < kPlayers; i++)
+            CHECK(r.players[i] == Mapping::defaults());
+        before = Config::defaults();
+        before.sync = false;
+        before.players[0].deadzone = 0.5f;
+        r = before;
+        CHECK(!config_from_json("{} x", r, &err));
+        CHECK(r == before);
+    }
+    check_odin_logs(odin_pass);
+
 #if NSMBU_HAS_ODIN
-    if (odin_pass == 1)
+    if (odin_pass == 1) {
+        CHECK(!g_logs.empty());
         CHECK(env::odin_only_fallback_count() == 0);
+    }
 #endif
     }
 

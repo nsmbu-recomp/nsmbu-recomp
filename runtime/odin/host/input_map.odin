@@ -1148,11 +1148,11 @@ input_map_config_to_json :: proc(
 kVK_TAB :: 0x30
 
 @(private="file")
-J_MAX_NODES :: 128
+J_MAX_NODES :: 512
 @(private="file")
-J_MAX_MEMBERS :: 256
+J_MAX_MEMBERS :: 512
 @(private="file")
-J_MAX_ARR :: 256
+J_MAX_ARR :: 512
 @(private="file")
 J_STR_CAP :: 512
 @(private="file")
@@ -1464,24 +1464,27 @@ parser_value :: proc(ps: ^Parser, depth: int) -> int {
 		ps.arena.nodes[idx].typ = .Arr
 		ps.pos += 1
 		parser_ws(ps)
-		arr_start := ps.arena.arr_count
 		if ps.pos < ps.end && ps.text[ps.pos] == ']' {
 			ps.pos += 1
-			ps.arena.nodes[idx].arr_start = arr_start
+			ps.arena.nodes[idx].arr_start = ps.arena.arr_count
 			ps.arena.nodes[idx].arr_count = 0
 			return idx
 		}
+		// Nested arrays allocate slots while a child is parsed. Keep this
+		// array's own children aside and copy them into one contiguous span.
+		children: [64]int
+		child_n := 0
 		for {
 			child := parser_value(ps, depth + 1)
 			if child < 0 {
 				return -1
 			}
-			if ps.arena.arr_count >= J_MAX_ARR {
+			if child_n >= len(children) {
 				parser_fail(ps, "unexpected character")
 				return -1
 			}
-			ps.arena.arr_slots[ps.arena.arr_count] = child
-			ps.arena.arr_count += 1
+			children[child_n] = child
+			child_n += 1
 			parser_ws(ps)
 			if ps.pos < ps.end && ps.text[ps.pos] == ',' {
 				ps.pos += 1
@@ -1489,8 +1492,17 @@ parser_value :: proc(ps: ^Parser, depth: int) -> int {
 			}
 			if ps.pos < ps.end && ps.text[ps.pos] == ']' {
 				ps.pos += 1
+				arr_start := ps.arena.arr_count
+				if arr_start + child_n > J_MAX_ARR {
+					parser_fail(ps, "unexpected character")
+					return -1
+				}
+				for i in 0 ..< child_n {
+					ps.arena.arr_slots[arr_start + i] = children[i]
+				}
+				ps.arena.arr_count = arr_start + child_n
 				ps.arena.nodes[idx].arr_start = arr_start
-				ps.arena.nodes[idx].arr_count = ps.arena.arr_count - arr_start
+				ps.arena.nodes[idx].arr_count = child_n
 				return idx
 			}
 			parser_fail(ps, "expected ',' or ']'")
@@ -1879,6 +1891,177 @@ input_map_from_json :: proc(
 	}
 	warn: WarnBuf
 	mapping_from_json_arena(&arena, root, keys, pads, deadzone, invert, &warn)
+	if error != nil && error_cap > 0 {
+		write_err_msg(string(cstring(&warn.buf[0])), error, error_cap)
+	}
+	return 1
+}
+
+@(private="file")
+copy_mapping_player :: proc(
+	keys: [^]c.int,
+	pads: [^]c.int,
+	deadzones: [^]f32,
+	inverts: [^]c.int,
+	from_i, to_i: int,
+) {
+	if from_i == to_i {
+		return
+	}
+	if keys != nil {
+		for j in 0 ..< K_MAPPING_KEYS {
+			keys[to_i * K_MAPPING_KEYS + j] = keys[from_i * K_MAPPING_KEYS + j]
+		}
+	}
+	if pads != nil {
+		for j in 0 ..< K_ACTION_COUNT {
+			pads[to_i * K_ACTION_COUNT + j] = pads[from_i * K_ACTION_COUNT + j]
+		}
+	}
+	if deadzones != nil {
+		deadzones[to_i] = deadzones[from_i]
+	}
+	if inverts != nil {
+		inverts[to_i] = inverts[from_i]
+	}
+}
+
+@(export)
+input_map_config_from_json :: proc(
+	text: cstring,
+	keys, pads: [^]c.int,
+	deadzones: [^]f32,
+	inverts: [^]c.int,
+	sync: ^c.int,
+	error: [^]u8,
+	error_cap: c.int,
+) -> c.int {
+	if error != nil && error_cap > 0 {
+		error[0] = 0
+	}
+	if text == nil {
+		write_err_msg("JSON: unexpected end", error, error_cap)
+		return 0
+	}
+	text_ptr := cast([^]u8)text
+	text_len := 0
+	for text_ptr[text_len] != 0 {
+		text_len += 1
+	}
+	arena: JArena
+	ps := Parser {
+		text    = text_ptr,
+		pos     = 0,
+		end     = text_len,
+		err_len = 0,
+		arena   = &arena,
+	}
+	root := parser_value(&ps, 0)
+	if root < 0 {
+		write_json_parse_error(&ps, error, error_cap)
+		return 0
+	}
+	parser_ws(&ps)
+	if ps.pos != ps.end {
+		write_err_msg("JSON: trailing characters", error, error_cap)
+		return 0
+	}
+	if arena.nodes[root].typ != .Obj {
+		write_err_msg("JSON: expected an object", error, error_cap)
+		return 0
+	}
+	sync_val: c.int = 1
+	if sync != nil {
+		sync^ = 1
+	}
+	for i in 0 ..< K_PLAYERS {
+		keys_ptr: [^]c.int = nil
+		pads_ptr: [^]c.int = nil
+		dz_ptr: ^f32 = nil
+		inv_ptr: ^c.int = nil
+		if keys != nil {
+			keys_ptr = cast([^]c.int)&keys[i * K_MAPPING_KEYS]
+		}
+		if pads != nil {
+			pads_ptr = cast([^]c.int)&pads[i * K_ACTION_COUNT]
+		}
+		if deadzones != nil {
+			dz_ptr = &deadzones[i]
+		}
+		if inverts != nil {
+			inv_ptr = &inverts[i]
+		}
+		fill_mapping_defaults(keys_ptr, pads_ptr, dz_ptr, inv_ptr)
+	}
+	warn: WarnBuf
+	players_node := jnode_get(&arena, root, "players")
+	if players_node >= 0 && arena.nodes[players_node].typ == .Arr {
+		vnode := arena.nodes[players_node]
+		n := vnode.arr_count
+		if n > K_PLAYERS {
+			n = K_PLAYERS
+		}
+		for i in 0 ..< n {
+			child := arena.arr_slots[vnode.arr_start + i]
+			keys_ptr: [^]c.int = nil
+			pads_ptr: [^]c.int = nil
+			dz_ptr: ^f32 = nil
+			inv_ptr: ^c.int = nil
+			if keys != nil {
+				keys_ptr = cast([^]c.int)&keys[i * K_MAPPING_KEYS]
+			}
+			if pads != nil {
+				pads_ptr = cast([^]c.int)&pads[i * K_ACTION_COUNT]
+			}
+			if deadzones != nil {
+				dz_ptr = &deadzones[i]
+			}
+			if inverts != nil {
+				inv_ptr = &inverts[i]
+			}
+			mapping_from_json_arena(&arena, child, keys_ptr, pads_ptr, dz_ptr, inv_ptr, &warn)
+		}
+	} else {
+		keys0: [K_MAPPING_KEYS]c.int
+		pads0: [K_ACTION_COUNT]c.int
+		dz0: f32
+		inv0: c.int
+		mapping_from_json_arena(&arena, root, &keys0[0], &pads0[0], &dz0, &inv0, &warn)
+		for i in 0 ..< K_PLAYERS {
+			if keys != nil {
+				for j in 0 ..< K_MAPPING_KEYS {
+					keys[i * K_MAPPING_KEYS + j] = keys0[j]
+				}
+			}
+			if pads != nil {
+				for j in 0 ..< K_ACTION_COUNT {
+					pads[i * K_ACTION_COUNT + j] = pads0[j]
+				}
+			}
+			if deadzones != nil {
+				deadzones[i] = dz0
+			}
+			if inverts != nil {
+				inverts[i] = inv0
+			}
+		}
+	}
+	sync_node := jnode_get(&arena, root, "sync")
+	if sync_node >= 0 && arena.nodes[sync_node].typ == .Bool {
+		if arena.nodes[sync_node].b {
+			sync_val = 1
+		} else {
+			sync_val = 0
+		}
+		if sync != nil {
+			sync^ = sync_val
+		}
+	}
+	if sync_val != 0 {
+		for i in 1 ..< K_PLAYERS {
+			copy_mapping_player(keys, pads, deadzones, inverts, 0, i)
+		}
+	}
 	if error != nil && error_cap > 0 {
 		write_err_msg(string(cstring(&warn.buf[0])), error, error_cap)
 	}

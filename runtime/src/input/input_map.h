@@ -109,6 +109,8 @@ void odin_compare_from_json(const char* text, bool cxx_ok, const int* keys, cons
                             int invert, const char* cxx_error);
 void odin_compare_config_to_json(const int* keys, const int* pads, const float* deadzones, const int* inverts, int sync,
                                  const char* cxx);
+void odin_compare_config_from_json(const char* text, bool cxx_ok, const int* keys, const int* pads, const float* deadzones,
+                                   const int* inverts, int sync, const char* cxx_error);
 
 bool odin_take_action_bit(int a, uint32_t* out);
 bool odin_take_action_from_id(const char* id, int* out);
@@ -140,6 +142,7 @@ bool odin_take_to_json(const int* binds, const int* pads, float deadzone, int in
 bool odin_take_from_json(const char* text, Mapping& out, std::string* error, bool* ok);
 bool odin_take_config_to_json(const int* keys, const int* pads, const float* deadzones, const int* inverts, int sync,
                               std::string* out);
+bool odin_take_config_from_json(const char* text, Config& out, std::string* error, bool* ok);
 
 std::string key_short_label(int code);
 const char* pad_short_label(int p);
