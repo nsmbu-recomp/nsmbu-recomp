@@ -8,6 +8,40 @@ namespace mobile_ui {
 
 bool odin_take_desktop_scale(float density, float window_height, float* out);
 void odin_compare_desktop_scale(float density, float window_height, float cxx);
+bool odin_take_layout(float dpi, float density, int preset, float width, float height, float* scale, float* pad_y,
+                      int* phone);
+void odin_compare_layout(float dpi, float density, int preset, float width, float height, const Layout& cxx);
+
+Layout layout_cxx(float dpi, float density, int preset, float width, float height) {
+    dpi = dpi_of(dpi, density);
+    Layout l;
+    l.phone = phone_screen(width, height, dpi);
+    l.pad_y = l.phone ? kPhonePad : kClassicPad;
+    const float mm = preset == kSmall ? 7.0f : preset == kLarge ? 9.0f : preset == kMedium ? 8.0f
+                     : l.phone        ? kPhoneAutomaticMm
+                                      : 8.0f;
+    l.scale = std::clamp(dpi * mm / (25.4f * l.control()), 1.0f, 12.0f);
+    return l;
+}
+
+Layout layout(float dpi, float density, int preset, float width, float height) {
+    if (env::ODIN_ONLY.enabled()) {
+        float scale = 1, pad = kClassicPad;
+        int phone = 0;
+        if (odin_take_layout(dpi, density, preset, width, height, &scale, &pad, &phone)) {
+            Layout l;
+            l.scale = scale;
+            l.pad_y = pad;
+            l.phone = phone != 0;
+            return l;
+        }
+    }
+    env::odin_only_note_fallback();
+    const Layout cxx = layout_cxx(dpi, density, preset, width, height);
+    if (env::ODIN.enabled())
+        odin_compare_layout(dpi, density, preset, width, height, cxx);
+    return cxx;
+}
 
 float desktop_scale_cxx(float density, float window_height) {
     return std::max({1.0f, density, window_height / 820.0f});

@@ -32,17 +32,7 @@ struct Layout {
     float text_mm(float dpi) const { return kText * scale * 25.4f / dpi; }
 };
 
-inline Layout layout(float dpi, float density, int preset, float width = 0, float height = 0) {
-    dpi = dpi_of(dpi, density);
-    Layout l;
-    l.phone = phone_screen(width, height, dpi);
-    l.pad_y = l.phone ? kPhonePad : kClassicPad;
-    const float mm = preset == kSmall ? 7.0f : preset == kLarge ? 9.0f : preset == kMedium ? 8.0f
-                     : l.phone        ? kPhoneAutomaticMm
-                                      : 8.0f;
-    l.scale = std::clamp(dpi * mm / (25.4f * l.control()), 1.0f, 12.0f);
-    return l;
-}
+Layout layout(float dpi, float density, int preset, float width = 0, float height = 0);
 
 inline float scale(float dpi, float density, int preset) { return layout(dpi, density, preset).scale; }
 

@@ -8,6 +8,8 @@ void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 
 #if NSMBU_HAS_ODIN
 extern "C" void mobile_desktop_scale(float density, float window_height, float* out);
+extern "C" void mobile_layout(float dpi, float density, int preset, float width, float height, float* scale,
+                              float* pad_y, int* phone);
 #endif
 
 namespace mobile_ui {
@@ -36,6 +38,44 @@ void odin_compare_desktop_scale(float density, float window_height, float cxx) {
 #else
     (void)density;
     (void)window_height;
+    (void)cxx;
+#endif
+}
+
+bool odin_take_layout(float dpi, float density, int preset, float width, float height, float* scale, float* pad_y,
+                      int* phone) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("layout");
+    if (!scale || !pad_y || !phone)
+        return false;
+    mobile_layout(dpi, density, preset, width, height, scale, pad_y, phone);
+    return true;
+#else
+    (void)dpi;
+    (void)density;
+    (void)preset;
+    (void)width;
+    (void)height;
+    (void)scale;
+    (void)pad_y;
+    (void)phone;
+    return false;
+#endif
+}
+
+void odin_compare_layout(float dpi, float density, int preset, float width, float height, const Layout& cxx) {
+#if NSMBU_HAS_ODIN
+    float scale = 0, pad = 0;
+    int phone = 0;
+    mobile_layout(dpi, density, preset, width, height, &scale, &pad, &phone);
+    if (std::fabs(cxx.scale - scale) > 1e-5f || std::fabs(cxx.pad_y - pad) > 1e-5f || (phone != 0) != cxx.phone)
+        log_msg("[odin] DIFFER layout field=scale cpp=%f odin=%f", cxx.scale, scale);
+#else
+    (void)dpi;
+    (void)density;
+    (void)preset;
+    (void)width;
+    (void)height;
     (void)cxx;
 #endif
 }

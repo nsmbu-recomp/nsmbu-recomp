@@ -235,6 +235,7 @@ These packages keep the C++ result until `NSMBU_ODIN_ONLY=1`. `NSMBU_ODIN=1` log
 | `plan` | `rtl_text_test` |
 | `mirror` | `rtl_text_test` |
 | `desktop_scale` | `mobile_ui_test` |
+| `layout` | `mobile_ui_test` |
 
 ## Move the next pure packages
 
