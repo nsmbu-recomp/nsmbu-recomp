@@ -98,6 +98,21 @@ input_map_pad_label :: proc(p: c.int) -> cstring {
 	return cstring(raw_data(PAD_LABELS[p]))
 }
 
+@(private="file")
+PAD_SHORT: [26]string = {
+	"",
+	"A", "B", "X", "Y", "LB", "RB", "LT", "RT", "Menu", "View", "Home", "L3", "R3",
+	"D-pad ↑", "D-pad ↓", "D-pad ←", "D-pad →", "LS ↑", "LS ↓", "LS ←", "LS →", "RS ↑", "RS ↓", "RS ←", "RS →",
+}
+
+@(export)
+input_map_pad_short_label :: proc(p: c.int) -> cstring {
+	if p <= 0 || p >= len(PAD_SHORT) {
+		return ""
+	}
+	return cstring(raw_data(PAD_SHORT[p]))
+}
+
 @(export)
 input_map_pad_from_id :: proc(id: cstring) -> c.int {
 	if id == nil {

@@ -612,6 +612,11 @@ int main() {
     }
     CHECK(g_logs.empty());
 
+    g_logs.clear();
+    for (int p = -1; p <= kPadCount; p++) (void)pad_short_label(p);
+    CHECK(g_logs.empty());
+    CHECK(std::strcmp(pad_short_label(kPadLT), "LT") == 0);
+
     printf("input_map_test: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }

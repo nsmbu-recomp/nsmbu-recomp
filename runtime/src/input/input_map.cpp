@@ -171,6 +171,14 @@ const char* face_layout_label_cxx(FaceLayout l) {
     default: return "custom";
     }
 }
+
+const char* pad_short_label_cxx(int p) {
+    static const char* const kShort[kPadCount] = {
+        "", "A", "B", "X", "Y", "LB", "RB", "LT", "RT", "Menu", "View", "Home", "L3", "R3",
+        "D-pad ↑", "D-pad ↓", "D-pad ←", "D-pad →", "LS ↑", "LS ↓", "LS ←", "LS →", "RS ↑", "RS ↓", "RS ←", "RS →",
+    };
+    return p > 0 && p < kPadCount ? kShort[p] : "";
+}
 }
 
 const char* action_id(int a) {
@@ -388,11 +396,9 @@ std::string key_short_label(int code) {
 }
 
 const char* pad_short_label(int p) {
-    static const char* const kShort[kPadCount] = {
-        "", "A", "B", "X", "Y", "LB", "RB", "LT", "RT", "Menu", "View", "Home", "L3", "R3",
-        "D-pad ↑", "D-pad ↓", "D-pad ←", "D-pad →", "LS ↑", "LS ↓", "LS ←", "LS →", "RS ↑", "RS ↓", "RS ←", "RS →",
-    };
-    return p > 0 && p < kPadCount ? kShort[p] : "";
+    const char* result = pad_short_label_cxx(p);
+    if (env::ODIN.enabled()) odin_compare_pad_short_label(p, result);
+    return result;
 }
 
 input::PadState keyboard_state(const Mapping& m, const bool keys[256]) {

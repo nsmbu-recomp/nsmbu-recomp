@@ -12,6 +12,7 @@ extern "C" const char* input_map_action_id(int a);
 extern "C" const char* input_map_action_label(int a);
 extern "C" const char* input_map_pad_id(int p);
 extern "C" const char* input_map_pad_label(int p);
+extern "C" const char* input_map_pad_short_label(int p);
 extern "C" int input_map_pad_from_id(const char* id);
 extern "C" void input_map_key_id(int code, char* out, int cap);
 extern "C" void input_map_key_label(int code, char* out, int cap);
@@ -88,6 +89,19 @@ void input_map::odin_compare_pad_label(int p, const char* cxx) {
     const bool differ = odin == nullptr || std::strcmp(cxx ? cxx : "", odin) != 0;
     if (differ)
         log_msg("[odin] DIFFER pad_label p=%d cpp=%s odin=%s", p, cxx ? cxx : "(null)", odin ? odin : "(null)");
+#else
+    (void)p;
+    (void)cxx;
+#endif
+}
+
+void input_map::odin_compare_pad_short_label(int p, const char* cxx) {
+#if NSMBU_HAS_ODIN
+    const char* odin = input_map_pad_short_label(p);
+    const bool differ = odin == nullptr || std::strcmp(cxx ? cxx : "", odin) != 0;
+    if (differ)
+        log_msg("[odin] DIFFER pad_short_label p=%d cpp=%s odin=%s", p, cxx ? cxx : "(null)",
+                 odin ? odin : "(null)");
 #else
     (void)p;
     (void)cxx;
