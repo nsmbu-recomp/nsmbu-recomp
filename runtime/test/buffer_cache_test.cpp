@@ -815,6 +815,33 @@ int main() {
     }
 
     {
+        put_env(env::ODIN.name(), "1");
+        g_logs.clear();
+        assert(Cache::under_target(0, 0));
+        assert(Cache::under_target(3, 4));
+        assert(Cache::under_target(4, 4));
+        assert(!Cache::under_target(5, 4));
+        assert(Cache::under_target(~uint64_t{0}, ~uint64_t{0}));
+        assert(Cache::under_target(0, ~uint64_t{0}));
+        assert(g_logs.empty());
+        clear_env(env::ODIN.name());
+
+        put_env(env::ODIN_ONLY.name(), "1");
+        env::odin_only_fallback_count() = 0;
+        g_logs.clear();
+        assert(Cache::under_target(4, 4));
+#if NSMBU_HAS_ODIN
+        assert(!g_logs.empty());
+        for (const std::string& line : g_logs)
+            assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+        assert(env::odin_only_fallback_count() == 0);
+#else
+        assert(g_logs.empty());
+#endif
+        clear_env(env::ODIN_ONLY.name());
+    }
+
+    {
         const uint32_t base = 0x1000000, ranges = 64, len = 3000;
         std::atomic<bool> stop{false};
         std::thread writer([&] {

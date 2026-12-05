@@ -120,6 +120,8 @@ bool odin_take_over_budget(uint64_t resident, uint64_t budget, bool pressure, bo
 void odin_compare_over_budget(uint64_t resident, uint64_t budget, bool pressure, bool cxx);
 bool odin_take_lru_candidate(bool valid, uint64_t lastUse, uint64_t frame, bool* out);
 void odin_compare_lru_candidate(bool valid, uint64_t lastUse, uint64_t frame, bool cxx);
+bool odin_take_under_target(uint64_t resident, uint64_t target, bool* out);
+void odin_compare_under_target(uint64_t resident, uint64_t target, bool cxx);
 bool odin_take_round(uint64_t n, uint64_t* out);
 void odin_compare_round(uint64_t n, uint64_t cxx);
 bool odin_take_verify(
@@ -589,6 +591,19 @@ class Cache {
     return cxx;
   }
 
+  static bool under_target(uint64_t resident, uint64_t target) {
+    if (env::ODIN_ONLY.enabled()) {
+      bool odin = false;
+      if (odin_take_under_target(resident, target, &odin))
+        return odin;
+    }
+    env::odin_only_note_fallback();
+    const bool cxx = under_target_cxx(resident, target);
+    if (env::ODIN.enabled())
+      odin_compare_under_target(resident, target, cxx);
+    return cxx;
+  }
+
   explicit Cache(Backing& backing) : backing_(backing) {}
   ~Cache() { clear(); }
 
@@ -738,13 +753,13 @@ class Cache {
       } else ++it;
     }
     const uint64_t target = resident_target_cxx(budgetBytes);
-    if (resident_ <= target && !over) return;
+    if (under_target_cxx(resident_, target) && !over) return;
     std::vector<std::pair<uint64_t, Entry*>> lru;
     for (auto& [k, x] : map_)
       if (lru_candidate_cxx(x.region.valid(), x.lastUse, frame_)) lru.push_back({x.lastUse, &x});
     std::sort(lru.begin(), lru.end(), [](auto& a, auto& b) { return a.first < b.first; });
     for (auto& [use, x] : lru) {
-      if (resident_ <= target) break;
+      if (under_target_cxx(resident_, target)) break;
       ++stats.evictions;
       drop_region(*x);
     }
@@ -799,6 +814,9 @@ class Cache {
   }
   static bool lru_candidate_cxx(bool valid, uint64_t lastUse, uint64_t frame) {
     return valid && lastUse < frame;
+  }
+  static bool under_target_cxx(uint64_t resident, uint64_t target) {
+    return resident <= target;
   }
   bool verify_cxx(Entry& e, const void* expected, uint32_t n, uint32_t* firstDiff) {
     ++stats.verifyChecks;

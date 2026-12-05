@@ -517,6 +517,14 @@ gfx_buf_lru_candidate :: proc(valid: c.bool, last_use, frame: u64, out: ^c.bool)
 }
 
 @(export)
+gfx_buf_under_target :: proc(resident, target: u64, out: ^c.bool) {
+	if out == nil {
+		return
+	}
+	out^ = resident <= target
+}
+
+@(export)
 gfx_buf_idle :: proc(last_use, frame, until: u64, out: ^c.bool) {
 	if out == nil {
 		return
