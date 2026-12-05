@@ -13,6 +13,7 @@ extern "C" void rtl_presentation_form(uint32_t cp, uint8_t form, uint32_t* out);
 extern "C" void rtl_lam_alef(uint32_t alef, bool final_form, uint32_t* out);
 extern "C" void rtl_bidi_class(uint32_t cp, uint8_t* out);
 extern "C" void rtl_visual_order(const uint8_t* levels, size_t n, const uint8_t* ws, size_t ws_n, int para, size_t* out);
+extern "C" void rtl_resolve_levels(const uint8_t* cls, size_t n, int para, uint8_t* out);
 #endif
 
 namespace rtl {
@@ -163,6 +164,44 @@ void odin_compare_visual_order(const uint8_t* levels, size_t n, const uint8_t* w
     (void)n;
     (void)ws;
     (void)ws_n;
+    (void)para;
+    (void)cxx;
+#endif
+}
+
+bool odin_take_resolve_levels(const uint8_t* cls, size_t n, int para, uint8_t* out) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("resolve_levels");
+    if (n > 4096 || (n && !out))
+        return false;
+    if (!n)
+        return true;
+    rtl_resolve_levels(cls, n, para, out);
+    return true;
+#else
+    (void)cls;
+    (void)n;
+    (void)para;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_resolve_levels(const uint8_t* cls, size_t n, int para, const uint8_t* cxx) {
+#if NSMBU_HAS_ODIN
+    if (n > 4096 || !cxx)
+        return;
+    std::vector<uint8_t> odin(n);
+    rtl_resolve_levels(cls, n, para, odin.data());
+    for (size_t i = 0; i < n; i++) {
+        if (cxx[i] != odin[i]) {
+            log_msg("[odin] DIFFER resolve_levels field=level cpp=%u odin=%u", cxx[i], odin[i]);
+            return;
+        }
+    }
+#else
+    (void)cls;
+    (void)n;
     (void)para;
     (void)cxx;
 #endif

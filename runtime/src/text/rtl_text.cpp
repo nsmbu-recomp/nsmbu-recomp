@@ -96,6 +96,8 @@ void odin_compare_bidi_class(uint32_t cp, uint8_t cxx);
 bool odin_take_visual_order(const uint8_t* levels, size_t n, const uint8_t* ws, size_t ws_n, int para, size_t* out);
 void odin_compare_visual_order(const uint8_t* levels, size_t n, const uint8_t* ws, size_t ws_n, int para,
                                const size_t* cxx);
+bool odin_take_resolve_levels(const uint8_t* cls, size_t n, int para, uint8_t* out);
+void odin_compare_resolve_levels(const uint8_t* cls, size_t n, int para, const uint8_t* cxx);
 
 Joining joining_type_cxx(uint32_t cp) {
     if (cp >= 0x0621 && cp <= 0x064A) return kLetters[cp - 0x0621].join;
@@ -336,7 +338,7 @@ std::vector<uint32_t> shape(const std::u16string& s, const HasGlyph& has) {
     return out;
 }
 
-std::vector<uint8_t> resolve_levels(const std::vector<Bidi>& in, int para) {
+std::vector<uint8_t> resolve_levels_cxx(const std::vector<Bidi>& in, int para) {
     const size_t n = in.size();
     std::vector<Bidi> t = in;
     const Bidi sos = para & 1 ? Bidi::R : Bidi::L;
@@ -423,6 +425,22 @@ std::vector<uint8_t> resolve_levels(const std::vector<Bidi>& in, int para) {
     for (size_t i = 0; i < n; i++)
         if (in[i] == Bidi::BN) lv[i] = i ? lv[i - 1] : (uint8_t)para;
     return lv;
+}
+
+std::vector<uint8_t> resolve_levels(const std::vector<Bidi>& in, int para) {
+    std::vector<uint8_t> cls(in.size());
+    for (size_t i = 0; i < in.size(); i++)
+        cls[i] = (uint8_t)in[i];
+    if (env::ODIN_ONLY.enabled()) {
+        std::vector<uint8_t> odin(in.size());
+        if (odin_take_resolve_levels(cls.data(), cls.size(), para, odin.data()))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const std::vector<uint8_t> cxx = resolve_levels_cxx(in, para);
+    if (env::ODIN.enabled())
+        odin_compare_resolve_levels(cls.data(), cls.size(), para, cxx.data());
+    return cxx;
 }
 
 std::vector<size_t> visual_order_cxx(std::vector<uint8_t> lv, const std::vector<bool>& ws, int para) {

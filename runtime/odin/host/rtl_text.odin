@@ -258,3 +258,159 @@ rtl_visual_order :: proc(levels_in: [^]u8, n: c.size_t, ws: [^]u8, ws_n: c.size_
 		out[k] = order[k]
 	}
 }
+
+@(export)
+rtl_resolve_levels :: proc(cls: [^]u8, n: c.size_t, para: c.int, out: [^]u8) {
+	if out == nil || n == 0 || n > 4096 {
+		return
+	}
+	t: [4096]u8
+	idx: [4096]int
+	for i in 0 ..< int(n) {
+		t[i] = cls[i]
+		out[i] = u8(para)
+	}
+	sos: u8 = 0
+	if (para & 1) != 0 {
+		sos = 1
+	}
+	m := 0
+	for i in 0 ..< int(n) {
+		if t[i] != 9 {
+			idx[m] = i
+			m += 1
+		}
+	}
+	for k in 0 ..< m {
+		if t[idx[k]] == 8 {
+			if k > 0 {
+				t[idx[k]] = t[idx[k - 1]]
+			} else {
+				t[idx[k]] = sos
+			}
+		}
+	}
+	strong := sos
+	for k in 0 ..< m {
+		b := t[idx[k]]
+		if b == 0 || b == 1 || b == 2 {
+			strong = b
+		} else if b == 3 && strong == 2 {
+			t[idx[k]] = 6
+		}
+	}
+	for k in 0 ..< m {
+		if t[idx[k]] == 2 {
+			t[idx[k]] = 1
+		}
+	}
+	for k := 1; k + 1 < m; k += 1 {
+		b := t[idx[k]]
+		prev := t[idx[k - 1]]
+		next := t[idx[k + 1]]
+		if b == 4 && prev == 3 && next == 3 {
+			t[idx[k]] = 3
+		} else if b == 7 && prev == 3 && next == 3 {
+			t[idx[k]] = 3
+		} else if b == 7 && prev == 6 && next == 6 {
+			t[idx[k]] = 6
+		}
+	}
+	k := 0
+	for k < m {
+		if t[idx[k]] != 5 {
+			k += 1
+			continue
+		}
+		e := k
+		for e < m && t[idx[e]] == 5 {
+			e += 1
+		}
+		en := (k > 0 && t[idx[k - 1]] == 3) || (e < m && t[idx[e]] == 3)
+		if en {
+			for q := k; q < e; q += 1 {
+				t[idx[q]] = 3
+			}
+		}
+		k = e
+	}
+	for i in 0 ..< m {
+		b := t[idx[i]]
+		if b == 4 || b == 5 || b == 7 {
+			t[idx[i]] = 13
+		}
+	}
+	strong = sos
+	for i in 0 ..< m {
+		b := t[idx[i]]
+		if b == 0 || b == 1 {
+			strong = b
+		} else if b == 3 && strong == 0 {
+			t[idx[i]] = 0
+		}
+	}
+	k = 0
+	for k < m {
+		b := t[idx[k]]
+		neutral := b == 12 || b == 13 || b == 11 || b == 10
+		if !neutral {
+			k += 1
+			continue
+		}
+		e := k
+		for e < m {
+			nb := t[idx[e]]
+			if !(nb == 12 || nb == 13 || nb == 11 || nb == 10) {
+				break
+			}
+			e += 1
+		}
+		before := sos
+		if k > 0 {
+			if t[idx[k - 1]] == 0 {
+				before = 0
+			} else {
+				before = 1
+			}
+		}
+		after := sos
+		if e < m {
+			if t[idx[e]] == 0 {
+				after = 0
+			} else {
+				after = 1
+			}
+		}
+		d := sos
+		if before == after {
+			d = before
+		}
+		for q := k; q < e; q += 1 {
+			t[idx[q]] = d
+		}
+		k = e
+	}
+	for i in 0 ..< m {
+		b := t[idx[i]]
+		l := u8(para)
+		if (para & 1) != 0 {
+			if b == 0 || b == 3 || b == 6 {
+				l = u8(para + 1)
+			}
+		} else if b == 1 {
+			l = u8(para + 1)
+		} else if b == 6 || b == 3 {
+			l = u8(para + 2)
+		}
+		out[idx[i]] = l
+	}
+	for i in 0 ..< int(n) {
+		if cls[i] == 9 {
+			if i > 0 {
+				out[i] = out[i - 1]
+			} else {
+				out[i] = u8(para)
+			}
+		}
+	}
+}

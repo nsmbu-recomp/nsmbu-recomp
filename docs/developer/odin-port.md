@@ -229,6 +229,7 @@ These packages keep the C++ result until `NSMBU_ODIN_ONLY=1`. `NSMBU_ODIN=1` log
 | `lam_alef` | `rtl_text_test` |
 | `bidi_class` | `rtl_text_test` |
 | `visual_order` | `rtl_text_test` |
+| `resolve_levels` | `rtl_text_test` |
 
 ## Move the next pure packages
 
