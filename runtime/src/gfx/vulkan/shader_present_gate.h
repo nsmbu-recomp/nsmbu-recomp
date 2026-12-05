@@ -1,26 +1,39 @@
 #pragma once
+#include "core/env.h"
 #include <algorithm>
 #include <cstdint>
 
 namespace gfxvk {
+bool odin_take_period_or(int64_t periodNs, int64_t* out);
+void odin_compare_period_or(int64_t periodNs, int64_t cxx);
 // When a shader or pipeline compile starts, wait one display period before repeating the last
 // finished picture. A short compile then adds no extra present. Later repeats in that same frame
 // stay on the display period.
 struct ShaderPresentGate {
     uint64_t frame = ~uint64_t{0};
     int64_t nextNs = 0;
+    static int64_t period_or_cxx(int64_t periodNs) { return periodNs < 1000000 ? 16666667 : periodNs; }
     static int64_t period_or(int64_t periodNs) {
-        return periodNs < 1000000 ? 16666667 : periodNs;
+        if (env::ODIN_ONLY.enabled()) {
+            int64_t odin = 0;
+            if (odin_take_period_or(periodNs, &odin))
+                return odin;
+        }
+        env::odin_only_note_fallback();
+        const int64_t cxx = period_or_cxx(periodNs);
+        if (env::ODIN.enabled())
+            odin_compare_period_or(periodNs, cxx);
+        return cxx;
     }
     bool due(uint64_t frameNow, int64_t nowNs, int64_t periodNs) {
-        periodNs = period_or(periodNs);
+        periodNs = period_or_cxx(periodNs);
         if (frame != frameNow) {
             frame = frameNow;
             nextNs = std::max(nextNs, nowNs + periodNs);
         }
         return nowNs >= nextNs;
     }
-    void presented(int64_t nowNs, int64_t periodNs) { nextNs = nowNs + period_or(periodNs); }
+    void presented(int64_t nowNs, int64_t periodNs) { nextNs = nowNs + period_or_cxx(periodNs); }
     void missed(int64_t nowNs) { nextNs = nowNs + 2000000; }
 };
 }
