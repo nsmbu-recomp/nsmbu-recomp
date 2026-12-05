@@ -643,6 +643,13 @@ int main() {
     (void)present_period_ns(0);
     CHECK(g_logs.empty());
 
+    g_logs.clear();
+    (void)pace_fps(120, true, false);
+    (void)pace_fps(30, false, false);
+    (void)pace_fps(120, false, false);
+    (void)pace_fps(240, false, true);
+    CHECK(g_logs.empty());
+
     if (g_failed) {
         std::fprintf(stderr, "interp_pacing_test: %d check(s) failed\n", g_failed);
         return 1;

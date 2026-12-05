@@ -18,3 +18,9 @@ interp_present_period_ns :: proc(present_cap: c.int) -> i64 {
 	half := cap / 2
 	return (1_000_000_000 + i64(half)) / i64(cap)
 }
+
+@(export)
+interp_pace_fps :: proc(output: c.int, blend, fast_forward: c.bool) -> c.int {
+	if !blend && !fast_forward && output > 60 { return 60 }
+	return output
+}

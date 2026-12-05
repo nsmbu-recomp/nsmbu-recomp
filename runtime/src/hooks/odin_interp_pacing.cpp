@@ -5,6 +5,7 @@ void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 #if NSMBU_HAS_ODIN
 extern "C" bool interp_even_pacing_enabled(bool android, const char* env_value);
 extern "C" int64_t interp_present_period_ns(int present_cap);
+extern "C" int interp_pace_fps(int output, bool blend, bool fast_forward);
 #endif
 
 void interp::pacing::odin_compare_even_pacing_enabled(bool android, const char* env_value, bool cxx) {
@@ -28,6 +29,20 @@ void interp::pacing::odin_compare_present_period_ns(int present_cap, int64_t cxx
                 (long long)odin);
 #else
     (void)present_cap;
+    (void)cxx;
+#endif
+}
+
+void interp::pacing::odin_compare_pace_fps(int output, bool blend, bool fast_forward, int cxx) {
+#if NSMBU_HAS_ODIN
+    const int odin = interp_pace_fps(output, blend, fast_forward);
+    if (odin != cxx)
+        log_msg("[odin] DIFFER pace_fps output=%d blend=%d fast_forward=%d cpp=%d odin=%d", output, (int)blend,
+                (int)fast_forward, cxx, odin);
+#else
+    (void)output;
+    (void)blend;
+    (void)fast_forward;
     (void)cxx;
 #endif
 }

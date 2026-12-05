@@ -82,9 +82,18 @@ inline int cap_fps(int fps, int hz, bool vsync) {
     return std::min(fps, display_fps(hz));
 }
 
-inline int pace_fps(int output, bool blend, bool fast_forward) {
+inline int pace_fps_cxx(int output, bool blend, bool fast_forward) {
     if (!blend && !fast_forward && output > 60) return 60;
     return output;
+}
+
+void odin_compare_pace_fps(int output, bool blend, bool fast_forward, int cxx);
+
+inline int pace_fps(int output, bool blend, bool fast_forward) {
+    const int cxx = pace_fps_cxx(output, blend, fast_forward);
+    if (env::ODIN.enabled())
+        odin_compare_pace_fps(output, blend, fast_forward, cxx);
+    return cxx;
 }
 
 inline bool wants_holds(bool uncapped, bool shed, bool blend, bool unlocked, bool rate_on, int paced_fps) {
