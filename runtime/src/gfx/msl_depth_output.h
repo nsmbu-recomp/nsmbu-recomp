@@ -12,6 +12,7 @@
 // attachment (seen on macOS 26.6, M-series; the async compiles decide the order, so it varied from
 // run to run). Such pipelines get the program without the depth output instead, which is what the
 // GPU does with a depth export when no depth buffer is bound.
+#include "core/env.h"
 #include <string>
 #include <string_view>
 
@@ -20,12 +21,15 @@ namespace gfx::msl_depth {
 constexpr std::string_view kMember = "float passDepth [[depth(any)]];";
 constexpr std::string_view kWrite = "out.passDepth = ";
 
+bool odin_take_strip_depth(const std::string& original, std::string* out, bool* ok);
+void odin_compare_strip_depth(const std::string& original, bool cxx_ok, const std::string& cxx_text);
+
 // whether the MSL declares a depth output
 inline bool has_depth_output(std::string_view msl) { return msl.find(kMember) != std::string_view::npos; }
 
 // Removes the depth output: the FragmentOut member and every write to it. False (msl unchanged)
 // when the text has no depth output or doesn't have the expected shape.
-inline bool strip_depth_output(std::string& msl) {
+inline bool strip_depth_output_cxx(std::string& msl) {
     const size_t member = msl.find(kMember);
     if (member == std::string::npos || msl.find(kMember, member + 1) != std::string::npos) return false;
     std::string out = msl;
@@ -38,6 +42,23 @@ inline bool strip_depth_output(std::string& msl) {
     if (out.find("passDepth") != std::string::npos) return false;  // a use this doesn't know
     msl.swap(out);
     return true;
+}
+
+inline bool strip_depth_output(std::string& msl) {
+    if (env::ODIN_ONLY.enabled()) {
+        bool ok = false;
+        std::string out;
+        if (odin_take_strip_depth(msl, &out, &ok)) {
+            if (ok)
+                msl.swap(out);
+            return ok;
+        }
+    }
+    env::odin_only_note_fallback();
+    const std::string original = msl;
+    const bool cxx_ok = strip_depth_output_cxx(msl);
+    if (env::ODIN.enabled()) odin_compare_strip_depth(original, cxx_ok, msl);
+    return cxx_ok;
 }
 
 }  // namespace gfx::msl_depth

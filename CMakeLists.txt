@@ -708,6 +708,7 @@ nsmbu_link_odin_unit(wwhd_ports_test "${CMAKE_SOURCE_DIR}/runtime/src/gfx/vulkan
 target_sources(wwhd_ports_test PRIVATE "${CMAKE_SOURCE_DIR}/runtime/src/gfx/vulkan/odin_present_trim.cpp")
 target_sources(wwhd_ports_test PRIVATE "${CMAKE_SOURCE_DIR}/runtime/src/gfx/vulkan/odin_batch_glsl.cpp")
 target_sources(wwhd_ports_test PRIVATE "${CMAKE_SOURCE_DIR}/runtime/src/gfx/vulkan/odin_shader_disk_cache.cpp")
+target_sources(wwhd_ports_test PRIVATE "${CMAKE_SOURCE_DIR}/runtime/src/gfx/odin_msl_depth.cpp")
 add_test(NAME wwhd_ports COMMAND wwhd_ports_test)
 add_executable(background_shaders_test runtime/test/background_shaders_test.cpp runtime/src/gfx/background_shaders.cpp)
 target_include_directories(background_shaders_test PRIVATE runtime/src ${CEMU_DIR} ${CEMU_DIR}/Cafe ${FMT_INCLUDE})

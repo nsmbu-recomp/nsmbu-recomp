@@ -422,6 +422,53 @@ int main() {
 #endif
         clear_env(env::ODIN_ONLY.name());
     }
+    {
+        const std::string good =
+            "struct FragmentOut { float4 color [[color(0)]]; float passDepth [[depth(any)]]; };\n"
+            "void main() { out.passDepth = color.x; }\n";
+        put_env(env::ODIN.name(), "1");
+        g_logs.clear();
+        {
+            std::string msl = good;
+            check(gfx::msl_depth::strip_depth_output(msl), "odin shadow strip");
+            check(msl.find("passDepth") == std::string::npos, "odin shadow removed");
+        }
+        {
+            std::string odd = "float passDepth = 1;\n";
+            check(!gfx::msl_depth::strip_depth_output(odd), "odin shadow unknown use");
+        }
+        {
+            std::string empty;
+            check(!gfx::msl_depth::strip_depth_output(empty), "odin shadow empty");
+        }
+        {
+            std::string two = "float passDepth [[depth(any)]]; float passDepth [[depth(any)]];\n";
+            check(!gfx::msl_depth::strip_depth_output(two), "odin shadow two members");
+        }
+        {
+            std::string nosemi = "float passDepth [[depth(any)]];\nout.passDepth = R1f.x";
+            check(!gfx::msl_depth::strip_depth_output(nosemi), "odin shadow no semicolon");
+        }
+        assert(g_logs.empty());
+        clear_env(env::ODIN.name());
+        put_env(env::ODIN_ONLY.name(), "1");
+        env::odin_only_fallback_count() = 0;
+        g_logs.clear();
+        {
+            std::string msl = good;
+            check(gfx::msl_depth::strip_depth_output(msl), "odin only strip");
+            check(msl.find("passDepth") == std::string::npos, "odin only removed");
+        }
+#if NSMBU_HAS_ODIN
+        assert(!g_logs.empty());
+        for (const std::string& line : g_logs)
+            assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+        assert(env::odin_only_fallback_count() == 0);
+#else
+        assert(g_logs.empty());
+#endif
+        clear_env(env::ODIN_ONLY.name());
+    }
     test_cover();
     test_depth();
     if (fails) {

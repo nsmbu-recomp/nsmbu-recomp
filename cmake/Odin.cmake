@@ -54,6 +54,7 @@ function(nsmbu_link_odin_host target)
   target_compile_definitions(${target} PRIVATE NSMBU_HAS_ODIN=${NSMBU_HAS_ODIN})
   target_sources(${target} PRIVATE
     "${CMAKE_SOURCE_DIR}/runtime/src/gfx/odin_color_seed.cpp"
+    "${CMAKE_SOURCE_DIR}/runtime/src/gfx/odin_msl_depth.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/gfx/odin_res_presets.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/audio/odin_output.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/gfx/odin_aspect.cpp"

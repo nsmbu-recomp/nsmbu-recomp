@@ -141,6 +141,7 @@ These packages keep the C++ result until `NSMBU_ODIN_ONLY=1`. `NSMBU_ODIN=1` log
 | `covers` | `wwhd_ports_test` |
 | `pixels` | `wwhd_ports_test` |
 | `outer_pixels` | `wwhd_ports_test` |
+| `strip_depth_output` | `wwhd_ports_test` |
 | `rewrite` | `wwhd_ports_test` |
 | `choose_gpu` | `gpu_choice_test` |
 | `gpu_restart_pending` | `gpu_choice_test` |
