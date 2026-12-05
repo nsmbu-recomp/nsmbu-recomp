@@ -237,10 +237,26 @@ Tracker& tracker() {
     return t;
 }
 
+bool odin_take_budget_left(uint64_t spent, uint64_t budget, uint64_t* out);
+void odin_compare_budget_left(uint64_t spent, uint64_t budget, uint64_t cxx);
+
+uint64_t budget_left_ns_cxx(uint64_t spent, uint64_t budget) {
+    return spent >= budget ? 0 : budget - spent;
+}
+
 uint64_t budget_left_ns(uint64_t frame) {
     if (g_budgetFrame != frame) { g_budgetFrame = frame; g_budgetSpent = 0; }
     const uint64_t budget = uint64_t(wait_budget_ms() * 1e6);
-    return g_budgetSpent >= budget ? 0 : budget - g_budgetSpent;
+    if (env::ODIN_ONLY.enabled()) {
+        uint64_t odin = 0;
+        if (odin_take_budget_left(g_budgetSpent, budget, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const uint64_t cxx = budget_left_ns_cxx(g_budgetSpent, budget);
+    if (env::ODIN.enabled())
+        odin_compare_budget_left(g_budgetSpent, budget, cxx);
+    return cxx;
 }
 void spent(uint64_t frame, uint64_t ns, bool ranOut) {
     if (g_budgetFrame != frame) { g_budgetFrame = frame; g_budgetSpent = 0; }

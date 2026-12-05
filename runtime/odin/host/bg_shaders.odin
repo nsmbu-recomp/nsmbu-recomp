@@ -197,6 +197,18 @@ report_add :: proc(out: [^]u8, cap, at: int, text: cstring) -> int {
 }
 
 @(export)
+bg_budget_left :: proc(spent, budget: c.uint64_t, out: ^c.uint64_t) {
+	if out == nil {
+		return
+	}
+	if spent >= budget {
+		out^ = 0
+		return
+	}
+	out^ = budget - spent
+}
+
+@(export)
 bg_report_line :: proc(level_name, source: cstring, skipped, skip_frames, budget_waits, budget_wait_ns, budget_ran_out, peeks, copies: c.uint64_t, exact: [^]c.uint64_t, exact_n: c.int, out: [^]u8, cap: c.int, out_n: ^c.int) {
 	if out_n == nil {
 		return

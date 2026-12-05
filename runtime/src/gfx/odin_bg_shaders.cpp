@@ -16,6 +16,7 @@ extern "C" void bg_level_value(uint8_t level, const char** out);
 extern "C" void bg_must_wait(bool valid, bool first_frame, uint64_t last_frame, uint64_t frame, int* out);
 extern "C" void bg_left_out(bool present, uint64_t left, uint64_t frame, int* out);
 extern "C" void bg_skipped_frame(uint64_t skip_frame, uint64_t frame, int* out);
+extern "C" void bg_budget_left(uint64_t spent, uint64_t budget, uint64_t* out);
 extern "C" void bg_report_line(const char* level_name, const char* source, uint64_t skipped, uint64_t skip_frames,
                                uint64_t budget_waits, uint64_t budget_wait_ns, uint64_t budget_ran_out, uint64_t peeks,
                                uint64_t copies, const uint64_t* exact, int exact_n, uint8_t* out, int cap, int* out_n);
@@ -208,6 +209,36 @@ void odin_compare_must_wait(bool valid, bool first_frame, uint64_t last_frame, u
 }  // namespace gfx
 
 namespace bgshaders {
+
+bool odin_take_budget_left(uint64_t spent, uint64_t budget, uint64_t* out) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("budget_left_ns");
+    if (!out)
+        return false;
+    bg_budget_left(spent, budget, out);
+    return true;
+#else
+    (void)spent;
+    (void)budget;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_budget_left(uint64_t spent, uint64_t budget, uint64_t cxx) {
+#if NSMBU_HAS_ODIN
+    uint64_t odin = 0;
+    bg_budget_left(spent, budget, &odin);
+    if (cxx != odin)
+        log_msg("[odin] DIFFER budget_left_ns spent=%llu budget=%llu cpp=%llu odin=%llu",
+                static_cast<unsigned long long>(spent), static_cast<unsigned long long>(budget),
+                static_cast<unsigned long long>(cxx), static_cast<unsigned long long>(odin));
+#else
+    (void)spent;
+    (void)budget;
+    (void)cxx;
+#endif
+}
 
 bool odin_take_report_line(const Counters& c, const char* level, const char* source, char* out, int cap) {
 #if NSMBU_HAS_ODIN

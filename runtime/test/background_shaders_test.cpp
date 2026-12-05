@@ -284,6 +284,27 @@ static void test_budget_and_counters() {
     assert(logs.empty());
 #endif
     unsetenv(env::ODIN_ONLY.name());
+    spent(8, budget / 2, false);
+    const uint64_t saved_left = budget_left_ns(8);
+    assert(saved_left == budget - budget / 2);
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    assert(budget_left_ns(8) == saved_left);
+    assert(logs.empty());
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    logs.clear();
+    assert(budget_left_ns(8) == saved_left);
+#if NSMBU_HAS_ODIN
+    assert(!logs.empty());
+    for (const std::string& line_only : logs)
+        assert(line_only.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(logs.empty());
+#endif
+    unsetenv(env::ODIN_ONLY.name());
     reset_counters();
     assert(has(report_line(), "Exact waits: none"));
     logs.clear();
