@@ -46,6 +46,7 @@ extern "C" void gfx_range_reset(
     int new_cap,
     int* new_count);
 extern "C" void gfx_buf_key_hash(uint32_t addr, uint32_t kind, uint64_t params, uint32_t extra, uint64_t* out);
+extern "C" void gfx_buf_round(uint64_t n, uint64_t* out);
 #endif
 
 namespace gfxvk::bufcache {
@@ -426,6 +427,36 @@ void odin_compare_key_hash(uint32_t addr, uint32_t kind, uint64_t params, uint32
     (void)kind;
     (void)params;
     (void)extra;
+    (void)cxx;
+#endif
+}
+
+bool odin_take_round(uint64_t n, uint64_t* out) {
+#if NSMBU_HAS_ODIN
+    if (!out)
+        return false;
+    odin_only_log("round");
+    gfx_buf_round(n, out);
+    return true;
+#else
+    (void)n;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_round(uint64_t n, uint64_t cxx) {
+#if NSMBU_HAS_ODIN
+    uint64_t odin = 0;
+    gfx_buf_round(n, &odin);
+    if (cxx != odin) {
+        log_msg(
+            "[odin] DIFFER round field=bytes cpp=%llu odin=%llu",
+            (unsigned long long)cxx,
+            (unsigned long long)odin);
+    }
+#else
+    (void)n;
     (void)cxx;
 #endif
 }

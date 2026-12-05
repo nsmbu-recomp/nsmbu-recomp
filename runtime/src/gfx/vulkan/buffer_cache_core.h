@@ -84,6 +84,8 @@ void odin_compare_range_reset(
     int cxx_count);
 bool odin_take_key_hash(uint32_t addr, uint32_t kind, uint64_t params, uint32_t extra, uint64_t* out);
 void odin_compare_key_hash(uint32_t addr, uint32_t kind, uint64_t params, uint32_t extra, uint64_t cxx);
+bool odin_take_round(uint64_t n, uint64_t* out);
+void odin_compare_round(uint64_t n, uint64_t cxx);
 
 class RangeAllocator {
  public:
@@ -383,6 +385,19 @@ class Cache {
   static constexpr uint64_t kIdleFrames = 1800;
   static constexpr uint64_t kAlign = 256;
 
+  static uint64_t round(uint64_t n) {
+    if (env::ODIN_ONLY.enabled()) {
+      uint64_t odin = 0;
+      if (odin_take_round(n, &odin))
+        return odin;
+    }
+    env::odin_only_note_fallback();
+    const uint64_t cxx = round_cxx(n);
+    if (env::ODIN.enabled())
+      odin_compare_round(n, cxx);
+    return cxx;
+  }
+
   explicit Cache(Backing& backing) : backing_(backing) {}
   ~Cache() { clear(); }
 
@@ -447,7 +462,7 @@ class Cache {
     if (!e.armed) return false;
     e.armed = false;
     Region region;
-    if (!outSize || !backing_.allocate(round(outSize), region)) {
+    if (!outSize || !backing_.allocate(round_cxx(outSize), region)) {
       ++stats.bypassNoMemory;
       pressure_ = true;
       return false;
@@ -533,7 +548,7 @@ class Cache {
   struct MemoSlot { Key key{}; Entry* entry = nullptr; };
   MemoSlot memo_[32]{};
   void forget_memo() { for (auto& s : memo_) s.entry = nullptr; }
-  static uint64_t round(uint64_t n) { return (std::max<uint64_t>(n, 16) + kAlign - 1) / kAlign * kAlign; }
+  static uint64_t round_cxx(uint64_t n) { return (std::max<uint64_t>(n, 16) + kAlign - 1) / kAlign * kAlign; }
   bool current(Entry& e) {
     const uint64_t seq = wwatch::write_seq();
     if (seq == e.checkedSeq) return true;

@@ -308,3 +308,16 @@ gfx_buf_key_hash :: proc(addr, kind: u32, params: u64, extra: u32, out: ^u64) {
 	h ~= term
 	out^ = h ~ (h >> 29)
 }
+
+@(export)
+gfx_buf_round :: proc(n: u64, out: ^u64) {
+	if out == nil {
+		return
+	}
+	k_align :: u64(256)
+	v := n
+	if v < 16 {
+		v = 16
+	}
+	out^ = ((v + k_align - 1) / k_align) * k_align
+}
