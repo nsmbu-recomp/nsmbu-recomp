@@ -67,6 +67,7 @@ function(nsmbu_link_odin_host target)
     "${CMAKE_SOURCE_DIR}/runtime/src/gfx/vulkan/odin_attachment_view.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/gfx/vulkan/odin_barrier_state.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/gfx/vulkan/odin_rendering_path.cpp"
+    "${CMAKE_SOURCE_DIR}/runtime/src/gfx/vulkan/odin_formats.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/save/odin_portable_state.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/input/motion/odin_fusion.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/input/odin_input_map.cpp")

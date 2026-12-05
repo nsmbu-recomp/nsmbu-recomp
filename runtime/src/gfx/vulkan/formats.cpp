@@ -1,5 +1,8 @@
 
 #include "formats.h"
+
+#include "core/env.h"
+
 #include <cstring>
 
 namespace gfxvk {
@@ -15,7 +18,10 @@ static FormatInfo make(VkFormat p, uint32_t bpb, FormatInfo::Kind kind = FormatI
     return f;
 }
 
-FormatInfo format_info(uint32_t fmt, bool isDepth) {
+bool odin_take_format_info(uint32_t fmt, bool isDepth, FormatInfo* out);
+void odin_compare_format_info(uint32_t fmt, bool isDepth, const FormatInfo& cxx);
+
+static FormatInfo format_info_cxx(uint32_t fmt, bool isDepth) {
     const uint32_t hw = fmt & 0x3F;
     const bool isInt = fmt & 0x100, isSigned = fmt & 0x200, isSrgb = fmt & 0x400;
     const auto kind = isInt ? (isSigned ? FormatInfo::SINT : FormatInfo::UINT) : FormatInfo::FLOAT;
@@ -80,6 +86,19 @@ FormatInfo format_info(uint32_t fmt, bool isDepth) {
     default: return {};
     }
     return f;
+}
+
+FormatInfo format_info(uint32_t fmt, bool isDepth) {
+    if (env::ODIN_ONLY.enabled()) {
+        FormatInfo odin{};
+        if (odin_take_format_info(fmt, isDepth, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const FormatInfo cxx = format_info_cxx(fmt, isDepth);
+    if (env::ODIN.enabled())
+        odin_compare_format_info(fmt, isDepth, cxx);
+    return cxx;
 }
 
 FormatInfo cpu_copy_format(uint32_t gx2Format) {
