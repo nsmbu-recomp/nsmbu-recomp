@@ -241,3 +241,17 @@ gfx_target_bytes :: proc(
 		out^ = u32(bytes)
 	}
 }
+
+@(export)
+gfx_clear_mask :: proc(absent: u32, out: ^u32) {
+	if out == nil {
+		return
+	}
+	m: u32 = 0
+	for i in 0 ..< 8 {
+		if ((absent >> u32(i)) & 1) != 0 {
+			m |= u32(0xF) << u32(4 * i)
+		}
+	}
+	out^ = m
+}

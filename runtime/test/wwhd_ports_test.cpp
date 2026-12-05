@@ -329,6 +329,28 @@ int main() {
 #endif
         clear_env(env::ODIN_ONLY.name());
     }
+    {
+        put_env(env::ODIN.name(), "1");
+        g_logs.clear();
+        check(gfxvk::pass_reuse::clear_mask(2u) == 0xF0u, "odin shadow clear mask bit 1");
+        check(gfxvk::pass_reuse::clear_mask(0u) == 0u, "odin shadow clear mask none");
+        check(gfxvk::pass_reuse::clear_mask(0xFFu) == 0xFFFFFFFFu, "odin shadow clear mask all");
+        assert(g_logs.empty());
+        clear_env(env::ODIN.name());
+        put_env(env::ODIN_ONLY.name(), "1");
+        env::odin_only_fallback_count() = 0;
+        g_logs.clear();
+        check(gfxvk::pass_reuse::clear_mask(2u) == 0xF0u, "odin only clear mask");
+#if NSMBU_HAS_ODIN
+        assert(!g_logs.empty());
+        for (const std::string& line : g_logs)
+            assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+        assert(env::odin_only_fallback_count() == 0);
+#else
+        assert(g_logs.empty());
+#endif
+        clear_env(env::ODIN_ONLY.name());
+    }
     test_cover();
     test_depth();
     if (fails) {

@@ -37,6 +37,7 @@ extern "C" void gfx_subset_absent(void** pass_colors, uint32_t* pass_slices, uin
                                   size_t sampled_count, uint32_t* absent);
 extern "C" void gfx_target_bytes(uint32_t data_size, uint32_t pitch, uint32_t height, uint32_t slices,
                                  uint32_t bytes_per_block, uint32_t* out);
+extern "C" void gfx_clear_mask(uint32_t absent, uint32_t* out);
 #endif
 
 namespace gfxvk::pass_reuse {
@@ -230,6 +231,32 @@ void odin_compare_target_bytes(uint32_t dataSize, uint32_t pitch, uint32_t heigh
     (void)height;
     (void)slices;
     (void)bytesPerBlock;
+    (void)cxx;
+#endif
+}
+
+bool odin_take_clear_mask(uint32_t absent, uint32_t* out) {
+#if NSMBU_HAS_ODIN
+    if (!out)
+        return false;
+    odin_only_log("clear_mask");
+    gfx_clear_mask(absent, out);
+    return true;
+#else
+    (void)absent;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_clear_mask(uint32_t absent, uint32_t cxx) {
+#if NSMBU_HAS_ODIN
+    uint32_t odin = 0;
+    gfx_clear_mask(absent, &odin);
+    if (cxx != odin)
+        log_msg("[odin] DIFFER clear_mask cpp=%u odin=%u", cxx, odin);
+#else
+    (void)absent;
     (void)cxx;
 #endif
 }

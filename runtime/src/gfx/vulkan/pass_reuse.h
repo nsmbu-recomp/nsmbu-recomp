@@ -147,10 +147,24 @@ inline uint32_t subset_absent(const Targets& pass, const Targets& draw, const ui
         odin_compare_subset_absent(pass, draw, sampled, sampledCount, cxx);
     return cxx;
 }
-inline uint32_t clear_mask(uint32_t absent) {
+bool odin_take_clear_mask(uint32_t absent, uint32_t* out);
+void odin_compare_clear_mask(uint32_t absent, uint32_t cxx);
+inline uint32_t clear_mask_cxx(uint32_t absent) {
     uint32_t m = 0;
     for (int i = 0; i < 8; i++)
         if ((absent >> i) & 1) m |= 0xFu << (4 * i);
     return m;
+}
+inline uint32_t clear_mask(uint32_t absent) {
+    if (env::ODIN_ONLY.enabled()) {
+        uint32_t odin = 0;
+        if (odin_take_clear_mask(absent, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const uint32_t cxx = clear_mask_cxx(absent);
+    if (env::ODIN.enabled())
+        odin_compare_clear_mask(absent, cxx);
+    return cxx;
 }
 }  // namespace gfxvk::pass_reuse
