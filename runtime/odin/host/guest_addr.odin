@@ -74,3 +74,12 @@ guest_code_range_odin :: proc(canon_lo, canon_hi, code_lo, code_hi: c.uint32_t, 
 	guest_shift_odin(steps, step_count, canon_hi, &shift_hi)
 	out^ = 1 if c.int32_t(shift_hi - shift_lo) == c.int32_t(canon_hi - canon_lo) else 0
 }
+
+@(export)
+guest_data_valid_odin :: proc(addr, lo, hi: c.uint32_t, out: ^c.int) {
+	if out == nil {
+		return
+	}
+	inside := (lo == 0 && hi == 0) || (lo <= addr && addr < hi)
+	out^ = 1 if inside else 0
+}

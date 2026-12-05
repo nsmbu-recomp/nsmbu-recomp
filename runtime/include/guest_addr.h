@@ -71,6 +71,19 @@ bool odin_take_guest_shift(const GuestStep* steps, unsigned n, uint32_t canon, u
 void odin_compare_guest_shift(const GuestStep* steps, unsigned n, uint32_t canon, uint32_t cxx);
 bool odin_take_guest_code_range(uint32_t canon_lo, uint32_t canon_hi, int* out);
 void odin_compare_guest_code_range(uint32_t canon_lo, uint32_t canon_hi, int cxx);
+bool odin_take_guest_data_valid(uint32_t a, int* out);
+void odin_compare_guest_data_valid(uint32_t a, int cxx);
+static inline int guest_data_valid_body(uint32_t a);
+inline int guest_data_valid(uint32_t a) {
+    if (env::ODIN_ONLY.enabled()) {
+        int odin = 0;
+        if (odin_take_guest_data_valid(a, &odin)) return odin;
+    }
+    env::odin_only_note_fallback();
+    const int cxx = guest_data_valid_body(a);
+    if (env::ODIN.enabled()) odin_compare_guest_data_valid(a, cxx);
+    return cxx;
+}
 inline int guest_code_range_ok(uint32_t canon_lo, uint32_t canon_hi) {
     if (env::ODIN_ONLY.enabled()) {
         int odin = 0;
@@ -104,9 +117,12 @@ inline int guest_code_valid(uint32_t a) {
 #else
 static inline int guest_code_valid(uint32_t a) { return guest_code_valid_body(a); }
 #endif
-static inline int guest_data_valid(uint32_t a) {
+static inline int guest_data_valid_body(uint32_t a) {
     return guest_in_bounds(a, g_guest_data_lo, g_guest_data_hi);
 }
+#ifndef __cplusplus
+static inline int guest_data_valid(uint32_t a) { return guest_data_valid_body(a); }
+#endif
 static inline void guest_bad_address(uint32_t a, const char* kind) {
     fprintf(stderr, "[%s] unmapped canonical %s address %08X\n", g_guest_build_name, kind, a);
     abort();

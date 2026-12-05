@@ -118,4 +118,33 @@ int main() {
     assert(logs.empty());
 #endif
     unsetenv(env::ODIN_ONLY.name());
+    const uint32_t data_addrs[] = {0u, 1u, 0x101F84DCu, 0xFFFFFFFFu, g_guest_data_lo, g_guest_data_hi};
+    int saved_data[6];
+    for (int i = 0; i < 6; i++)
+        saved_data[i] = guest_data_valid(data_addrs[i]);
+    if (g_guest_data_hi > 0)
+        (void)guest_data_valid(g_guest_data_hi - 1);
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    for (int i = 0; i < 6; i++)
+        assert(guest_data_valid(data_addrs[i]) == saved_data[i]);
+    if (g_guest_data_hi > 0) {
+        const int edge = guest_data_valid_body(g_guest_data_hi - 1);
+        assert(guest_data_valid(g_guest_data_hi - 1) == edge);
+    }
+    assert(logs.empty());
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    logs.clear();
+    assert(guest_data_valid(0x101F84DCu));
+#if NSMBU_HAS_ODIN
+    assert(!logs.empty());
+    for (const std::string& line : logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(logs.empty());
+#endif
+    unsetenv(env::ODIN_ONLY.name());
 }
