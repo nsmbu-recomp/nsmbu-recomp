@@ -4,6 +4,23 @@ import "core:c"
 import "core:c/libc"
 
 @(export)
+report_vk_version :: proc(v: c.uint32_t, out: [^]u8, cap: c.size_t, mode: ^c.int) {
+	if mode == nil {
+		return
+	}
+	mode^ = 2
+	if out == nil || cap < 8 {
+		return
+	}
+	word := u32(v)
+	wrote := libc.snprintf(out, cap, "%u.%u.%u", c.uint((word >> 22) & 0x7f), c.uint((word >> 12) & 0x3ff), c.uint(word & 0xfff))
+	if wrote < 0 || int(wrote) >= int(cap) {
+		return
+	}
+	mode^ = 1
+}
+
+@(export)
 report_driver_version :: proc(vendor, v: c.uint32_t, windows: c.int, out: [^]u8, cap: c.size_t, mode: ^c.int) {
 	if mode == nil {
 		return

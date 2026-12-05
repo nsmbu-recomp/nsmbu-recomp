@@ -398,6 +398,33 @@ int main() {
 #endif
     unsetenv(env::ODIN_ONLY.name());
 
+    const uint32_t apis[] = {vk(1, 3, 287), vk(1, 2, 0), 0xFFFFFFFFu};
+    std::string api_saved[3];
+    for (int i = 0; i < 3; i++)
+        api_saved[i] = vk_version(apis[i]);
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    for (int i = 0; i < 3; i++)
+        expect(vk_version(apis[i]), api_saved[i], "odin vk_version");
+    if (!logs.empty())
+        failures++;
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    logs.clear();
+    expect(vk_version(vk(1, 3, 287)), "1.3.287", "odin only vk_version");
+#if NSMBU_HAS_ODIN
+    if (logs.empty() || env::odin_only_fallback_count() != 0)
+        failures++;
+    for (const std::string& line : logs)
+        if (line.compare(0, 12, "[odin] ONLY ") != 0)
+            failures++;
+#else
+    if (!logs.empty())
+        failures++;
+#endif
+    unsetenv(env::ODIN_ONLY.name());
+
     if (failures) {
         fprintf(stderr, "%d failure(s)\n", failures);
         return 1;

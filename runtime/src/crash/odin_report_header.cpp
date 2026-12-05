@@ -10,6 +10,7 @@
 void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 
 #if NSMBU_HAS_ODIN
+extern "C" void report_vk_version(uint32_t v, char* out, size_t cap, int* mode);
 extern "C" void report_driver_version(uint32_t vendor, uint32_t v, int windows, char* out, size_t cap, int* mode);
 extern "C" void report_pretty_name(const uint8_t* text, size_t n, char* out, size_t cap, int* mode);
 extern "C" void report_windows_name(uint32_t major, uint32_t minor, uint32_t build, const char* display, uint32_t ubr,
@@ -25,6 +26,35 @@ extern "C" void report_format(const char* title, const char* version, const char
 #endif
 
 namespace reporthdr {
+
+bool odin_take_vk_version(uint32_t v, char* out, size_t cap) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("vk_version");
+    int mode = 2;
+    report_vk_version(v, out, cap, &mode);
+    return mode == 1;
+#else
+    (void)v;
+    (void)out;
+    (void)cap;
+    return false;
+#endif
+}
+
+void odin_compare_vk_version(uint32_t v, const char* cxx) {
+#if NSMBU_HAS_ODIN
+    char buf[32];
+    int mode = 2;
+    report_vk_version(v, buf, sizeof buf, &mode);
+    if (mode != 1)
+        return;
+    if (!cxx || std::strcmp(cxx, buf) != 0)
+        log_msg("[odin] DIFFER vk_version v=%08x cpp=%s odin=%s", v, cxx ? cxx : "", buf);
+#else
+    (void)v;
+    (void)cxx;
+#endif
+}
 
 bool odin_take_driver_version(uint32_t vendor, uint32_t v, bool windows, char* out, size_t cap) {
 #if NSMBU_HAS_ODIN
