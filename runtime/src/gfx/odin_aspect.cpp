@@ -12,6 +12,7 @@ extern "C" bool aspect_gamepad_target(uint32_t width, uint32_t height);
 extern "C" void aspect_factors(float aspect, float* kx, float* ky);
 extern "C" void aspect_expand_ortho(float top, float bottom, float left, float right, float aspect, float* ot,
                                     float* ob, float* ol, float* orr);
+extern "C" void aspect_expand_perspective(float fovy, float aspect, float requested, float* ofovy, float* oaspect);
 #endif
 
 static bool aspect_float_match(float cxx, float odin) { return std::fabs(cxx - odin) <= 1e-5f; }
@@ -138,6 +139,42 @@ void aspect::view::odin_compare_expand_ortho(float top, float bottom, float left
     (void)left;
     (void)right;
     (void)aspect;
+    (void)cxx;
+#endif
+}
+
+bool aspect::view::odin_take_expand_perspective(float fovy, float aspect, float requested, Persp* out) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("expand_perspective");
+    if (!out)
+        return false;
+    aspect_expand_perspective(fovy, aspect, requested, &out->fovy, &out->aspect);
+    return true;
+#else
+    (void)fovy;
+    (void)aspect;
+    (void)requested;
+    (void)out;
+    return false;
+#endif
+}
+
+void aspect::view::odin_compare_expand_perspective(float fovy, float aspect, float requested, const Persp& cxx) {
+#if NSMBU_HAS_ODIN
+    float odin_fovy = 0.0f, odin_aspect = 0.0f;
+    aspect_expand_perspective(fovy, aspect, requested, &odin_fovy, &odin_aspect);
+    if (!aspect_float_match(cxx.fovy, odin_fovy)) {
+        log_msg("[odin] DIFFER expand_perspective field=fovy cpp=%g odin=%g", cxx.fovy, odin_fovy);
+        return;
+    }
+    if (!aspect_float_match(cxx.aspect, odin_aspect)) {
+        log_msg("[odin] DIFFER expand_perspective field=aspect cpp=%g odin=%g", cxx.aspect, odin_aspect);
+        return;
+    }
+#else
+    (void)fovy;
+    (void)aspect;
+    (void)requested;
     (void)cxx;
 #endif
 }

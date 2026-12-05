@@ -99,3 +99,33 @@ aspect_expand_ortho :: proc(top, bottom, left, right, aspect: f32, ot, ob, ol, o
 	ot^ = cy + (top - cy) * ky
 	ob^ = cy + (bottom - cy) * ky
 }
+
+@(export)
+aspect_expand_perspective :: proc(fovy, aspect, requested: f32, ofovy, oaspect: ^f32) {
+	if ofovy == nil || oaspect == nil {
+		return
+	}
+	k_base := f32(16.0 / 9.0)
+	if !(fovy > 0.0) || !(math.abs(aspect - k_base) <= f32(0.01) * k_base) {
+		ofovy^ = fovy
+		oaspect^ = aspect
+		return
+	}
+	kx: f32
+	ky: f32
+	if requested >= k_base {
+		kx = requested / k_base
+		ky = 1.0
+	} else {
+		kx = 1.0
+		ky = k_base / requested
+	}
+	_ = kx
+	out_fovy := fovy
+	if ky != 1.0 {
+		tan_half := f32(math.tan(f64(fovy * 0.5)))
+		out_fovy = 2.0 * f32(math.atan(f64(tan_half * ky)))
+	}
+	ofovy^ = out_fovy
+	oaspect^ = requested
+}

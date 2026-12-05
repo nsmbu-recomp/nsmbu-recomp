@@ -118,15 +118,29 @@ struct Persp {
     float fovy, aspect;
 };
 
-inline Persp expand_perspective(float fovy, float aspect, float requested) {
+bool odin_take_expand_perspective(float fovy, float aspect, float requested, Persp* out);
+void odin_compare_expand_perspective(float fovy, float aspect, float requested, const Persp& cxx);
+
+inline Persp expand_perspective_cxx(float fovy, float aspect, float requested) {
     Persp p{fovy, aspect};
-    if (!(fovy > 0.0f) || !near_base(aspect)) return p;
+    if (!(fovy > 0.0f) || !near_base_cxx(aspect)) return p;
     float kx, ky;
-    factors(requested, kx, ky);
+    factors_cxx(requested, kx, ky);
     (void)kx;
     if (ky != 1.0f) p.fovy = 2.0f * std::atan(std::tan(fovy * 0.5f) * ky);
     p.aspect = requested;
     return p;
+}
+
+inline Persp expand_perspective(float fovy, float aspect, float requested) {
+    Persp odin{};
+    if (env::ODIN_ONLY.enabled() && odin_take_expand_perspective(fovy, aspect, requested, &odin))
+        return odin;
+    env::odin_only_note_fallback();
+    const Persp cxx = expand_perspective_cxx(fovy, aspect, requested);
+    if (env::ODIN.enabled())
+        odin_compare_expand_perspective(fovy, aspect, requested, cxx);
+    return cxx;
 }
 
 inline bool fullscreen_quad(const float* values, size_t count, float width, float height) {

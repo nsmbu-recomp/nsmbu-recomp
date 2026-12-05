@@ -190,6 +190,20 @@ int main() {
         check(same(higher.left, -6720) && same(higher.right, 6720));
         check(same(higher.top, 3780.0f * (kBase / tall)) && same(higher.bottom, -3780.0f * (kBase / tall)));
     }
+    {
+        Persp level = expand_perspective(0.7f, kBase, kBase);
+        check(level.fovy == 0.7f && level.aspect == kBase);
+        Persp ultra = expand_perspective(0.7f, kBase, wide);
+        check(ultra.fovy == 0.7f && ultra.aspect == wide);
+        float ky_tall = kBase / tall;
+        float want_persp = 2.0f * std::atan(std::tan(0.7f * 0.5f) * ky_tall);
+        Persp ten = expand_perspective(0.7f, kBase, tall);
+        check(same(ten.fovy, want_persp) && ten.aspect == tall);
+        Persp other = expand_perspective(0.7f, 2.0f, wide);
+        check(other.fovy == 0.7f && other.aspect == 2.0f);
+        Persp zero = expand_perspective(0.0f, kBase, tall);
+        check(zero.fovy == 0.0f && zero.aspect == kBase);
+    }
     check(g_logs.empty());
 
     clear_env(env::ODIN.name());
@@ -218,6 +232,22 @@ int main() {
         Ortho wider = expand_ortho(3780, -3780, -6720, 6720, wide);
         check(same(wider.top, 3780) && same(wider.bottom, -3780));
         check(same(wider.left, -6720.0f * (wide / kBase)) && same(wider.right, 6720.0f * (wide / kBase)));
+    }
+#if NSMBU_HAS_ODIN
+    check(!g_logs.empty());
+    for (const std::string& line : g_logs)
+        check(line.compare(0, 12, "[odin] ONLY ") == 0);
+    check(env::odin_only_fallback_count() == 0);
+#else
+    check(g_logs.empty());
+#endif
+
+    g_logs.clear();
+    {
+        float ky_tall = kBase / tall;
+        float want_persp = 2.0f * std::atan(std::tan(0.7f * 0.5f) * ky_tall);
+        Persp ten = expand_perspective(0.7f, kBase, tall);
+        check(same(ten.fovy, want_persp) && ten.aspect == tall);
     }
 #if NSMBU_HAS_ODIN
     check(!g_logs.empty());
