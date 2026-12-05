@@ -211,3 +211,56 @@ input_map_key_id :: proc(code: c.int, out: [^]u8, cap: c.int) {
 	}
 	write_key_fallback(c, out, cap)
 }
+
+@(private="file")
+parse_key_numeric_suffix :: proc(s: string) -> (value: int, ok: bool) {
+	i := 0
+	for i < len(s) && (s[i] == ' ' || s[i] == '\t' || s[i] == '\n' || s[i] == '\r' || s[i] == '\v' || s[i] == '\f') {
+		i += 1
+	}
+	if i >= len(s) {
+		return 0, false
+	}
+	if s[i] == '+' {
+		i += 1
+	} else if s[i] == '-' {
+		return 0, false
+	}
+	if i >= len(s) || s[i] < '0' || s[i] > '9' {
+		return 0, false
+	}
+	value = 0
+	for i < len(s) {
+		if s[i] < '0' || s[i] > '9' {
+			return 0, false
+		}
+		value = value * 10 + int(s[i] - '0')
+		if value > 255 {
+			return 0, false
+		}
+		i += 1
+	}
+	return value, true
+}
+
+@(export)
+input_map_key_from_id :: proc(id: cstring) -> c.int {
+	if id == nil {
+		return -1
+	}
+	id_str := string(id)
+	if len(id_str) == 0 {
+		return -1
+	}
+	for k in KEYS {
+		if id_str == k.id {
+			return c.int(k.code)
+		}
+	}
+	if len(id_str) > 3 && id_str[:3] == "Key" {
+		if v, ok := parse_key_numeric_suffix(id_str[3:]); ok {
+			return c.int(v)
+		}
+	}
+	return -1
+}

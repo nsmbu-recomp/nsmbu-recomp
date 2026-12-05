@@ -125,6 +125,17 @@ std::string key_id_cxx(int code) {
     if (auto* k = find_key(code)) return k->id;
     return "Key" + std::to_string(code);
 }
+
+int key_from_id_cxx(const std::string& id) {
+    for (auto& k : kKeys)
+        if (id == k.id) return k.code;
+    if (id.size() > 3 && id.compare(0, 3, "Key") == 0) {
+        char* end;
+        long v = strtol(id.c_str() + 3, &end, 10);
+        if (!*end && v >= 0 && v <= 255) return (int)v;
+    }
+    return kNoKey;
+}
 }
 
 const char* action_id(int a) {
@@ -167,14 +178,9 @@ std::string key_label(int code) {
     return "Key " + std::to_string(code);
 }
 int key_from_id(const std::string& id) {
-    for (auto& k : kKeys)
-        if (id == k.id) return k.code;
-    if (id.size() > 3 && id.compare(0, 3, "Key") == 0) {
-        char* end;
-        long v = strtol(id.c_str() + 3, &end, 10);
-        if (!*end && v >= 0 && v <= 255) return (int)v;
-    }
-    return kNoKey;
+    const int result = key_from_id_cxx(id);
+    if (env::ODIN.enabled()) odin_compare_key_from_id(id.c_str(), result);
+    return result;
 }
 
 const char* reserved_key(int code) {

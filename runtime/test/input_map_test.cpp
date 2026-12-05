@@ -536,6 +536,24 @@ int main() {
     CHECK(key_id(kVK_ANSI_A) == "A");
     CHECK(key_id(93) == "Key93");
 
+    g_logs.clear();
+    (void)key_from_id("A");
+    (void)key_from_id("LeftShift");
+    (void)key_from_id("Key93");
+    (void)key_from_id("Key256");
+    (void)key_from_id("");
+    (void)key_from_id("Nonsense");
+    (void)key_from_id(key_id(0).c_str());
+    (void)key_from_id(key_id(93).c_str());
+    (void)key_from_id(key_id(255).c_str());
+    for (int code = 0; code < 256; code++) {
+        (void)key_from_id(key_id(code).c_str());
+        (void)key_from_id(("Key" + std::to_string(code)).c_str());
+    }
+    CHECK(g_logs.empty());
+    CHECK(key_from_id("A") == kVK_ANSI_A);
+    CHECK(key_from_id("Nonsense") == kNoKey);
+
     printf("input_map_test: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }
