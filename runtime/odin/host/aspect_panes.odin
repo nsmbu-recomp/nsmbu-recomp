@@ -111,3 +111,19 @@ aspect_pane_clip :: proc(w, h: c.uint32_t, kx, ky: f32, x, y, ex, ey: ^c.uint32_
 		ey^ = bottom
 	}
 }
+
+@(export)
+aspect_pane_parked :: proc(x, y: f32, out: ^c.bool) {
+	if out == nil {
+		return
+	}
+	ax := x
+	if ax < 0 {
+		ax = -ax
+	}
+	ay := y
+	if ay < 0 {
+		ay = -ay
+	}
+	out^ = c.bool(ax > 672 || ay > 392)
+}

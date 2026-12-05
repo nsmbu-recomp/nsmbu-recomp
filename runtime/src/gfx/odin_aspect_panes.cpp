@@ -12,6 +12,7 @@ extern "C" void aspect_pane_transform(int role, float x, float y, float sx, floa
                                       float* oy, float* osx, float* osy);
 extern "C" void aspect_pane_clip(uint32_t w, uint32_t h, float kx, float ky, uint32_t* x, uint32_t* y, uint32_t* ex,
                                  uint32_t* ey);
+extern "C" void aspect_pane_parked(float x, float y, bool* out);
 #endif
 
 namespace aspect::panes {
@@ -138,6 +139,34 @@ void odin_compare_clip(uint32_t w, uint32_t h, float kx, float ky, uint32_t ix, 
     (void)y;
     (void)ex;
     (void)ey;
+#endif
+}
+
+bool odin_take_parked_hud(float x, float y, bool* out) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("parked_hud");
+    if (!out)
+        return false;
+    aspect_pane_parked(x, y, out);
+    return true;
+#else
+    (void)x;
+    (void)y;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_parked_hud(float x, float y, bool cxx) {
+#if NSMBU_HAS_ODIN
+    bool odin = false;
+    aspect_pane_parked(x, y, &odin);
+    if (cxx != odin)
+        log_msg("[odin] DIFFER parked_hud field=parked cpp=%d odin=%d", int(cxx), int(odin));
+#else
+    (void)x;
+    (void)y;
+    (void)cxx;
 #endif
 }
 

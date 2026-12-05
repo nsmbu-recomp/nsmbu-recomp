@@ -67,8 +67,24 @@ inline bool fill(std::string_view name, bool leaf, float x, float y, float w, fl
         odin_compare_fill(name, leaf, x, y, w, h, cxx);
     return cxx;
 }
-inline bool parked_hud(float x, float y) {
+bool odin_take_parked_hud(float x, float y, bool* out);
+void odin_compare_parked_hud(float x, float y, bool cxx);
+
+inline bool parked_hud_cxx(float x, float y) {
     return std::fabs(x) > 672 || std::fabs(y) > 392;
+}
+
+inline bool parked_hud(float x, float y) {
+    if (env::ODIN_ONLY.enabled()) {
+        bool odin = false;
+        if (odin_take_parked_hud(x, y, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const bool cxx = parked_hud_cxx(x, y);
+    if (env::ODIN.enabled())
+        odin_compare_parked_hud(x, y, cxx);
+    return cxx;
 }
 inline bool projected_root_name(std::string_view name) {
 

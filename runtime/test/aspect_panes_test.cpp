@@ -112,6 +112,8 @@ int main() {
         clip(cw, ch, shadow_wide, 1, cx, cy, cex, cey);
         check(cex - cx <= 1280 && cey - cy <= 720 && cex - cx >= 1279 && cey - cy == 720);
     }
+    check(parked_hud(700, 0) && parked_hud(0, 400) && !parked_hud(640, 360));
+    check(parked_hud(-700, 0) && !parked_hud(672, 392));
     check(g_logs.empty());
     clear_env(env::ODIN.name());
     put_env(env::ODIN_ONLY.name(), "1");
@@ -154,6 +156,19 @@ int main() {
         clip(cw, 720, wide, 1, cx, cy, cex, cey);
         check(cex - cx <= 1280 && cex - cx >= 1279);
     }
+#if NSMBU_HAS_ODIN
+    check(!g_logs.empty());
+    for (const std::string& line : g_logs)
+        check(line.compare(0, 12, "[odin] ONLY ") == 0);
+    check(env::odin_only_fallback_count() == 0);
+#else
+    check(g_logs.empty());
+#endif
+    clear_env(env::ODIN_ONLY.name());
+    put_env(env::ODIN_ONLY.name(), "1");
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    check(parked_hud(700, 0));
 #if NSMBU_HAS_ODIN
     check(!g_logs.empty());
     for (const std::string& line : g_logs)
