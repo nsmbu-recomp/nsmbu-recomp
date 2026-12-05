@@ -12,6 +12,7 @@ extern "C" const char* input_map_action_id(int a);
 extern "C" const char* input_map_pad_id(int p);
 extern "C" int input_map_pad_from_id(const char* id);
 extern "C" void input_map_key_id(int code, char* out, int cap);
+extern "C" void input_map_key_label(int code, char* out, int cap);
 extern "C" int input_map_key_from_id(const char* id);
 #endif
 
@@ -92,6 +93,19 @@ void input_map::odin_compare_key_from_id(const char* id, int cxx) {
         log_msg("[odin] DIFFER key_from_id id=%s cpp=%d odin=%d", id ? id : "(null)", cxx, odin);
 #else
     (void)id;
+    (void)cxx;
+#endif
+}
+
+void input_map::odin_compare_key_label(int code, const char* cxx) {
+#if NSMBU_HAS_ODIN
+    char buf[64];
+    input_map_key_label(code, buf, (int)sizeof buf);
+    const char* cxx_str = cxx ? cxx : "";
+    if (std::strcmp(buf, cxx_str) != 0)
+        log_msg("[odin] DIFFER key_label code=%d cpp=%s odin=%s", code, cxx_str, buf);
+#else
+    (void)code;
     (void)cxx;
 #endif
 }

@@ -554,6 +554,11 @@ int main() {
     CHECK(key_from_id("A") == kVK_ANSI_A);
     CHECK(key_from_id("Nonsense") == kNoKey);
 
+    g_logs.clear();
+    for (int code = -1; code <= 256; code++) (void)key_label(code);
+    CHECK(g_logs.empty());
+    CHECK(key_label(kVK_ANSI_A) == "A");
+
     printf("input_map_test: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }
