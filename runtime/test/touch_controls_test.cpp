@@ -85,6 +85,34 @@ int main() {
     assert(logs.empty());
 #endif
     unsetenv(env::ODIN_ONLY.name());
+    bool saved_allowed[12];
+    int n = 0;
+    for (phone_rumble::Mode mode : {phone_rumble::kOff, phone_rumble::kTouch, phone_rumble::kFallback})
+        for (int touch = 0; touch < 2; touch++)
+            for (int motor = 0; motor < 2; motor++)
+                saved_allowed[n++] = phone_rumble::allowed(mode, touch, motor);
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    n = 0;
+    for (phone_rumble::Mode mode : {phone_rumble::kOff, phone_rumble::kTouch, phone_rumble::kFallback})
+        for (int touch = 0; touch < 2; touch++)
+            for (int motor = 0; motor < 2; motor++)
+                assert(phone_rumble::allowed(mode, touch, motor) == saved_allowed[n++]);
+    assert(logs.empty());
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    logs.clear();
+    assert(phone_rumble::allowed(phone_rumble::kFallback, false, false));
+#if NSMBU_HAS_ODIN
+    assert(!logs.empty());
+    for (const std::string& line : logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(logs.empty());
+#endif
+    unsetenv(env::ODIN_ONLY.name());
     assert(!std::strcmp(env::PHONE_RUMBLE.name(), "NSMBU_PHONE_RUMBLE"));
     std::puts("touch controls policy: ok");
     return 0;

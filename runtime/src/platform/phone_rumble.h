@@ -31,8 +31,24 @@ inline Mode parse(const char* v) {
 inline bool touch_selected(bool controlsVisible, bool lastTouch) {
     return controlsVisible && lastTouch;
 }
-inline bool allowed(Mode mode, bool touchActive, bool hasControllerRumble) {
+bool odin_take_phone_allowed(int mode, bool touch, bool motor, int* out);
+void odin_compare_phone_allowed(int mode, bool touch, bool motor, int cxx);
+
+inline bool allowed_cxx(Mode mode, bool touchActive, bool hasControllerRumble) {
     return mode != kOff && (touchActive || (mode == kFallback && !hasControllerRumble));
+}
+
+inline bool allowed(Mode mode, bool touchActive, bool hasControllerRumble) {
+    if (env::ODIN_ONLY.enabled()) {
+        int odin = 0;
+        if (odin_take_phone_allowed(int(mode), touchActive, hasControllerRumble, &odin))
+            return odin != 0;
+    }
+    env::odin_only_note_fallback();
+    const bool cxx = allowed_cxx(mode, touchActive, hasControllerRumble);
+    if (env::ODIN.enabled())
+        odin_compare_phone_allowed(int(mode), touchActive, hasControllerRumble, cxx ? 1 : 0);
+    return cxx;
 }
 inline std::atomic<Mode> choice{parse(env::PHONE_RUMBLE())};
 inline std::atomic<bool> last_input_touch{false};

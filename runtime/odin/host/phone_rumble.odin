@@ -18,3 +18,12 @@ phone_rumble_parse :: proc(text: cstring, out: ^c.int) {
 	}
 	out^ = 0
 }
+
+@(export)
+phone_rumble_allowed :: proc(mode: c.int, touch, motor: c.bool, out: ^c.int) {
+	if out == nil {
+		return
+	}
+	on := mode != 0 && (touch == true || (mode == 2 && motor == false))
+	out^ = 1 if on else 0
+}
