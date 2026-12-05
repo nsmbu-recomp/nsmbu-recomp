@@ -1,6 +1,8 @@
 #pragma once
 #include <vulkan/vulkan.h>
 
+#include "core/env.h"
+
 namespace gfxvk {
 
 struct ResourceUse {
@@ -19,21 +21,23 @@ constexpr VkAccessFlags resourceWrites = VK_ACCESS_SHADER_WRITE_BIT |
     VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT |
     VK_ACCESS_TRANSFER_WRITE_BIT | VK_ACCESS_HOST_WRITE_BIT | VK_ACCESS_MEMORY_WRITE_BIT;
 
-inline Dependency derive_dependency(ResourceUse& use, VkPipelineStageFlags stage,
-                                     VkAccessFlags access, bool layoutChange = false) {
+bool odin_take_derive_dependency(const ResourceUse& use, VkPipelineStageFlags stage, VkAccessFlags access,
+                                 bool layoutChange, Dependency* dep, ResourceUse* next);
+void odin_compare_derive_dependency(const ResourceUse& before, VkPipelineStageFlags stage, VkAccessFlags access,
+                                    bool layoutChange, const Dependency& cxx, const ResourceUse& after);
+
+inline Dependency derive_dependency_cxx(ResourceUse& use, VkPipelineStageFlags stage, VkAccessFlags access,
+                                        bool layoutChange = false) {
     const auto writes = access & resourceWrites;
-    const bool covered = (use.visibleStages & stage) == stage &&
-                         use.visibleAccess == access;
+    const bool covered = (use.visibleStages & stage) == stage && use.visibleAccess == access;
     Dependency d;
-    d.needed = layoutChange || (writes && (use.writeStage || use.readStages)) ||
-               (use.writeStage && !covered);
+    d.needed = layoutChange || (writes && (use.writeStage || use.readStages)) || (use.writeStage && !covered);
     d.source = use.writeStage | ((writes || layoutChange) ? use.readStages : 0);
     if (!d.source) d.source = VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT;
     d.destination = stage ? stage : VkPipelineStageFlags(VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT);
     d.sourceAccess = use.writeAccess;
     d.destinationAccess = access;
     if (layoutChange) {
-
         use.readStages = 0;
         use.writeStage |= d.destination;
         use.visibleStages = stage;
@@ -54,5 +58,23 @@ inline Dependency derive_dependency(ResourceUse& use, VkPipelineStageFlags stage
         }
     }
     return d;
+}
+
+inline Dependency derive_dependency(ResourceUse& use, VkPipelineStageFlags stage, VkAccessFlags access,
+                                    bool layoutChange = false) {
+    const ResourceUse before = use;
+    if (env::ODIN_ONLY.enabled()) {
+        Dependency dep{};
+        ResourceUse next{};
+        if (odin_take_derive_dependency(before, stage, access, layoutChange, &dep, &next)) {
+            use = next;
+            return dep;
+        }
+    }
+    env::odin_only_note_fallback();
+    const Dependency cxx = derive_dependency_cxx(use, stage, access, layoutChange);
+    if (env::ODIN.enabled())
+        odin_compare_derive_dependency(before, stage, access, layoutChange, cxx, use);
+    return cxx;
 }
 }
