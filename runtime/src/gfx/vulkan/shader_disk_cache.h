@@ -179,13 +179,15 @@ struct DecodeResult {
     bool legacy = false; // loaded from WWVKSC02/03; rewrite to shrink the file
     size_t bytes = 0;    // accounted size of the decoded records: header, records, distinct words
 };
+bool odin_take_decode(const std::vector<uint8_t>& file, uint64_t fingerprint, Map& result, WordPool* pool, DecodeResult* out);
+void odin_compare_decode(const std::vector<uint8_t>& file, uint64_t fingerprint, const DecodeResult& cxx, const Map& cxx_map);
 inline bool unpack(const uint8_t* packed, size_t size, std::vector<uint32_t>& words) {
     uLongf length = uLongf(words.size()) * 4;
     return uncompress(reinterpret_cast<Bytef*>(words.data()), &length, packed, uLong(size)) == Z_OK &&
            length == uLongf(words.size()) * 4;
 }
 // Words in the result are shared between records with the same module (and with pool, when given).
-inline DecodeResult decode(const std::vector<uint8_t>& file, uint64_t fingerprint, Map& result, WordPool* pool = nullptr) {
+inline DecodeResult decode_cxx(const std::vector<uint8_t>& file, uint64_t fingerprint, Map& result, WordPool* pool = nullptr) {
     DecodeResult out;
     if (file.size() < kHeaderBytes || file.size() > kMaxBytes) return out;
     const bool legacy = !memcmp(file.data(), kLegacyMagic, 8), records = !memcmp(file.data(), kRecordsMagic, 8);
@@ -194,27 +196,27 @@ inline DecodeResult decode(const std::vector<uint8_t>& file, uint64_t fingerprin
     // Little-endian on disk; every supported host is little-endian too.
     static_assert(std::endian::native == std::endian::little);
     size_t pos = 8; uint64_t stored, length, sum, count;
-    if (!take(file, pos, stored, 8) || stored != fingerprint ||
-        !take(file, pos, length, 8) || length != file.size() - kHeaderBytes ||
-        !take(file, pos, sum, 8) || sum != checksum(file.data() + kHeaderBytes, file.size() - kHeaderBytes) ||
-        !take(file, pos, count, 8) || count > kMaxEntries) return out;
+    if (!take_cxx(file, pos, stored, 8) || stored != fingerprint ||
+        !take_cxx(file, pos, length, 8) || length != file.size() - kHeaderBytes ||
+        !take_cxx(file, pos, sum, 8) || sum != checksum_cxx(file.data() + kHeaderBytes, file.size() - kHeaderBytes) ||
+        !take_cxx(file, pos, count, 8) || count > kMaxEntries) return out;
     WordPool local;
     WordPool& words = pool ? *pool : local;
     std::vector<SpirvWords> modules;
     size_t bytes = kHeaderBytes;
     if (indexed) {
         uint64_t moduleCount;
-        if (!take(file, pos, moduleCount, 8) || moduleCount > kMaxEntries) return out;
+        if (!take_cxx(file, pos, moduleCount, 8) || moduleCount > kMaxEntries) return out;
         bytes += 8;
         modules.reserve(size_t(moduleCount));
         for (uint64_t i = 0; i < moduleCount; ++i) {
             uint64_t wordCount, packed;
-            if (!take(file, pos, wordCount, 4) || wordCount < 5 || wordCount > kMaxSpirvWords ||
-                !take(file, pos, packed, 4) || !packed || packed > file.size() - pos) return out;
+            if (!take_cxx(file, pos, wordCount, 4) || wordCount < 5 || wordCount > kMaxSpirvWords ||
+                !take_cxx(file, pos, packed, 4) || !packed || packed > file.size() - pos) return out;
             const size_t padded = (size_t(packed) + 3) & ~size_t(3);
             if (padded > file.size() - pos) return out;
             std::vector<uint32_t> code(static_cast<size_t>(wordCount));
-            if (!unpack(file.data() + pos, size_t(packed), code) || !spirv_valid(code)) return out;
+            if (!unpack(file.data() + pos, size_t(packed), code) || !spirv_valid_cxx(code)) return out;
             pos += padded;
             bool fresh;
             modules.push_back(words.intern(std::make_shared<const std::vector<uint32_t>>(std::move(code)), fresh));
@@ -225,9 +227,9 @@ inline DecodeResult decode(const std::vector<uint8_t>& file, uint64_t fingerprin
     Map decoded;
     for (uint64_t i = 0; i < count; ++i) {
         uint64_t key, stage, sourceLength, wordCount, low = 0, high = 0, usage = 0;
-        if (!take(file, pos, key, 8) || !take(file, pos, stage, 4) || stage > 1 ||
-            !take(file, pos, sourceLength, 4) || !sourceLength || sourceLength > kMaxSourceBytes) return out;
-        if (!legacy && (!take(file, pos, low, 8) || !take(file, pos, high, 8) || !take(file, pos, usage, 4)))
+        if (!take_cxx(file, pos, key, 8) || !take_cxx(file, pos, stage, 4) || stage > 1 ||
+            !take_cxx(file, pos, sourceLength, 4) || !sourceLength || sourceLength > kMaxSourceBytes) return out;
+        if (!legacy && (!take_cxx(file, pos, low, 8) || !take_cxx(file, pos, high, 8) || !take_cxx(file, pos, usage, 4)))
             return out;
         Entry entry;
         entry.vertex = stage != 0;
@@ -235,12 +237,12 @@ inline DecodeResult decode(const std::vector<uint8_t>& file, uint64_t fingerprin
         entry.usage = uint32_t(usage);
         if (indexed) {
             uint64_t index;
-            if (!take(file, pos, index, 4) || index >= modules.size()) return out;
+            if (!take_cxx(file, pos, index, 4) || index >= modules.size()) return out;
             entry.source = {low, high, uint32_t(sourceLength)};
             entry.words = modules[size_t(index)];
             bytes += kRecordBytes;
         } else {
-            if (!take(file, pos, wordCount, 4) || wordCount < 5 || wordCount > kMaxSpirvWords) return out;
+            if (!take_cxx(file, pos, wordCount, 4) || wordCount < 5 || wordCount > kMaxSpirvWords) return out;
             if (legacy) {
                 if (sourceLength > file.size() - pos) return out;
                 entry.source = shader_source_id(std::string_view(
@@ -251,10 +253,10 @@ inline DecodeResult decode(const std::vector<uint8_t>& file, uint64_t fingerprin
             std::vector<uint32_t> code(static_cast<size_t>(wordCount));
             memcpy(code.data(), file.data() + pos, size_t(wordCount) * 4);
             pos += size_t(wordCount) * 4;
-            if (!spirv_valid(code)) return out;
+            if (!spirv_valid_cxx(code)) return out;
             bool fresh;
             entry.words = words.intern(std::make_shared<const std::vector<uint32_t>>(std::move(code)), fresh);
-            bytes += record_bytes(size_t(wordCount), fresh);
+            bytes += record_bytes_cxx(size_t(wordCount), fresh);
         }
         if (!decoded.emplace(key, std::move(entry)).second) return out;
     }
@@ -262,6 +264,21 @@ inline DecodeResult decode(const std::vector<uint8_t>& file, uint64_t fingerprin
     result = std::move(decoded);
     out.ok = true; out.legacy = legacy || records; out.bytes = bytes;
     return out;
+}
+inline DecodeResult decode(const std::vector<uint8_t>& file, uint64_t fingerprint, Map& result, WordPool* pool = nullptr) {
+    if (env::ODIN_ONLY.enabled()) {
+        DecodeResult odin_out;
+        if (odin_take_decode(file, fingerprint, result, pool, &odin_out)) {
+            if (!odin_out.ok)
+                return DecodeResult{};
+            return odin_out;
+        }
+    }
+    env::odin_only_note_fallback();
+    const DecodeResult cxx_out = decode_cxx(file, fingerprint, result, pool);
+    if (env::ODIN.enabled())
+        odin_compare_decode(file, fingerprint, cxx_out, result);
+    return cxx_out;
 }
 // Empty result: the snapshot does not fit the limit (distinct words, kMaxBytes).
 inline std::vector<uint8_t> encode(const Snapshot& snapshot, uint64_t fingerprint) {

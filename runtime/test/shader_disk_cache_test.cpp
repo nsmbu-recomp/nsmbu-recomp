@@ -346,5 +346,39 @@ int main() {
 
     clear_env(env::ODIN_ONLY.name());
 
+    put_env(env::ODIN.name(), "1");
+    g_logs.clear();
+    {
+        const uint64_t odin_fp = 42;
+        dc::Snapshot odin_snap{{1, entry(a, true, 7, 3)}, {2, entry(b, false, 9)}};
+        auto odin_file = dc::encode(odin_snap, odin_fp);
+        dc::Map odin_map;
+        auto odin_decoded = dc::decode(odin_file, odin_fp, odin_map);
+        assert(odin_decoded.ok && !odin_decoded.legacy && odin_map.size() == 2);
+        assert(*odin_map.at(1).words == module(7) && *odin_map.at(2).words == module(9));
+
+        dc::Map fingerprint_guard{{5, entry("keep", true, 1)}};
+        assert(!dc::decode(odin_file, odin_fp + 1, fingerprint_guard).ok && fingerprint_guard.size() == 1);
+        assert(g_logs.empty());
+
+        clear_env(env::ODIN.name());
+        put_env(env::ODIN_ONLY.name(), "1");
+        env::odin_only_fallback_count() = 0;
+        g_logs.clear();
+        dc::Map only_map;
+        auto only_decoded = dc::decode(odin_file, odin_fp, only_map);
+        assert(only_decoded.ok && only_map.size() == 2);
+        assert(*only_map.at(1).words == module(7) && *only_map.at(2).words == module(9));
+#if NSMBU_HAS_ODIN
+        assert(!g_logs.empty());
+        for (const std::string& line : g_logs)
+            assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+        assert(env::odin_only_fallback_count() == 0);
+#else
+        assert(g_logs.empty());
+#endif
+        clear_env(env::ODIN_ONLY.name());
+    }
+
     std::puts("shader_disk_cache_test: ok");
 }
