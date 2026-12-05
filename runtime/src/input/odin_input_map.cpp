@@ -1,5 +1,6 @@
 #include "input/input_map.h"
 
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 
@@ -28,7 +29,11 @@ extern "C" int input_map_key_users(const int* keys, int code, int except, int* o
 extern "C" int input_map_pad_users(const int* pads, int pad, int except, int* out, int cap);
 extern "C" int input_map_has_conflict(const int* keys, const int* pads, int action);
 extern "C" int input_map_conflict_count(const int* keys, const int* pads);
+extern "C" void input_map_keyboard_state(const int* binds, int invert, const uint8_t* down, uint32_t* buttons,
+                                         float* lx, float* ly, float* rx, float* ry);
 #endif
+
+static bool keyboard_state_float_match(float cxx, float odin) { return std::fabs(cxx - odin) <= 1e-5f; }
 
 void input_map::odin_compare_action_bit(int a, uint32_t cxx) {
 #if NSMBU_HAS_ODIN
@@ -322,5 +327,32 @@ void input_map::odin_compare_conflict_count(const int* keys, const int* pads, in
     (void)keys;
     (void)pads;
     (void)cxx;
+#endif
+}
+
+void input_map::odin_compare_keyboard_state(const int* binds, int invert, const uint8_t* down, uint32_t buttons,
+                                            float lx, float ly, float rx, float ry) {
+#if NSMBU_HAS_ODIN
+    uint32_t odin_b = 0;
+    float odin_lx = 0;
+    float odin_ly = 0;
+    float odin_rx = 0;
+    float odin_ry = 0;
+    input_map_keyboard_state(binds, invert, down, &odin_b, &odin_lx, &odin_ly, &odin_rx, &odin_ry);
+    bool differ = buttons != odin_b || !keyboard_state_float_match(lx, odin_lx) ||
+                  !keyboard_state_float_match(ly, odin_ly) || !keyboard_state_float_match(rx, odin_rx) ||
+                  !keyboard_state_float_match(ry, odin_ry);
+    if (differ)
+        log_msg("[odin] DIFFER keyboard_state cpp_b=%08X odin_b=%08X cpp_s=%g %g %g %g odin_s=%g %g %g %g", buttons,
+                odin_b, lx, ly, rx, ry, odin_lx, odin_ly, odin_rx, odin_ry);
+#else
+    (void)binds;
+    (void)invert;
+    (void)down;
+    (void)buttons;
+    (void)lx;
+    (void)ly;
+    (void)rx;
+    (void)ry;
 #endif
 }

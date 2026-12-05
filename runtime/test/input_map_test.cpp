@@ -670,6 +670,26 @@ int main() {
         CHECK(conflict_count(Mapping::defaults()) == 0);
     }
 
+    g_logs.clear();
+    {
+        Mapping m = Mapping::defaults();
+        bool down[256] = {};
+        down[kVK_ANSI_K] = true;
+        (void)keyboard_state(m, down);
+        std::memset(down, 0, sizeof down);
+        down[kVK_ANSI_W] = true;
+        down[kVK_ANSI_D] = true;
+        (void)keyboard_state(m, down);
+        m.invert_camera_y = true;
+        std::memset(down, 0, sizeof down);
+        down[kVK_UpArrow] = true;
+        (void)keyboard_state(m, down);
+        CHECK(g_logs.empty());
+        std::memset(down, 0, sizeof down);
+        down[kVK_ANSI_K] = true;
+        CHECK(keyboard_state(m, down).buttons == input::kA);
+    }
+
     printf("input_map_test: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }

@@ -674,3 +674,95 @@ input_map_conflict_count :: proc(keys, pads: [^]c.int) -> c.int {
 	}
 	return n
 }
+
+@(private="file")
+K_L_UP :: 17
+@(private="file")
+K_L_DOWN :: 18
+@(private="file")
+K_L_LEFT :: 19
+@(private="file")
+K_L_RIGHT :: 20
+@(private="file")
+K_R_UP :: 21
+@(private="file")
+K_R_DOWN :: 22
+@(private="file")
+K_R_LEFT :: 23
+@(private="file")
+K_R_RIGHT :: 24
+@(private="file")
+K_DIAGONAL_SCALE :: f32(0.7071)
+
+@(export)
+input_map_keyboard_state :: proc(
+	binds: [^]c.int,
+	invert: c.int,
+	down: [^]u8,
+	buttons: ^u32,
+	lx, ly, rx, ry: ^f32,
+) {
+	if binds == nil || down == nil {
+		if buttons != nil {
+			buttons^ = 0
+		}
+		if lx != nil {
+			lx^ = 0
+		}
+		if ly != nil {
+			ly^ = 0
+		}
+		if rx != nil {
+			rx^ = 0
+		}
+		if ry != nil {
+			ry^ = 0
+		}
+		return
+	}
+	v: [K_ACTION_COUNT]f32
+	for a in 0 ..< K_ACTION_COUNT {
+		v[a] = 0
+		for k in 0 ..< K_KEYS_PER_ACTION {
+			code := binds[a * K_KEYS_PER_ACTION + k]
+			if code >= 0 && code < 256 && down[code] != 0 {
+				v[a] = 1
+			}
+		}
+	}
+	b: u32 = 0
+	for a in 0 ..< K_ACTION_COUNT {
+		if v[a] != 0 {
+			bit := input_map_action_bit(c.int(a))
+			if bit != 0 {
+				b |= bit
+			}
+		}
+	}
+	out_lx := v[K_L_RIGHT] - v[K_L_LEFT]
+	out_ly := v[K_L_UP] - v[K_L_DOWN]
+	out_rx := v[K_R_RIGHT] - v[K_R_LEFT]
+	out_ry := v[K_R_UP] - v[K_R_DOWN]
+	if out_lx != 0 && out_ly != 0 {
+		out_lx *= K_DIAGONAL_SCALE
+		out_ly *= K_DIAGONAL_SCALE
+	}
+	if invert != 0 {
+		out_ry = -out_ry
+	}
+	if buttons != nil {
+		buttons^ = b
+	}
+	if lx != nil {
+		lx^ = out_lx
+	}
+	if ly != nil {
+		ly^ = out_ly
+	}
+	if rx != nil {
+		rx^ = out_rx
+	}
+	if ry != nil {
+		ry^ = out_ry
+	}
+}

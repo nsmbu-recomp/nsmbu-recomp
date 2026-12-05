@@ -437,7 +437,7 @@ const char* pad_short_label(int p) {
     return result;
 }
 
-input::PadState keyboard_state(const Mapping& m, const bool keys[256]) {
+input::PadState keyboard_state_cxx(const Mapping& m, const bool keys[256]) {
     float v[kActionCount];
     for (int a = 0; a < kActionCount; a++) {
         v[a] = 0;
@@ -454,6 +454,14 @@ input::PadState keyboard_state(const Mapping& m, const bool keys[256]) {
     if (s.lx && s.ly) { s.lx *= 0.7071f; s.ly *= 0.7071f; }
     if (m.invert_camera_y) s.ry = -s.ry;
     return s;
+}
+
+input::PadState keyboard_state(const Mapping& m, const bool keys[256]) {
+    const input::PadState result = keyboard_state_cxx(m, keys);
+    if (env::ODIN.enabled())
+        odin_compare_keyboard_state(&m.keys[0][0], m.invert_camera_y ? 1 : 0, reinterpret_cast<const uint8_t*>(keys),
+                                    result.buttons, result.lx, result.ly, result.rx, result.ry);
+    return result;
 }
 
 static void apply_deadzone(float& x, float& y, float dz) {

@@ -100,6 +100,8 @@ bool has_conflict(const Mapping& m, int a);
 
 void odin_compare_conflict_count(const int* keys, const int* pads, int cxx);
 int conflict_count(const Mapping& m);
+void odin_compare_keyboard_state(const int* binds, int invert, const uint8_t* down, uint32_t buttons, float lx,
+                                 float ly, float rx, float ry);
 
 std::string key_short_label(int code);
 const char* pad_short_label(int p);
