@@ -118,6 +118,8 @@ bool odin_take_memo_slot(uint32_t addr, uint32_t* out);
 void odin_compare_memo_slot(uint32_t addr, uint32_t cxx);
 bool odin_take_over_budget(uint64_t resident, uint64_t budget, bool pressure, bool* out);
 void odin_compare_over_budget(uint64_t resident, uint64_t budget, bool pressure, bool cxx);
+bool odin_take_lru_candidate(bool valid, uint64_t lastUse, uint64_t frame, bool* out);
+void odin_compare_lru_candidate(bool valid, uint64_t lastUse, uint64_t frame, bool cxx);
 bool odin_take_round(uint64_t n, uint64_t* out);
 void odin_compare_round(uint64_t n, uint64_t cxx);
 bool odin_take_verify(
@@ -574,6 +576,19 @@ class Cache {
     return cxx;
   }
 
+  static bool lru_candidate(bool valid, uint64_t lastUse, uint64_t frame) {
+    if (env::ODIN_ONLY.enabled()) {
+      bool odin = false;
+      if (odin_take_lru_candidate(valid, lastUse, frame, &odin))
+        return odin;
+    }
+    env::odin_only_note_fallback();
+    const bool cxx = lru_candidate_cxx(valid, lastUse, frame);
+    if (env::ODIN.enabled())
+      odin_compare_lru_candidate(valid, lastUse, frame, cxx);
+    return cxx;
+  }
+
   explicit Cache(Backing& backing) : backing_(backing) {}
   ~Cache() { clear(); }
 
@@ -726,7 +741,7 @@ class Cache {
     if (resident_ <= target && !over) return;
     std::vector<std::pair<uint64_t, Entry*>> lru;
     for (auto& [k, x] : map_)
-      if (x.region.valid() && x.lastUse < frame_) lru.push_back({x.lastUse, &x});
+      if (lru_candidate_cxx(x.region.valid(), x.lastUse, frame_)) lru.push_back({x.lastUse, &x});
     std::sort(lru.begin(), lru.end(), [](auto& a, auto& b) { return a.first < b.first; });
     for (auto& [use, x] : lru) {
       if (resident_ <= target) break;
@@ -781,6 +796,9 @@ class Cache {
   }
   static bool over_budget_cxx(uint64_t resident, uint64_t budget, bool pressure) {
     return resident > budget || pressure;
+  }
+  static bool lru_candidate_cxx(bool valid, uint64_t lastUse, uint64_t frame) {
+    return valid && lastUse < frame;
   }
   bool verify_cxx(Entry& e, const void* expected, uint32_t n, uint32_t* firstDiff) {
     ++stats.verifyChecks;

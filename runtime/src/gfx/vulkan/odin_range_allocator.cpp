@@ -87,6 +87,7 @@ extern "C" void gfx_buf_classify(bool inserted, bool valid, bool epoch_ok, bool 
 extern "C" void gfx_buf_bypass_or_miss(uint64_t frame, uint64_t until, int* out);
 extern "C" void gfx_buf_memo_slot(uint32_t addr, uint32_t* out);
 extern "C" void gfx_buf_over_budget(uint64_t resident, uint64_t budget, bool pressure, bool* out);
+extern "C" void gfx_buf_lru_candidate(bool valid, uint64_t last_use, uint64_t frame, bool* out);
 #endif
 
 namespace gfxvk::bufcache {
@@ -770,6 +771,40 @@ void odin_compare_over_budget(uint64_t resident, uint64_t budget, bool pressure,
     (void)resident;
     (void)budget;
     (void)pressure;
+    (void)cxx;
+#endif
+}
+
+bool odin_take_lru_candidate(bool valid, uint64_t lastUse, uint64_t frame, bool* out) {
+#if NSMBU_HAS_ODIN
+    if (!out)
+        return false;
+    odin_only_log("lru_candidate");
+    gfx_buf_lru_candidate(valid, lastUse, frame, out);
+    return true;
+#else
+    (void)valid;
+    (void)lastUse;
+    (void)frame;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_lru_candidate(bool valid, uint64_t lastUse, uint64_t frame, bool cxx) {
+#if NSMBU_HAS_ODIN
+    bool odin = false;
+    gfx_buf_lru_candidate(valid, lastUse, frame, &odin);
+    if (cxx != odin) {
+        log_msg(
+            "[odin] DIFFER lru_candidate field=candidate cpp=%llu odin=%llu",
+            (unsigned long long)(cxx ? 1u : 0u),
+            (unsigned long long)(odin ? 1u : 0u));
+    }
+#else
+    (void)valid;
+    (void)lastUse;
+    (void)frame;
     (void)cxx;
 #endif
 }

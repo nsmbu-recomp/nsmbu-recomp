@@ -509,6 +509,14 @@ gfx_buf_over_budget :: proc(resident, budget: u64, pressure: c.bool, out: ^c.boo
 }
 
 @(export)
+gfx_buf_lru_candidate :: proc(valid: c.bool, last_use, frame: u64, out: ^c.bool) {
+	if out == nil {
+		return
+	}
+	out^ = valid == true && last_use < frame
+}
+
+@(export)
 gfx_buf_idle :: proc(last_use, frame, until: u64, out: ^c.bool) {
 	if out == nil {
 		return
