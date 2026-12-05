@@ -20,7 +20,9 @@ inline bool plain_params(int aa, float sharp, float foot) {
 }
 
 struct Rect { int x0, y0, x1, y1; };
-inline Rect pixels(float x, float y, float w, float h, const Rect& scissor) {
+bool odin_take_pixels(float x, float y, float w, float h, const Rect& scissor, Rect* out);
+void odin_compare_pixels(float x, float y, float w, float h, const Rect& scissor, const Rect& cxx);
+inline Rect pixels_cxx(float x, float y, float w, float h, const Rect& scissor) {
     constexpr float e = 1e-3f;
     if (!(w > 0) || !(h > 0) || !std::isfinite(x + y + w + h)) return {0, 0, 0, 0};
     Rect r{int(std::floor(x - 0.5f + e)) + 1, int(std::floor(y - 0.5f + e)) + 1, int(std::ceil(x + w - 0.5f - e)),
@@ -31,6 +33,16 @@ inline Rect pixels(float x, float y, float w, float h, const Rect& scissor) {
     r.y1 = std::min(r.y1, scissor.y1);
     if (r.x1 <= r.x0 || r.y1 <= r.y0) return {0, 0, 0, 0};
     return r;
+}
+inline Rect pixels(float x, float y, float w, float h, const Rect& scissor) {
+    if (env::ODIN_ONLY.enabled()) {
+        Rect odin{};
+        if (odin_take_pixels(x, y, w, h, scissor, &odin)) return odin;
+    }
+    env::odin_only_note_fallback();
+    const Rect cxx = pixels_cxx(x, y, w, h, scissor);
+    if (env::ODIN.enabled()) odin_compare_pixels(x, y, w, h, scissor, cxx);
+    return cxx;
 }
 inline Rect outer_pixels(float x, float y, float w, float h, const Rect& scissor) {
     if (!(w > 0) || !(h > 0) || !std::isfinite(x + y + w + h)) return {0, 0, 0, 0};
