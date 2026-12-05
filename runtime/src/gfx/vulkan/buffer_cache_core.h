@@ -120,6 +120,8 @@ void odin_compare_note_write(
     uint32_t cxx_churn,
     uint32_t cxx_backoffs,
     uint64_t cxx_until);
+bool odin_take_current(uint64_t seq, uint64_t checked, bool changed, bool* out_ok, uint64_t* out_checked);
+void odin_compare_current(uint64_t seq, uint64_t checked, bool changed, bool cxx_ok, uint64_t cxx_checked);
 
 class RangeAllocator {
  public:
@@ -612,12 +614,31 @@ class Cache {
     }
     return false;
   }
-  bool current(Entry& e) {
+  bool current_cxx(Entry& e) {
     const uint64_t seq = wwatch::write_seq();
     if (seq == e.checkedSeq) return true;
     if (wwatch::changed_since(e.addr, e.size, e.stamp)) return false;
     e.checkedSeq = seq;
     return true;
+  }
+  bool current(Entry& e) {
+    const uint64_t seq = wwatch::write_seq();
+    const uint64_t checked = e.checkedSeq;
+    const bool changed =
+        seq == checked ? false : wwatch::changed_since(e.addr, e.size, e.stamp);
+    if (env::ODIN_ONLY.enabled()) {
+      bool odin_ok = false;
+      uint64_t odin_checked = 0;
+      if (odin_take_current(seq, checked, changed, &odin_ok, &odin_checked)) {
+        e.checkedSeq = odin_checked;
+        return odin_ok;
+      }
+    }
+    env::odin_only_note_fallback();
+    const bool cxx_ok = current_cxx(e);
+    if (env::ODIN.enabled())
+      odin_compare_current(seq, checked, changed, cxx_ok, e.checkedSeq);
+    return cxx_ok;
   }
 
   bool note_write_cxx(Entry& e) {

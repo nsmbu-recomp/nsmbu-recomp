@@ -412,3 +412,28 @@ gfx_buf_note_write :: proc(
 	out_until^ = frame + add
 	out_dynamic^ = true
 }
+
+@(export)
+gfx_buf_current :: proc(
+	seq: u64,
+	checked: u64,
+	changed: c.bool,
+	out_ok: ^c.bool,
+	out_checked: ^u64,
+) {
+	if out_ok == nil || out_checked == nil {
+		return
+	}
+	if seq == checked {
+		out_ok^ = true
+		out_checked^ = checked
+		return
+	}
+	if changed {
+		out_ok^ = false
+		out_checked^ = checked
+		return
+	}
+	out_ok^ = true
+	out_checked^ = seq
+}

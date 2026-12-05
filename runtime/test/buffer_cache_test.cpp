@@ -484,6 +484,42 @@ int main() {
     {
         put_env(env::ODIN.name(), "1");
         g_logs.clear();
+        TestBacking cur_backing;
+        Cache cur_cache(cur_backing);
+        cur_cache.set_frame(1);
+        const uint32_t cur_addr = 0xD00000;
+        constexpr uint32_t cur_len = 256;
+        assert(use(cur_cache, cur_addr, cur_len) == kMiss);
+        assert(use(cur_cache, cur_addr, cur_len) == kHit);
+        g_mem[cur_addr] ^= 0xFF;
+        assert(use(cur_cache, cur_addr, cur_len) == kMiss);
+        g_mem[cur_addr] ^= 0xFF;
+        assert(g_logs.empty());
+        clear_env(env::ODIN.name());
+
+        put_env(env::ODIN_ONLY.name(), "1");
+        env::odin_only_fallback_count() = 0;
+        g_logs.clear();
+        TestBacking only_cur_backing;
+        Cache only_cur_cache(only_cur_backing);
+        only_cur_cache.set_frame(1);
+        const uint32_t only_cur_addr = 0xD80000;
+        assert(use(only_cur_cache, only_cur_addr, cur_len) == kMiss);
+        assert(use(only_cur_cache, only_cur_addr, cur_len) == kHit);
+#if NSMBU_HAS_ODIN
+        assert(!g_logs.empty());
+        for (const std::string& line : g_logs)
+            assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+        assert(env::odin_only_fallback_count() == 0);
+#else
+        assert(g_logs.empty());
+#endif
+        clear_env(env::ODIN_ONLY.name());
+    }
+
+    {
+        put_env(env::ODIN.name(), "1");
+        g_logs.clear();
         TestBacking nw_backing;
         Cache nw_cache(nw_backing);
         nw_cache.set_frame(1);

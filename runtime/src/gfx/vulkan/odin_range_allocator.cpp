@@ -64,6 +64,12 @@ extern "C" void gfx_buf_note_write(
     uint32_t* out_backoffs,
     uint64_t* out_until,
     bool* out_dynamic);
+extern "C" void gfx_buf_current(
+    uint64_t seq,
+    uint64_t checked,
+    bool changed,
+    bool* out_ok,
+    uint64_t* out_checked);
 #endif
 
 namespace gfxvk::bufcache {
@@ -620,6 +626,55 @@ void odin_compare_note_write(
     (void)cxx_churn;
     (void)cxx_backoffs;
     (void)cxx_until;
+#endif
+}
+
+bool odin_take_current(
+    uint64_t seq,
+    uint64_t checked,
+    bool changed,
+    bool* out_ok,
+    uint64_t* out_checked) {
+#if NSMBU_HAS_ODIN
+    if (!out_ok || !out_checked)
+        return false;
+    odin_only_log("current");
+    gfx_buf_current(seq, checked, changed, out_ok, out_checked);
+    return true;
+#else
+    (void)seq;
+    (void)checked;
+    (void)changed;
+    (void)out_ok;
+    (void)out_checked;
+    return false;
+#endif
+}
+
+void odin_compare_current(uint64_t seq, uint64_t checked, bool changed, bool cxx_ok, uint64_t cxx_checked) {
+#if NSMBU_HAS_ODIN
+    bool odin_ok = false;
+    uint64_t odin_checked = 0;
+    gfx_buf_current(seq, checked, changed, &odin_ok, &odin_checked);
+    if ((cxx_ok ? 1u : 0u) != (odin_ok ? 1u : 0u)) {
+        log_msg(
+            "[odin] DIFFER current field=ok cpp=%llu odin=%llu",
+            (unsigned long long)(cxx_ok ? 1 : 0),
+            (unsigned long long)(odin_ok ? 1 : 0));
+        return;
+    }
+    if (cxx_checked != odin_checked) {
+        log_msg(
+            "[odin] DIFFER current field=checked cpp=%llu odin=%llu",
+            (unsigned long long)cxx_checked,
+            (unsigned long long)odin_checked);
+    }
+#else
+    (void)seq;
+    (void)checked;
+    (void)changed;
+    (void)cxx_ok;
+    (void)cxx_checked;
 #endif
 }
 
