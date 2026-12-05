@@ -116,6 +116,8 @@ bool odin_take_bypass_or_miss(uint64_t frame, uint64_t until, int* out);
 void odin_compare_bypass_or_miss(uint64_t frame, uint64_t until, int cxx);
 bool odin_take_memo_slot(uint32_t addr, uint32_t* out);
 void odin_compare_memo_slot(uint32_t addr, uint32_t cxx);
+bool odin_take_over_budget(uint64_t resident, uint64_t budget, bool pressure, bool* out);
+void odin_compare_over_budget(uint64_t resident, uint64_t budget, bool pressure, bool cxx);
 bool odin_take_round(uint64_t n, uint64_t* out);
 void odin_compare_round(uint64_t n, uint64_t cxx);
 bool odin_take_verify(
@@ -559,6 +561,19 @@ class Cache {
     return cxx;
   }
 
+  static bool over_budget(uint64_t resident, uint64_t budget, bool pressure) {
+    if (env::ODIN_ONLY.enabled()) {
+      bool odin = false;
+      if (odin_take_over_budget(resident, budget, pressure, &odin))
+        return odin;
+    }
+    env::odin_only_note_fallback();
+    const bool cxx = over_budget_cxx(resident, budget, pressure);
+    if (env::ODIN.enabled())
+      odin_compare_over_budget(resident, budget, pressure, cxx);
+    return cxx;
+  }
+
   explicit Cache(Backing& backing) : backing_(backing) {}
   ~Cache() { clear(); }
 
@@ -694,7 +709,7 @@ class Cache {
   }
 
   void end_frame(uint64_t budgetBytes) {
-    const bool over = resident_ > budgetBytes || pressure_;
+    const bool over = over_budget_cxx(resident_, budgetBytes, pressure_);
     if (!sweep_cxx(over, frame_, lastSweep_)) return;
     lastSweep_ = frame_;
     pressure_ = false;
@@ -763,6 +778,9 @@ class Cache {
   }
   static uint32_t memo_slot_cxx(uint32_t addr) {
     return (uint32_t)((size_t(addr) >> 4) & 31);
+  }
+  static bool over_budget_cxx(uint64_t resident, uint64_t budget, bool pressure) {
+    return resident > budget || pressure;
   }
   bool verify_cxx(Entry& e, const void* expected, uint32_t n, uint32_t* firstDiff) {
     ++stats.verifyChecks;

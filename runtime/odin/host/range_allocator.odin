@@ -501,6 +501,14 @@ gfx_buf_memo_slot :: proc(addr: u32, out: ^u32) {
 }
 
 @(export)
+gfx_buf_over_budget :: proc(resident, budget: u64, pressure: c.bool, out: ^c.bool) {
+	if out == nil {
+		return
+	}
+	out^ = resident > budget || pressure == true
+}
+
+@(export)
 gfx_buf_idle :: proc(last_use, frame, until: u64, out: ^c.bool) {
 	if out == nil {
 		return

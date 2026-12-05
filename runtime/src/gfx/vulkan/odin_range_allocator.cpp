@@ -86,6 +86,7 @@ extern "C" void gfx_buf_sweep(bool over, uint64_t frame, uint64_t last_sweep, bo
 extern "C" void gfx_buf_classify(bool inserted, bool valid, bool epoch_ok, bool fits, bool current_ok, int* out);
 extern "C" void gfx_buf_bypass_or_miss(uint64_t frame, uint64_t until, int* out);
 extern "C" void gfx_buf_memo_slot(uint32_t addr, uint32_t* out);
+extern "C" void gfx_buf_over_budget(uint64_t resident, uint64_t budget, bool pressure, bool* out);
 #endif
 
 namespace gfxvk::bufcache {
@@ -735,6 +736,40 @@ void odin_compare_memo_slot(uint32_t addr, uint32_t cxx) {
     }
 #else
     (void)addr;
+    (void)cxx;
+#endif
+}
+
+bool odin_take_over_budget(uint64_t resident, uint64_t budget, bool pressure, bool* out) {
+#if NSMBU_HAS_ODIN
+    if (!out)
+        return false;
+    odin_only_log("over_budget");
+    gfx_buf_over_budget(resident, budget, pressure, out);
+    return true;
+#else
+    (void)resident;
+    (void)budget;
+    (void)pressure;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_over_budget(uint64_t resident, uint64_t budget, bool pressure, bool cxx) {
+#if NSMBU_HAS_ODIN
+    bool odin = false;
+    gfx_buf_over_budget(resident, budget, pressure, &odin);
+    if (cxx != odin) {
+        log_msg(
+            "[odin] DIFFER over_budget field=over cpp=%llu odin=%llu",
+            (unsigned long long)(cxx ? 1u : 0u),
+            (unsigned long long)(odin ? 1u : 0u));
+    }
+#else
+    (void)resident;
+    (void)budget;
+    (void)pressure;
     (void)cxx;
 #endif
 }
