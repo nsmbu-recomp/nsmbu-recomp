@@ -602,6 +602,16 @@ int main() {
     CHECK(g_logs.empty());
     CHECK(face_layout(Mapping::defaults()) == FaceLayout::kPosition);
 
+    g_logs.clear();
+    {
+        Mapping m = Mapping::defaults();
+        apply_face_layout(m, FaceLayout::kCustom);
+        apply_face_layout(m, FaceLayout::kLabels);
+        apply_face_layout(m, FaceLayout::kPosition);
+        CHECK(face_layout(m) == FaceLayout::kPosition);
+    }
+    CHECK(g_logs.empty());
+
     printf("input_map_test: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }

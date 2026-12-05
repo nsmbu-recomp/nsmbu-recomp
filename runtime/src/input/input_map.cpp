@@ -276,6 +276,12 @@ FaceLayout face_layout_cxx(const Mapping& m) {
     }
     return pos ? FaceLayout::kPosition : lab ? FaceLayout::kLabels : FaceLayout::kCustom;
 }
+
+void apply_face_layout_cxx(Mapping& m, FaceLayout layout) {
+    if (layout == FaceLayout::kCustom) return;
+    const int* src = layout == FaceLayout::kLabels ? kFaceByLabel : kFaceByPosition;
+    for (int i = 0; i < 4; i++) m.pad[kA + i] = src[i];
+}
 }
 
 FaceLayout face_layout(const Mapping& m) {
@@ -286,9 +292,14 @@ FaceLayout face_layout(const Mapping& m) {
 }
 
 void apply_face_layout(Mapping& m, FaceLayout layout) {
-    if (layout == FaceLayout::kCustom) return;
-    const int* src = layout == FaceLayout::kLabels ? kFaceByLabel : kFaceByPosition;
-    for (int i = 0; i < 4; i++) m.pad[kA + i] = src[i];
+    const int before_a = m.pad[kA];
+    const int before_b = m.pad[kB];
+    const int before_x = m.pad[kX];
+    const int before_y = m.pad[kY];
+    apply_face_layout_cxx(m, layout);
+    if (env::ODIN.enabled())
+        odin_compare_apply_face_layout(static_cast<int>(layout), before_a, before_b, before_x, before_y, m.pad[kA],
+                                       m.pad[kB], m.pad[kX], m.pad[kY]);
 }
 
 const char* face_layout_label(FaceLayout l) {

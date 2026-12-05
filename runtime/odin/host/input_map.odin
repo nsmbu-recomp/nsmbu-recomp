@@ -409,6 +409,30 @@ FACE_BY_POSITION: [4]c.int = {2, 1, 4, 3}
 FACE_BY_LABEL: [4]c.int = {1, 2, 3, 4}
 
 @(export)
+input_map_apply_face_layout :: proc(layout, a, b, x, y: c.int, out_a, out_b, out_x, out_y: ^c.int) {
+	src: [4]c.int
+	if layout == 2 {
+		src = {a, b, x, y}
+	} else if layout == 1 {
+		src = FACE_BY_LABEL
+	} else {
+		src = FACE_BY_POSITION
+	}
+	if out_a != nil {
+		out_a^ = src[0]
+	}
+	if out_b != nil {
+		out_b^ = src[1]
+	}
+	if out_x != nil {
+		out_x^ = src[2]
+	}
+	if out_y != nil {
+		out_y^ = src[3]
+	}
+}
+
+@(export)
 input_map_face_layout :: proc(a, b, x, y: c.int) -> c.int {
 	pads := [4]c.int{a, b, x, y}
 	pos := true

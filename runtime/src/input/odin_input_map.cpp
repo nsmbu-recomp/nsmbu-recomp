@@ -19,6 +19,8 @@ extern "C" int input_map_key_from_id(const char* id);
 extern "C" const char* input_map_reserved_key(int code);
 extern "C" const char* input_map_face_layout_label(int layout);
 extern "C" int input_map_face_layout(int a, int b, int x, int y);
+extern "C" void input_map_apply_face_layout(int layout, int a, int b, int x, int y, int* out_a, int* out_b,
+                                            int* out_x, int* out_y);
 extern "C" int input_map_position_pad(int action);
 #endif
 
@@ -155,6 +157,31 @@ void input_map::odin_compare_reserved_key(int code, const char* cxx) {
 #else
     (void)code;
     (void)cxx;
+#endif
+}
+
+void input_map::odin_compare_apply_face_layout(int layout, int before_a, int before_b, int before_x, int before_y,
+                                               int after_a, int after_b, int after_x, int after_y) {
+#if NSMBU_HAS_ODIN
+    int odin_a = 0;
+    int odin_b = 0;
+    int odin_x = 0;
+    int odin_y = 0;
+    input_map_apply_face_layout(layout, before_a, before_b, before_x, before_y, &odin_a, &odin_b, &odin_x, &odin_y);
+    const bool differ = after_a != odin_a || after_b != odin_b || after_x != odin_x || after_y != odin_y;
+    if (differ)
+        log_msg("[odin] DIFFER apply_face_layout layout=%d cpp=%d %d %d %d odin=%d %d %d %d", layout, after_a, after_b,
+                after_x, after_y, odin_a, odin_b, odin_x, odin_y);
+#else
+    (void)layout;
+    (void)before_a;
+    (void)before_b;
+    (void)before_x;
+    (void)before_y;
+    (void)after_a;
+    (void)after_b;
+    (void)after_x;
+    (void)after_y;
 #endif
 }
 
