@@ -409,13 +409,20 @@ bool has_conflict(const Mapping& m, int a) {
     return result;
 }
 
-int conflict_count(const Mapping& m) {
+int conflict_count_cxx(const Mapping& m) {
     int n = 0;
     for (int code = 0; code < 256; code++)
         if (key_users(m, code).size() > 1) n++;
     for (int p = 1; p < kPadCount; p++)
         if (pad_users(m, p).size() > 1) n++;
     return n;
+}
+
+int conflict_count(const Mapping& m) {
+    const int result = conflict_count_cxx(m);
+    if (env::ODIN.enabled())
+        odin_compare_conflict_count(&m.keys[0][0], m.pad.data(), result);
+    return result;
 }
 
 std::string key_short_label(int code) {

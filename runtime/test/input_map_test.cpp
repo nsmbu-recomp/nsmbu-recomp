@@ -656,6 +656,20 @@ int main() {
         CHECK(!has_conflict(Mapping::defaults(), kA));
     }
 
+    g_logs.clear();
+    {
+        Mapping m = Mapping::defaults();
+        (void)conflict_count(m);
+        const int code = m.keys[kA][0];
+        m.keys[kA][0] = code;
+        m.keys[kA][1] = code;
+        m.keys[kB][0] = code;
+        m.keys[kB][1] = code;
+        (void)conflict_count(m);
+        CHECK(g_logs.empty());
+        CHECK(conflict_count(Mapping::defaults()) == 0);
+    }
+
     printf("input_map_test: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }

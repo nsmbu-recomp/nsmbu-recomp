@@ -652,3 +652,25 @@ input_map_has_conflict :: proc(keys, pads: [^]c.int, action: c.int) -> c.int {
 	}
 	return 0
 }
+
+@(private="file")
+K_PAD_COUNT :: 26
+
+@(export)
+input_map_conflict_count :: proc(keys, pads: [^]c.int) -> c.int {
+	if keys == nil || pads == nil {
+		return 0
+	}
+	n: c.int = 0
+	for code in 0 ..< 256 {
+		if input_map_key_users(keys, c.int(code), K_NO_KEY, nil, 0) > 1 {
+			n += 1
+		}
+	}
+	for p in 1 ..< K_PAD_COUNT {
+		if input_map_pad_users(pads, c.int(p), K_NO_KEY, nil, 0) > 1 {
+			n += 1
+		}
+	}
+	return n
+}

@@ -27,6 +27,7 @@ extern "C" int input_map_position_pad(int action);
 extern "C" int input_map_key_users(const int* keys, int code, int except, int* out, int cap);
 extern "C" int input_map_pad_users(const int* pads, int pad, int except, int* out, int cap);
 extern "C" int input_map_has_conflict(const int* keys, const int* pads, int action);
+extern "C" int input_map_conflict_count(const int* keys, const int* pads);
 #endif
 
 void input_map::odin_compare_action_bit(int a, uint32_t cxx) {
@@ -308,6 +309,18 @@ void input_map::odin_compare_has_conflict(const int* keys, const int* pads, int 
     (void)keys;
     (void)pads;
     (void)action;
+    (void)cxx;
+#endif
+}
+
+void input_map::odin_compare_conflict_count(const int* keys, const int* pads, int cxx) {
+#if NSMBU_HAS_ODIN
+    const int odin = input_map_conflict_count(keys, pads);
+    if (cxx != odin)
+        log_msg("[odin] DIFFER conflict_count cpp=%d odin=%d", cxx, odin);
+#else
+    (void)keys;
+    (void)pads;
     (void)cxx;
 #endif
 }

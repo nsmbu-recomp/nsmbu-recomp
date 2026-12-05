@@ -98,6 +98,7 @@ std::vector<int> pad_users(const Mapping& m, int pad, int except = -1);
 void odin_compare_has_conflict(const int* keys, const int* pads, int action, bool cxx);
 bool has_conflict(const Mapping& m, int a);
 
+void odin_compare_conflict_count(const int* keys, const int* pads, int cxx);
 int conflict_count(const Mapping& m);
 
 std::string key_short_label(int code);
