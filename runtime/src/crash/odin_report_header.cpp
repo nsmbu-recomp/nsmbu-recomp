@@ -3,6 +3,8 @@
 #include "core/odin_log.h"
 
 #include <cstring>
+#include <string>
+#include <vector>
 
 void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 
@@ -13,6 +15,8 @@ extern "C" void report_windows_name(uint32_t major, uint32_t minor, uint32_t bui
                                    char* out, size_t cap, int* mode);
 extern "C" void report_vulkan_gpu(const char* device, uint32_t vendor, uint32_t driver, uint32_t api, int windows,
                                   char* out, size_t cap, int* mode);
+extern "C" void report_vulkan_overrides(const char** names, const char** values, int cpu_count, int total, char* out,
+                                        size_t cap, int* mode);
 #endif
 
 namespace reporthdr {
@@ -156,6 +160,90 @@ void odin_compare_vulkan_gpu(const char* device, uint32_t vendor, uint32_t drive
     (void)driver;
     (void)api;
     (void)windows;
+    (void)cxx;
+#endif
+}
+
+bool fill_override_slots(GetEnv env, const char** names, const char** values, int* cpu_count, int* total) {
+    if (!env || env::vulkan_cpu_path_count + 2 > 32)
+        return false;
+    int n = 0;
+    for (int i = 0; i < env::vulkan_cpu_path_count; ++i) {
+        env::Var var = env::vulkan_cpu_paths[i];
+        names[n] = var.name();
+        values[n] = env(var);
+        n++;
+    }
+    *cpu_count = n;
+    for (env::Var var : {env::VK_LAZY_DRAW_DONE, env::VK_ASYNC_PRESENT}) {
+        names[n] = var.name();
+        values[n] = env(var);
+        n++;
+    }
+    *total = n;
+    return true;
+}
+
+std::vector<std::string> override_lines(const char* text) {
+    std::vector<std::string> lines;
+    if (!text || !text[0])
+        return lines;
+    const std::string s = text;
+    size_t pos = 0;
+    while (pos < s.size()) {
+        size_t end = s.find('\n', pos);
+        if (end == std::string::npos)
+            end = s.size();
+        lines.push_back(s.substr(pos, end - pos));
+        if (end == s.size())
+            break;
+        pos = end + 1;
+    }
+    return lines;
+}
+
+bool odin_take_vulkan_overrides(GetEnv env, char* out, size_t cap) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("vulkan_overrides");
+    const char* names[32];
+    const char* values[32];
+    int cpu_count = 0, total = 0;
+    if (!out || !fill_override_slots(env, names, values, &cpu_count, &total))
+        return false;
+    int mode = 2;
+    report_vulkan_overrides(names, values, cpu_count, total, out, cap, &mode);
+    return mode == 1;
+#else
+    (void)env;
+    (void)out;
+    (void)cap;
+    return false;
+#endif
+}
+
+void odin_compare_vulkan_overrides(GetEnv env, const std::vector<std::string>& cxx) {
+#if NSMBU_HAS_ODIN
+    const char* names[32];
+    const char* values[32];
+    int cpu_count = 0, total = 0;
+    char buf[4096];
+    int mode = 2;
+    if (!fill_override_slots(env, names, values, &cpu_count, &total))
+        return;
+    report_vulkan_overrides(names, values, cpu_count, total, buf, sizeof buf, &mode);
+    if (mode != 1)
+        return;
+    const std::vector<std::string> odin = override_lines(buf);
+    if (odin != cxx) {
+        std::string left, right;
+        for (const std::string& s : cxx)
+            left += (left.empty() ? "" : "|") + s;
+        for (const std::string& s : odin)
+            right += (right.empty() ? "" : "|") + s;
+        log_msg("[odin] DIFFER vulkan_overrides cpp=%s odin=%s", left.c_str(), right.c_str());
+    }
+#else
+    (void)env;
     (void)cxx;
 #endif
 }

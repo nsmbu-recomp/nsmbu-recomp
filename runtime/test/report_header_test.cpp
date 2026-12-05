@@ -292,6 +292,51 @@ int main() {
 #endif
     unsetenv(env::ODIN_ONLY.name());
 
+    default_env();
+    const std::string none = joined(vulkan_overrides(fake_env));
+    g_env[env::VK_REUSE_VERTEX_SNAPSHOTS.name()] = "0";
+    g_env[env::VK_SAMPLER_MEMO.name()] = "yes";
+    g_env.erase(env::VK_FETCH_MEMO.name());
+    g_env[env::VK_LAZY_DRAW_DONE.name()] = "0";
+    g_env[env::VK_ASYNC_PRESENT.name()] = "off";
+    const std::string mixed = joined(vulkan_overrides(fake_env));
+    default_env();
+    for (int i = 0; i < env::vulkan_cpu_path_count; ++i)
+        g_env[(env::vulkan_cpu_paths[i]).name()] = "0";
+    const std::string all_off = joined(vulkan_overrides(fake_env));
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    default_env();
+    expect(joined(vulkan_overrides(fake_env)), none, "odin overrides none");
+    g_env[env::VK_REUSE_VERTEX_SNAPSHOTS.name()] = "0";
+    g_env[env::VK_SAMPLER_MEMO.name()] = "yes";
+    g_env.erase(env::VK_FETCH_MEMO.name());
+    g_env[env::VK_LAZY_DRAW_DONE.name()] = "0";
+    g_env[env::VK_ASYNC_PRESENT.name()] = "off";
+    expect(joined(vulkan_overrides(fake_env)), mixed, "odin overrides mixed");
+    default_env();
+    for (int i = 0; i < env::vulkan_cpu_path_count; ++i)
+        g_env[(env::vulkan_cpu_paths[i]).name()] = "0";
+    expect(joined(vulkan_overrides(fake_env)), all_off, "odin overrides all off");
+    if (!logs.empty())
+        failures++;
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    logs.clear();
+    expect(joined(vulkan_overrides(fake_env)), all_off, "odin only overrides");
+#if NSMBU_HAS_ODIN
+    if (logs.empty() || env::odin_only_fallback_count() != 0)
+        failures++;
+    for (const std::string& line : logs)
+        if (line.compare(0, 12, "[odin] ONLY ") != 0)
+            failures++;
+#else
+    if (!logs.empty())
+        failures++;
+#endif
+    unsetenv(env::ODIN_ONLY.name());
+
     if (failures) {
         fprintf(stderr, "%d failure(s)\n", failures);
         return 1;

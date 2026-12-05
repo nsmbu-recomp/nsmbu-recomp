@@ -246,6 +246,7 @@ These packages keep the C++ result until `NSMBU_ODIN_ONLY=1`. `NSMBU_ODIN=1` log
 | `os_release_pretty_name` | `report_header_test` |
 | `windows_name` | `report_header_test` |
 | `vulkan_gpu` | `report_header_test` |
+| `vulkan_overrides` | `report_header_test` |
 
 ## Move the next pure packages
 

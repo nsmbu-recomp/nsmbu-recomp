@@ -227,7 +227,10 @@ std::string os_description() {
 #endif
 }
 
-std::vector<std::string> vulkan_overrides(GetEnv env) {
+bool odin_take_vulkan_overrides(GetEnv env, char* out, size_t cap);
+void odin_compare_vulkan_overrides(GetEnv env, const std::vector<std::string>& cxx);
+
+std::vector<std::string> vulkan_overrides_cxx(GetEnv env) {
     std::vector<std::string> out;
     for (int i = 0; i < env::vulkan_cpu_path_count; ++i) {
         env::Var var = env::vulkan_cpu_paths[i];
@@ -243,6 +246,37 @@ std::vector<std::string> vulkan_overrides(GetEnv env) {
         if (v && atoi(v) == 0) out.push_back(std::string(name) + "=" + v);
     }
     return out;
+}
+
+std::vector<std::string> split_override_lines(const char* text) {
+    std::vector<std::string> lines;
+    if (!text || !text[0])
+        return lines;
+    const std::string s = text;
+    size_t pos = 0;
+    while (pos < s.size()) {
+        size_t end = s.find('\n', pos);
+        if (end == std::string::npos)
+            end = s.size();
+        lines.push_back(s.substr(pos, end - pos));
+        if (end == s.size())
+            break;
+        pos = end + 1;
+    }
+    return lines;
+}
+
+std::vector<std::string> vulkan_overrides(GetEnv env) {
+    if (env::ODIN_ONLY.enabled()) {
+        char buf[4096];
+        if (odin_take_vulkan_overrides(env, buf, sizeof buf))
+            return split_override_lines(buf);
+    }
+    env::odin_only_note_fallback();
+    const std::vector<std::string> cxx = vulkan_overrides_cxx(env);
+    if (env::ODIN.enabled())
+        odin_compare_vulkan_overrides(env, cxx);
+    return cxx;
 }
 
 std::string format(const Info& in) {

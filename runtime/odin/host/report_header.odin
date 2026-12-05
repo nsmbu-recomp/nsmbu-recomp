@@ -182,3 +182,57 @@ report_vulkan_gpu :: proc(device: cstring, vendor, driver, api: c.uint32_t, wind
 	}
 	mode^ = 1
 }
+
+override_add :: proc(out: [^]u8, cap: int, at: ^int, line: [^]u8) -> bool {
+	n := int(libc.strlen(cast(cstring)cast(rawptr)line))
+	need := n
+	if at^ > 0 {
+		need += 1
+	}
+	if at^ + need + 1 > cap {
+		return false
+	}
+	if at^ > 0 {
+		out[at^] = '\n'
+		at^ += 1
+	}
+	for i in 0 ..< n {
+		out[at^ + i] = line[i]
+	}
+	at^ += n
+	out[at^] = 0
+	return true
+}
+
+@(export)
+report_vulkan_overrides :: proc(names: [^]cstring, values: [^]cstring, cpu_count, total: c.int, out: [^]u8, cap: c.size_t, mode: ^c.int) {
+	if mode == nil {
+		return
+	}
+	mode^ = 2
+	if out == nil || cap < 1 || names == nil || values == nil || cpu_count < 0 || total < cpu_count {
+		return
+	}
+	out[0] = 0
+	at := 0
+	for i in 0 ..< int(total) {
+		line: [256]u8
+		wrote := c.int(0)
+		if i < int(cpu_count) {
+			if values[i] == nil {
+				wrote = libc.snprintf(cast([^]u8)&line[0], 256, "%s unset", names[i])
+			} else if libc.strcmp(values[i], "1") != 0 {
+				wrote = libc.snprintf(cast([^]u8)&line[0], 256, "%s=%s", names[i], values[i])
+			}
+		} else if values[i] != nil && libc.atoi(values[i]) == 0 {
+			wrote = libc.snprintf(cast([^]u8)&line[0], 256, "%s=%s", names[i], values[i])
+		}
+		if wrote < 0 || wrote >= 256 {
+			return
+		}
+		if wrote > 0 && !override_add(out, int(cap), &at, cast([^]u8)&line[0]) {
+			return
+		}
+	}
+	mode^ = 1
+}
