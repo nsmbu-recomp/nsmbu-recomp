@@ -2,6 +2,80 @@ package host
 
 import "core:c"
 
+@(private = "file")
+pass_cstring_len :: proc(s: cstring) -> int {
+	if s == nil {
+		return 0
+	}
+	b := ([^]u8)(s)
+	n := 0
+	for b[n] != 0 {
+		n += 1
+	}
+	return n
+}
+
+@(private = "file")
+pass_name_has :: proc(name: cstring, want: string) -> bool {
+	if name == nil {
+		return false
+	}
+	name_b := ([^]u8)(name)
+	name_len := pass_cstring_len(name)
+	want_len := len(want)
+	if name_len < want_len {
+		return false
+	}
+	last_start := name_len - want_len
+	for start in 0 ..= last_start {
+		match := true
+		for j in 0 ..< want_len {
+			if name_b[start + j] != want[j] {
+				match = false
+				break
+			}
+		}
+		if match {
+			return true
+		}
+	}
+	return false
+}
+
+@(export)
+gfx_gpu_default :: proc(vendor: u32, name: cstring, on: ^c.bool, reason: ^c.int) {
+	if on == nil || reason == nil {
+		return
+	}
+	on_val: bool
+	reason_val: int
+	switch {
+	case vendor == 0x13B5:
+		on_val = true
+		reason_val = 0
+	case vendor == 0x1010:
+		on_val = true
+		reason_val = 1
+	case pass_name_has(name, "Mali"):
+		on_val = true
+		reason_val = 2
+	case pass_name_has(name, "PowerVR"):
+		on_val = true
+		reason_val = 3
+	case vendor == 0x5143:
+		on_val = false
+		reason_val = 4
+	case vendor == 0x106B:
+		on_val = false
+		reason_val = 5
+	case:
+		on_val = false
+		reason_val = 6
+	}
+	on^ = on_val ? c.bool(true) : c.bool(false)
+	reason^ = c.int(reason_val)
+}
+
 @(export)
 gfx_subset_candidates :: proc(
 	pass_colors: [^]rawptr,

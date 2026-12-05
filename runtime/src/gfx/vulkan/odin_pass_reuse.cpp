@@ -2,10 +2,30 @@
 #include "gfx/vulkan/pass_reuse.h"
 
 #include <cstdint>
+#include <cstdio>
+#include <cstring>
 
 void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 
+namespace {
+
+const char* gpu_default_reason(int code) {
+    switch (code) {
+    case 0: return "ARM Mali";
+    case 1: return "Imagination PowerVR";
+    case 2: return "Mali by device name";
+    case 3: return "PowerVR by device name";
+    case 4: return "Qualcomm Adreno";
+    case 5: return "Apple GPU / MoltenVK";
+    case 6: return "not Mali or PowerVR";
+    default: return nullptr;
+    }
+}
+
+} // namespace
+
 #if NSMBU_HAS_ODIN
+extern "C" void gfx_gpu_default(uint32_t vendor, const char* name, bool* on, int* reason);
 extern "C" void gfx_subset_candidates(void** pass_colors, uint32_t* pass_slices, uint32_t* pass_addr, void* pass_depth,
                                       uint32_t pass_depth_slice, uint32_t pass_w, uint32_t pass_h, void** draw_colors,
                                       uint32_t* draw_slices, void* draw_depth, uint32_t draw_depth_slice, uint32_t draw_w,
@@ -18,6 +38,58 @@ extern "C" void gfx_subset_absent(void** pass_colors, uint32_t* pass_slices, uin
 #endif
 
 namespace gfxvk::pass_reuse {
+
+bool odin_take_gpu_default(uint32_t vendorID, const char* deviceName, bool* on, const char** why) {
+#if NSMBU_HAS_ODIN
+    bool odin_on = false;
+    int reason = 0;
+    int* reason_out = &reason;
+    if (!on || !reason_out)
+        return false;
+    odin_only_log("gpu_default");
+    gfx_gpu_default(vendorID, deviceName, &odin_on, reason_out);
+    const char* reason_str = gpu_default_reason(reason);
+    if (!reason_str)
+        return false;
+    *on = odin_on;
+    if (why)
+        *why = reason_str;
+    return true;
+#else
+    (void)vendorID;
+    (void)deviceName;
+    (void)on;
+    (void)why;
+    return false;
+#endif
+}
+
+void odin_compare_gpu_default(uint32_t vendorID, const char* deviceName, bool cxx_on, const char* cxx_why) {
+#if NSMBU_HAS_ODIN
+    bool odin_on = false;
+    int reason = 0;
+    gfx_gpu_default(vendorID, deviceName, &odin_on, &reason);
+    if (cxx_on != odin_on) {
+        char cpp_buf[32];
+        char odin_buf[32];
+        std::snprintf(cpp_buf, sizeof cpp_buf, "%d", static_cast<int>(cxx_on));
+        std::snprintf(odin_buf, sizeof odin_buf, "%d", static_cast<int>(odin_on));
+        log_msg("[odin] DIFFER gpu_default field=%s cpp=%s odin=%s", "on", cpp_buf, odin_buf);
+        return;
+    }
+    const char* odin_why = gpu_default_reason(reason);
+    if (!odin_why)
+        odin_why = "";
+    const char* cxx_str = cxx_why ? cxx_why : "";
+    if (std::strcmp(cxx_str, odin_why) != 0)
+        log_msg("[odin] DIFFER gpu_default field=%s cpp=%s odin=%s", "reason", cxx_str, odin_why);
+#else
+    (void)vendorID;
+    (void)deviceName;
+    (void)cxx_on;
+    (void)cxx_why;
+#endif
+}
 
 static void call_gfx_subset_candidates(const Targets& pass, const Targets& draw, uint32_t* absent) {
 #if NSMBU_HAS_ODIN

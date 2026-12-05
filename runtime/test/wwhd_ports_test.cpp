@@ -279,6 +279,33 @@ int main() {
 #endif
         clear_env(env::ODIN_ONLY.name());
     }
+    {
+        put_env(env::ODIN.name(), "1");
+        g_logs.clear();
+        check(gfxvk::pass_reuse::gpu_default(0x13B5, "Mali"), "odin shadow gpu mali vendor");
+        check(!gfxvk::pass_reuse::gpu_default(0x8086, "Arc"), "odin shadow gpu arc off");
+        check(gfxvk::pass_reuse::gpu_default(0x1010, "x"), "odin shadow gpu imagination");
+        check(gfxvk::pass_reuse::gpu_default(0, "Mali"), "odin shadow gpu mali name");
+        check(gfxvk::pass_reuse::gpu_default(0, "PowerVR"), "odin shadow gpu powervr name");
+        check(gfxvk::pass_reuse::gpu_default(0x5143, "Mali"), "odin shadow gpu adreno vendor mali name");
+        check(!gfxvk::pass_reuse::gpu_default(0x5143, "Adreno"), "odin shadow gpu adreno off");
+        check(!gfxvk::pass_reuse::gpu_default(0x106B, nullptr), "odin shadow gpu apple off");
+        assert(g_logs.empty());
+        clear_env(env::ODIN.name());
+        put_env(env::ODIN_ONLY.name(), "1");
+        env::odin_only_fallback_count() = 0;
+        g_logs.clear();
+        check(gfxvk::pass_reuse::gpu_default(0x13B5, "Mali"), "odin only gpu mali vendor");
+#if NSMBU_HAS_ODIN
+        assert(!g_logs.empty());
+        for (const std::string& line : g_logs)
+            assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+        assert(env::odin_only_fallback_count() == 0);
+#else
+        assert(g_logs.empty());
+#endif
+        clear_env(env::ODIN_ONLY.name());
+    }
     test_cover();
     test_depth();
     if (fails) {

@@ -143,6 +143,7 @@ These packages keep the C++ result until `NSMBU_ODIN_ONLY=1`. `NSMBU_ODIN=1` log
 | `rewrite` | `wwhd_ports_test` |
 | `choose_gpu` | `gpu_choice_test` |
 | `gpu_restart_pending` | `gpu_choice_test` |
+| `gpu_default` | `wwhd_ports_test` |
 
 ## Move the next pure packages
 

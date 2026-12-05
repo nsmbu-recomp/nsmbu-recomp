@@ -11,7 +11,7 @@
 #include <cstring>
 
 namespace gfxvk::pass_reuse {
-inline bool gpu_default(uint32_t vendorID, const char* deviceName, const char** why = nullptr) {
+inline bool gpu_default_cxx(uint32_t vendorID, const char* deviceName, const char** why = nullptr) {
     auto has = [&](const char* w) { return deviceName && std::strstr(deviceName, w); };
     const char* r;
     bool on;
@@ -24,6 +24,22 @@ inline bool gpu_default(uint32_t vendorID, const char* deviceName, const char** 
     else on = false, r = "not Mali or PowerVR";
     if (why) *why = r;
     return on;
+}
+bool odin_take_gpu_default(uint32_t vendorID, const char* deviceName, bool* on, const char** why);
+void odin_compare_gpu_default(uint32_t vendorID, const char* deviceName, bool cxx_on, const char* cxx_why);
+inline bool gpu_default(uint32_t vendorID, const char* deviceName, const char** why = nullptr) {
+    if (env::ODIN_ONLY.enabled()) {
+        bool on = false;
+        if (odin_take_gpu_default(vendorID, deviceName, &on, why))
+            return on;
+    }
+    env::odin_only_note_fallback();
+    const char* cxx_reason = nullptr;
+    const char** cxx_why = why ? why : &cxx_reason;
+    const bool cxx_on = gpu_default_cxx(vendorID, deviceName, cxx_why);
+    if (env::ODIN.enabled())
+        odin_compare_gpu_default(vendorID, deviceName, cxx_on, *cxx_why);
+    return cxx_on;
 }
 inline bool env_on(const char* name, bool def) {
     const char* e = std::getenv(name);
