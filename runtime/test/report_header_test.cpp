@@ -1,16 +1,30 @@
 
 
 #include <cassert>
+#include <cstdarg>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <map>
 #include <string>
+#include <vector>
 
 #include "core/build_info.h"
 #include "core/env.h"
 #include "crash/report_header.h"
 
 using namespace reporthdr;
+
+static std::vector<std::string> logs;
+void log_msg(const char* fmt, ...) {
+    char buf[1024];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(buf, sizeof buf, fmt, ap);
+    va_end(ap);
+    logs.push_back(buf);
+    fprintf(stderr, "%s\n", buf);
+}
 
 static int failures = 0;
 static void expect(const std::string& got, const std::string& want, const char* what) {
@@ -39,6 +53,8 @@ static std::string joined(const std::vector<std::string>& v) {
 }
 
 int main() {
+    unsetenv(env::ODIN.name());
+    unsetenv(env::ODIN_ONLY.name());
 
     expect(vk_version(vk(1, 3, 287)), "1.3.287", "apiVersion 1.3.287");
     expect(vk_version(vk(1, 2, 0)), "1.2.0", "apiVersion 1.2.0");
@@ -139,6 +155,43 @@ int main() {
     here.commit = build::commit();
     here.os = os;
     printf("%s", format(here).c_str());
+
+    const uint32_t samples[][3] = {
+        {0x10DE, (560u << 22) | (94u << 14), 1},
+        {0x10DE, (550u << 22) | (120u << 14), 0},
+        {0x10DE, (535u << 22) | (183u << 14) | (1u << 6) | 2u, 0},
+        {0x1002, vk(2, 0, 302), 1},
+        {0x1002, vk(24, 0, 5), 0},
+        {0x8086, (101u << 14) | 5762u, 1},
+        {0x8086, vk(24, 2, 8), 0},
+        {0x5143, vk(512, 762, 12), 0},
+        {0x106B, vk(0, 2, 2019), 0},
+    };
+    std::string saved[9];
+    for (int i = 0; i < 9; i++)
+        saved[i] = driver_version(samples[i][0], samples[i][1], samples[i][2] != 0);
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    for (int i = 0; i < 9; i++)
+        expect(driver_version(samples[i][0], samples[i][1], samples[i][2] != 0), saved[i], "odin driver_version");
+    if (!logs.empty())
+        failures++;
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    logs.clear();
+    expect(driver_version(0x10DE, (560u << 22) | (94u << 14), true), "560.94.0.0", "odin only driver_version");
+#if NSMBU_HAS_ODIN
+    if (logs.empty() || env::odin_only_fallback_count() != 0)
+        failures++;
+    for (const std::string& line : logs)
+        if (line.compare(0, 12, "[odin] ONLY ") != 0)
+            failures++;
+#else
+    if (!logs.empty())
+        failures++;
+#endif
+    unsetenv(env::ODIN_ONLY.name());
 
     if (failures) {
         fprintf(stderr, "%d failure(s)\n", failures);

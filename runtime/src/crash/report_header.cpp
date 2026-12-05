@@ -30,7 +30,10 @@ std::string vk_version(uint32_t v) {
     return std::to_string((v >> 22) & 0x7f) + "." + std::to_string((v >> 12) & 0x3ff) + "." + std::to_string(v & 0xfff);
 }
 
-std::string driver_version(uint32_t vendorID, uint32_t v, bool windows) {
+bool odin_take_driver_version(uint32_t vendor, uint32_t v, bool windows, char* out, size_t cap);
+void odin_compare_driver_version(uint32_t vendor, uint32_t v, bool windows, const char* cxx);
+
+std::string driver_version_cxx(uint32_t vendorID, uint32_t v, bool windows) {
     if (vendorID == 0x10DE)
         return std::to_string(v >> 22) + "." + std::to_string((v >> 14) & 0xff) + "." +
                std::to_string((v >> 6) & 0xff) + "." + std::to_string(v & 0x3f);
@@ -38,6 +41,19 @@ std::string driver_version(uint32_t vendorID, uint32_t v, bool windows) {
         return std::to_string(v >> 14) + "." + std::to_string(v & 0x3fff);
 
     return std::to_string(v >> 22) + "." + std::to_string((v >> 12) & 0x3ff) + "." + std::to_string(v & 0xfff);
+}
+
+std::string driver_version(uint32_t vendorID, uint32_t v, bool windows) {
+    if (env::ODIN_ONLY.enabled()) {
+        char buf[64];
+        if (odin_take_driver_version(vendorID, v, windows, buf, sizeof buf))
+            return buf;
+    }
+    env::odin_only_note_fallback();
+    const std::string cxx = driver_version_cxx(vendorID, v, windows);
+    if (env::ODIN.enabled())
+        odin_compare_driver_version(vendorID, v, windows, cxx.c_str());
+    return cxx;
 }
 
 std::string vulkan_gpu(const char* deviceName, uint32_t vendorID, uint32_t driverVersion, uint32_t apiVersion,

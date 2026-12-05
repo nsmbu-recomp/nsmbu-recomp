@@ -297,7 +297,12 @@ target_link_libraries(mod_content_fs_test PRIVATE ZLIB::ZLIB Threads::Threads)
 
 
 add_executable(report_header_test runtime/test/report_header_test.cpp runtime/src/crash/report_header.cpp runtime/src/core/env.cpp ${NSMBU_BUILD_INFO})
-target_include_directories(report_header_test PRIVATE runtime/src runtime/include)
+target_include_directories(report_header_test PRIVATE runtime/src runtime/include ${CMAKE_SOURCE_DIR}/vendor/xxHash)
+target_link_libraries(report_header_test PRIVATE ZLIB::ZLIB)
+nsmbu_link_odin_unit(report_header_test "${CMAKE_SOURCE_DIR}/runtime/src/crash/odin_report_header.cpp")
+target_sources(report_header_test PRIVATE
+    "${CMAKE_SOURCE_DIR}/runtime/src/gfx/vulkan/odin_shader_disk_cache.cpp"
+    "${CMAKE_SOURCE_DIR}/runtime/src/core/odin_env.cpp")
 target_compile_options(report_header_test PRIVATE -UNDEBUG)
 add_dependencies(report_header_test nsmbu_build_info)
 if(WIN32)
