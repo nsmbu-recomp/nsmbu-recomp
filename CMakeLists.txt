@@ -356,6 +356,7 @@ target_compile_options(touch_controls_test PRIVATE -UNDEBUG)
 add_executable(interp_pacing_test runtime/test/interp_pacing_test.cpp)
 target_include_directories(interp_pacing_test PRIVATE runtime/src)
 target_compile_options(interp_pacing_test PRIVATE -UNDEBUG)
+nsmbu_link_odin_unit(interp_pacing_test "${CMAKE_SOURCE_DIR}/runtime/src/hooks/odin_interp_pacing.cpp")
 
 add_executable(interp_joints_test runtime/test/interp_joints_test.cpp)
 target_include_directories(interp_joints_test PRIVATE runtime/src)

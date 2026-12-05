@@ -1,5 +1,7 @@
 
 #pragma once
+#include "core/env.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -352,9 +354,18 @@ inline int64_t keep_window(int64_t step, int64_t /*frame*/, bool one_frame) { re
 // The game does not wait on the hold: the present call waits, and a frame is never held
 // longer than one interval. A late frame goes out at once. The slot is one interval after
 // the previous present, minus 1/128 of that interval.
-inline bool even_pacing_enabled(bool android, const char* env_value) {
+inline bool even_pacing_enabled_cxx(bool android, const char* env_value) {
     if (env_value) return std::atoi(env_value) != 0;
     return android;
+}
+
+void odin_compare_even_pacing_enabled(bool android, const char* env_value, bool cxx);
+
+inline bool even_pacing_enabled(bool android, const char* env_value) {
+    const bool cxx = even_pacing_enabled_cxx(android, env_value);
+    if (env::ODIN.enabled())
+        odin_compare_even_pacing_enabled(android, env_value, cxx);
+    return cxx;
 }
 
 struct EvenSchedule {

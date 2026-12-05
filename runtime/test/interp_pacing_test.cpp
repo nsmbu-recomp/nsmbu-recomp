@@ -1,17 +1,47 @@
 
+#include "core/env.h"
 #include "gx2/vsync_pacing.h"
 #include "hooks/interp_pacing.h"
 
 #include <cmath>
+#include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <random>
+#include <string>
 #include <vector>
 
 using namespace interp::pacing;
 
 static int g_failed = 0;
+static std::vector<std::string> g_logs;
+
+void log_msg(const char* fmt, ...) {
+    char buf[512];
+    va_list ap;
+    va_start(ap, fmt);
+    std::vsnprintf(buf, sizeof buf, fmt, ap);
+    va_end(ap);
+    g_logs.emplace_back(buf);
+    std::fprintf(stderr, "%s\n", buf);
+}
+
+static void put_env(const char* name, const char* value) {
+#ifdef _WIN32
+    _putenv_s(name, value);
+#else
+    setenv(name, value, 1);
+#endif
+}
+
+static void clear_env(const char* name) {
+#ifdef _WIN32
+    _putenv_s(name, "");
+#else
+    unsetenv(name);
+#endif
+}
 #define CHECK(cond)                                                                \
     do {                                                                           \
         if (!(cond)) {                                                             \
@@ -578,6 +608,7 @@ static void test_blend_off_paces_at_60() {
 }
 
 int main() {
+    clear_env(env::ODIN.name());
     test_blends();
     test_blend_off_paces_at_60();
     test_slerp();
@@ -593,6 +624,17 @@ int main() {
     test_late_flip();
     test_keep_game_speed();
     test_even_schedule();
+    CHECK(g_logs.empty());
+
+    put_env(env::ODIN.name(), "1");
+    g_logs.clear();
+    (void)even_pacing_enabled(false, nullptr);
+    (void)even_pacing_enabled(true, nullptr);
+    (void)even_pacing_enabled(true, "0");
+    (void)even_pacing_enabled(false, "1");
+    (void)even_pacing_enabled(true, "");
+    CHECK(g_logs.empty());
+
     if (g_failed) {
         std::fprintf(stderr, "interp_pacing_test: %d check(s) failed\n", g_failed);
         return 1;
