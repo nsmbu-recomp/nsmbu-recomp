@@ -109,6 +109,8 @@ void odin_compare_shape(const char16_t* text, size_t n, int (*has)(uint32_t, voi
 bool odin_take_plan(const uint16_t* text, size_t n, int (*has)(uint32_t, void*), void* user, int* rtl, uint32_t* code,
                     uint8_t* skip, uint8_t* level, uint8_t* ws);
 void odin_compare_plan(const uint16_t* text, size_t n, int (*has)(uint32_t, void*), void* user, const Plan& cxx);
+bool odin_take_mirror(uint32_t cp, uint32_t* out);
+void odin_compare_mirror(uint32_t cp, uint32_t cxx);
 
 Joining joining_type_cxx(uint32_t cp) {
     if (cp >= 0x0621 && cp <= 0x064A) return kLetters[cp - 0x0621].join;
@@ -249,7 +251,7 @@ Bidi bidi_class(uint32_t cp) {
     return cxx;
 }
 
-uint32_t mirror(uint32_t cp) {
+uint32_t mirror_cxx(uint32_t cp) {
     switch (cp) {
     case '(': return ')';
     case ')': return '(';
@@ -282,6 +284,19 @@ uint32_t mirror(uint32_t cp) {
     case 0xE0A1: return 0xE0A0;
     }
     return cp;
+}
+
+uint32_t mirror(uint32_t cp) {
+    if (env::ODIN_ONLY.enabled()) {
+        uint32_t odin = cp;
+        if (odin_take_mirror(cp, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const uint32_t cxx = mirror_cxx(cp);
+    if (env::ODIN.enabled())
+        odin_compare_mirror(cp, cxx);
+    return cxx;
 }
 
 namespace {
@@ -567,7 +582,7 @@ Plan plan_cxx(const uint16_t* s, size_t n, const HasGlyph& has) {
     }
 
     for (size_t i = 0; i < n; i++)
-        if (is_char[i] && (p.level[i] & 1) && mirror(s[i]) != s[i]) p.code[i] = mirror(s[i]);
+        if (is_char[i] && (p.level[i] & 1) && mirror_cxx(s[i]) != s[i]) p.code[i] = mirror_cxx(s[i]);
     return p;
 }
 

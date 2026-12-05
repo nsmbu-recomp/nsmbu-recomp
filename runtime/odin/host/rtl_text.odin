@@ -630,6 +630,14 @@ mirror_of :: proc(cp: c.uint32_t) -> c.uint32_t {
 }
 
 @(export)
+rtl_mirror :: proc(cp: c.uint32_t, out: ^c.uint32_t) {
+	if out == nil {
+		return
+	}
+	out^ = mirror_of(cp)
+}
+
+@(export)
 rtl_plan :: proc(text: [^]c.uint16_t, n: c.size_t, has: shape_has_fn, user: rawptr, rtl_out: ^c.int, code: [^]c.uint32_t, skip: [^]u8, level: [^]u8, ws: [^]u8) {
 	if n == 0 || n > 4096 || text == nil {
 		if rtl_out != nil {

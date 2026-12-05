@@ -304,6 +304,27 @@ void bidi() {
 #endif
     unsetenv(env::ODIN_ONLY.name());
 
+    assert(rtl::mirror('(') == ')' && rtl::mirror(')') == '(' && rtl::mirror('<') == '>' && rtl::mirror('A') == 'A');
+    assert(rtl::mirror(0xAB) == 0xBB && rtl::mirror(0xE0A0) == 0xE0A1 && rtl::mirror(0xFF08) == 0xFF09);
+    setenv(env::ODIN.name(), "1", 1);
+    g_logs.clear();
+    assert(rtl::mirror('(') == ')' && rtl::mirror('[') == ']' && rtl::mirror(0x3008) == 0x3009 && rtl::mirror('A') == 'A');
+    assert(g_logs.empty());
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    assert(rtl::mirror('(') == ')');
+#if NSMBU_HAS_ODIN
+    assert(!g_logs.empty());
+    for (const std::string& line : g_logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(g_logs.empty());
+#endif
+    unsetenv(env::ODIN_ONLY.name());
+
     {
         const std::u16string s = u"Hello (world) 12";
         const rtl::Plan p = rtl::plan((const uint16_t*)s.data(), s.size(), full_font);

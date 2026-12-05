@@ -21,6 +21,7 @@ extern "C" void rtl_shape(const char16_t* text, size_t n, int (*has)(uint32_t, v
                           size_t* out_n);
 extern "C" void rtl_plan(const uint16_t* text, size_t n, int (*has)(uint32_t, void*), void* user, int* rtl,
                          uint32_t* code, uint8_t* skip, uint8_t* level, uint8_t* ws);
+extern "C" void rtl_mirror(uint32_t cp, uint32_t* out);
 #endif
 
 namespace rtl {
@@ -360,6 +361,32 @@ void odin_compare_plan(const uint16_t* text, size_t n, int (*has)(uint32_t, void
     (void)n;
     (void)has;
     (void)user;
+    (void)cxx;
+#endif
+}
+
+bool odin_take_mirror(uint32_t cp, uint32_t* out) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("mirror");
+    if (!out)
+        return false;
+    rtl_mirror(cp, out);
+    return true;
+#else
+    (void)cp;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_mirror(uint32_t cp, uint32_t cxx) {
+#if NSMBU_HAS_ODIN
+    uint32_t odin = 0;
+    rtl_mirror(cp, &odin);
+    if (cxx != odin)
+        log_msg("[odin] DIFFER mirror field=code cpp=%u odin=%u", cxx, odin);
+#else
+    (void)cp;
     (void)cxx;
 #endif
 }

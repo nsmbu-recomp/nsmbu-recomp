@@ -233,6 +233,7 @@ These packages keep the C++ result until `NSMBU_ODIN_ONLY=1`. `NSMBU_ODIN=1` log
 | `reorder_line` | `rtl_text_test` |
 | `shape` | `rtl_text_test` |
 | `plan` | `rtl_text_test` |
+| `mirror` | `rtl_text_test` |
 
 ## Move the next pure packages
 
