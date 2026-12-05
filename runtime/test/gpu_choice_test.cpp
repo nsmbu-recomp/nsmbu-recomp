@@ -111,6 +111,13 @@ int main() {
     check(gone.index == 1 && !gone.fallback.empty(), "odin shadow missing card");
     older = choose_gpu(ranks, "dedicated", "");
     check(older.index == 1, "odin shadow dedicated rank");
+    check(!gpu_restart_pending("", "10de:2184", kGpuDiscrete, true, true), "odin shadow dedicated in use needs no restart");
+    check(gpu_restart_pending("integrated", "10de:2184", kGpuDiscrete, true, true),
+          "odin shadow integrated choice waits for restart");
+    check(gpu_restart_pending("8086:9a49", "10de:2184", kGpuDiscrete, true, true),
+          "odin shadow another card waits for restart");
+    check(!gpu_restart_pending("dedicated", "8086:9a49", kGpuIntegrated, false, true),
+          "odin shadow no dedicated GPU stays on integrated");
     assert(g_logs.empty());
 
     clear_env(env::ODIN.name());
@@ -119,6 +126,20 @@ int main() {
     g_logs.clear();
     dedicated = choose_gpu(both, "", "");
     check(dedicated.index == 1 && dedicated.reason == "dedicated", "odin only dedicated");
+#if NSMBU_HAS_ODIN
+    assert(!g_logs.empty());
+    for (const std::string& line : g_logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(g_logs.empty());
+#endif
+    clear_env(env::ODIN_ONLY.name());
+
+    put_env(env::ODIN_ONLY.name(), "1");
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    check(gpu_restart_pending("integrated", "10de:2184", kGpuDiscrete, true, true), "odin only gpu_restart_pending");
 #if NSMBU_HAS_ODIN
     assert(!g_logs.empty());
     for (const std::string& line : g_logs)

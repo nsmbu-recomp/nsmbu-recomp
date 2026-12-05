@@ -62,6 +62,11 @@ bool odin_take_choose_gpu(const std::vector<GpuCandidate>& devices, const std::s
 void odin_compare_choose_gpu(const std::vector<GpuCandidate>& devices, const std::string& saved, const std::string& env,
                              const GpuChoice& cxx);
 
+bool odin_take_gpu_restart_pending(const std::string& saved, const std::string& active_identity, int active_kind,
+                                   bool have_discrete, bool have_integrated, bool* out);
+void odin_compare_gpu_restart_pending(const std::string& saved, const std::string& active_identity, int active_kind,
+                                      bool have_discrete, bool have_integrated, bool cxx);
+
 inline GpuChoice choose_gpu_cxx(const std::vector<GpuCandidate>& devices, const std::string& saved, const std::string& env) {
     const std::string mode = !env.empty() ? env : (saved.empty() ? "dedicated" : saved);
     GpuChoice result;
@@ -111,12 +116,26 @@ inline GpuChoice choose_gpu(const std::vector<GpuCandidate>& devices, const std:
     return cxx;
 }
 
-inline bool gpu_restart_pending(const std::string& saved, const std::string& active_identity, int active_kind,
-                                bool have_discrete, bool have_integrated) {
+inline bool gpu_restart_pending_cxx(const std::string& saved, const std::string& active_identity, int active_kind,
+                                    bool have_discrete, bool have_integrated) {
     const std::string mode = saved.empty() ? "dedicated" : saved;
     if (mode == "dedicated" || mode == "discrete") return have_discrete && active_kind != kGpuDiscrete;
     if (mode == "integrated") return have_integrated && active_kind != kGpuIntegrated;
     return mode != active_identity;
+}
+
+inline bool gpu_restart_pending(const std::string& saved, const std::string& active_identity, int active_kind,
+                                bool have_discrete, bool have_integrated) {
+    if (env::ODIN_ONLY.enabled()) {
+        bool odin = false;
+        if (odin_take_gpu_restart_pending(saved, active_identity, active_kind, have_discrete, have_integrated, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const bool cxx = gpu_restart_pending_cxx(saved, active_identity, active_kind, have_discrete, have_integrated);
+    if (env::ODIN.enabled())
+        odin_compare_gpu_restart_pending(saved, active_identity, active_kind, have_discrete, have_integrated, cxx);
+    return cxx;
 }
 
 inline std::vector<GpuCandidate> device_inventory;

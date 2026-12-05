@@ -11,6 +11,8 @@ void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 extern "C" void gfx_choose_gpu(const char** names, const char** identities, const char** unavailable, const int* kinds,
                                const int* ranks, int count, const char* saved, const char* env, int* index_out,
                                int* reason_out, uint8_t* fallback, int fallback_cap, int* fallback_len);
+extern "C" void gfx_gpu_restart_pending(const char* saved, const char* active_identity, int active_kind,
+                                        bool have_discrete, bool have_integrated, bool* out);
 #endif
 
 namespace {
@@ -140,6 +142,43 @@ void odin_compare_choose_gpu(const std::vector<GpuCandidate>& devices, const std
     (void)devices;
     (void)saved;
     (void)env;
+    (void)cxx;
+#endif
+}
+
+bool odin_take_gpu_restart_pending(const std::string& saved, const std::string& active_identity, int active_kind,
+                                   bool have_discrete, bool have_integrated, bool* out) {
+#if NSMBU_HAS_ODIN
+    if (!out)
+        return false;
+    odin_only_log("gpu_restart_pending");
+    gfx_gpu_restart_pending(saved.c_str(), active_identity.c_str(), active_kind, have_discrete, have_integrated, out);
+    return true;
+#else
+    (void)saved;
+    (void)active_identity;
+    (void)active_kind;
+    (void)have_discrete;
+    (void)have_integrated;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_gpu_restart_pending(const std::string& saved, const std::string& active_identity, int active_kind,
+                                      bool have_discrete, bool have_integrated, bool cxx) {
+#if NSMBU_HAS_ODIN
+    bool odin = false;
+    gfx_gpu_restart_pending(saved.c_str(), active_identity.c_str(), active_kind, have_discrete, have_integrated,
+                            &odin);
+    if (cxx != odin)
+        log_msg("[odin] DIFFER gpu_restart_pending cpp=%d odin=%d", int(cxx), int(odin));
+#else
+    (void)saved;
+    (void)active_identity;
+    (void)active_kind;
+    (void)have_discrete;
+    (void)have_integrated;
     (void)cxx;
 #endif
 }

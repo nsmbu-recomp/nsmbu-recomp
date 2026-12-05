@@ -319,3 +319,32 @@ gfx_choose_gpu :: proc(
 
 	gpu_prefer(kinds, ranks, unavailable, count, 2, 0, index_out, reason_out)
 }
+
+@(export)
+gfx_gpu_restart_pending :: proc(
+	saved, active_identity: cstring,
+	active_kind: c.int,
+	have_discrete, have_integrated: c.bool,
+	out: ^c.bool,
+) {
+	if out == nil {
+		return
+	}
+
+	mode: cstring
+	if gpu_cstring_nonempty(saved) {
+		mode = saved
+	} else {
+		mode = cstring("dedicated")
+	}
+
+	if gpu_cstring_eq_lit(mode, "dedicated") || gpu_cstring_eq_lit(mode, "discrete") {
+		out^ = have_discrete && active_kind != 2
+		return
+	}
+	if gpu_cstring_eq_lit(mode, "integrated") {
+		out^ = have_integrated && active_kind != 1
+		return
+	}
+	out^ = !gpu_cstring_eq(mode, active_identity)
+}
