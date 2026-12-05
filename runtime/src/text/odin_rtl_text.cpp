@@ -19,6 +19,8 @@ extern "C" void rtl_reorder_line(const float* pen, const float* advance, const u
                                  size_t n, int para, float* out);
 extern "C" void rtl_shape(const char16_t* text, size_t n, int (*has)(uint32_t, void*), void* user, uint32_t* out,
                           size_t* out_n);
+extern "C" void rtl_plan(const uint16_t* text, size_t n, int (*has)(uint32_t, void*), void* user, int* rtl,
+                         uint32_t* code, uint8_t* skip, uint8_t* level, uint8_t* ws);
 #endif
 
 namespace rtl {
@@ -296,6 +298,60 @@ void odin_compare_shape(const char16_t* text, size_t n, int (*has)(uint32_t, voi
     for (size_t i = 0; i < count; i++) {
         if (cxx[i] != odin[i]) {
             log_msg("[odin] DIFFER shape field=code cpp=%u odin=%u", cxx[i], odin[i]);
+            return;
+        }
+    }
+#else
+    (void)text;
+    (void)n;
+    (void)has;
+    (void)user;
+    (void)cxx;
+#endif
+}
+
+bool odin_take_plan(const uint16_t* text, size_t n, int (*has)(uint32_t, void*), void* user, int* rtl, uint32_t* code,
+                    uint8_t* skip, uint8_t* level, uint8_t* ws) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("plan");
+    if (n > 4096 || (n && (!rtl || !code || !skip || !level || !ws)))
+        return false;
+    if (!n) {
+        if (rtl)
+            *rtl = 0;
+        return true;
+    }
+    rtl_plan(text, n, has, user, rtl, code, skip, level, ws);
+    return true;
+#else
+    (void)text;
+    (void)n;
+    (void)has;
+    (void)user;
+    (void)rtl;
+    (void)code;
+    (void)skip;
+    (void)level;
+    (void)ws;
+    return false;
+#endif
+}
+
+void odin_compare_plan(const uint16_t* text, size_t n, int (*has)(uint32_t, void*), void* user, const Plan& cxx) {
+#if NSMBU_HAS_ODIN
+    if (n > 4096 || cxx.code.size() != n)
+        return;
+    std::vector<uint32_t> code(n);
+    std::vector<uint8_t> skip(n), level(n), ws(n);
+    int rtl = 0;
+    rtl_plan(text, n, has, user, &rtl, code.data(), skip.data(), level.data(), ws.data());
+    if ((rtl != 0) != cxx.rtl) {
+        log_msg("[odin] DIFFER plan field=rtl cpp=%d odin=%d", cxx.rtl ? 1 : 0, rtl);
+        return;
+    }
+    for (size_t i = 0; i < n; i++) {
+        if (cxx.code[i] != code[i] || cxx.skip[i] != skip[i] || cxx.level[i] != level[i] || cxx.ws[i] != ws[i]) {
+            log_msg("[odin] DIFFER plan field=glyph cpp=%u odin=%u", cxx.code[i], code[i]);
             return;
         }
     }

@@ -513,6 +513,68 @@ neighbour_cp :: proc(text: [^]c.uint16_t, n: int, i: int, step: int) -> c.uint32
 	}
 }
 
+shape_one :: proc(text: [^]c.uint16_t, nn: int, i: int, has: shape_has_fn, user: rawptr, code_out: ^c.uint32_t, skip_out: ^bool) {
+	cp := c.uint32_t(text[i])
+	code := cp
+	skip := false
+	if rtl_mark(cp) {
+		skip = !glyph_has(has, user, cp)
+	} else {
+		j := join_of(cp)
+		if j != 0 && j != 3 {
+			prev := neighbour_cp(text, nn, i, -1)
+			next := neighbour_cp(text, nn, i, 1)
+			join_prev := joins_right(j) && joins_left(join_of(prev))
+			handled := false
+			if cp == 0x0644 && lam_of(next, false) != 0 && glyph_has(has, user, lam_of(next, join_prev == true)) {
+				code = lam_of(next, join_prev == true)
+				handled = true
+			} else if lam_of(cp, false) != 0 && prev == 0x0644 {
+				k := i
+				for k > 0 && c.uint32_t(text[k - 1]) != 0x0644 {
+					k -= 1
+				}
+				before: c.uint32_t = 0
+				if k > 0 {
+					before = neighbour_cp(text, nn, k - 1, -1)
+				}
+				if glyph_has(has, user, lam_of(cp, joins_left(join_of(before)) == true)) {
+					skip = true
+					handled = true
+				}
+			}
+			if !handled {
+				join_next := joins_left(j) && joins_right(join_of(next))
+				form: c.uint8_t = 0
+				if join_prev && join_next {
+					form = 3
+				} else if join_prev {
+					form = 1
+				} else if join_next {
+					form = 2
+				}
+				for pass in 0 ..< 3 {
+					f := form
+					if pass > 0 {
+						if form == 3 && pass == 1 {
+							f = 1
+						} else {
+							f = 0
+						}
+					}
+					p := form_of(cp, f)
+					if p != 0 && glyph_has(has, user, p) {
+						code = p
+						break
+					}
+				}
+			}
+		}
+	}
+	code_out^ = code
+	skip_out^ = skip
+}
+
 @(export)
 rtl_shape :: proc(text: [^]c.uint16_t, n: c.size_t, has: shape_has_fn, user: rawptr, out: [^]c.uint32_t, out_n: ^c.size_t) {
 	if out_n == nil || n == 0 || n > 4096 || text == nil || out == nil {
@@ -524,67 +586,149 @@ rtl_shape :: proc(text: [^]c.uint16_t, n: c.size_t, has: shape_has_fn, user: raw
 	count := 0
 	nn := int(n)
 	for i in 0 ..< nn {
-		cp := c.uint32_t(text[i])
-		code := cp
-		skip := false
-		if rtl_mark(cp) {
-			skip = !glyph_has(has, user, cp)
-		} else {
-			j := join_of(cp)
-			if j != 0 && j != 3 {
-				prev := neighbour_cp(text, nn, i, -1)
-				next := neighbour_cp(text, nn, i, 1)
-				join_prev := joins_right(j) && joins_left(join_of(prev))
-				handled := false
-				if cp == 0x0644 && lam_of(next, false) != 0 && glyph_has(has, user, lam_of(next, join_prev == true)) {
-					code = lam_of(next, join_prev == true)
-					handled = true
-				} else if lam_of(cp, false) != 0 && prev == 0x0644 {
-					k := i
-					for k > 0 && c.uint32_t(text[k - 1]) != 0x0644 {
-						k -= 1
-					}
-					before: c.uint32_t = 0
-					if k > 0 {
-						before = neighbour_cp(text, nn, k - 1, -1)
-					}
-					if glyph_has(has, user, lam_of(cp, joins_left(join_of(before)) == true)) {
-						skip = true
-						handled = true
-					}
-				}
-				if !handled {
-					join_next := joins_left(j) && joins_right(join_of(next))
-					form: c.uint8_t = 0
-					if join_prev && join_next {
-						form = 3
-					} else if join_prev {
-						form = 1
-					} else if join_next {
-						form = 2
-					}
-					for pass in 0 ..< 3 {
-						f := form
-						if pass > 0 {
-							if form == 3 && pass == 1 {
-								f = 1
-							} else {
-								f = 0
-							}
-						}
-						p := form_of(cp, f)
-						if p != 0 && glyph_has(has, user, p) {
-							code = p
-							break
-						}
-					}
-				}
-			}
-		}
+		code: c.uint32_t
+		skip: bool
+		shape_one(text, nn, i, has, user, &code, &skip)
 		if !skip {
 			out[count] = code
 			count += 1
 		}
 	}
 	out_n^ = c.size_t(count)
+}
+
+mirror_of :: proc(cp: c.uint32_t) -> c.uint32_t {
+	if cp == '(' { return ')' }
+	if cp == ')' { return '(' }
+	if cp == '<' { return '>' }
+	if cp == '>' { return '<' }
+	if cp == '[' { return ']' }
+	if cp == ']' { return '[' }
+	if cp == '{' { return '}' }
+	if cp == '}' { return '{' }
+	if cp == 0xAB { return 0xBB }
+	if cp == 0xBB { return 0xAB }
+	if cp == 0x2039 { return 0x203A }
+	if cp == 0x203A { return 0x2039 }
+	if cp == 0x3008 { return 0x3009 }
+	if cp == 0x3009 { return 0x3008 }
+	if cp == 0x300A { return 0x300B }
+	if cp == 0x300B { return 0x300A }
+	if cp == 0x300C { return 0x300D }
+	if cp == 0x300D { return 0x300C }
+	if cp == 0x300E { return 0x300F }
+	if cp == 0x300F { return 0x300E }
+	if cp == 0x3010 { return 0x3011 }
+	if cp == 0x3011 { return 0x3010 }
+	if cp == 0xFF08 { return 0xFF09 }
+	if cp == 0xFF09 { return 0xFF08 }
+	if cp == 0xFF3B { return 0xFF3D }
+	if cp == 0xFF3D { return 0xFF3B }
+	if cp == 0xE0A0 { return 0xE0A1 }
+	if cp == 0xE0A1 { return 0xE0A0 }
+	return cp
+}
+
+@(export)
+rtl_plan :: proc(text: [^]c.uint16_t, n: c.size_t, has: shape_has_fn, user: rawptr, rtl_out: ^c.int, code: [^]c.uint32_t, skip: [^]u8, level: [^]u8, ws: [^]u8) {
+	if n == 0 || n > 4096 || text == nil {
+		if rtl_out != nil {
+			rtl_out^ = 0
+		}
+		return
+	}
+	cls: [4096]u8
+	is_char: [4096]u8
+	units: [4096]c.uint16_t
+	for i in 0 ..< int(n) {
+		cls[i] = 9
+		is_char[i] = 0
+		code[i] = c.uint32_t(text[i])
+		skip[i] = 0
+		level[i] = 0
+		ws[i] = 0
+		units[i] = text[i]
+	}
+	rtl: c.int = 0
+	i := 0
+	for i < int(n) {
+		unit := text[i]
+		if unit == 0x0E && i + 3 < int(n) {
+			length := 4 + int(text[i + 3]) / 2
+			if text[i + 1] == 3 {
+				cls[i] = 13
+			}
+			i += length
+			continue
+		}
+		if unit == 0x0F && i + 2 < int(n) {
+			i += 3
+			continue
+		}
+		class: c.uint8_t = 0
+		rtl_bidi_class(c.uint32_t(unit), &class)
+		cls[i] = class
+		is_char[i] = 1
+		if class == 1 || class == 2 {
+			rtl = 1
+		}
+		i += 1
+	}
+	if rtl_out != nil {
+		rtl_out^ = rtl
+	}
+	if rtl == 0 {
+		return
+	}
+	for k in 0 ..< int(n) {
+		if is_char[k] == 0 {
+			units[k] = 0x0B
+		}
+	}
+	for k in 0 ..< int(n) {
+		if is_char[k] == 0 {
+			continue
+		}
+		shaped: c.uint32_t
+		omit: bool
+		shape_one(&units[0], int(n), k, has, user, &shaped, &omit)
+		code[k] = shaped
+		if omit {
+			skip[k] = 1
+		}
+		if cls[k] == 12 || cls[k] == 11 {
+			ws[k] = 1
+		}
+	}
+	a := 0
+	for a < int(n) {
+		b := a
+		for b < int(n) && !(is_char[b] != 0 && cls[b] == 10) {
+			b += 1
+		}
+		para: [4096]u8
+		lv: [4096]u8
+		span := b - a
+		for k in 0 ..< span {
+			para[k] = cls[a + k]
+		}
+		if span > 0 {
+			rtl_resolve_levels(&para[0], c.size_t(span), 1, &lv[0])
+			for k in 0 ..< span {
+				level[a + k] = lv[k]
+			}
+		}
+		if b < int(n) {
+			level[b] = 1
+		}
+		a = b + 1
+	}
+	for k in 0 ..< int(n) {
+		if is_char[k] != 0 && (level[k] & 1) != 0 {
+			m := mirror_of(c.uint32_t(text[k]))
+			if m != c.uint32_t(text[k]) {
+				code[k] = m
+			}
+		}
+	}
 }

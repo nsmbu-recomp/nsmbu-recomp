@@ -106,6 +106,9 @@ bool odin_take_shape(const char16_t* text, size_t n, int (*has)(uint32_t, void*)
                      size_t* out_n);
 void odin_compare_shape(const char16_t* text, size_t n, int (*has)(uint32_t, void*), void* user,
                         const std::vector<uint32_t>& cxx);
+bool odin_take_plan(const uint16_t* text, size_t n, int (*has)(uint32_t, void*), void* user, int* rtl, uint32_t* code,
+                    uint8_t* skip, uint8_t* level, uint8_t* ws);
+void odin_compare_plan(const uint16_t* text, size_t n, int (*has)(uint32_t, void*), void* user, const Plan& cxx);
 
 Joining joining_type_cxx(uint32_t cp) {
     if (cp >= 0x0621 && cp <= 0x064A) return kLetters[cp - 0x0621].join;
@@ -516,7 +519,7 @@ std::vector<size_t> visual_order(std::vector<uint8_t> lv, const std::vector<bool
     return cxx;
 }
 
-Plan plan(const uint16_t* s, size_t n, const HasGlyph& has) {
+Plan plan_cxx(const uint16_t* s, size_t n, const HasGlyph& has) {
     Plan p;
     p.code.assign(s, s + n);
     p.skip.assign(n, 0);
@@ -537,7 +540,7 @@ Plan plan(const uint16_t* s, size_t n, const HasGlyph& has) {
             i += 3;
             continue;
         }
-        cls[i] = bidi_class(c);
+        cls[i] = bidi_class_cxx(c);
         is_char[i] = 1;
         if (cls[i] == Bidi::R || cls[i] == Bidi::AL) p.rtl = true;
         i++;
@@ -557,7 +560,7 @@ Plan plan(const uint16_t* s, size_t n, const HasGlyph& has) {
         size_t b = a;
         while (b < n && !(is_char[b] && cls[b] == Bidi::B)) b++;
         std::vector<Bidi> pc(cls.begin() + (long)a, cls.begin() + (long)b);
-        const std::vector<uint8_t> lv = resolve_levels(pc, 1);
+        const std::vector<uint8_t> lv = resolve_levels_cxx(pc, 1);
         for (size_t k = a; k < b; k++) p.level[k] = lv[k - a];
         if (b < n) p.level[b] = 1;
         a = b + 1;
@@ -566,6 +569,27 @@ Plan plan(const uint16_t* s, size_t n, const HasGlyph& has) {
     for (size_t i = 0; i < n; i++)
         if (is_char[i] && (p.level[i] & 1) && mirror(s[i]) != s[i]) p.code[i] = mirror(s[i]);
     return p;
+}
+
+Plan plan(const uint16_t* s, size_t n, const HasGlyph& has) {
+    if (env::ODIN_ONLY.enabled()) {
+        Plan odin;
+        odin.code.assign(n, 0);
+        odin.skip.assign(n, 0);
+        odin.level.assign(n, 0);
+        odin.ws.assign(n, 0);
+        int rtl = 0;
+        if (odin_take_plan(s, n, rtl_shape_has, const_cast<HasGlyph*>(&has), &rtl, odin.code.data(), odin.skip.data(),
+                           odin.level.data(), odin.ws.data())) {
+            odin.rtl = rtl != 0;
+            return odin;
+        }
+    }
+    env::odin_only_note_fallback();
+    const Plan cxx = plan_cxx(s, n, has);
+    if (env::ODIN.enabled())
+        odin_compare_plan(s, n, rtl_shape_has, const_cast<HasGlyph*>(&has), cxx);
+    return cxx;
 }
 
 std::vector<float> reorder_line_cxx(const std::vector<Glyph>& g, int para) {

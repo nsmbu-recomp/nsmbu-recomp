@@ -284,6 +284,26 @@ void bidi() {
         unsetenv(env::ODIN_ONLY.name());
     }
 
+    setenv(env::ODIN.name(), "1", 1);
+    g_logs.clear();
+    assert(visual(A + B + u" " + G + D) == D + G + u" " + B + A);
+    assert(visual(u"بت 12", small_font) == u"12 ﺖﺑ");
+    assert(g_logs.empty());
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    assert(visual(A + B + u" " + G + D) == D + G + u" " + B + A);
+#if NSMBU_HAS_ODIN
+    assert(!g_logs.empty());
+    for (const std::string& line : g_logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(g_logs.empty());
+#endif
+    unsetenv(env::ODIN_ONLY.name());
+
     {
         const std::u16string s = u"Hello (world) 12";
         const rtl::Plan p = rtl::plan((const uint16_t*)s.data(), s.size(), full_font);
