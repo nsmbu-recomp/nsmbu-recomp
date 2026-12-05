@@ -7,6 +7,7 @@ void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 #if NSMBU_HAS_ODIN
 extern "C" void guest_code_valid_odin(uint32_t addr, uint32_t lo, uint32_t hi, const GuestChanged* ranges,
                                       unsigned count, int* out);
+extern "C" void guest_shift_odin(const GuestStep* steps, unsigned n, uint32_t canon, uint32_t* out);
 #endif
 
 bool odin_take_guest_code_valid(uint32_t a, int* out) {
@@ -20,6 +21,36 @@ bool odin_take_guest_code_valid(uint32_t a, int* out) {
     (void)a;
     (void)out;
     return false;
+#endif
+}
+
+bool odin_take_guest_shift(const GuestStep* steps, unsigned n, uint32_t canon, uint32_t* out) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("guest_shift");
+    if (!out)
+        return false;
+    guest_shift_odin(steps, n, canon, out);
+    return true;
+#else
+    (void)steps;
+    (void)n;
+    (void)canon;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_guest_shift(const GuestStep* steps, unsigned n, uint32_t canon, uint32_t cxx) {
+#if NSMBU_HAS_ODIN
+    uint32_t odin = 0;
+    guest_shift_odin(steps, n, canon, &odin);
+    if (cxx != odin)
+        log_msg("[odin] DIFFER guest_shift canon=%08X cpp=%08X odin=%08X", canon, cxx, odin);
+#else
+    (void)steps;
+    (void)n;
+    (void)canon;
+    (void)cxx;
 #endif
 }
 

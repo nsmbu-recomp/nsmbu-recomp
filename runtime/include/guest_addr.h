@@ -26,11 +26,16 @@ extern const int g_guest_build_title_version;
 }
 #endif
 
-static inline uint32_t guest_shift(const GuestStep* steps, unsigned n, uint32_t canon) {
+static inline uint32_t guest_shift_body(const GuestStep* steps, unsigned n, uint32_t canon) {
     uint32_t out = canon;
     for (unsigned i = 0; i < n && steps[i].start <= canon; i++) out = canon + (uint32_t)steps[i].delta;
     return out;
 }
+#ifndef __cplusplus
+static inline uint32_t guest_shift(const GuestStep* steps, unsigned n, uint32_t canon) {
+    return guest_shift_body(steps, n, canon);
+}
+#endif
 
 static inline int guest_in_bounds(uint32_t a, uint32_t lo, uint32_t hi) {
     return (!lo && !hi) || (lo <= a && a < hi);
@@ -51,6 +56,18 @@ static inline int guest_code_valid_body(uint32_t a) {
 #include "core/env.h"
 bool odin_take_guest_code_valid(uint32_t a, int* out);
 void odin_compare_guest_code_valid(uint32_t a, int cxx);
+bool odin_take_guest_shift(const GuestStep* steps, unsigned n, uint32_t canon, uint32_t* out);
+void odin_compare_guest_shift(const GuestStep* steps, unsigned n, uint32_t canon, uint32_t cxx);
+inline uint32_t guest_shift(const GuestStep* steps, unsigned n, uint32_t canon) {
+    if (env::ODIN_ONLY.enabled()) {
+        uint32_t odin = 0;
+        if (odin_take_guest_shift(steps, n, canon, &odin)) return odin;
+    }
+    env::odin_only_note_fallback();
+    const uint32_t cxx = guest_shift_body(steps, n, canon);
+    if (env::ODIN.enabled()) odin_compare_guest_shift(steps, n, canon, cxx);
+    return cxx;
+}
 inline int guest_code_valid(uint32_t a) {
     if (env::ODIN_ONLY.enabled()) {
         int odin = 0;

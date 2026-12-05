@@ -61,4 +61,35 @@ int main() {
     assert(logs.empty());
 #endif
     unsetenv(env::ODIN_ONLY.name());
+    const GuestStep* tables[] = {g_guest_code_steps, g_guest_data_steps};
+    const unsigned counts[] = {g_guest_code_step_count, g_guest_data_step_count};
+    std::vector<uint32_t> canons = {0u, 1u, 0x02715310u, 0x101F84DCu, 0xFFFFFFFFu};
+    for (int table = 0; table < 2; table++)
+        for (unsigned i = 0; i < counts[table]; i++)
+            canons.push_back(tables[table][i].start);
+    std::vector<uint32_t> saved_shift;
+    for (int table = 0; table < 2; table++)
+        for (uint32_t canon : canons)
+            saved_shift.push_back(guest_shift(tables[table], counts[table], canon));
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    size_t at = 0;
+    for (int table = 0; table < 2; table++)
+        for (uint32_t canon : canons)
+            assert(guest_shift(tables[table], counts[table], canon) == saved_shift[at++]);
+    assert(logs.empty());
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    logs.clear();
+    assert(guest_shift(g_guest_code_steps, g_guest_code_step_count, 0x02715310u) == 0x02715310u);
+#if NSMBU_HAS_ODIN
+    assert(!logs.empty());
+    for (const std::string& line : logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(logs.empty());
+#endif
+    unsetenv(env::ODIN_ONLY.name());
 }

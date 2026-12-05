@@ -32,3 +32,25 @@ guest_code_valid_odin :: proc(addr, lo, hi: c.uint32_t, ranges: [^]GuestSpan, co
 	}
 	out^ = 1
 }
+
+GuestMove :: struct {
+	start: c.uint32_t,
+	delta: c.int32_t,
+}
+
+@(export)
+guest_shift_odin :: proc(steps: [^]GuestMove, n: c.uint, canon: c.uint32_t, out: ^c.uint32_t) {
+	if out == nil {
+		return
+	}
+	result := canon
+	if steps != nil {
+		for i in 0 ..< int(n) {
+			if steps[i].start > canon {
+				break
+			}
+			result = canon + c.uint32_t(steps[i].delta)
+		}
+	}
+	out^ = result
+}
