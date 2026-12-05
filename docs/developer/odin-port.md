@@ -45,6 +45,11 @@ These packages keep the C++ result. `NSMBU_ODIN=1` logs only a disagreement.
 | `crc32` | `portable_state_test` |
 | `from_sdl` | `motion_test` |
 | `from_dsu` | `motion_test` |
+| `action_bit` | `input_map_test` |
+| `action_from_id` | `input_map_test` |
+| `action_id` | `input_map_test` |
+| `pad_id` | `input_map_test` |
+| `pad_from_id` | `input_map_test` |
 | `seal_savedata` | `portable_state_test` |
 | `seal_nsmbu_savedata` | `portable_state_test` |
 | `nsmbu_savedata_ok` | `portable_state_test` |

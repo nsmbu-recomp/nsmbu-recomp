@@ -21,6 +21,9 @@ enum Action : int {
 const char* action_id(int a);
 const char* action_label(int a);
 uint32_t action_bit(int a);
+void odin_compare_action_bit(int a, uint32_t cxx);
+void odin_compare_action_from_id(const char* id, int cxx);
+void odin_compare_action_id(int a, const char* cxx);
 int action_from_id(const std::string& id);
 
 enum Pad : int {
@@ -33,6 +36,8 @@ enum Pad : int {
     kPadCount
 };
 const char* pad_id(int p);
+void odin_compare_pad_id(int p, const char* cxx);
+void odin_compare_pad_from_id(const char* id, int cxx);
 const char* pad_label(int p);
 int pad_from_id(const std::string& id);
 

@@ -4,6 +4,8 @@
 
 #include <cstdio>
 
+void log_msg(const char*, ...) {}
+
 static int g_pass = 0, g_fail = 0;
 
 static void check(bool ok, const char* msg) {

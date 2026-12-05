@@ -1,5 +1,7 @@
 #include <cstdio>
 
+void log_msg(const char*, ...) {}
+
 #include "input/input_map.h"
 
 int main() {

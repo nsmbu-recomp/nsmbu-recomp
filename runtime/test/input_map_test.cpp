@@ -5,9 +5,12 @@
 #include <chrono>
 
 #include <cmath>
+#include <cstring>
+#include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
+#include <vector>
 
 #include "input/input_map.h"
 #include "platform/touch_face.h"
@@ -16,6 +19,18 @@
 using namespace input_map;
 
 static int g_fail = 0, g_pass = 0;
+static std::vector<std::string> g_logs;
+
+void log_msg(const char* fmt, ...) {
+    char buf[512];
+    va_list ap;
+    va_start(ap, fmt);
+    std::vsnprintf(buf, sizeof buf, fmt, ap);
+    va_end(ap);
+    g_logs.emplace_back(buf);
+    std::fprintf(stderr, "%s\n", buf);
+}
+
 #define CHECK(x)                                                              \
     do {                                                                      \
         if (x) g_pass++;                                                      \
@@ -445,6 +460,11 @@ static void test_menu_fallback() {
 }
 
 int main() {
+#ifdef _WIN32
+    _putenv_s(env::ODIN.name(), "");
+#else
+    unsetenv(env::ODIN.name());
+#endif
     test_conflict_helpers();
     test_touch_face();
     test_defaults();
@@ -462,6 +482,54 @@ int main() {
     test_stick_stays_analog();
     test_menu_fallback();
     test_files();
+
+#ifdef _WIN32
+    _putenv_s(env::ODIN.name(), "1");
+#else
+    setenv(env::ODIN.name(), "1", 1);
+#endif
+    g_logs.clear();
+    (void)action_bit(kA);
+    (void)action_bit(kScreenshot);
+    (void)action_bit(-1);
+    (void)action_bit(kActionCount);
+    CHECK(g_logs.empty());
+    CHECK(action_bit(kA) == input::kA);
+
+    g_logs.clear();
+    (void)action_from_id("Screenshot");
+    (void)action_from_id("A");
+    (void)action_from_id("Nonsense");
+    (void)action_from_id("");
+    CHECK(g_logs.empty());
+    CHECK(action_from_id("Screenshot") == kScreenshot);
+
+    g_logs.clear();
+    (void)action_id(kA);
+    (void)action_id(kScreenshot);
+    (void)action_id(-1);
+    (void)action_id(kActionCount);
+    CHECK(g_logs.empty());
+    CHECK(std::strcmp(action_id(kScreenshot), "Screenshot") == 0);
+
+    g_logs.clear();
+    (void)pad_id(kPadNone);
+    (void)pad_id(kPadA);
+    (void)pad_id(kPadRSRight);
+    (void)pad_id(-1);
+    (void)pad_id(kPadCount);
+    CHECK(g_logs.empty());
+    CHECK(std::strcmp(pad_id(kPadA), "A") == 0);
+
+    g_logs.clear();
+    (void)pad_from_id("A");
+    (void)pad_from_id("RightStickRight");
+    (void)pad_from_id("");
+    (void)pad_from_id("Nonsense");
+    CHECK(g_logs.empty());
+    CHECK(pad_from_id("A") == kPadA);
+    CHECK(pad_from_id("") == kPadNone);
+
     printf("input_map_test: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }

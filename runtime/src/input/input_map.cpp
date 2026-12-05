@@ -100,24 +100,54 @@ const KeyInfo* find_key(int code) {
         if (k.code == code) return &k;
     return nullptr;
 }
-}
 
-const char* action_id(int a) { return a >= 0 && a < kActionCount ? kActions[a].id : ""; }
-const char* action_label(int a) { return a >= 0 && a < kActionCount ? kActions[a].label : ""; }
-uint32_t action_bit(int a) { return a >= 0 && a < kActionCount ? kActions[a].bit : 0; }
-int action_from_id(const std::string& id) {
+uint32_t action_bit_cxx(int a) { return a >= 0 && a < kActionCount ? kActions[a].bit : 0; }
+
+int action_from_id_cxx(const std::string& id) {
     for (int a = 0; a < kActionCount; a++)
         if (id == kActions[a].id) return a;
     return -1;
 }
 
-const char* pad_id(int p) { return p >= 0 && p < kPadCount ? kPads[p].id : ""; }
-const char* pad_label(int p) { return p > 0 && p < kPadCount ? kPads[p].label : ""; }
-int pad_from_id(const std::string& id) {
+const char* action_id_cxx(int a) { return a >= 0 && a < kActionCount ? kActions[a].id : ""; }
+
+const char* pad_id_cxx(int p) { return p >= 0 && p < kPadCount ? kPads[p].id : ""; }
+
+int pad_from_id_cxx(const std::string& id) {
     if (id.empty()) return kPadNone;
     for (int p = 1; p < kPadCount; p++)
         if (id == kPads[p].id) return p;
     return -1;
+}
+}
+
+const char* action_id(int a) {
+    const char* result = action_id_cxx(a);
+    if (env::ODIN.enabled()) odin_compare_action_id(a, result);
+    return result;
+}
+const char* action_label(int a) { return a >= 0 && a < kActionCount ? kActions[a].label : ""; }
+uint32_t action_bit(int a) {
+    const uint32_t result = action_bit_cxx(a);
+    if (env::ODIN.enabled()) odin_compare_action_bit(a, result);
+    return result;
+}
+int action_from_id(const std::string& id) {
+    const int result = action_from_id_cxx(id);
+    if (env::ODIN.enabled()) odin_compare_action_from_id(id.c_str(), result);
+    return result;
+}
+
+const char* pad_id(int p) {
+    const char* result = pad_id_cxx(p);
+    if (env::ODIN.enabled()) odin_compare_pad_id(p, result);
+    return result;
+}
+const char* pad_label(int p) { return p > 0 && p < kPadCount ? kPads[p].label : ""; }
+int pad_from_id(const std::string& id) {
+    const int result = pad_from_id_cxx(id);
+    if (env::ODIN.enabled()) odin_compare_pad_from_id(id.c_str(), result);
+    return result;
 }
 
 std::string key_id(int code) {

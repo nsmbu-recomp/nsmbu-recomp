@@ -1,0 +1,71 @@
+#include "input/input_map.h"
+
+#include <cstdint>
+#include <cstring>
+
+void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
+
+#if NSMBU_HAS_ODIN
+extern "C" uint32_t input_map_action_bit(int a);
+extern "C" int input_map_action_from_id(const char* id);
+extern "C" const char* input_map_action_id(int a);
+extern "C" const char* input_map_pad_id(int p);
+extern "C" int input_map_pad_from_id(const char* id);
+#endif
+
+void input_map::odin_compare_action_bit(int a, uint32_t cxx) {
+#if NSMBU_HAS_ODIN
+    const uint32_t odin = input_map_action_bit(a);
+    if (cxx != odin)
+        log_msg("[odin] DIFFER action_bit a=%d cpp=%08X odin=%08X", a, cxx, odin);
+#else
+    (void)a;
+    (void)cxx;
+#endif
+}
+
+void input_map::odin_compare_action_from_id(const char* id, int cxx) {
+#if NSMBU_HAS_ODIN
+    const int odin = input_map_action_from_id(id);
+    if (cxx != odin)
+        log_msg("[odin] DIFFER action_from_id id=%s cpp=%d odin=%d", id ? id : "(null)", cxx, odin);
+#else
+    (void)id;
+    (void)cxx;
+#endif
+}
+
+void input_map::odin_compare_action_id(int a, const char* cxx) {
+#if NSMBU_HAS_ODIN
+    const char* odin = input_map_action_id(a);
+    const bool differ = odin == nullptr || std::strcmp(cxx ? cxx : "", odin) != 0;
+    if (differ)
+        log_msg("[odin] DIFFER action_id a=%d cpp=%s odin=%s", a, cxx ? cxx : "(null)", odin ? odin : "(null)");
+#else
+    (void)a;
+    (void)cxx;
+#endif
+}
+
+void input_map::odin_compare_pad_id(int p, const char* cxx) {
+#if NSMBU_HAS_ODIN
+    const char* odin = input_map_pad_id(p);
+    const bool differ = odin == nullptr || std::strcmp(cxx ? cxx : "", odin) != 0;
+    if (differ)
+        log_msg("[odin] DIFFER pad_id p=%d cpp=%s odin=%s", p, cxx ? cxx : "(null)", odin ? odin : "(null)");
+#else
+    (void)p;
+    (void)cxx;
+#endif
+}
+
+void input_map::odin_compare_pad_from_id(const char* id, int cxx) {
+#if NSMBU_HAS_ODIN
+    const int odin = input_map_pad_from_id(id);
+    if (cxx != odin)
+        log_msg("[odin] DIFFER pad_from_id id=%s cpp=%d odin=%d", id ? id : "(null)", cxx, odin);
+#else
+    (void)id;
+    (void)cxx;
+#endif
+}
