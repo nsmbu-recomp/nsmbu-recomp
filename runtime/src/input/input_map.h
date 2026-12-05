@@ -80,6 +80,7 @@ const char* face_layout_label(FaceLayout l);
 int face_input(int action);
 // The physical button for this action in the position layout, ignoring the player's binding.
 int position_pad(int action);
+void odin_compare_position_pad(int action, int cxx);
 // Outside a course, the usual face buttons, D-pad, left stick, and Start also drive the menu actions.
 void set_menu_navigation(bool on);
 bool menu_navigation();

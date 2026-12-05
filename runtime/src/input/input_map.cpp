@@ -297,10 +297,16 @@ int face_input(int action) {
     return kFaceByPosition[action - kA];
 }
 
-int position_pad(int action) {
+int position_pad_cxx(int action) {
     if (action < kA || action >= kActionCount) return kPadNone;
     if (action <= kY) return kFaceByPosition[action - kA];
     return Mapping::defaults().pad[action];
+}
+
+int position_pad(int action) {
+    const int result = position_pad_cxx(action);
+    if (env::ODIN.enabled()) odin_compare_position_pad(action, result);
+    return result;
 }
 
 namespace {

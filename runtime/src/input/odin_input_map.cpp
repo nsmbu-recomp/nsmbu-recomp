@@ -18,6 +18,7 @@ extern "C" void input_map_key_label(int code, char* out, int cap);
 extern "C" int input_map_key_from_id(const char* id);
 extern "C" const char* input_map_reserved_key(int code);
 extern "C" const char* input_map_face_layout_label(int layout);
+extern "C" int input_map_position_pad(int action);
 #endif
 
 void input_map::odin_compare_action_bit(int a, uint32_t cxx) {
@@ -165,6 +166,17 @@ void input_map::odin_compare_face_layout_label(int layout, const char* cxx) {
                  odin ? odin : "(null)");
 #else
     (void)layout;
+    (void)cxx;
+#endif
+}
+
+void input_map::odin_compare_position_pad(int action, int cxx) {
+#if NSMBU_HAS_ODIN
+    const int odin = input_map_position_pad(action);
+    if (cxx != odin)
+        log_msg("[odin] DIFFER position_pad action=%d cpp=%d odin=%d", action, cxx, odin);
+#else
+    (void)action;
     (void)cxx;
 #endif
 }

@@ -583,6 +583,11 @@ int main() {
     CHECK(g_logs.empty());
     CHECK(std::strcmp(face_layout_label(FaceLayout::kPosition), "by position (Nintendo)") == 0);
 
+    g_logs.clear();
+    for (int a = -1; a <= kActionCount; a++) (void)position_pad(a);
+    CHECK(g_logs.empty());
+    CHECK(position_pad(kA) == kPadB);
+
     printf("input_map_test: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }
