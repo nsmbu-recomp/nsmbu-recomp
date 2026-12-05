@@ -7,6 +7,7 @@ void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 extern "C" void gfx_present_period_or(int64_t period_ns, int64_t* out);
 extern "C" void gfx_present_due(uint64_t frame, int64_t next_ns, uint64_t frame_now, int64_t now_ns, int64_t period_ns, uint64_t* out_frame, int64_t* out_next, bool* out_due);
 extern "C" void gfx_present_presented(int64_t now_ns, int64_t period_ns, int64_t* out_next);
+extern "C" void gfx_present_missed(int64_t now_ns, int64_t* out_next);
 #endif
 
 namespace gfxvk {
@@ -111,6 +112,32 @@ void odin_compare_presented(int64_t nowNs, int64_t periodNs, int64_t cxx_next) {
 #else
     (void)nowNs;
     (void)periodNs;
+    (void)cxx_next;
+#endif
+}
+
+bool odin_take_missed(int64_t nowNs, int64_t* out_next) {
+#if NSMBU_HAS_ODIN
+    if (!out_next)
+        return false;
+    odin_only_log("missed");
+    gfx_present_missed(nowNs, out_next);
+    return true;
+#else
+    (void)nowNs;
+    (void)out_next;
+    return false;
+#endif
+}
+
+void odin_compare_missed(int64_t nowNs, int64_t cxx_next) {
+#if NSMBU_HAS_ODIN
+    int64_t odin_next = 0;
+    gfx_present_missed(nowNs, &odin_next);
+    if (cxx_next != odin_next)
+        log_msg("[odin] DIFFER missed field=next cpp=%lld odin=%lld", (long long)cxx_next, (long long)odin_next);
+#else
+    (void)nowNs;
     (void)cxx_next;
 #endif
 }

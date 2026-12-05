@@ -162,6 +162,7 @@ These packages keep the C++ result until `NSMBU_ODIN_ONLY=1`. `NSMBU_ODIN=1` log
 | `period_or` | `shader_present_gate_test` |
 | `due` | `shader_present_gate_test` |
 | `presented` | `shader_present_gate_test` |
+| `missed` | `shader_present_gate_test` |
 
 ## Move the next pure packages
 

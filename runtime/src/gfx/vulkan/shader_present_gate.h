@@ -10,6 +10,8 @@ bool odin_take_due(uint64_t frame, int64_t nextNs, uint64_t frameNow, int64_t no
 void odin_compare_due(uint64_t frame, int64_t nextNs, uint64_t frameNow, int64_t nowNs, int64_t periodNs, bool cxx_due, uint64_t cxx_frame, int64_t cxx_next);
 bool odin_take_presented(int64_t nowNs, int64_t periodNs, int64_t* out_next);
 void odin_compare_presented(int64_t nowNs, int64_t periodNs, int64_t cxx_next);
+bool odin_take_missed(int64_t nowNs, int64_t* out_next);
+void odin_compare_missed(int64_t nowNs, int64_t cxx_next);
 // When a shader or pipeline compile starts, wait one display period before repeating the last
 // finished picture. A short compile then adds no extra present. Later repeats in that same frame
 // stay on the display period.
@@ -70,6 +72,19 @@ struct ShaderPresentGate {
         if (env::ODIN.enabled())
             odin_compare_presented(nowNs, periodNs, nextNs);
     }
-    void missed(int64_t nowNs) { nextNs = nowNs + 2000000; }
+    void missed_cxx(int64_t nowNs) { nextNs = nowNs + 2000000; }
+    void missed(int64_t nowNs) {
+        if (env::ODIN_ONLY.enabled()) {
+            int64_t odinNext = 0;
+            if (odin_take_missed(nowNs, &odinNext)) {
+                nextNs = odinNext;
+                return;
+            }
+        }
+        env::odin_only_note_fallback();
+        missed_cxx(nowNs);
+        if (env::ODIN.enabled())
+            odin_compare_missed(nowNs, nextNs);
+    }
 };
 }

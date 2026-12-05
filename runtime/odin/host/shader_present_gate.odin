@@ -59,3 +59,11 @@ gfx_present_presented :: proc(now_ns: i64, period_ns: i64, out_next: ^i64) {
 	}
 	out_next^ = now_ns + period
 }
+
+@(export)
+gfx_present_missed :: proc(now_ns: i64, out_next: ^i64) {
+	if out_next == nil {
+		return
+	}
+	out_next^ = now_ns + 2_000_000
+}
