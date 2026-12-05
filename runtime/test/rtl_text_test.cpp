@@ -238,6 +238,28 @@ void bidi() {
         assert((rtl::visual_order(lv, {false, false, true}, 1) == std::vector<size_t>{2, 1, 0}));
         lv = {2, 2, 1};
         assert((rtl::visual_order(lv, {false, false, true}, 1) == std::vector<size_t>{2, 0, 1}));
+        setenv(env::ODIN.name(), "1", 1);
+        g_logs.clear();
+        lv = {1, 1, 1};
+        assert((rtl::visual_order(lv, {false, false, true}, 1) == std::vector<size_t>{2, 1, 0}));
+        lv = {2, 2, 1};
+        assert((rtl::visual_order(lv, {false, false, true}, 1) == std::vector<size_t>{2, 0, 1}));
+        assert(g_logs.empty());
+        unsetenv(env::ODIN.name());
+        setenv(env::ODIN_ONLY.name(), "1", 1);
+        env::odin_only_fallback_count() = 0;
+        g_logs.clear();
+        lv = {1, 1, 1};
+        assert((rtl::visual_order(lv, {false, false, true}, 1) == std::vector<size_t>{2, 1, 0}));
+#if NSMBU_HAS_ODIN
+        assert(!g_logs.empty());
+        for (const std::string& line : g_logs)
+            assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+        assert(env::odin_only_fallback_count() == 0);
+#else
+        assert(g_logs.empty());
+#endif
+        unsetenv(env::ODIN_ONLY.name());
     }
 
     {

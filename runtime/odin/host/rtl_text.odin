@@ -204,3 +204,57 @@ rtl_bidi_class :: proc(cp: c.uint32_t, out: ^c.uint8_t) {
 	}
 	out^ = 0
 }
+
+@(export)
+rtl_visual_order :: proc(levels_in: [^]u8, n: c.size_t, ws: [^]u8, ws_n: c.size_t, para: c.int, out: [^]c.size_t) {
+	if out == nil || n == 0 || n > 4096 {
+		return
+	}
+	levels: [4096]u8
+	order: [4096]c.size_t
+	for i in 0 ..< int(n) {
+		levels[i] = levels_in[i]
+		order[i] = c.size_t(i)
+	}
+	i := int(n)
+	for i > 0 && c.size_t(i - 1) < ws_n && ws != nil && ws[i - 1] != 0 {
+		i -= 1
+		levels[i] = u8(para)
+	}
+	hi: u8 = 0
+	lo_odd: u8 = 255
+	for k in 0 ..< int(n) {
+		if levels[k] > hi {
+			hi = levels[k]
+		}
+		if levels[k] & 1 != 0 && levels[k] < lo_odd {
+			lo_odd = levels[k]
+		}
+	}
+	for level := int(hi); level >= int(lo_odd) && level > 0; level -= 1 {
+		at := 0
+		for at < int(n) {
+			if int(levels[order[at]]) < level {
+				at += 1
+				continue
+			}
+			end := at
+			for end < int(n) && int(levels[order[end]]) >= level {
+				end += 1
+			}
+			a := at
+			b := end
+			for a + 1 < b {
+				b -= 1
+				tmp := order[a]
+				order[a] = order[b]
+				order[b] = tmp
+				a += 1
+			}
+			at = end
+		}
+	}
+	for k in 0 ..< int(n) {
+		out[k] = order[k]
+	}
+}

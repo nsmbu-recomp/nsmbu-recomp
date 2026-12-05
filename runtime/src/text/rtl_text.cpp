@@ -93,6 +93,9 @@ bool odin_take_lam_alef(uint32_t alef, bool final_form, uint32_t* out);
 void odin_compare_lam_alef(uint32_t alef, bool final_form, uint32_t cxx);
 bool odin_take_bidi_class(uint32_t cp, uint8_t* out);
 void odin_compare_bidi_class(uint32_t cp, uint8_t cxx);
+bool odin_take_visual_order(const uint8_t* levels, size_t n, const uint8_t* ws, size_t ws_n, int para, size_t* out);
+void odin_compare_visual_order(const uint8_t* levels, size_t n, const uint8_t* ws, size_t ws_n, int para,
+                               const size_t* cxx);
 
 Joining joining_type_cxx(uint32_t cp) {
     if (cp >= 0x0621 && cp <= 0x064A) return kLetters[cp - 0x0621].join;
@@ -422,7 +425,7 @@ std::vector<uint8_t> resolve_levels(const std::vector<Bidi>& in, int para) {
     return lv;
 }
 
-std::vector<size_t> visual_order(std::vector<uint8_t> lv, const std::vector<bool>& ws, int para) {
+std::vector<size_t> visual_order_cxx(std::vector<uint8_t> lv, const std::vector<bool>& ws, int para) {
     const size_t n = lv.size();
 
     for (size_t i = n; i > 0 && i - 1 < ws.size() && ws[i - 1]; i--) lv[i - 1] = (uint8_t)para;
@@ -448,6 +451,22 @@ std::vector<size_t> visual_order(std::vector<uint8_t> lv, const std::vector<bool
         }
     }
     return order;
+}
+
+std::vector<size_t> visual_order(std::vector<uint8_t> lv, const std::vector<bool>& ws, int para) {
+    std::vector<uint8_t> flags(ws.size());
+    for (size_t i = 0; i < ws.size(); i++)
+        flags[i] = ws[i] ? 1 : 0;
+    if (env::ODIN_ONLY.enabled()) {
+        std::vector<size_t> odin(lv.size());
+        if (odin_take_visual_order(lv.data(), lv.size(), flags.data(), flags.size(), para, odin.data()))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const std::vector<size_t> cxx = visual_order_cxx(lv, ws, para);
+    if (env::ODIN.enabled())
+        odin_compare_visual_order(lv.data(), lv.size(), flags.data(), flags.size(), para, cxx.data());
+    return cxx;
 }
 
 Plan plan(const uint16_t* s, size_t n, const HasGlyph& has) {
