@@ -40,8 +40,24 @@ inline bool read_full_state_header(FILE* file, FullStateHeader& h, std::string& 
     if (h.controller > 3 || h.reserved) { why = "invalid controller mode"; return false; }
     return true;
 }
-inline const char* controller_label(int mode) {
+bool odin_take_controller_label(int mode, const char** out);
+void odin_compare_controller_label(int mode, const char* cxx);
+
+inline const char* controller_label_cxx(int mode) {
     return mode == 3 ? "Wii Remote" : mode == 2 ? "Pro Controller" : mode == 1 ? "GamePad" : "";
+}
+
+inline const char* controller_label(int mode) {
+    if (env::ODIN_ONLY.enabled()) {
+        const char* odin = nullptr;
+        if (odin_take_controller_label(mode, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const char* cxx = controller_label_cxx(mode);
+    if (env::ODIN.enabled())
+        odin_compare_controller_label(mode, cxx);
+    return cxx;
 }
 
 bool odin_take_restored_pro(int mode, bool current, int* out);

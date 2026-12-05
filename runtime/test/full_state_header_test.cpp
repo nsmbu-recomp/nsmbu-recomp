@@ -3,6 +3,7 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -72,6 +73,28 @@ int main() {
     env::odin_only_fallback_count() = 0;
     logs.clear();
     assert(ss::restored_pro_controller(2, false));
+#if NSMBU_HAS_ODIN
+    assert(!logs.empty());
+    for (const std::string& line : logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(logs.empty());
+#endif
+    unsetenv(env::ODIN_ONLY.name());
+    const char* saved_label[6];
+    for (int i = 0; i < 6; i++)
+        saved_label[i] = ss::controller_label(modes[i]);
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    for (int i = 0; i < 6; i++)
+        assert(!strcmp(ss::controller_label(modes[i]), saved_label[i]));
+    assert(logs.empty());
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    logs.clear();
+    assert(!strcmp(ss::controller_label(2), "Pro Controller"));
 #if NSMBU_HAS_ODIN
     assert(!logs.empty());
     for (const std::string& line : logs)
