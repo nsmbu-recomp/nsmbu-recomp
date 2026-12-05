@@ -58,6 +58,7 @@ function(nsmbu_link_odin_host target)
     "${CMAKE_SOURCE_DIR}/runtime/src/audio/odin_output.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/gfx/odin_aspect.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/hooks/odin_interp_pacing.cpp"
-    "${CMAKE_SOURCE_DIR}/runtime/src/save/odin_portable_state.cpp")
+    "${CMAKE_SOURCE_DIR}/runtime/src/save/odin_portable_state.cpp"
+    "${CMAKE_SOURCE_DIR}/runtime/src/input/motion/odin_fusion.cpp")
   nsmbu_whole_archive_host(${target})
 endfunction()

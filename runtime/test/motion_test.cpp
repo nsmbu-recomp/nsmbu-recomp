@@ -4,6 +4,8 @@
 #include "input/motion/fusion.h"
 #include "input/motion/motion.h"
 
+#include "core/env.h"
+
 #include <atomic>
 #include <cassert>
 #include <mutex>
@@ -11,7 +13,10 @@
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <string>
+#include <vector>
 #include <thread>
 
 #ifdef _WIN32
@@ -32,12 +37,16 @@
 #include <unistd.h>
 #endif
 
+static std::vector<std::string> g_logs;
+
 void log_msg(const char* fmt, ...) {
+    char buf[512];
     va_list ap;
     va_start(ap, fmt);
-    vfprintf(stderr, fmt, ap);
+    std::vsnprintf(buf, sizeof buf, fmt, ap);
     va_end(ap);
-    fputc('\n', stderr);
+    g_logs.emplace_back(buf);
+    std::fprintf(stderr, "%s\n", buf);
 }
 namespace mods { double game_time() { return 0; } }
 
@@ -556,12 +565,57 @@ static void test_settings_and_sources() {
 }
 
 int main() {
+#ifdef _WIN32
+    _putenv_s(env::ODIN.name(), "");
+#else
+    unsetenv(env::ODIN.name());
+#endif
+
     test_aim_conventions();
     test_game_reading();
     test_bias_and_noise();
     test_dsu_packets();
     test_dsu_loopback();
     test_settings_and_sources();
+
+#ifdef _WIN32
+    _putenv_s(env::ODIN.name(), "1");
+#else
+    setenv(env::ODIN.name(), "1", 1);
+#endif
+    g_logs.clear();
+    {
+        float g[3] = {1, -2, 3};
+        float a[3] = {0, 9.80665f, -9.80665f};
+        Vec3 gh, ah;
+        from_sdl(g, a, gh, ah);
+        assert(g_logs.empty());
+    }
+    g_logs.clear();
+    {
+        float g[3] = {0, 0, 0};
+        float a[3] = {0, 0, 0};
+        Vec3 gh, ah;
+        from_sdl(g, a, gh, ah);
+        assert(g_logs.empty());
+    }
+    g_logs.clear();
+    {
+        float g[3] = {180, -90, 0};
+        float a[3] = {1, -2, 3};
+        Vec3 gh, ah;
+        from_dsu(g, a, gh, ah);
+        assert(g_logs.empty());
+    }
+    g_logs.clear();
+    {
+        float g[3] = {0, 0, 0};
+        float a[3] = {0, 0, 0};
+        Vec3 gh, ah;
+        from_dsu(g, a, gh, ah);
+        assert(g_logs.empty());
+    }
+
     puts("motion_test: aim conventions (player space, yaw, roll; SDL and Cemuhook), game reading, bias, sensitivity/invert, "
          "mouse, device switching, timestamps, DSU packets and loopback, settings passed");
 }

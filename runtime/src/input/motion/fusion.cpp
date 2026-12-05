@@ -1,6 +1,8 @@
 
 #include "fusion.h"
 
+#include "core/env.h"
+
 #include <algorithm>
 #include <cstring>
 
@@ -32,15 +34,27 @@ Vec3 Quat::rotate(Vec3 v) const {
 }
 Vec3 Quat::unrotate(Vec3 v) const { return conj().rotate(v); }
 
-void from_sdl(const float g[3], const float a[3], Vec3& gyro_h, Vec3& acc_h) {
+static void from_sdl_cxx(const float g[3], const float a[3], Vec3& gyro_h, Vec3& acc_h) {
     gyro_h = {g[0], -g[1], -g[2]};
     acc_h = Vec3{-a[0], a[1], a[2]} * (1.0f / kStandardGravity);
 }
 
-void from_dsu(const float g[3], const float a[3], Vec3& gyro_h, Vec3& acc_h) {
+void from_sdl(const float g[3], const float a[3], Vec3& gyro_h, Vec3& acc_h) {
+    from_sdl_cxx(g, a, gyro_h, acc_h);
+    if (env::ODIN.enabled())
+        odin_compare_from_sdl(g, a, gyro_h.x, gyro_h.y, gyro_h.z, acc_h.x, acc_h.y, acc_h.z);
+}
+
+static void from_dsu_cxx(const float g[3], const float a[3], Vec3& gyro_h, Vec3& acc_h) {
     const float k = kPi / 180.0f;
     gyro_h = {g[0] * k, g[1] * k, g[2] * k};
     acc_h = {a[0], -a[1], -a[2]};
+}
+
+void from_dsu(const float g[3], const float a[3], Vec3& gyro_h, Vec3& acc_h) {
+    from_dsu_cxx(g, a, gyro_h, acc_h);
+    if (env::ODIN.enabled())
+        odin_compare_from_dsu(g, a, gyro_h.x, gyro_h.y, gyro_h.z, acc_h.x, acc_h.y, acc_h.z);
 }
 
 const char* axis_id(int a) {

@@ -44,8 +44,12 @@ struct VpadMotion {
 };
 
 void from_sdl(const float gyro[3], const float accel[3], Vec3& gyro_h, Vec3& acc_h);
+void odin_compare_from_sdl(const float g[3], const float a[3], float cxx_gx, float cxx_gy, float cxx_gz, float cxx_ax,
+                           float cxx_ay, float cxx_az);
 
 void from_dsu(const float gyro_deg[3], const float accel_g[3], Vec3& gyro_h, Vec3& acc_h);
+void odin_compare_from_dsu(const float g[3], const float a[3], float cxx_gx, float cxx_gy, float cxx_gz, float cxx_ax,
+                             float cxx_ay, float cxx_az);
 
 enum AxisMode : int {
     kPlayerSpace,
