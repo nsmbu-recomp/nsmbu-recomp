@@ -70,12 +70,24 @@ int main() {
     assert(!attachment_view_usage_wanted(0x8086, "0"));
     assert(attachment_view_usage_wanted(0x8086, "auto"));
     assert(!attachment_view_usage_wanted(0x10DE, "auto"));
+    g_logs.clear();
+    assert(attachment_view_usage(base | VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT, true) ==
+           VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT);
+    assert(attachment_view_usage(base | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, false) ==
+           VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT);
+    assert(attachment_view_usage(base, true) == 0);
+    assert(attachment_view_usage(base, false) == 0);
+    assert(attachment_view_usage(base | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, true) == 0);
+    assert(attachment_view_usage(base | VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT, false) == 0);
     assert(g_logs.empty());
 
     clear_env(env::ODIN.name());
     put_env(env::ODIN_ONLY.name(), "1");
     env::odin_only_fallback_count() = 0;
     g_logs.clear();
+    const VkImageUsageFlags base_only =
+        VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+    (void)attachment_view_usage(base_only | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, false);
     (void)attachment_view_usage_wanted(0x8086, nullptr);
 #if NSMBU_HAS_ODIN
     assert(!g_logs.empty());

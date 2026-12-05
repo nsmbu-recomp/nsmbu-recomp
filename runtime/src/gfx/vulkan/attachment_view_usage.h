@@ -30,9 +30,25 @@ inline bool attachment_view_usage_wanted(uint32_t vendorID, const char* env) {
     return cxx;
 }
 
-inline VkImageUsageFlags attachment_view_usage(VkImageUsageFlags imageUsage, bool depth) {
+inline VkImageUsageFlags attachment_view_usage_cxx(VkImageUsageFlags imageUsage, bool depth) {
     const VkImageUsageFlags want =
         depth ? VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT : VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
     return imageUsage & want;
+}
+
+bool odin_take_attachment_view_usage(VkImageUsageFlags imageUsage, bool depth, VkImageUsageFlags* out);
+void odin_compare_attachment_view_usage(VkImageUsageFlags imageUsage, bool depth, VkImageUsageFlags cxx);
+
+inline VkImageUsageFlags attachment_view_usage(VkImageUsageFlags imageUsage, bool depth) {
+    if (env::ODIN_ONLY.enabled()) {
+        VkImageUsageFlags odin = 0;
+        if (odin_take_attachment_view_usage(imageUsage, depth, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const VkImageUsageFlags cxx = attachment_view_usage_cxx(imageUsage, depth);
+    if (env::ODIN.enabled())
+        odin_compare_attachment_view_usage(imageUsage, depth, cxx);
+    return cxx;
 }
 }

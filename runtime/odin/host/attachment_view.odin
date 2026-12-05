@@ -30,3 +30,11 @@ gfx_attachment_view_usage_wanted :: proc(vendor_id: u32, env: cstring) -> c.bool
 	}
 	return c.bool(vendor_id == 0x8086)
 }
+
+@(export)
+gfx_attachment_view_usage :: proc(image_usage: u32, depth: c.bool) -> u32 {
+	if depth {
+		return image_usage & 0x20
+	}
+	return image_usage & 0x10
+}
