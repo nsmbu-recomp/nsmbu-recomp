@@ -1,6 +1,9 @@
 
 #include "text/game_languages.h"
 
+#include "core/env.h"
+#include "core/odin_log.h"
+
 #include <atomic>
 #include <cstring>
 #include <filesystem>
@@ -52,7 +55,23 @@ void ensure_scan() {
 
 }
 
-const char* name(int language) { return language >= 0 && language < kLanguages ? kNames[language] : "?"; }
+const char* name_cxx(int language) { return language >= 0 && language < kLanguages ? kNames[language] : "?"; }
+
+bool odin_take_name(int language, const char** out);
+void odin_compare_name(int language, const char* cxx);
+
+const char* name(int language) {
+    if (env::ODIN_ONLY.enabled()) {
+        const char* odin = nullptr;
+        if (odin_take_name(language, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const char* cxx = name_cxx(language);
+    if (env::ODIN.enabled())
+        odin_compare_name(language, cxx);
+    return cxx;
+}
 
 bool carried(int language) {
     if (language < 0 || language >= kLanguages) return false;
