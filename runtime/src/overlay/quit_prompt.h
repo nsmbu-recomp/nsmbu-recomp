@@ -38,12 +38,28 @@ struct Request {
     bool suppressed = false;
     bool test_answer = false;
 };
-inline Action decide(const Request& r) {
+bool odin_take_decide(const Request& request, int* out);
+void odin_compare_decide(const Request& request, int cxx);
+
+inline Action decide_cxx(const Request& r) {
     if (r.confirmed) return Action::Quit;
     if (r.busy) return Action::Ignore;
     if (!r.game_window || !r.gameplay) return Action::Quit;
     if (r.suppressed && !r.test_answer) return Action::Quit;
     return Action::Ask;
+}
+
+inline Action decide(const Request& r) {
+    if (env::ODIN_ONLY.enabled()) {
+        int odin = int(Action::Quit);
+        if (odin_take_decide(r, &odin))
+            return Action(odin);
+    }
+    env::odin_only_note_fallback();
+    const Action cxx = decide_cxx(r);
+    if (env::ODIN.enabled())
+        odin_compare_decide(r, int(cxx));
+    return cxx;
 }
 
 }

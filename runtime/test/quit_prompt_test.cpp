@@ -2,9 +2,12 @@
 
 #include "overlay/quit_prompt.h"
 
+#include <cstdarg>
 #include <cstdio>
+#include <cstdlib>
 #include <map>
 #include <string>
+#include <vector>
 
 static int g_failed = 0;
 #define CHECK(cond)                                                                       \
@@ -15,6 +18,19 @@ static int g_failed = 0;
         }                                                                                 \
     } while (0)
 
+static std::vector<std::string> g_logs;
+void log_msg(const char* fmt, ...) {
+    char buf[512];
+    va_list ap;
+    va_start(ap, fmt);
+    std::vsnprintf(buf, sizeof buf, fmt, ap);
+    va_end(ap);
+    g_logs.emplace_back(buf);
+    std::fprintf(stderr, "%s\n", buf);
+}
+static void put_env(const char* name, const char* value) { setenv(name, value, 1); }
+static void clear_env(const char* name) { unsetenv(name); }
+
 static std::map<std::string, std::string> g_env;
 static const char* fake_env(const env::Var& var) {
     auto it = g_env.find((var).name());
@@ -22,6 +38,8 @@ static const char* fake_env(const env::Var& var) {
 }
 
 int main() {
+    clear_env(env::ODIN.name());
+    clear_env(env::ODIN_ONLY.name());
     using namespace quitprompt;
 
     CHECK(!gameplay_stage(""));
@@ -81,6 +99,38 @@ int main() {
     r = playing;
     r.confirmed = true;
     CHECK(decide(r) == Action::Quit);
+
+    put_env(env::ODIN.name(), "1");
+    g_logs.clear();
+    CHECK(decide(playing) == Action::Ask);
+    Request shadow = playing;
+    shadow.gameplay = false;
+    CHECK(decide(shadow) == Action::Quit);
+    shadow = playing;
+    shadow.busy = true;
+    CHECK(decide(shadow) == Action::Ignore);
+    shadow.confirmed = true;
+    CHECK(decide(shadow) == Action::Quit);
+    shadow = playing;
+    shadow.suppressed = true;
+    CHECK(decide(shadow) == Action::Quit);
+    shadow.test_answer = true;
+    CHECK(decide(shadow) == Action::Ask);
+    CHECK(g_logs.empty());
+    clear_env(env::ODIN.name());
+    put_env(env::ODIN_ONLY.name(), "1");
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    CHECK(decide(playing) == Action::Ask);
+#if NSMBU_HAS_ODIN
+    CHECK(!g_logs.empty());
+    for (const std::string& line : g_logs)
+        CHECK(line.compare(0, 12, "[odin] ONLY ") == 0);
+    CHECK(env::odin_only_fallback_count() == 0);
+#else
+    CHECK(g_logs.empty());
+#endif
+    clear_env(env::ODIN_ONLY.name());
 
     if (g_failed) {
         std::fprintf(stderr, "quit_prompt_test: %d check(s) failed\n", g_failed);

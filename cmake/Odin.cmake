@@ -60,6 +60,7 @@ function(nsmbu_link_odin_host target)
     "${CMAKE_SOURCE_DIR}/runtime/src/gfx/odin_aspect_panes.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/gfx/odin_aspect_ui.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/gfx/odin_bg_scroll.cpp"
+    "${CMAKE_SOURCE_DIR}/runtime/src/overlay/odin_quit_prompt.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/gfx/odin_res_presets.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/audio/odin_output.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/gfx/odin_aspect.cpp"

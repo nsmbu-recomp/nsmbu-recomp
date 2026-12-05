@@ -400,8 +400,11 @@ target_include_directories(game_folder_test PRIVATE runtime/src)
 target_compile_options(game_folder_test PRIVATE -UNDEBUG)
 
 add_executable(quit_prompt_test runtime/test/quit_prompt_test.cpp runtime/src/core/env.cpp)
-target_include_directories(quit_prompt_test PRIVATE runtime/src)
+target_include_directories(quit_prompt_test PRIVATE runtime/src ${CMAKE_SOURCE_DIR}/vendor/xxHash)
+target_link_libraries(quit_prompt_test PRIVATE ZLIB::ZLIB)
 target_compile_options(quit_prompt_test PRIVATE -UNDEBUG)
+nsmbu_link_odin_unit(quit_prompt_test "${CMAKE_SOURCE_DIR}/runtime/src/overlay/odin_quit_prompt.cpp")
+target_sources(quit_prompt_test PRIVATE "${CMAKE_SOURCE_DIR}/runtime/src/gfx/vulkan/odin_shader_disk_cache.cpp")
 
 add_executable(env_test runtime/test/env_test.cpp runtime/src/core/env.cpp)
 target_include_directories(env_test PRIVATE runtime/src)

@@ -215,6 +215,7 @@ These packages keep the C++ result until `NSMBU_ODIN_ONLY=1`. `NSMBU_ODIN=1` log
 | `screen_matrix` | `aspect_ui_test` |
 | `widen` | `bg_scroll_wide_test` |
 | `should_widen` | `bg_scroll_wide_test` |
+| `decide` | `quit_prompt_test` |
 
 ## Move the next pure packages
 
