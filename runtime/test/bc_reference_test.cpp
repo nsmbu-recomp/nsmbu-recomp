@@ -129,6 +129,46 @@ int main() {
 
     clear_env(env::ODIN_ONLY.name());
 
+    put_env(env::ODIN.name(), "1");
+    g_logs.clear();
+    for (unsigned type = 1; type <= 5; ++type) {
+        std::vector<uint8_t> blocks(block_bytes(type) * 8, 0);
+        auto decoded = decode(blocks, 7, 5, 2, type);
+        assert(decoded.size() == 7 * 5 * 2 * 4);
+        for (unsigned n = 0; n < decoded.size() / 4; ++n)
+            assert(decoded[4 * n] == 0);
+    }
+    {
+        bool rejected = false;
+        try {
+            decode({}, 4, 4, 1, 1);
+        } catch (...) {
+            rejected = true;
+        }
+        assert(rejected);
+    }
+    assert(g_logs.empty());
+
+    clear_env(env::ODIN.name());
+    put_env(env::ODIN_ONLY.name(), "1");
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    {
+        std::vector<uint8_t> blocks(block_bytes(1) * 8, 0);
+        auto decoded = decode(blocks, 7, 5, 2, 1);
+        assert(decoded.size() == 7 * 5 * 2 * 4);
+    }
+#if NSMBU_HAS_ODIN
+    assert(!g_logs.empty());
+    for (const std::string& line : g_logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(g_logs.empty());
+#endif
+
+    clear_env(env::ODIN_ONLY.name());
+
     std::puts("bc_reference_test: ok");
     return 0;
 }

@@ -2,6 +2,7 @@
 #include "gfx/vulkan/bc_reference.h"
 
 #include <cstdint>
+#include <vector>
 
 void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 
@@ -9,6 +10,8 @@ void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 extern "C" void gfx_bc_pixel(const uint8_t* block, int block_len, unsigned type, bool sign, unsigned pixel,
                              uint8_t* out);
 extern "C" void gfx_bc_channel(const uint8_t* block, int block_len, unsigned pixel, bool sign, int* out);
+extern "C" void gfx_bc_decode(const uint8_t* blocks, int blocks_len, unsigned w, unsigned h, unsigned slices,
+                              unsigned mode, uint8_t* out, int out_cap, int* out_len, int* status);
 #endif
 
 namespace gfxvk::bc {
@@ -94,6 +97,79 @@ void odin_compare_channel(const uint8_t* p, unsigned pixel, bool sign, int cxx) 
     (void)p;
     (void)pixel;
     (void)sign;
+    (void)cxx;
+#endif
+}
+
+bool odin_take_decode(const std::vector<uint8_t>& blocks, unsigned w, unsigned h, unsigned slices, unsigned mode,
+                      std::vector<uint8_t>* out) {
+#if NSMBU_HAS_ODIN
+    if (!out)
+        return false;
+    odin_only_log("decode");
+    const uint8_t* data = blocks.empty() ? nullptr : blocks.data();
+    const int blocks_len = static_cast<int>(blocks.size());
+    int odin_len = 0;
+    int odin_status = 0;
+    gfx_bc_decode(data, blocks_len, w, h, slices, mode, nullptr, 0, &odin_len, &odin_status);
+    if (odin_status != 0)
+        return true;
+    out->resize(static_cast<size_t>(odin_len));
+    gfx_bc_decode(data, blocks_len, w, h, slices, mode, out->data(), static_cast<int>(out->size()), &odin_len,
+                  &odin_status);
+    if (odin_status != 0) {
+        out->clear();
+        return true;
+    }
+    return true;
+#else
+    (void)blocks;
+    (void)w;
+    (void)h;
+    (void)slices;
+    (void)mode;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_decode(const std::vector<uint8_t>& blocks, unsigned w, unsigned h, unsigned slices, unsigned mode,
+                         int cxx_status, const std::vector<uint8_t>& cxx) {
+#if NSMBU_HAS_ODIN
+    const uint8_t* data = blocks.empty() ? nullptr : blocks.data();
+    const int blocks_len = static_cast<int>(blocks.size());
+    int odin_len = 0;
+    int odin_status = 0;
+    gfx_bc_decode(data, blocks_len, w, h, slices, mode, nullptr, 0, &odin_len, &odin_status);
+    if (cxx_status != odin_status) {
+        log_msg("[odin] DIFFER decode field=status cpp=%u odin=%u", static_cast<unsigned>(cxx_status),
+                static_cast<unsigned>(odin_status));
+        return;
+    }
+    if (cxx_status != 0)
+        return;
+    if (cxx.size() != static_cast<size_t>(odin_len)) {
+        log_msg("[odin] DIFFER decode field=len cpp=%u odin=%u", static_cast<unsigned>(cxx.size()),
+                static_cast<unsigned>(odin_len));
+        return;
+    }
+    std::vector<uint8_t> odin_buf(cxx.size());
+    gfx_bc_decode(data, blocks_len, w, h, slices, mode, odin_buf.data(), static_cast<int>(odin_buf.size()), &odin_len,
+                  &odin_status);
+    for (size_t i = 0; i < cxx.size(); ++i) {
+        if (cxx[i] != odin_buf[i]) {
+            log_msg("[odin] DIFFER decode field=byte %u cpp=%u odin=%u", static_cast<unsigned>(i),
+                    static_cast<unsigned>(cxx[i]), static_cast<unsigned>(odin_buf[i]));
+            return;
+        }
+    }
+#else
+    (void)blocks;
+    (void)w;
+    (void)h;
+    (void)slices;
+    (void)mode;
+    (void)cxx_status;
     (void)cxx;
 #endif
 }

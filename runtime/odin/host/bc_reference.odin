@@ -256,3 +256,87 @@ gfx_bc_pixel :: proc(
 
 	bc_pixel_impl(block, block_len, bc_type, sign, pixel_index, out)
 }
+
+@(private = "file")
+bc_block_bytes :: proc(t: u32) -> int {
+	if t == 1 || t == 4 {
+		return 8
+	}
+	return 16
+}
+
+@(export)
+gfx_bc_decode :: proc(
+	blocks: [^]u8,
+	blocks_len: c.int,
+	w, h, slices, mode: c.uint,
+	out: [^]u8,
+	out_cap: c.int,
+	out_len: ^c.int,
+	status: ^c.int,
+) {
+	if out_len == nil || status == nil {
+		return
+	}
+	if blocks == nil && blocks_len > 0 {
+		return
+	}
+
+	bc_type := u32(mode & 255)
+	sign := (mode & 256) != 0
+
+	if bc_type < 1 || bc_type > 5 || w == 0 || h == 0 || slices == 0 {
+		status^ = 1
+		out_len^ = 0
+		return
+	}
+
+	bx := (u32(w) + 3) / 4
+	by := (u32(h) + 3) / 4
+	blk_sz := bc_block_bytes(bc_type)
+	expected := i64(bx) * i64(by) * i64(slices) * i64(blk_sz)
+	if i64(blocks_len) != expected {
+		status^ = 2
+		out_len^ = 0
+		return
+	}
+
+	result_len := i64(w) * i64(h) * i64(slices) * 4
+	if out == nil {
+		out_len^ = c.int(result_len)
+		status^ = 0
+		return
+	}
+	if i64(out_cap) < result_len {
+		status^ = 1
+		out_len^ = 0
+		return
+	}
+
+	for z in 0 ..< int(slices) {
+		for y in 0 ..< int(h) {
+			for x in 0 ..< int(w) {
+				block_idx :=
+					((i64(z) * i64(by) + i64(y / 4)) * i64(bx) + i64(x / 4)) * i64(blk_sz)
+				pixel_index := u32((y % 4) * 4 + (x % 4))
+				pixel_buf: [4]u8
+				bc_pixel_impl(
+					([^]u8)(&blocks[int(block_idx)]),
+					c.int(blk_sz),
+					c.uint(bc_type),
+					c.bool(sign),
+					c.uint(pixel_index),
+					&pixel_buf[0],
+				)
+				out_off := int(((i64(z) * i64(h) + i64(y)) * i64(w) + i64(x)) * 4)
+				out[out_off + 0] = pixel_buf[0]
+				out[out_off + 1] = pixel_buf[1]
+				out[out_off + 2] = pixel_buf[2]
+				out[out_off + 3] = pixel_buf[3]
+			}
+		}
+	}
+
+	out_len^ = c.int(result_len)
+	status^ = 0
+}

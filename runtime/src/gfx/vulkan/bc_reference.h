@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cstring>
+#include <exception>
 #include <stdexcept>
 #include <vector>
 namespace gfxvk::bc {
@@ -10,6 +12,10 @@ bool odin_take_pixel(const uint8_t* block, unsigned type, bool sign, unsigned pi
 void odin_compare_pixel(const uint8_t* block, unsigned type, bool sign, unsigned pixel, const std::array<uint8_t,4>& cxx);
 bool odin_take_channel(const uint8_t* p, unsigned pixel, bool sign, int* out);
 void odin_compare_channel(const uint8_t* p, unsigned pixel, bool sign, int cxx);
+bool odin_take_decode(const std::vector<uint8_t>& blocks, unsigned w, unsigned h, unsigned slices, unsigned mode,
+                      std::vector<uint8_t>* out);
+void odin_compare_decode(const std::vector<uint8_t>& blocks, unsigned w, unsigned h, unsigned slices, unsigned mode,
+                         int cxx_status, const std::vector<uint8_t>& cxx);
 inline unsigned block_bytes(unsigned type) { return type == 1 || type == 4 ? 8 : 16; }
 inline uint32_t word(const uint8_t* p, unsigned n) { return uint32_t(p[n]) | uint32_t(p[n+1]) << 8; }
 inline int channel_cxx(const uint8_t* p, unsigned pixel, bool sign) {
@@ -67,16 +73,49 @@ inline std::array<uint8_t,4> pixel(const uint8_t* block, unsigned type, bool sig
         odin_compare_pixel(block, type, sign, pixel, cxx);
     return cxx;
 }
-inline std::vector<uint8_t> decode(const std::vector<uint8_t>& blocks, unsigned w, unsigned h, unsigned slices, unsigned mode) {
-    unsigned type=mode&255; bool sign=mode&256;
+inline std::vector<uint8_t> decode_cxx(const std::vector<uint8_t>& blocks, unsigned w, unsigned h, unsigned slices, unsigned mode) {
+    unsigned type=mode&255; bool sign=(mode&256)!=0;
     if (type<1 || type>5 || !w || !h || !slices) throw std::invalid_argument("Invalid BC decode geometry");
     size_t bx=(size_t(w)+3)/4,by=(size_t(h)+3)/4;
     if (blocks.size()!=bx*by*slices*block_bytes(type)) throw std::invalid_argument("Invalid BC data length");
     std::vector<uint8_t> result(size_t(w)*h*slices*4);
     for (unsigned z=0;z<slices;++z) for (unsigned y=0;y<h;++y) for (unsigned x=0;x<w;++x) {
-        auto p=pixel(blocks.data()+((size_t(z)*by+y/4)*bx+x/4)*block_bytes(type),type,sign,(y%4)*4+x%4);
+        auto p=pixel_cxx(blocks.data()+((size_t(z)*by+y/4)*bx+x/4)*block_bytes(type),type,sign,(y%4)*4+x%4);
         std::copy(p.begin(),p.end(),result.begin()+((size_t(z)*h+y)*w+x)*4);
     }
     return result;
+}
+inline std::vector<uint8_t> decode(const std::vector<uint8_t>& blocks, unsigned w, unsigned h, unsigned slices, unsigned mode) {
+    std::vector<uint8_t> odin_out;
+    if (env::ODIN_ONLY.enabled() && odin_take_decode(blocks, w, h, slices, mode, &odin_out)) {
+        if (!odin_out.empty())
+            return odin_out;
+        unsigned type = mode & 255;
+        if (type < 1 || type > 5 || !w || !h || !slices)
+            throw std::invalid_argument("Invalid BC decode geometry");
+        size_t bx = (size_t(w) + 3) / 4, by = (size_t(h) + 3) / 4;
+        if (blocks.size() != bx * by * slices * block_bytes(type))
+            throw std::invalid_argument("Invalid BC data length");
+        throw std::invalid_argument("Invalid BC decode geometry");
+    }
+    env::odin_only_note_fallback();
+    std::exception_ptr remembered;
+    int cxx_status = 0;
+    std::vector<uint8_t> cxx;
+    try {
+        cxx = decode_cxx(blocks, w, h, slices, mode);
+    } catch (const std::invalid_argument& ex) {
+        remembered = std::current_exception();
+        const char* what = ex.what();
+        if (what && std::strcmp(what, "Invalid BC data length") == 0)
+            cxx_status = 2;
+        else
+            cxx_status = 1;
+    }
+    if (env::ODIN.enabled())
+        odin_compare_decode(blocks, w, h, slices, mode, cxx_status, cxx);
+    if (remembered)
+        std::rethrow_exception(remembered);
+    return cxx;
 }
 }
