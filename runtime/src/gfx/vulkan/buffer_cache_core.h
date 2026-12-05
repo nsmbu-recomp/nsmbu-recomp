@@ -114,6 +114,8 @@ bool odin_take_classify(bool inserted, bool valid, bool epoch_ok, bool fits, boo
 void odin_compare_classify(bool inserted, bool valid, bool epoch_ok, bool fits, bool current_ok, int cxx);
 bool odin_take_bypass_or_miss(uint64_t frame, uint64_t until, int* out);
 void odin_compare_bypass_or_miss(uint64_t frame, uint64_t until, int cxx);
+bool odin_take_memo_slot(uint32_t addr, uint32_t* out);
+void odin_compare_memo_slot(uint32_t addr, uint32_t cxx);
 bool odin_take_round(uint64_t n, uint64_t* out);
 void odin_compare_round(uint64_t n, uint64_t cxx);
 bool odin_take_verify(
@@ -544,6 +546,19 @@ class Cache {
     return cxx;
   }
 
+  static uint32_t memo_slot(uint32_t addr) {
+    if (env::ODIN_ONLY.enabled()) {
+      uint32_t odin = 0;
+      if (odin_take_memo_slot(addr, &odin))
+        return odin;
+    }
+    env::odin_only_note_fallback();
+    const uint32_t cxx = memo_slot_cxx(addr);
+    if (env::ODIN.enabled())
+      odin_compare_memo_slot(addr, cxx);
+    return cxx;
+  }
+
   explicit Cache(Backing& backing) : backing_(backing) {}
   ~Cache() { clear(); }
 
@@ -560,7 +575,7 @@ class Cache {
     ++stats.lookups;
     const uint32_t epoch = epoch_.load(std::memory_order_acquire);
     bool inserted = false;
-    MemoSlot& ms = memo_[(size_t(key.addr) >> 4) & 31];
+    MemoSlot& ms = memo_[memo_slot_cxx(key.addr)];
     if (ms.entry && ms.key == key) {
       e = ms.entry;
     } else {
@@ -745,6 +760,9 @@ class Cache {
   }
   static int bypass_or_miss_cxx(uint64_t frame, uint64_t until) {
     return frame < until ? 2 : 1;
+  }
+  static uint32_t memo_slot_cxx(uint32_t addr) {
+    return (uint32_t)((size_t(addr) >> 4) & 31);
   }
   bool verify_cxx(Entry& e, const void* expected, uint32_t n, uint32_t* firstDiff) {
     ++stats.verifyChecks;

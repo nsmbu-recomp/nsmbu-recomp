@@ -493,6 +493,14 @@ gfx_buf_bypass_or_miss :: proc(frame, until: u64, out: ^c.int) {
 }
 
 @(export)
+gfx_buf_memo_slot :: proc(addr: u32, out: ^u32) {
+	if out == nil {
+		return
+	}
+	out^ = (addr >> 4) & 31
+}
+
+@(export)
 gfx_buf_idle :: proc(last_use, frame, until: u64, out: ^c.bool) {
 	if out == nil {
 		return

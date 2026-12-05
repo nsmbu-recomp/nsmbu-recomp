@@ -85,6 +85,7 @@ extern "C" void gfx_buf_resident_target(uint64_t budget, uint64_t* out);
 extern "C" void gfx_buf_sweep(bool over, uint64_t frame, uint64_t last_sweep, bool* out);
 extern "C" void gfx_buf_classify(bool inserted, bool valid, bool epoch_ok, bool fits, bool current_ok, int* out);
 extern "C" void gfx_buf_bypass_or_miss(uint64_t frame, uint64_t until, int* out);
+extern "C" void gfx_buf_memo_slot(uint32_t addr, uint32_t* out);
 #endif
 
 namespace gfxvk::bufcache {
@@ -707,6 +708,33 @@ void odin_compare_bypass_or_miss(uint64_t frame, uint64_t until, int cxx) {
 #else
     (void)frame;
     (void)until;
+    (void)cxx;
+#endif
+}
+
+bool odin_take_memo_slot(uint32_t addr, uint32_t* out) {
+#if NSMBU_HAS_ODIN
+    if (!out)
+        return false;
+    odin_only_log("memo_slot");
+    gfx_buf_memo_slot(addr, out);
+    return true;
+#else
+    (void)addr;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_memo_slot(uint32_t addr, uint32_t cxx) {
+#if NSMBU_HAS_ODIN
+    uint32_t odin = 0;
+    gfx_buf_memo_slot(addr, &odin);
+    if (cxx != odin) {
+        log_msg("[odin] DIFFER memo_slot field=slot cpp=%u odin=%u", cxx, odin);
+    }
+#else
+    (void)addr;
     (void)cxx;
 #endif
 }
