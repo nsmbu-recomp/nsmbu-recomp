@@ -172,6 +172,7 @@ These packages keep the C++ result until `NSMBU_ODIN_ONLY=1`. `NSMBU_ODIN=1` log
 | `note_write` | `buffer_cache_test` |
 | `current` | `buffer_cache_test` |
 | `key_eq` | `buffer_cache_test` |
+| `idle` | `buffer_cache_test` |
 
 ## Move the next pure packages
 

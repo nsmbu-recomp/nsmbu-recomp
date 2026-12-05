@@ -434,6 +434,16 @@ gfx_buf_note_write :: proc(
 }
 
 @(export)
+gfx_buf_idle :: proc(last_use, frame, until: u64, out: ^c.bool) {
+	if out == nil {
+		return
+	}
+	k_idle_frames :: u64(1800)
+	sum, _ := intrinsics.overflow_add(last_use, k_idle_frames)
+	out^ = sum < frame && frame >= until
+}
+
+@(export)
 gfx_buf_current :: proc(
 	seq: u64,
 	checked: u64,

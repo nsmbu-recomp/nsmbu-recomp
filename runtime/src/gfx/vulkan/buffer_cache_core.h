@@ -104,6 +104,8 @@ void odin_compare_key_eq(
     uint64_t other_params,
     uint32_t other_extra,
     bool cxx);
+bool odin_take_idle(uint64_t lastUse, uint64_t frame, uint64_t until, bool* out);
+void odin_compare_idle(uint64_t lastUse, uint64_t frame, uint64_t until, bool cxx);
 bool odin_take_round(uint64_t n, uint64_t* out);
 void odin_compare_round(uint64_t n, uint64_t cxx);
 bool odin_take_verify(
@@ -469,6 +471,19 @@ class Cache {
     return cxx;
   }
 
+  static bool idle(uint64_t lastUse, uint64_t frame, uint64_t dynamicUntil) {
+    if (env::ODIN_ONLY.enabled()) {
+      bool odin = false;
+      if (odin_take_idle(lastUse, frame, dynamicUntil, &odin))
+        return odin;
+    }
+    env::odin_only_note_fallback();
+    const bool cxx = idle_cxx(lastUse, frame, dynamicUntil);
+    if (env::ODIN.enabled())
+      odin_compare_idle(lastUse, frame, dynamicUntil, cxx);
+    return cxx;
+  }
+
   explicit Cache(Backing& backing) : backing_(backing) {}
   ~Cache() { clear(); }
 
@@ -596,7 +611,7 @@ class Cache {
     pressure_ = false;
     for (auto it = map_.begin(); it != map_.end();) {
       Entry& x = it->second;
-      if (x.lastUse + kIdleFrames < frame_ && frame_ >= x.dynamicUntil) {
+      if (idle_cxx(x.lastUse, frame_, x.dynamicUntil)) {
         if (x.region.valid()) ++stats.evictions;
         drop_region(x);
         forget_memo();
@@ -634,6 +649,9 @@ class Cache {
   MemoSlot memo_[32]{};
   void forget_memo() { for (auto& s : memo_) s.entry = nullptr; }
   static uint64_t round_cxx(uint64_t n) { return (std::max<uint64_t>(n, 16) + kAlign - 1) / kAlign * kAlign; }
+  static bool idle_cxx(uint64_t lastUse, uint64_t frame, uint64_t dynamicUntil) {
+    return lastUse + kIdleFrames < frame && frame >= dynamicUntil;
+  }
   bool verify_cxx(Entry& e, const void* expected, uint32_t n, uint32_t* firstDiff) {
     ++stats.verifyChecks;
     n = std::min(n, e.outSize);

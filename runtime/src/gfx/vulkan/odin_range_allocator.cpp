@@ -80,6 +80,7 @@ extern "C" void gfx_buf_current(
     bool changed,
     bool* out_ok,
     uint64_t* out_checked);
+extern "C" void gfx_buf_idle(uint64_t last_use, uint64_t frame, uint64_t until, bool* out);
 #endif
 
 namespace gfxvk::bufcache {
@@ -540,6 +541,40 @@ void odin_compare_key_eq(
     (void)other_kind;
     (void)other_params;
     (void)other_extra;
+    (void)cxx;
+#endif
+}
+
+bool odin_take_idle(uint64_t lastUse, uint64_t frame, uint64_t until, bool* out) {
+#if NSMBU_HAS_ODIN
+    if (!out)
+        return false;
+    odin_only_log("idle");
+    gfx_buf_idle(lastUse, frame, until, out);
+    return true;
+#else
+    (void)lastUse;
+    (void)frame;
+    (void)until;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_idle(uint64_t lastUse, uint64_t frame, uint64_t until, bool cxx) {
+#if NSMBU_HAS_ODIN
+    bool odin = false;
+    gfx_buf_idle(lastUse, frame, until, &odin);
+    if (cxx != odin) {
+        log_msg(
+            "[odin] DIFFER idle field=idle cpp=%llu odin=%llu",
+            (unsigned long long)(cxx ? 1u : 0u),
+            (unsigned long long)(odin ? 1u : 0u));
+    }
+#else
+    (void)lastUse;
+    (void)frame;
+    (void)until;
     (void)cxx;
 #endif
 }
