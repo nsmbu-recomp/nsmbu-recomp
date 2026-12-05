@@ -108,9 +108,13 @@ int main() {
     env::odin_only_fallback_count() = 0;
     g_logs.clear();
     check_presets();
-    CHECK(g_logs.empty());
 #if NSMBU_HAS_ODIN
+    CHECK(!g_logs.empty());
+    for (const std::string& line : g_logs)
+        CHECK(line.compare(0, 12, "[odin] ONLY ") == 0);
     CHECK(env::odin_only_fallback_count() == 0);
+#else
+    CHECK(g_logs.empty());
 #endif
 
     if (failures) {

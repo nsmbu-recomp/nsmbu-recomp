@@ -1,3 +1,4 @@
+#include "core/odin_log.h"
 #include "gfx/aspect_view.h"
 
 #include <cmath>
@@ -15,6 +16,7 @@ static bool aspect_float_match(float cxx, float odin) { return std::fabs(cxx - o
 
 bool aspect::view::odin_take_near_base(float aspect, bool* out) {
 #if NSMBU_HAS_ODIN
+    odin_only_log("near_base");
     *out = aspect_near_base(aspect);
     return true;
 #else
@@ -26,6 +28,7 @@ bool aspect::view::odin_take_near_base(float aspect, bool* out) {
 
 bool aspect::view::odin_take_gamepad_target(uint32_t width, uint32_t height, bool* out) {
 #if NSMBU_HAS_ODIN
+    odin_only_log("gamepad_target");
     *out = aspect_gamepad_target(width, height);
     return true;
 #else
@@ -38,6 +41,7 @@ bool aspect::view::odin_take_gamepad_target(uint32_t width, uint32_t height, boo
 
 bool aspect::view::odin_take_factors(float aspect, float* kx, float* ky) {
 #if NSMBU_HAS_ODIN
+    odin_only_log("factors");
     aspect_factors(aspect, kx, ky);
     return true;
 #else

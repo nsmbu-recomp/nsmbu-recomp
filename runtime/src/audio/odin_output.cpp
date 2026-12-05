@@ -1,3 +1,5 @@
+#include "core/odin_log.h"
+
 #include <cstdint>
 
 void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
@@ -15,6 +17,7 @@ namespace audio {
 
 bool odin_take_audio_parse(const char* s, int* out) {
 #if NSMBU_HAS_ODIN
+    odin_only_log("audio_parse");
     *out = audio_output_parse(s);
     return true;
 #else
@@ -27,6 +30,7 @@ bool odin_take_audio_parse(const char* s, int* out) {
 bool odin_take_gamepad_audible(float tv_value, float tv_target, uint32_t tv_frames, float drc_value, float drc_target,
                                uint32_t drc_frames, bool* out) {
 #if NSMBU_HAS_ODIN
+    odin_only_log("gamepad_audible");
     *out = audio_gamepad_audible(tv_value, tv_target, tv_frames, drc_value, drc_target, drc_frames);
     return true;
 #else
@@ -45,6 +49,7 @@ bool odin_take_audio_output_update(int source, bool faders_ok, float tv_value, f
                                    float drc_value, float drc_target, uint32_t drc_frames, bool* play_tv,
                                    bool* play_drc) {
 #if NSMBU_HAS_ODIN
+    odin_only_log("audio_output_update");
     int tv = 0;
     int drc = 0;
     audio_output_update(source, faders_ok, tv_value, tv_target, tv_frames, drc_value, drc_target, drc_frames, &tv,

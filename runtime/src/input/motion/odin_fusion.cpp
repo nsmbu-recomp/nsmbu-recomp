@@ -1,3 +1,4 @@
+#include "core/odin_log.h"
 #include "fusion.h"
 
 #include <cmath>
@@ -19,6 +20,7 @@ static bool from_sdl_float_match(float cxx, float odin) {
 
 bool motion::odin_take_from_sdl(const float g[3], const float a[3], float gyro[3], float acc[3]) {
 #if NSMBU_HAS_ODIN
+    odin_only_log("from_sdl");
     motion_from_sdl(g, a, gyro, acc);
     return true;
 #else
@@ -32,6 +34,7 @@ bool motion::odin_take_from_sdl(const float g[3], const float a[3], float gyro[3
 
 bool motion::odin_take_from_dsu(const float g[3], const float a[3], float gyro[3], float acc[3]) {
 #if NSMBU_HAS_ODIN
+    odin_only_log("from_dsu");
     motion_from_dsu(g, a, gyro, acc);
     return true;
 #else

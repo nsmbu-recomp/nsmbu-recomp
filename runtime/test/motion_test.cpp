@@ -634,10 +634,14 @@ int main() {
         Vec3 gh, ah;
         from_sdl(g, a, gh, ah);
         from_dsu(g, a, gh, ah);
-        assert(g_logs.empty());
     }
 #if NSMBU_HAS_ODIN
+    assert(!g_logs.empty());
+    for (const std::string& line : g_logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
     assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(g_logs.empty());
 #endif
 
     puts("motion_test: aim conventions (player space, yaw, roll; SDL and Cemuhook), game reading, bias, sensitivity/invert, "

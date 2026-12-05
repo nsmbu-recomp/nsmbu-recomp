@@ -1,3 +1,4 @@
+#include "core/odin_log.h"
 #include "save/portable_state.h"
 
 #include <algorithm>
@@ -19,6 +20,7 @@ extern "C" bool pstate_blob_check(const char* text, char* why, size_t why_cap);
 
 bool pstate::odin_take_crc32(const void* data, size_t n, uint32_t crc, uint32_t* out) {
 #if NSMBU_HAS_ODIN
+    odin_only_log("crc32");
     const uint8_t* bytes = n != 0 ? static_cast<const uint8_t*>(data) : nullptr;
     *out = pstate_crc32(bytes, n, crc);
     return true;
@@ -33,6 +35,7 @@ bool pstate::odin_take_crc32(const void* data, size_t n, uint32_t crc, uint32_t*
 
 bool pstate::odin_take_seal_savedata(std::vector<uint8_t>& block) {
 #if NSMBU_HAS_ODIN
+    odin_only_log("seal_savedata");
     pstate_seal_savedata(block.empty() ? nullptr : block.data(), block.size());
     return true;
 #else
@@ -43,6 +46,7 @@ bool pstate::odin_take_seal_savedata(std::vector<uint8_t>& block) {
 
 bool pstate::odin_take_seal_nsmbu_savedata(std::vector<uint8_t>& block) {
 #if NSMBU_HAS_ODIN
+    odin_only_log("seal_nsmbu_savedata");
     pstate_seal_nsmbu_savedata(block.empty() ? nullptr : block.data(), block.size());
     return true;
 #else
@@ -53,6 +57,7 @@ bool pstate::odin_take_seal_nsmbu_savedata(std::vector<uint8_t>& block) {
 
 bool pstate::odin_take_nsmbu_savedata_ok(const uint8_t* data, size_t n, bool* out) {
 #if NSMBU_HAS_ODIN
+    odin_only_log("nsmbu_savedata_ok");
     *out = pstate_nsmbu_savedata_ok(data, n);
     return true;
 #else
@@ -65,6 +70,7 @@ bool pstate::odin_take_nsmbu_savedata_ok(const uint8_t* data, size_t n, bool* ou
 
 bool pstate::odin_take_blob_check(const char* text, bool* ok, std::string& why) {
 #if NSMBU_HAS_ODIN
+    odin_only_log("blob_check");
     char why_buf[256] = {};
     *ok = pstate_blob_check(text != nullptr ? text : "", why_buf, sizeof why_buf);
     if (!*ok)

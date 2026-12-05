@@ -1,3 +1,4 @@
+#include "core/odin_log.h"
 #include "gfx/color_seed.h"
 
 #include <cstdint>
@@ -14,6 +15,7 @@ bool gfx::odin_take_color_seed(bool forRendering, bool isDepth, uint32_t slices,
                                uint32_t guestWidth, uint32_t guestHeight, uint32_t texWidth, uint32_t texHeight,
                                bool* out) {
 #if NSMBU_HAS_ODIN
+    odin_only_log("color_seed");
     *out = gfx_seed_new_color_target(forRendering, isDepth, slices, is2d, compressed, guestWidth, guestHeight, texWidth,
                                      texHeight);
     return true;

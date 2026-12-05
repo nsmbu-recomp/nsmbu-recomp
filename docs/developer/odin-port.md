@@ -8,7 +8,7 @@ Cross the language boundary with C types. In Odin that is `c.bool` and `u32`.
 
 `NSMBU_ODIN=1` (`env::ODIN`) turns the compare on. A call that agrees stays quiet. A call that disagrees logs one line that starts with `[odin] DIFFER` and lists the inputs and both results. With the variable unset, the Odin body does not run.
 
-`NSMBU_ODIN_ONLY=1` (`env::ODIN_ONLY`) returns the Odin result and skips the C++ body. The compare stays off. A build without the Odin archive still returns the C++ result.
+`NSMBU_ODIN_ONLY=1` (`env::ODIN_ONLY`) returns the Odin result and skips the C++ body. The first call of each Odin body logs one line, `[odin] ONLY <name>`. The compare stays off. A build without the Odin archive still returns the C++ result and logs nothing.
 
 ## Compare color_seed first
 
@@ -32,7 +32,7 @@ Run the check:
 ctest --test-dir build/debug --output-on-failure -R '^color_seed$'
 ```
 
-The program prints `color_seed_test: all checks passed`. With `NSMBU_ODIN` unset, the check is quiet. The program then sets `NSMBU_ODIN=1` and expects no `[odin]` lines.
+The program prints `color_seed_test: all checks passed`. With `NSMBU_ODIN` unset, the check is quiet. The program then sets `NSMBU_ODIN=1` and expects no `[odin]` lines. It then sets `NSMBU_ODIN_ONLY=1` and expects `[odin] ONLY color_seed`.
 
 ## Compared packages
 

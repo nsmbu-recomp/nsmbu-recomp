@@ -190,9 +190,13 @@ int main() {
     check(std::fabs(kx - 1.0f) <= 1e-5f && std::fabs(ky - 1.0f) <= 1e-5f);
     factors(wide, kx, ky);
     check(std::fabs(kx - (wide / kBase)) <= 1e-5f && std::fabs(ky - 1.0f) <= 1e-5f);
-    check(g_logs.empty());
 #if NSMBU_HAS_ODIN
+    check(!g_logs.empty());
+    for (const std::string& line : g_logs)
+        check(line.compare(0, 12, "[odin] ONLY ") == 0);
     check(env::odin_only_fallback_count() == 0);
+#else
+    check(g_logs.empty());
 #endif
 
     std::puts("aspect view: ortho and perspective passed");

@@ -51,6 +51,19 @@ static void put_env_odin() {
         }                                                               \
     } while (0)
 
+static void check_odin_logs(int pass) {
+    if (pass == 0) {
+        CHECK(g_logs.empty());
+        return;
+    }
+#if NSMBU_HAS_ODIN
+    for (const std::string& line : g_logs)
+        CHECK(line.compare(0, 12, "[odin] ONLY ") == 0);
+#else
+    CHECK(g_logs.empty());
+#endif
+}
+
 static State sample() {
     State s;
     s.title_id = "0005000010101d00";
@@ -383,64 +396,66 @@ int main() {
     }
     g_logs.clear();
     CHECK(crc32("123456789", 9) == 0xCBF43926u);
-    CHECK(g_logs.empty());
+    check_odin_logs(odin_pass);
     (void)crc32(nullptr, 0);
-    CHECK(g_logs.empty());
+    check_odin_logs(odin_pass);
     (void)crc32("123456789", 9, 0xCBF43926u);
-    CHECK(g_logs.empty());
+    check_odin_logs(odin_pass);
     g_logs.clear();
     {
         std::vector<uint8_t> block(kSaveDataSize);
         for (size_t i = 0; i < kSaveDataUsed; i++) block[i] = (uint8_t)(i * 7 + 3);
         seal_savedata(block);
-        CHECK(g_logs.empty());
+        check_odin_logs(odin_pass);
     }
     {
         std::vector<uint8_t> block = {1, 1, 1, 1};
         const std::vector<uint8_t> expected = block;
         seal_savedata(block);
         CHECK(block == expected);
-        CHECK(g_logs.empty());
+        check_odin_logs(odin_pass);
     }
 
     g_logs.clear();
     (void)nsmbu_image(1);
-    CHECK(g_logs.empty());
+    check_odin_logs(odin_pass);
     {
         std::vector<uint8_t> block = {1, 1, 1, 1};
         const std::vector<uint8_t> expected = block;
         seal_nsmbu_savedata(block);
         CHECK(block == expected);
-        CHECK(g_logs.empty());
+        check_odin_logs(odin_pass);
     }
 
     g_logs.clear();
     {
         std::vector<uint8_t> image = nsmbu_image(1);
         CHECK(nsmbu_savedata_ok(image));
-        CHECK(g_logs.empty());
+        check_odin_logs(odin_pass);
         image[0x20] ^= 0xFF;
         CHECK(!nsmbu_savedata_ok(image));
-        CHECK(g_logs.empty());
+        check_odin_logs(odin_pass);
     }
     {
         std::vector<uint8_t> block = {1, 1, 1, 1};
         CHECK(!nsmbu_savedata_ok(block));
-        CHECK(g_logs.empty());
+        check_odin_logs(odin_pass);
     }
 
     g_logs.clear();
     {
         std::string w;
         CHECK(blob_check(text, w));
-        CHECK(g_logs.empty());
+        check_odin_logs(odin_pass);
         std::string t = text + "extra = 1\n";
         CHECK(!blob_check(t, w));
-        CHECK(g_logs.empty());
+        check_odin_logs(odin_pass);
     }
 #if NSMBU_HAS_ODIN
-    if (odin_pass == 1)
+    if (odin_pass == 1) {
+        CHECK(!g_logs.empty());
         CHECK(env::odin_only_fallback_count() == 0);
+    }
 #endif
     }
 

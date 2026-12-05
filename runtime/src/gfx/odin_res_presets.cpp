@@ -1,3 +1,4 @@
+#include "core/odin_log.h"
 #include "gfx/res_presets.h"
 
 #include <cmath>
@@ -15,6 +16,7 @@ static bool res_scale_match(float cxx, float odin) {
 
 bool gfx::odin_take_clamp_res_scale(float f, float* out) {
 #if NSMBU_HAS_ODIN
+    odin_only_log("clamp_res_scale");
     *out = gfx_clamp_res_scale(f);
     return true;
 #else
@@ -26,6 +28,7 @@ bool gfx::odin_take_clamp_res_scale(float f, float* out) {
 
 bool gfx::odin_take_next_res_preset(float cur, float* out) {
 #if NSMBU_HAS_ODIN
+    odin_only_log("next_res_preset");
     *out = gfx_next_res_preset(cur);
     return true;
 #else

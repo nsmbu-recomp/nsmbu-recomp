@@ -269,7 +269,7 @@ pstate_lines_of :: proc(
 }
 
 @(export)
-pstate_blob_check :: proc(text: cstring, why: [^]u8, why_cap: c.size_t) -> c.bool {
+pstate_blob_check :: proc "c" (text: cstring, why: [^]u8, why_cap: c.size_t) -> c.bool {
 	context = runtime.default_context()
 	text_str := ""
 	if text != nil {
