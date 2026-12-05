@@ -248,6 +248,54 @@ int main() {
         clear_env(env::ODIN_ONLY.name());
     }
     {
+        using gfxvk::present_trim::Rect;
+        Rect screen{0, 0, 100, 100};
+        put_env(env::ODIN.name(), "1");
+        g_logs.clear();
+        {
+            const Rect r = gfxvk::present_trim::outer_pixels(0, 0, 100, 100, screen);
+            check(r.x0 == 0 && r.y0 == 0 && r.x1 == 100 && r.y1 == 100, "odin shadow outer_pixels full");
+        }
+        {
+            const Rect r = gfxvk::present_trim::outer_pixels(10.2f, 10.2f, 5, 5, screen);
+            check(r.x0 == 9 && r.y0 == 9 && r.x1 == 17 && r.y1 == 17, "odin shadow outer_pixels fractional");
+        }
+        {
+            const Rect r = gfxvk::present_trim::outer_pixels(static_cast<float>(NAN), 0, 10, 10, screen);
+            check(r.x0 == 0 && r.y0 == 0 && r.x1 == 0 && r.y1 == 0, "odin shadow outer_pixels nan");
+        }
+        {
+            const Rect r = gfxvk::present_trim::outer_pixels(0, 0, 0, 10, screen);
+            check(r.x0 == 0 && r.y0 == 0 && r.x1 == 0 && r.y1 == 0, "odin shadow outer_pixels zero w");
+        }
+        {
+            const Rect r = gfxvk::present_trim::outer_pixels(200, 200, 10, 10, screen);
+            check(r.x0 == 0 && r.y0 == 0 && r.x1 == 0 && r.y1 == 0, "odin shadow outer_pixels outside");
+        }
+        {
+            const Rect r = gfxvk::present_trim::outer_pixels(-5, -5, 10, 10, screen);
+            check(r.x0 == 0 && r.y0 == 0 && r.x1 == 6 && r.y1 == 6, "odin shadow outer_pixels partial clip");
+        }
+        assert(g_logs.empty());
+        clear_env(env::ODIN.name());
+        put_env(env::ODIN_ONLY.name(), "1");
+        env::odin_only_fallback_count() = 0;
+        g_logs.clear();
+        {
+            const Rect r = gfxvk::present_trim::outer_pixels(0, 0, 100, 100, screen);
+            check(r.x0 == 0 && r.y0 == 0 && r.x1 == 100 && r.y1 == 100, "odin only outer_pixels full");
+        }
+#if NSMBU_HAS_ODIN
+        assert(!g_logs.empty());
+        for (const std::string& line : g_logs)
+            assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+        assert(env::odin_only_fallback_count() == 0);
+#else
+        assert(g_logs.empty());
+#endif
+        clear_env(env::ODIN_ONLY.name());
+    }
+    {
         const char* src =
             "#version 450\n"
             "#define gl_InstanceID gl_InstanceIndex\n"

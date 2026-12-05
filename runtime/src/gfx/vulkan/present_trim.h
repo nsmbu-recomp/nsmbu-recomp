@@ -56,7 +56,9 @@ inline Rect pixels(float x, float y, float w, float h, const Rect& scissor) {
     if (env::ODIN.enabled()) odin_compare_pixels(x, y, w, h, scissor, cxx);
     return cxx;
 }
-inline Rect outer_pixels(float x, float y, float w, float h, const Rect& scissor) {
+bool odin_take_outer_pixels(float x, float y, float w, float h, const Rect& scissor, Rect* out);
+void odin_compare_outer_pixels(float x, float y, float w, float h, const Rect& scissor, const Rect& cxx);
+inline Rect outer_pixels_cxx(float x, float y, float w, float h, const Rect& scissor) {
     if (!(w > 0) || !(h > 0) || !std::isfinite(x + y + w + h)) return {0, 0, 0, 0};
     Rect r{int(std::floor(x)) - 1, int(std::floor(y)) - 1, int(std::ceil(x + w)) + 1, int(std::ceil(y + h)) + 1};
     r.x0 = std::max(r.x0, scissor.x0);
@@ -65,6 +67,16 @@ inline Rect outer_pixels(float x, float y, float w, float h, const Rect& scissor
     r.y1 = std::min(r.y1, scissor.y1);
     if (r.x1 <= r.x0 || r.y1 <= r.y0) return {0, 0, 0, 0};
     return r;
+}
+inline Rect outer_pixels(float x, float y, float w, float h, const Rect& scissor) {
+    if (env::ODIN_ONLY.enabled()) {
+        Rect odin{};
+        if (odin_take_outer_pixels(x, y, w, h, scissor, &odin)) return odin;
+    }
+    env::odin_only_note_fallback();
+    const Rect cxx = outer_pixels_cxx(x, y, w, h, scissor);
+    if (env::ODIN.enabled()) odin_compare_outer_pixels(x, y, w, h, scissor, cxx);
+    return cxx;
 }
 bool odin_take_covers(const std::vector<Rect>& opaque, const Rect& region, bool* out);
 void odin_compare_covers(const std::vector<Rect>& opaque, const Rect& region, bool cxx);

@@ -203,3 +203,52 @@ gfx_present_pixels :: proc(
 	ox1^ = x1
 	oy1^ = y1
 }
+
+@(export)
+gfx_present_outer_pixels :: proc(
+	x, y, w, h: f32,
+	sx0, sy0, sx1, sy1: c.int,
+	ox0, oy0, ox1, oy1: ^c.int,
+) {
+	if ox0 == nil || oy0 == nil || ox1 == nil || oy1 == nil {
+		return
+	}
+
+	if !(w > 0) || !(h > 0) {
+		present_pixels_zero(ox0, oy0, ox1, oy1)
+		return
+	}
+	sum := x + y + w + h
+	if math.is_nan(sum) || math.is_inf(sum) {
+		present_pixels_zero(ox0, oy0, ox1, oy1)
+		return
+	}
+
+	x0 := c.int(math.floor(f64(x))) - 1
+	y0 := c.int(math.floor(f64(y))) - 1
+	x1 := c.int(math.ceil(f64(x + w))) + 1
+	y1 := c.int(math.ceil(f64(y + h))) + 1
+
+	if x0 < sx0 {
+		x0 = sx0
+	}
+	if y0 < sy0 {
+		y0 = sy0
+	}
+	if x1 > sx1 {
+		x1 = sx1
+	}
+	if y1 > sy1 {
+		y1 = sy1
+	}
+
+	if x1 <= x0 || y1 <= y0 {
+		present_pixels_zero(ox0, oy0, ox1, oy1)
+		return
+	}
+
+	ox0^ = x0
+	oy0^ = y0
+	ox1^ = x1
+	oy1^ = y1
+}
