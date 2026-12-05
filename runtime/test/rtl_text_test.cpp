@@ -191,6 +191,28 @@ void shaping() {
     assert(rtl::shape(u"بب", none) == V({0x0628, 0x0628}));
 
     assert(rtl::shape(u"שלום", full_font) == V({0x05E9, 0x05DC, 0x05D5, 0x05DD}));
+
+    setenv(env::ODIN.name(), "1", 1);
+    g_logs.clear();
+    assert(rtl::shape(u"بيت", full_font) == V({0xFE91, 0xFEF4, 0xFE96}));
+    assert(rtl::shape(u"سلام", small_font) == V({0xFEB3, 0xFEE0, 0xFE8E, 0xFEE1}));
+    assert(rtl::shape(u"لا", full_font) == V({0xFEFB}));
+    assert(rtl::shape(u"بب", none) == V({0x0628, 0x0628}));
+    assert(g_logs.empty());
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    assert(rtl::shape(u"بيت", full_font) == V({0xFE91, 0xFEF4, 0xFE96}));
+#if NSMBU_HAS_ODIN
+    assert(!g_logs.empty());
+    for (const std::string& line : g_logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(g_logs.empty());
+#endif
+    unsetenv(env::ODIN_ONLY.name());
 }
 
 void bidi() {

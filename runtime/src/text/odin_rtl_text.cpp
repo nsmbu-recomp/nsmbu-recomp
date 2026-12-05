@@ -17,6 +17,8 @@ extern "C" void rtl_visual_order(const uint8_t* levels, size_t n, const uint8_t*
 extern "C" void rtl_resolve_levels(const uint8_t* cls, size_t n, int para, uint8_t* out);
 extern "C" void rtl_reorder_line(const float* pen, const float* advance, const uint8_t* level, const uint8_t* ws,
                                  size_t n, int para, float* out);
+extern "C" void rtl_shape(const char16_t* text, size_t n, int (*has)(uint32_t, void*), void* user, uint32_t* out,
+                          size_t* out_n);
 #endif
 
 namespace rtl {
@@ -252,6 +254,56 @@ void odin_compare_reorder_line(const float* pen, const float* advance, const uin
     (void)ws;
     (void)n;
     (void)para;
+    (void)cxx;
+#endif
+}
+
+bool odin_take_shape(const char16_t* text, size_t n, int (*has)(uint32_t, void*), void* user, uint32_t* out,
+                     size_t* out_n) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("shape");
+    if (!out_n || n > 4096 || (n && !out))
+        return false;
+    if (!n) {
+        *out_n = 0;
+        return true;
+    }
+    rtl_shape(text, n, has, user, out, out_n);
+    return true;
+#else
+    (void)text;
+    (void)n;
+    (void)has;
+    (void)user;
+    (void)out;
+    (void)out_n;
+    return false;
+#endif
+}
+
+void odin_compare_shape(const char16_t* text, size_t n, int (*has)(uint32_t, void*), void* user,
+                        const std::vector<uint32_t>& cxx) {
+#if NSMBU_HAS_ODIN
+    if (n > 4096)
+        return;
+    std::vector<uint32_t> odin(n);
+    size_t count = 0;
+    rtl_shape(text, n, has, user, odin.data(), &count);
+    if (count != cxx.size()) {
+        log_msg("[odin] DIFFER shape field=count cpp=%zu odin=%zu", cxx.size(), count);
+        return;
+    }
+    for (size_t i = 0; i < count; i++) {
+        if (cxx[i] != odin[i]) {
+            log_msg("[odin] DIFFER shape field=code cpp=%u odin=%u", cxx[i], odin[i]);
+            return;
+        }
+    }
+#else
+    (void)text;
+    (void)n;
+    (void)has;
+    (void)user;
     (void)cxx;
 #endif
 }

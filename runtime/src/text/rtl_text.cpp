@@ -102,6 +102,10 @@ bool odin_take_reorder_line(const float* pen, const float* advance, const uint8_
                             int para, float* out);
 void odin_compare_reorder_line(const float* pen, const float* advance, const uint8_t* level, const uint8_t* ws, size_t n,
                                int para, const float* cxx);
+bool odin_take_shape(const char16_t* text, size_t n, int (*has)(uint32_t, void*), void* user, uint32_t* out,
+                     size_t* out_n);
+void odin_compare_shape(const char16_t* text, size_t n, int (*has)(uint32_t, void*), void* user,
+                        const std::vector<uint32_t>& cxx);
 
 Joining joining_type_cxx(uint32_t cp) {
     if (cp >= 0x0621 && cp <= 0x064A) return kLetters[cp - 0x0621].join;
@@ -292,7 +296,7 @@ uint32_t neighbour(const std::function<uint32_t(size_t)>& at, size_t i, size_t n
             k++;
         }
         const uint32_t c = at(k);
-        if (joining_type(c) != Joining::Transparent) return c;
+        if (joining_type_cxx(c) != Joining::Transparent) return c;
     }
 }
 
@@ -301,22 +305,23 @@ uint32_t neighbour(const std::function<uint32_t(size_t)>& at, size_t i, size_t n
 Shaped shape_at(const std::function<uint32_t(size_t)>& at, size_t i, size_t n, const HasGlyph& has) {
     const uint32_t c = at(i);
     if (is_rtl_mark(c)) return {c, !has(c)};
-    const Joining j = joining_type(c);
+    const Joining j = joining_type_cxx(c);
     if (j == Joining::None || j == Joining::Transparent) return {c, false};
     const uint32_t prev = neighbour(at, i, n, -1), next = neighbour(at, i, n, +1);
-    const bool join_prev = joins_right_side(j) && joins_left_side(joining_type(prev));
+    const bool join_prev = joins_right_side(j) && joins_left_side(joining_type_cxx(prev));
 
-    if (c == 0x0644 && lam_alef(next, false) && has(lam_alef(next, join_prev))) return {lam_alef(next, join_prev), false};
-    if (lam_alef(c, false) && prev == 0x0644) {
+    if (c == 0x0644 && lam_alef_cxx(next, false) && has(lam_alef_cxx(next, join_prev)))
+        return {lam_alef_cxx(next, join_prev), false};
+    if (lam_alef_cxx(c, false) && prev == 0x0644) {
         const uint32_t before_lam = [&] {
 
             size_t k = i;
             while (k > 0 && at(k - 1) != 0x0644) k--;
             return k > 0 ? neighbour(at, k - 1, n, -1) : 0u;
         }();
-        if (has(lam_alef(c, joins_left_side(joining_type(before_lam))))) return {c, true};
+        if (has(lam_alef_cxx(c, joins_left_side(joining_type_cxx(before_lam))))) return {c, true};
     }
-    const bool join_next = joins_left_side(j) && joins_right_side(joining_type(next));
+    const bool join_next = joins_left_side(j) && joins_right_side(joining_type_cxx(next));
     const Form form = join_prev && join_next ? Form::Medial : join_prev ? Form::Final : join_next ? Form::Initial : Form::Isolated;
 
     const Form fallbacks[4][3] = {
@@ -326,13 +331,13 @@ Shaped shape_at(const std::function<uint32_t(size_t)>& at, size_t i, size_t n, c
         {Form::Medial, Form::Final, Form::Isolated},
     };
     for (Form f : fallbacks[(int)form]) {
-        const uint32_t p = presentation_form(c, f);
+        const uint32_t p = presentation_form_cxx(c, f);
         if (p && has(p)) return {p, false};
     }
     return {c, false};
 }
 
-std::vector<uint32_t> shape(const std::u16string& s, const HasGlyph& has) {
+std::vector<uint32_t> shape_cxx(const std::u16string& s, const HasGlyph& has) {
     std::vector<uint32_t> out;
     auto at = [&](size_t k) { return (uint32_t)s[k]; };
     for (size_t i = 0; i < s.size(); i++) {
@@ -340,6 +345,26 @@ std::vector<uint32_t> shape(const std::u16string& s, const HasGlyph& has) {
         if (!r.skip) out.push_back(r.code);
     }
     return out;
+}
+
+extern "C" int rtl_shape_has(uint32_t cp, void* user) {
+    return (*static_cast<const HasGlyph*>(user))(cp) ? 1 : 0;
+}
+
+std::vector<uint32_t> shape(const std::u16string& s, const HasGlyph& has) {
+    if (env::ODIN_ONLY.enabled()) {
+        std::vector<uint32_t> odin(s.size());
+        size_t n = 0;
+        if (odin_take_shape(s.data(), s.size(), rtl_shape_has, const_cast<HasGlyph*>(&has), odin.data(), &n)) {
+            odin.resize(n);
+            return odin;
+        }
+    }
+    env::odin_only_note_fallback();
+    const std::vector<uint32_t> cxx = shape_cxx(s, has);
+    if (env::ODIN.enabled())
+        odin_compare_shape(s.data(), s.size(), rtl_shape_has, const_cast<HasGlyph*>(&has), cxx);
+    return cxx;
 }
 
 std::vector<uint8_t> resolve_levels_cxx(const std::vector<Bidi>& in, int para) {

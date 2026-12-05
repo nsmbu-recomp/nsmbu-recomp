@@ -456,3 +456,135 @@ rtl_reorder_line :: proc(pen: [^]f32, advance: [^]f32, level: [^]u8, ws: [^]u8, 
 		}
 	}
 }
+
+shape_has_fn :: proc "c" (cp: c.uint32_t, user: rawptr) -> c.int
+
+join_of :: proc(cp: c.uint32_t) -> u8 {
+	v: c.uint8_t = 0
+	rtl_joining_type(cp, &v)
+	return v
+}
+
+form_of :: proc(cp: c.uint32_t, form: c.uint8_t) -> c.uint32_t {
+	v: c.uint32_t = 0
+	rtl_presentation_form(cp, form, &v)
+	return v
+}
+
+lam_of :: proc(alef: c.uint32_t, final_form: c.bool) -> c.uint32_t {
+	v: c.uint32_t = 0
+	rtl_lam_alef(alef, final_form, &v)
+	return v
+}
+
+glyph_has :: proc(has: shape_has_fn, user: rawptr, cp: c.uint32_t) -> bool {
+	if has == nil {
+		return false
+	}
+	return has(cp, user) != 0
+}
+
+joins_left :: proc(j: u8) -> bool {
+	return j == 2 || j == 4
+}
+
+joins_right :: proc(j: u8) -> bool {
+	return j == 2 || j == 1 || j == 4
+}
+
+neighbour_cp :: proc(text: [^]c.uint16_t, n: int, i: int, step: int) -> c.uint32_t {
+	k := i
+	for {
+		if step < 0 {
+			if k == 0 {
+				return 0
+			}
+			k -= 1
+		} else {
+			if k + 1 >= n {
+				return 0
+			}
+			k += 1
+		}
+		c := c.uint32_t(text[k])
+		if join_of(c) != 3 {
+			return c
+		}
+	}
+}
+
+@(export)
+rtl_shape :: proc(text: [^]c.uint16_t, n: c.size_t, has: shape_has_fn, user: rawptr, out: [^]c.uint32_t, out_n: ^c.size_t) {
+	if out_n == nil || n == 0 || n > 4096 || text == nil || out == nil {
+		if out_n != nil && n == 0 {
+			out_n^ = 0
+		}
+		return
+	}
+	count := 0
+	nn := int(n)
+	for i in 0 ..< nn {
+		cp := c.uint32_t(text[i])
+		code := cp
+		skip := false
+		if rtl_mark(cp) {
+			skip = !glyph_has(has, user, cp)
+		} else {
+			j := join_of(cp)
+			if j != 0 && j != 3 {
+				prev := neighbour_cp(text, nn, i, -1)
+				next := neighbour_cp(text, nn, i, 1)
+				join_prev := joins_right(j) && joins_left(join_of(prev))
+				handled := false
+				if cp == 0x0644 && lam_of(next, false) != 0 && glyph_has(has, user, lam_of(next, join_prev == true)) {
+					code = lam_of(next, join_prev == true)
+					handled = true
+				} else if lam_of(cp, false) != 0 && prev == 0x0644 {
+					k := i
+					for k > 0 && c.uint32_t(text[k - 1]) != 0x0644 {
+						k -= 1
+					}
+					before: c.uint32_t = 0
+					if k > 0 {
+						before = neighbour_cp(text, nn, k - 1, -1)
+					}
+					if glyph_has(has, user, lam_of(cp, joins_left(join_of(before)) == true)) {
+						skip = true
+						handled = true
+					}
+				}
+				if !handled {
+					join_next := joins_left(j) && joins_right(join_of(next))
+					form: c.uint8_t = 0
+					if join_prev && join_next {
+						form = 3
+					} else if join_prev {
+						form = 1
+					} else if join_next {
+						form = 2
+					}
+					for pass in 0 ..< 3 {
+						f := form
+						if pass > 0 {
+							if form == 3 && pass == 1 {
+								f = 1
+							} else {
+								f = 0
+							}
+						}
+						p := form_of(cp, f)
+						if p != 0 && glyph_has(has, user, p) {
+							code = p
+							break
+						}
+					}
+				}
+			}
+		}
+		if !skip {
+			out[count] = code
+			count += 1
+		}
+	}
+	out_n^ = c.size_t(count)
+}
