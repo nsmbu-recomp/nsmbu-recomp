@@ -66,6 +66,29 @@ int main() {
     check(handheld.pad_y == mobile_ui::kPhonePad, "android settings padding");
     check(handheld.control_mm(440) >= 10.0f, "android settings control height");
     check(handheld.scale > tablet.scale, "android settings larger than tablet automatic");
+    setenv(env::ODIN.name(), "1", 1);
+    g_logs.clear();
+    const mobile_ui::Layout handheld_shadow = mobile_ui::android_settings(440, 2.75f, 1920, 1080);
+    check(handheld_shadow.pad_y == handheld.pad_y && std::fabs(handheld_shadow.scale - handheld.scale) < 1e-5f &&
+              handheld_shadow.phone == handheld.phone,
+          "odin shadow android settings");
+    check(g_logs.empty(), "odin shadow android logs");
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    const mobile_ui::Layout handheld_only = mobile_ui::android_settings(440, 2.75f, 1920, 1080);
+    check(std::fabs(handheld_only.scale - handheld.scale) < 1e-5f && handheld_only.pad_y == mobile_ui::kPhonePad,
+          "odin only android settings");
+#if NSMBU_HAS_ODIN
+    check(!g_logs.empty(), "odin only android log");
+    for (const std::string& line : g_logs)
+        check(line.compare(0, 12, "[odin] ONLY ") == 0, "odin only android prefix");
+    check(env::odin_only_fallback_count() == 0, "odin only android no fallback");
+#else
+    check(g_logs.empty(), "odin android absent");
+#endif
+    unsetenv(env::ODIN_ONLY.name());
     check(std::fabs(mobile_ui::desktop_scale(2.0f, 1504) - 2.0f) < 1e-5f, "desktop hidpi");
     setenv(env::ODIN.name(), "1", 1);
     g_logs.clear();

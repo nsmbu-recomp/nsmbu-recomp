@@ -88,3 +88,23 @@ mobile_layout :: proc(dpi, density: f32, preset: c.int, width, height: f32, scal
 		phone^ = 0
 	}
 }
+
+@(export)
+mobile_android_settings :: proc(dpi, density, width, height: f32, scale, pad_y: ^f32, phone: ^c.int) {
+	if scale == nil || pad_y == nil || phone == nil {
+		return
+	}
+	d := dpi_of(dpi, density)
+	is_phone := phone_screen(width, height, d)
+	pad: f32 = 21
+	control := 17 + 2 * pad
+	s := bound(d * 11 / (25.4 * control), 1, 12)
+	s = bound(s * 1.15, 1, 12)
+	scale^ = s
+	pad_y^ = pad
+	if is_phone {
+		phone^ = 1
+	} else {
+		phone^ = 0
+	}
+}
