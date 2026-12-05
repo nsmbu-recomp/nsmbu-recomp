@@ -54,6 +54,16 @@ extern "C" void gfx_buf_verify(
     bool raced,
     bool* out_ok,
     uint32_t* out_diff);
+extern "C" void gfx_buf_note_write(
+    uint64_t frame,
+    uint64_t upload_frame,
+    uint32_t churn,
+    uint32_t backoffs,
+    uint64_t until,
+    uint32_t* out_churn,
+    uint32_t* out_backoffs,
+    uint64_t* out_until,
+    bool* out_dynamic);
 #endif
 
 namespace gfxvk::bufcache {
@@ -523,6 +533,93 @@ void odin_compare_verify(
     (void)raced;
     (void)cxx_ok;
     (void)cxx_diff;
+#endif
+}
+
+bool odin_take_note_write(
+    uint64_t frame,
+    uint64_t uploadFrame,
+    uint32_t churn,
+    uint32_t backoffs,
+    uint64_t until,
+    uint32_t* out_churn,
+    uint32_t* out_backoffs,
+    uint64_t* out_until,
+    bool* out_dynamic) {
+#if NSMBU_HAS_ODIN
+    if (!out_churn || !out_backoffs || !out_until || !out_dynamic)
+        return false;
+    odin_only_log("note_write");
+    gfx_buf_note_write(
+        frame, uploadFrame, churn, backoffs, until, out_churn, out_backoffs, out_until, out_dynamic);
+    return true;
+#else
+    (void)frame;
+    (void)uploadFrame;
+    (void)churn;
+    (void)backoffs;
+    (void)until;
+    (void)out_churn;
+    (void)out_backoffs;
+    (void)out_until;
+    (void)out_dynamic;
+    return false;
+#endif
+}
+
+void odin_compare_note_write(
+    uint64_t frame,
+    uint64_t uploadFrame,
+    uint32_t churn,
+    uint32_t backoffs,
+    uint64_t until,
+    bool cxx_dynamic,
+    uint32_t cxx_churn,
+    uint32_t cxx_backoffs,
+    uint64_t cxx_until) {
+#if NSMBU_HAS_ODIN
+    uint32_t odin_churn = 0, odin_backoffs = 0;
+    uint64_t odin_until = 0;
+    bool odin_dynamic = false;
+    gfx_buf_note_write(
+        frame, uploadFrame, churn, backoffs, until, &odin_churn, &odin_backoffs, &odin_until, &odin_dynamic);
+    if ((cxx_dynamic ? 1u : 0u) != (odin_dynamic ? 1u : 0u)) {
+        log_msg(
+            "[odin] DIFFER note_write field=dynamic cpp=%llu odin=%llu",
+            (unsigned long long)(cxx_dynamic ? 1 : 0),
+            (unsigned long long)(odin_dynamic ? 1 : 0));
+        return;
+    }
+    if (cxx_churn != odin_churn) {
+        log_msg(
+            "[odin] DIFFER note_write field=churn cpp=%llu odin=%llu",
+            (unsigned long long)cxx_churn,
+            (unsigned long long)odin_churn);
+        return;
+    }
+    if (cxx_backoffs != odin_backoffs) {
+        log_msg(
+            "[odin] DIFFER note_write field=backoffs cpp=%llu odin=%llu",
+            (unsigned long long)cxx_backoffs,
+            (unsigned long long)odin_backoffs);
+        return;
+    }
+    if (cxx_until != odin_until) {
+        log_msg(
+            "[odin] DIFFER note_write field=until cpp=%llu odin=%llu",
+            (unsigned long long)cxx_until,
+            (unsigned long long)odin_until);
+    }
+#else
+    (void)frame;
+    (void)uploadFrame;
+    (void)churn;
+    (void)backoffs;
+    (void)until;
+    (void)cxx_dynamic;
+    (void)cxx_churn;
+    (void)cxx_backoffs;
+    (void)cxx_until;
 #endif
 }
 

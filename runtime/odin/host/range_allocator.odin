@@ -358,3 +358,57 @@ gfx_buf_verify :: proc(
 	out_ok^ = true
 	out_diff^ = 0
 }
+
+@(export)
+gfx_buf_note_write :: proc(
+	frame: u64,
+	upload_frame: u64,
+	churn: u32,
+	backoffs: u32,
+	until: u64,
+	out_churn: ^u32,
+	out_backoffs: ^u32,
+	out_until: ^u64,
+	out_dynamic: ^c.bool,
+) {
+	if out_churn == nil || out_backoffs == nil || out_until == nil || out_dynamic == nil {
+		return
+	}
+	k_max_backoff :: u64(2048)
+	k_churn_frames :: u64(4)
+	k_churn_limit :: u32(3)
+	k_first_backoff :: u64(64)
+
+	age := frame - upload_frame
+	bo := backoffs
+	if age > k_max_backoff {
+		bo = 0
+	}
+	ch := u32(1)
+	if age <= k_churn_frames {
+		ch = churn + 1
+	}
+	if ch < k_churn_limit {
+		out_churn^ = ch
+		out_backoffs^ = bo
+		out_until^ = until
+		out_dynamic^ = false
+		return
+	}
+	shifts := bo
+	if shifts > 16 {
+		shifts = 16
+	}
+	step := k_first_backoff
+	for _ in 0 ..< int(shifts) {
+		step *= 2
+	}
+	add := step
+	if add > k_max_backoff {
+		add = k_max_backoff
+	}
+	out_churn^ = 0
+	out_backoffs^ = bo + 1
+	out_until^ = frame + add
+	out_dynamic^ = true
+}

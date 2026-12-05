@@ -100,6 +100,26 @@ void odin_compare_verify(
     bool raced,
     bool cxx_ok,
     uint32_t cxx_diff);
+bool odin_take_note_write(
+    uint64_t frame,
+    uint64_t uploadFrame,
+    uint32_t churn,
+    uint32_t backoffs,
+    uint64_t until,
+    uint32_t* out_churn,
+    uint32_t* out_backoffs,
+    uint64_t* out_until,
+    bool* out_dynamic);
+void odin_compare_note_write(
+    uint64_t frame,
+    uint64_t uploadFrame,
+    uint32_t churn,
+    uint32_t backoffs,
+    uint64_t until,
+    bool cxx_dynamic,
+    uint32_t cxx_churn,
+    uint32_t cxx_backoffs,
+    uint64_t cxx_until);
 
 class RangeAllocator {
  public:
@@ -600,7 +620,7 @@ class Cache {
     return true;
   }
 
-  bool note_write(Entry& e) {
+  bool note_write_cxx(Entry& e) {
     const uint64_t age = frame_ - e.uploadFrame;
     if (age > kMaxBackoff) e.backoffs = 0;
     e.churn = age <= kChurnFrames ? e.churn + 1 : 1;
@@ -610,6 +630,39 @@ class Cache {
     ++e.backoffs;
     ++stats.becameDynamic;
     return true;
+  }
+  bool note_write(Entry& e) {
+    const uint64_t uploadFrame = e.uploadFrame;
+    const uint32_t churn = e.churn;
+    const uint32_t backoffs = e.backoffs;
+    const uint64_t until = e.dynamicUntil;
+    if (env::ODIN_ONLY.enabled()) {
+      uint32_t odin_churn = 0, odin_backoffs = 0;
+      uint64_t odin_until = 0;
+      bool odin_dynamic = false;
+      if (odin_take_note_write(
+              frame_,
+              uploadFrame,
+              churn,
+              backoffs,
+              until,
+              &odin_churn,
+              &odin_backoffs,
+              &odin_until,
+              &odin_dynamic)) {
+        e.churn = odin_churn;
+        e.backoffs = odin_backoffs;
+        e.dynamicUntil = odin_until;
+        if (odin_dynamic) ++stats.becameDynamic;
+        return odin_dynamic;
+      }
+    }
+    env::odin_only_note_fallback();
+    const bool cxx_dynamic = note_write_cxx(e);
+    if (env::ODIN.enabled())
+      odin_compare_note_write(
+          frame_, uploadFrame, churn, backoffs, until, cxx_dynamic, e.churn, e.backoffs, e.dynamicUntil);
+    return cxx_dynamic;
   }
   void bump_slice_epoch() { sliceEpoch_.fetch_add(1, std::memory_order_acq_rel); }
   void drop_region(Entry& e) {

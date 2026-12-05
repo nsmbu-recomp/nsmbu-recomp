@@ -482,6 +482,63 @@ int main() {
     }
 
     {
+        put_env(env::ODIN.name(), "1");
+        g_logs.clear();
+        TestBacking nw_backing;
+        Cache nw_cache(nw_backing);
+        nw_cache.set_frame(1);
+        const uint32_t nw_addr = 0xC00000;
+        constexpr uint32_t nw_len = 512;
+        assert(use(nw_cache, nw_addr, nw_len) == kMiss);
+        for (int f = 2; f <= 4; f++) {
+            g_mem[nw_addr] ^= 0xFF;
+            nw_cache.set_frame((uint64_t)f);
+            Status nw_s = use(nw_cache, nw_addr, nw_len);
+            if (f < 4)
+                assert(nw_s == kMiss);
+            else
+                assert(nw_s == kBypass);
+        }
+        assert(nw_cache.stats.becameDynamic == 1);
+        g_mem[nw_addr] ^= 0xFF;
+        g_mem[nw_addr] ^= 0xFF;
+        g_mem[nw_addr] ^= 0xFF;
+        assert(g_logs.empty());
+        clear_env(env::ODIN.name());
+
+        put_env(env::ODIN_ONLY.name(), "1");
+        env::odin_only_fallback_count() = 0;
+        g_logs.clear();
+        TestBacking only_nw_backing;
+        Cache only_nw_cache(only_nw_backing);
+        only_nw_cache.set_frame(1);
+        const uint32_t only_nw_addr = 0xC80000;
+        assert(use(only_nw_cache, only_nw_addr, nw_len) == kMiss);
+        for (int f = 2; f <= 4; f++) {
+            g_mem[only_nw_addr] ^= 0xFF;
+            only_nw_cache.set_frame((uint64_t)f);
+            Status only_nw_s = use(only_nw_cache, only_nw_addr, nw_len);
+            if (f < 4)
+                assert(only_nw_s == kMiss);
+            else
+                assert(only_nw_s == kBypass);
+        }
+        assert(only_nw_cache.stats.becameDynamic == 1);
+        g_mem[only_nw_addr] ^= 0xFF;
+        g_mem[only_nw_addr] ^= 0xFF;
+        g_mem[only_nw_addr] ^= 0xFF;
+#if NSMBU_HAS_ODIN
+        assert(!g_logs.empty());
+        for (const std::string& line : g_logs)
+            assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+        assert(env::odin_only_fallback_count() == 0);
+#else
+        assert(g_logs.empty());
+#endif
+        clear_env(env::ODIN_ONLY.name());
+    }
+
+    {
         const uint32_t base = 0x1000000, ranges = 64, len = 3000;
         std::atomic<bool> stop{false};
         std::thread writer([&] {
