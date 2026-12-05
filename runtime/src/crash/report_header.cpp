@@ -56,10 +56,29 @@ std::string driver_version(uint32_t vendorID, uint32_t v, bool windows) {
     return cxx;
 }
 
+bool odin_take_vulkan_gpu(const char* device, uint32_t vendor, uint32_t driver, uint32_t api, bool windows, char* out,
+                          size_t cap);
+void odin_compare_vulkan_gpu(const char* device, uint32_t vendor, uint32_t driver, uint32_t api, bool windows,
+                             const char* cxx);
+
+std::string vulkan_gpu_cxx(const char* deviceName, uint32_t vendorID, uint32_t driverVersion, uint32_t apiVersion,
+                           bool windows) {
+    return std::string(deviceName && *deviceName ? deviceName : "unknown GPU") + ", driver " +
+           driver_version_cxx(vendorID, driverVersion, windows) + ", Vulkan " + vk_version(apiVersion);
+}
+
 std::string vulkan_gpu(const char* deviceName, uint32_t vendorID, uint32_t driverVersion, uint32_t apiVersion,
                        bool windows) {
-    return std::string(deviceName && *deviceName ? deviceName : "unknown GPU") + ", driver " +
-           driver_version(vendorID, driverVersion, windows) + ", Vulkan " + vk_version(apiVersion);
+    if (env::ODIN_ONLY.enabled()) {
+        char buf[512];
+        if (odin_take_vulkan_gpu(deviceName, vendorID, driverVersion, apiVersion, windows, buf, sizeof buf))
+            return buf;
+    }
+    env::odin_only_note_fallback();
+    const std::string cxx = vulkan_gpu_cxx(deviceName, vendorID, driverVersion, apiVersion, windows);
+    if (env::ODIN.enabled())
+        odin_compare_vulkan_gpu(deviceName, vendorID, driverVersion, apiVersion, windows, cxx.c_str());
+    return cxx;
 }
 
 bool odin_take_windows_name(uint32_t major, uint32_t minor, uint32_t build, const char* display, uint32_t ubr, char* out,

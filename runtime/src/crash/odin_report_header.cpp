@@ -11,6 +11,8 @@ extern "C" void report_driver_version(uint32_t vendor, uint32_t v, int windows, 
 extern "C" void report_pretty_name(const uint8_t* text, size_t n, char* out, size_t cap, int* mode);
 extern "C" void report_windows_name(uint32_t major, uint32_t minor, uint32_t build, const char* display, uint32_t ubr,
                                    char* out, size_t cap, int* mode);
+extern "C" void report_vulkan_gpu(const char* device, uint32_t vendor, uint32_t driver, uint32_t api, int windows,
+                                  char* out, size_t cap, int* mode);
 #endif
 
 namespace reporthdr {
@@ -115,6 +117,45 @@ void odin_compare_windows_name(uint32_t major, uint32_t minor, uint32_t build, c
     (void)build;
     (void)display;
     (void)ubr;
+    (void)cxx;
+#endif
+}
+
+bool odin_take_vulkan_gpu(const char* device, uint32_t vendor, uint32_t driver, uint32_t api, bool windows, char* out,
+                          size_t cap) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("vulkan_gpu");
+    int mode = 2;
+    report_vulkan_gpu(device, vendor, driver, api, windows ? 1 : 0, out, cap, &mode);
+    return mode == 1;
+#else
+    (void)device;
+    (void)vendor;
+    (void)driver;
+    (void)api;
+    (void)windows;
+    (void)out;
+    (void)cap;
+    return false;
+#endif
+}
+
+void odin_compare_vulkan_gpu(const char* device, uint32_t vendor, uint32_t driver, uint32_t api, bool windows,
+                             const char* cxx) {
+#if NSMBU_HAS_ODIN
+    char buf[512];
+    int mode = 2;
+    report_vulkan_gpu(device, vendor, driver, api, windows ? 1 : 0, buf, sizeof buf, &mode);
+    if (mode != 1)
+        return;
+    if (!cxx || std::strcmp(cxx, buf) != 0)
+        log_msg("[odin] DIFFER vulkan_gpu cpp=%s odin=%s", cxx ? cxx : "", buf);
+#else
+    (void)device;
+    (void)vendor;
+    (void)driver;
+    (void)api;
+    (void)windows;
     (void)cxx;
 #endif
 }

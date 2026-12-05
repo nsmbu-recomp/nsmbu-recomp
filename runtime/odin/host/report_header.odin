@@ -152,3 +152,33 @@ report_windows_name :: proc(major, minor, build: c.uint32_t, display: cstring, u
 	}
 	mode^ = 1
 }
+
+@(export)
+report_vulkan_gpu :: proc(device: cstring, vendor, driver, api: c.uint32_t, windows: c.int, out: [^]u8, cap: c.size_t, mode: ^c.int) {
+	if mode == nil {
+		return
+	}
+	mode^ = 2
+	if out == nil || cap < 8 {
+		return
+	}
+	drv: [64]u8
+	drv_mode: c.int = 2
+	report_driver_version(vendor, driver, windows, cast([^]u8)&drv[0], 64, &drv_mode)
+	if drv_mode != 1 {
+		return
+	}
+	word := u32(api)
+	ver: [32]u8
+	libc.snprintf(cast([^]u8)&ver[0], 32, "%u.%u.%u", c.uint((word >> 22) & 0x7f), c.uint((word >> 12) & 0x3ff), c.uint(word & 0xfff))
+	fallback := "unknown GPU"
+	name := cast(cstring)raw_data(fallback)
+	if device != nil && libc.strlen(device) > 0 {
+		name = device
+	}
+	wrote := libc.snprintf(out, cap, "%s, driver %s, Vulkan %s", name, cast(cstring)cast(rawptr)&drv[0], cast(cstring)cast(rawptr)&ver[0])
+	if wrote < 0 || int(wrote) >= int(cap) {
+		return
+	}
+	mode^ = 1
+}

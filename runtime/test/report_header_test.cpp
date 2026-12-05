@@ -259,6 +259,39 @@ int main() {
 #endif
     unsetenv(env::ODIN_ONLY.name());
 
+    const char* amd = "AMD Radeon RX 6700 XT";
+    const uint32_t amd_driver = vk(2, 0, 302);
+    const uint32_t amd_api = vk(1, 3, 287);
+    const uint32_t nv_driver = (560u << 22) | (94u << 14);
+    const uint32_t nv_api = vk(1, 3, 280);
+    const std::string amd_line = vulkan_gpu(amd, 0x1002, amd_driver, amd_api, true);
+    const std::string nv_line = vulkan_gpu("", 0x10DE, nv_driver, nv_api, true);
+    const std::string nil_line = vulkan_gpu(nullptr, 0x10DE, nv_driver, nv_api, true);
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    expect(vulkan_gpu(amd, 0x1002, amd_driver, amd_api, true), amd_line, "odin vulkan_gpu");
+    expect(vulkan_gpu("", 0x10DE, nv_driver, nv_api, true), nv_line, "odin vulkan_gpu empty");
+    expect(vulkan_gpu(nullptr, 0x10DE, nv_driver, nv_api, true), nil_line, "odin vulkan_gpu nil");
+    if (!logs.empty())
+        failures++;
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    logs.clear();
+    expect(vulkan_gpu(amd, 0x1002, amd_driver, amd_api, true),
+           "AMD Radeon RX 6700 XT, driver 2.0.302, Vulkan 1.3.287", "odin only vulkan_gpu");
+#if NSMBU_HAS_ODIN
+    if (logs.empty() || env::odin_only_fallback_count() != 0)
+        failures++;
+    for (const std::string& line : logs)
+        if (line.compare(0, 12, "[odin] ONLY ") != 0)
+            failures++;
+#else
+    if (!logs.empty())
+        failures++;
+#endif
+    unsetenv(env::ODIN_ONLY.name());
+
     if (failures) {
         fprintf(stderr, "%d failure(s)\n", failures);
         return 1;
