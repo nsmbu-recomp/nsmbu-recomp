@@ -136,7 +136,23 @@ inline bool spirv_valid(const std::vector<uint32_t>& words) {
     return cxx;
 }
 // Bytes a record adds: its fields, plus its words when no other record holds the same module.
-inline size_t record_bytes(size_t wordCount, bool newWords = true) { return kRecordBytes + (newWords ? wordCount * 4 : 0); }
+inline size_t record_bytes_cxx(size_t wordCount, bool newWords = true) {
+    return kRecordBytes + (newWords ? wordCount * 4 : 0);
+}
+bool odin_take_record_bytes(size_t wordCount, bool newWords, size_t* out);
+void odin_compare_record_bytes(size_t wordCount, bool newWords, size_t cxx);
+inline size_t record_bytes(size_t wordCount, bool newWords = true) {
+    if (env::ODIN_ONLY.enabled()) {
+        size_t odin = 0;
+        if (odin_take_record_bytes(wordCount, newWords, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const size_t cxx = record_bytes_cxx(wordCount, newWords);
+    if (env::ODIN.enabled())
+        odin_compare_record_bytes(wordCount, newWords, cxx);
+    return cxx;
+}
 // One shared copy per distinct module (full word comparison; the digest only finds candidates).
 class WordPool {
     std::unordered_multimap<uint64_t, SpirvWords> entries;

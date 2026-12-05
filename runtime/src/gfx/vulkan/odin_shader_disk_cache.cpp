@@ -11,6 +11,7 @@ extern "C" void gfx_disk_checksum(const uint8_t* p, int n, uint64_t* out);
 extern "C" void gfx_disk_put(uint64_t value, int bytes, uint8_t* dst, int dst_cap, int* n);
 extern "C" void gfx_disk_spirv_valid(const uint32_t* words, int count, bool* out);
 extern "C" void gfx_disk_take(const uint8_t* data, int data_len, int offset, int bytes, bool* ok, uint64_t* value, int* new_offset);
+extern "C" void gfx_disk_record_bytes(uint64_t word_count, bool new_words, uint64_t* out);
 #endif
 
 namespace gfxvk::vk::diskcache {
@@ -189,6 +190,36 @@ void odin_compare_spirv_valid(const std::vector<uint32_t>& words, bool cxx) {
         log_msg("[odin] DIFFER spirv_valid cpp=%d odin=%d", cxx ? 1 : 0, odin ? 1 : 0);
 #else
     (void)words;
+    (void)cxx;
+#endif
+}
+
+bool odin_take_record_bytes(size_t wordCount, bool newWords, size_t* out) {
+#if NSMBU_HAS_ODIN
+    if (!out)
+        return false;
+    odin_only_log("record_bytes");
+    uint64_t result = 0;
+    gfx_disk_record_bytes(static_cast<uint64_t>(wordCount), newWords, &result);
+    *out = static_cast<size_t>(result);
+    return true;
+#else
+    (void)wordCount;
+    (void)newWords;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_record_bytes(size_t wordCount, bool newWords, size_t cxx) {
+#if NSMBU_HAS_ODIN
+    uint64_t odin = 0;
+    gfx_disk_record_bytes(static_cast<uint64_t>(wordCount), newWords, &odin);
+    if (cxx != static_cast<size_t>(odin))
+        log_msg("[odin] DIFFER record_bytes cpp=%zu odin=%zu", cxx, static_cast<size_t>(odin));
+#else
+    (void)wordCount;
+    (void)newWords;
     (void)cxx;
 #endif
 }

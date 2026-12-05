@@ -110,6 +110,24 @@ gfx_disk_take :: proc(data: [^]u8, data_len: c.int, offset: c.int, bytes: c.int,
 	new_offset^ = offset + bytes
 }
 
+RECORD_HEADER_BYTES :: 40
+
+@(private="file")
+disk_record_bytes_body :: proc(word_count: u64, new_words: bool) -> u64 {
+	if !new_words {
+		return RECORD_HEADER_BYTES
+	}
+	product, _ := intrinsics.overflow_mul(word_count, u64(4))
+	sum, _ := intrinsics.overflow_add(RECORD_HEADER_BYTES, product)
+	return sum
+}
+
+@(export)
+gfx_disk_record_bytes :: proc(word_count: u64, new_words: c.bool, out: ^u64) {
+	if out == nil do return
+	out^ = disk_record_bytes_body(word_count, bool(new_words))
+}
+
 @(export)
 gfx_disk_spirv_valid :: proc(words: [^]u32, count: c.int, out: ^c.bool) {
 	if out == nil do return
