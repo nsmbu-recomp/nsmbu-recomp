@@ -27,3 +27,22 @@ gfx_disk_checksum :: proc(p: [^]u8, n: c.int, out: ^u64) {
 	if p == nil && n > 0 do return
 	out^ = disk_checksum_body(p, n)
 }
+
+@(private="file")
+disk_put_body :: proc(value: u64, bytes: c.int, dst: [^]u8) {
+	for i in 0 ..< bytes {
+		dst[i] = u8(value >> u64(i * 8))
+	}
+}
+
+@(export)
+gfx_disk_put :: proc(value: u64, bytes: c.int, dst: [^]u8, dst_cap: c.int, n: ^c.int) {
+	if n == nil do return
+	if bytes < 0 || bytes > 8 do return
+	if bytes > 0 && dst == nil do return
+	if dst_cap < bytes do return
+	if bytes > 0 {
+		disk_put_body(value, bytes, dst)
+	}
+	n^ = bytes
+}

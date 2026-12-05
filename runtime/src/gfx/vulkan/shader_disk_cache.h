@@ -63,8 +63,25 @@ inline uint64_t checksum(const uint8_t* p, size_t n) {
         odin_compare_checksum(p, n, cxx);
     return cxx;
 }
-inline void put(std::vector<uint8_t>& out, uint64_t value, size_t bytes) {
+inline void put_cxx(std::vector<uint8_t>& out, uint64_t value, size_t bytes) {
     for (size_t i = 0; i < bytes; ++i) out.push_back(uint8_t(value >> (i * 8)));
+}
+bool odin_take_put(uint64_t value, size_t bytes, uint8_t* dst, size_t dst_cap, size_t* n);
+void odin_compare_put(uint64_t value, size_t bytes, const uint8_t* cxx, size_t n);
+inline void put(std::vector<uint8_t>& out, uint64_t value, size_t bytes) {
+    if (env::ODIN_ONLY.enabled()) {
+        uint8_t buf[8];
+        size_t n = 0;
+        if (odin_take_put(value, bytes, buf, sizeof buf, &n)) {
+            out.insert(out.end(), buf, buf + n);
+            return;
+        }
+    }
+    env::odin_only_note_fallback();
+    const size_t before = out.size();
+    put_cxx(out, value, bytes);
+    if (env::ODIN.enabled())
+        odin_compare_put(value, bytes, out.data() + before, out.size() - before);
 }
 inline bool take(const std::vector<uint8_t>& in, size_t& offset, uint64_t& value, size_t bytes) {
     if (offset > in.size() || bytes > in.size() - offset) return false;

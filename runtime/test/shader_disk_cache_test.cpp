@@ -215,5 +215,42 @@ int main() {
 
     clear_env(env::ODIN_ONLY.name());
 
+    put_env(env::ODIN.name(), "1");
+    g_logs.clear();
+    {
+        std::vector<uint8_t> eight;
+        dc::put(eight, 0x0102030405060708ull, 8);
+        assert(eight.size() == 8);
+        assert(eight[0] == 0x08 && eight[1] == 0x07 && eight[2] == 0x06 && eight[3] == 0x05);
+        assert(eight[4] == 0x04 && eight[5] == 0x03 && eight[6] == 0x02 && eight[7] == 0x01);
+        std::vector<uint8_t> four;
+        dc::put(four, 0xAABBCCDDull, 4);
+        assert(four.size() == 4);
+        assert(four[0] == 0xDD && four[1] == 0xCC && four[2] == 0xBB && four[3] == 0xAA);
+    }
+    assert(g_logs.empty());
+
+    clear_env(env::ODIN.name());
+    put_env(env::ODIN_ONLY.name(), "1");
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    {
+        std::vector<uint8_t> only;
+        dc::put(only, 0x0102030405060708ull, 8);
+        assert(only.size() == 8);
+        assert(only[0] == 0x08 && only[1] == 0x07 && only[2] == 0x06 && only[3] == 0x05);
+        assert(only[4] == 0x04 && only[5] == 0x03 && only[6] == 0x02 && only[7] == 0x01);
+    }
+#if NSMBU_HAS_ODIN
+    assert(!g_logs.empty());
+    for (const std::string& line : g_logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(g_logs.empty());
+#endif
+
+    clear_env(env::ODIN_ONLY.name());
+
     std::puts("shader_disk_cache_test: ok");
 }

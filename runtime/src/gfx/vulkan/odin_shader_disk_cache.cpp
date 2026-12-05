@@ -8,6 +8,7 @@ void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 
 #if NSMBU_HAS_ODIN
 extern "C" void gfx_disk_checksum(const uint8_t* p, int n, uint64_t* out);
+extern "C" void gfx_disk_put(uint64_t value, int bytes, uint8_t* dst, int dst_cap, int* n);
 #endif
 
 namespace gfxvk::vk::diskcache {
@@ -28,6 +29,50 @@ bool odin_take_checksum(const uint8_t* p, size_t n, uint64_t* out) {
     (void)n;
     (void)out;
     return false;
+#endif
+}
+
+bool odin_take_put(uint64_t value, size_t bytes, uint8_t* dst, size_t dst_cap, size_t* n) {
+#if NSMBU_HAS_ODIN
+    if (!n)
+        return false;
+    if (bytes > 8)
+        return false;
+    odin_only_log("put");
+    int count = 0;
+    gfx_disk_put(value, static_cast<int>(bytes), dst, static_cast<int>(dst_cap), &count);
+    *n = static_cast<size_t>(count);
+    return true;
+#else
+    (void)value;
+    (void)bytes;
+    (void)dst;
+    (void)dst_cap;
+    (void)n;
+    return false;
+#endif
+}
+
+void odin_compare_put(uint64_t value, size_t bytes, const uint8_t* cxx, size_t n) {
+#if NSMBU_HAS_ODIN
+    int odin_count = 0;
+    uint8_t odin_buf[8];
+    gfx_disk_put(value, static_cast<int>(bytes), odin_buf, 8, &odin_count);
+    if (static_cast<size_t>(odin_count) != n) {
+        log_msg("[odin] DIFFER put field=len cpp=%u odin=%u", unsigned(n), unsigned(odin_count));
+        return;
+    }
+    for (size_t i = 0; i < n; ++i) {
+        if (cxx[i] != odin_buf[i]) {
+            log_msg("[odin] DIFFER put field=byte cpp=%u odin=%u", unsigned(cxx[i]), unsigned(odin_buf[i]));
+            return;
+        }
+    }
+#else
+    (void)value;
+    (void)bytes;
+    (void)cxx;
+    (void)n;
 #endif
 }
 
