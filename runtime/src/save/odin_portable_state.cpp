@@ -152,7 +152,7 @@ void pstate::odin_compare_nsmbu_savedata_ok(const uint8_t* data, size_t n, bool 
 
 void pstate::odin_compare_blob_check(const char* text, bool cxx, const char* cxx_why) {
 #if NSMBU_HAS_ODIN
-    char why_buf[256];
+    char why_buf[256] = {};
     const bool odin = pstate_blob_check(text != nullptr ? text : "", why_buf, sizeof why_buf);
     const char* why = cxx_why != nullptr ? cxx_why : "";
     bool differ = cxx != odin;
