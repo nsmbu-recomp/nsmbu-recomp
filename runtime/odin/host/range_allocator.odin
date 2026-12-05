@@ -525,6 +525,31 @@ gfx_buf_under_target :: proc(resident, target: u64, out: ^c.bool) {
 }
 
 @(export)
+gfx_buf_lru_order :: proc(count: c.int, last_use: [^]u64, order: [^]c.int) {
+	if count <= 0 || last_use == nil || order == nil {
+		return
+	}
+	for i in 0 ..< count {
+		order[i] = c.int(i)
+	}
+	for i in 1 ..< count {
+		j := i
+		for j > 0 {
+			a := order[j]
+			b := order[j - 1]
+			a_lu := last_use[a]
+			b_lu := last_use[b]
+			if a_lu < b_lu || (a_lu == b_lu && a < b) {
+				order[j], order[j - 1] = order[j - 1], order[j]
+				j -= 1
+			} else {
+				break
+			}
+		}
+	}
+}
+
+@(export)
 gfx_buf_idle :: proc(last_use, frame, until: u64, out: ^c.bool) {
 	if out == nil {
 		return

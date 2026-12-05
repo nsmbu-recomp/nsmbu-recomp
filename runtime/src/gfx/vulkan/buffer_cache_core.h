@@ -122,6 +122,8 @@ bool odin_take_lru_candidate(bool valid, uint64_t lastUse, uint64_t frame, bool*
 void odin_compare_lru_candidate(bool valid, uint64_t lastUse, uint64_t frame, bool cxx);
 bool odin_take_under_target(uint64_t resident, uint64_t target, bool* out);
 void odin_compare_under_target(uint64_t resident, uint64_t target, bool cxx);
+bool odin_take_lru_order(const uint64_t* lastUse, int count, int* order);
+void odin_compare_lru_order(const uint64_t* lastUse, int count, const int* cxx);
 bool odin_take_round(uint64_t n, uint64_t* out);
 void odin_compare_round(uint64_t n, uint64_t cxx);
 bool odin_take_verify(
@@ -604,6 +606,19 @@ class Cache {
     return cxx;
   }
 
+  static void lru_order(const uint64_t* lastUse, int count, int* order) {
+    if (count <= 0 || !lastUse || !order)
+      return;
+    if (env::ODIN_ONLY.enabled()) {
+      if (odin_take_lru_order(lastUse, count, order))
+        return;
+    }
+    env::odin_only_note_fallback();
+    lru_order_cxx(lastUse, count, order);
+    if (env::ODIN.enabled())
+      odin_compare_lru_order(lastUse, count, order);
+  }
+
   explicit Cache(Backing& backing) : backing_(backing) {}
   ~Cache() { clear(); }
 
@@ -754,14 +769,19 @@ class Cache {
     }
     const uint64_t target = resident_target_cxx(budgetBytes);
     if (under_target_cxx(resident_, target) && !over) return;
-    std::vector<std::pair<uint64_t, Entry*>> lru;
+    std::vector<uint64_t> lastUse;
+    std::vector<Entry*> lru;
     for (auto& [k, x] : map_)
-      if (lru_candidate_cxx(x.region.valid(), x.lastUse, frame_)) lru.push_back({x.lastUse, &x});
-    std::sort(lru.begin(), lru.end(), [](auto& a, auto& b) { return a.first < b.first; });
-    for (auto& [use, x] : lru) {
+      if (lru_candidate_cxx(x.region.valid(), x.lastUse, frame_)) {
+        lastUse.push_back(x.lastUse);
+        lru.push_back(&x);
+      }
+    std::vector<int> order(lastUse.size());
+    lru_order_cxx(lastUse.data(), (int)lastUse.size(), order.data());
+    for (int i : order) {
       if (under_target_cxx(resident_, target)) break;
       ++stats.evictions;
-      drop_region(*x);
+      drop_region(*lru[i]);
     }
   }
 
@@ -817,6 +837,17 @@ class Cache {
   }
   static bool under_target_cxx(uint64_t resident, uint64_t target) {
     return resident <= target;
+  }
+  static void lru_order_cxx(const uint64_t* lastUse, int count, int* order) {
+    if (count <= 0 || !lastUse || !order)
+      return;
+    for (int i = 0; i < count; ++i)
+      order[i] = i;
+    std::sort(order, order + count, [&](int a, int b) {
+      if (lastUse[a] != lastUse[b])
+        return lastUse[a] < lastUse[b];
+      return a < b;
+    });
   }
   bool verify_cxx(Entry& e, const void* expected, uint32_t n, uint32_t* firstDiff) {
     ++stats.verifyChecks;

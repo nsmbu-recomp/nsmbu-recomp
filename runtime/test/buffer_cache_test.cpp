@@ -842,6 +842,51 @@ int main() {
     }
 
     {
+        put_env(env::ODIN.name(), "1");
+        g_logs.clear();
+        Cache::lru_order(nullptr, 0, nullptr);
+        {
+            uint64_t lastUse[] = {5};
+            int order[1] = {-1};
+            Cache::lru_order(lastUse, 1, order);
+            assert(order[0] == 0);
+        }
+        {
+            uint64_t lastUse[] = {3, 1, 2};
+            int order[3] = {-1, -1, -1};
+            Cache::lru_order(lastUse, 3, order);
+            assert(order[0] == 1 && order[1] == 2 && order[2] == 0);
+        }
+        {
+            uint64_t lastUse[] = {4, 4, 1};
+            int order[3] = {-1, -1, -1};
+            Cache::lru_order(lastUse, 3, order);
+            assert(order[0] == 2 && order[1] == 0 && order[2] == 1);
+        }
+        assert(g_logs.empty());
+        clear_env(env::ODIN.name());
+
+        put_env(env::ODIN_ONLY.name(), "1");
+        env::odin_only_fallback_count() = 0;
+        g_logs.clear();
+        {
+            uint64_t lastUse[] = {3, 1, 2};
+            int order[3] = {-1, -1, -1};
+            Cache::lru_order(lastUse, 3, order);
+            assert(order[0] == 1 && order[1] == 2 && order[2] == 0);
+        }
+#if NSMBU_HAS_ODIN
+        assert(!g_logs.empty());
+        for (const std::string& line : g_logs)
+            assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+        assert(env::odin_only_fallback_count() == 0);
+#else
+        assert(g_logs.empty());
+#endif
+        clear_env(env::ODIN_ONLY.name());
+    }
+
+    {
         const uint32_t base = 0x1000000, ranges = 64, len = 3000;
         std::atomic<bool> stop{false};
         std::thread writer([&] {

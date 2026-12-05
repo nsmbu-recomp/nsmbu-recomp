@@ -89,6 +89,7 @@ extern "C" void gfx_buf_memo_slot(uint32_t addr, uint32_t* out);
 extern "C" void gfx_buf_over_budget(uint64_t resident, uint64_t budget, bool pressure, bool* out);
 extern "C" void gfx_buf_lru_candidate(bool valid, uint64_t last_use, uint64_t frame, bool* out);
 extern "C" void gfx_buf_under_target(uint64_t resident, uint64_t target, bool* out);
+extern "C" void gfx_buf_lru_order(int count, const uint64_t* last_use, int* order);
 #endif
 
 namespace gfxvk::bufcache {
@@ -838,6 +839,42 @@ void odin_compare_under_target(uint64_t resident, uint64_t target, bool cxx) {
 #else
     (void)resident;
     (void)target;
+    (void)cxx;
+#endif
+}
+
+bool odin_take_lru_order(const uint64_t* lastUse, int count, int* order) {
+#if NSMBU_HAS_ODIN
+    if (!order)
+        return false;
+    if (count < 0)
+        return false;
+    if (count > 0 && !lastUse)
+        return false;
+    odin_only_log("lru_order");
+    gfx_buf_lru_order(count, lastUse, order);
+    return true;
+#else
+    (void)lastUse;
+    (void)count;
+    (void)order;
+    return false;
+#endif
+}
+
+void odin_compare_lru_order(const uint64_t* lastUse, int count, const int* cxx) {
+#if NSMBU_HAS_ODIN
+    std::vector<int> odin(count);
+    gfx_buf_lru_order(count, lastUse, odin.data());
+    for (int i = 0; i < count; ++i) {
+        if (cxx[i] != odin[i]) {
+            log_msg("[odin] DIFFER lru_order field=index cpp=%d odin=%d", cxx[i], odin[i]);
+            return;
+        }
+    }
+#else
+    (void)lastUse;
+    (void)count;
     (void)cxx;
 #endif
 }

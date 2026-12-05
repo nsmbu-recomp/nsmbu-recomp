@@ -181,6 +181,7 @@ These packages keep the C++ result until `NSMBU_ODIN_ONLY=1`. `NSMBU_ODIN=1` log
 | `over_budget` | `buffer_cache_test` |
 | `lru_candidate` | `buffer_cache_test` |
 | `under_target` | `buffer_cache_test` |
+| `lru_order` | `buffer_cache_test` |
 
 ## Move the next pure packages
 
