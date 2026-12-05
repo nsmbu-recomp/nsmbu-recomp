@@ -29,3 +29,8 @@ game_lang_usable :: proc(language: c.int, carried: c.bool, out: ^c.int) {
 	}
 	out^ = 1
 }
+
+@(export)
+game_lang_choose :: proc(language: c.int, carried: c.bool, out: ^c.int) {
+	game_lang_usable(language, carried, out)
+}

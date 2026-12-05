@@ -221,6 +221,7 @@ These packages keep the C++ result until `NSMBU_ODIN_ONLY=1`. `NSMBU_ODIN=1` log
 | `suppressed` | `quit_prompt_test` |
 | `name` | `game_languages_test` |
 | `usable` | `game_languages_test` |
+| `choose` | `game_languages_test` |
 
 ## Move the next pure packages
 

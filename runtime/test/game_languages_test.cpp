@@ -91,6 +91,25 @@ int main(int argc, char** argv) {
     clear_env(env::ODIN_ONLY.name());
     assert(game_lang::choose(7).language == 1);
     assert(game_lang::choose(2).language == 2);
+    put_env(env::ODIN.name(), "1");
+    g_logs.clear();
+    assert(game_lang::choose(7).language == 1);
+    assert(game_lang::choose(2).language == 2);
+    assert(g_logs.empty());
+    clear_env(env::ODIN.name());
+    put_env(env::ODIN_ONLY.name(), "1");
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    assert(game_lang::choose(2).language == 2);
+#if NSMBU_HAS_ODIN
+    assert(!g_logs.empty());
+    for (const std::string& line : g_logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(g_logs.empty());
+#endif
+    clear_env(env::ODIN_ONLY.name());
 
     const fs::path empty = root / "empty";
     fs::create_directories(empty, ec);
