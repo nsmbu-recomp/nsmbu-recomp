@@ -7,6 +7,7 @@ void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 #if NSMBU_HAS_ODIN
 extern "C" void phone_rumble_parse(const char* text, int* out);
 extern "C" void phone_rumble_allowed(int mode, bool touch, bool motor, int* out);
+extern "C" void phone_rumble_touch(bool controls, bool last, int* out);
 #endif
 
 namespace phone_rumble {
@@ -64,6 +65,35 @@ void odin_compare_phone_allowed(int mode, bool touch, bool motor, int cxx) {
     (void)mode;
     (void)touch;
     (void)motor;
+    (void)cxx;
+#endif
+}
+
+bool odin_take_phone_touch(bool controls, bool last, int* out) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("touch_selected");
+    if (!out)
+        return false;
+    phone_rumble_touch(controls, last, out);
+    return true;
+#else
+    (void)controls;
+    (void)last;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_phone_touch(bool controls, bool last, int cxx) {
+#if NSMBU_HAS_ODIN
+    int odin = 0;
+    phone_rumble_touch(controls, last, &odin);
+    if (cxx != odin)
+        log_msg("[odin] DIFFER touch_selected controls=%d last=%d cpp=%d odin=%d",
+                controls ? 1 : 0, last ? 1 : 0, cxx, odin);
+#else
+    (void)controls;
+    (void)last;
     (void)cxx;
 #endif
 }

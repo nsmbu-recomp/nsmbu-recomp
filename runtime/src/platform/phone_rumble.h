@@ -28,8 +28,24 @@ inline Mode parse(const char* v) {
         odin_compare_phone_parse(v, int(cxx));
     return cxx;
 }
-inline bool touch_selected(bool controlsVisible, bool lastTouch) {
+bool odin_take_phone_touch(bool controls, bool last, int* out);
+void odin_compare_phone_touch(bool controls, bool last, int cxx);
+
+inline bool touch_selected_cxx(bool controlsVisible, bool lastTouch) {
     return controlsVisible && lastTouch;
+}
+
+inline bool touch_selected(bool controlsVisible, bool lastTouch) {
+    if (env::ODIN_ONLY.enabled()) {
+        int odin = 0;
+        if (odin_take_phone_touch(controlsVisible, lastTouch, &odin))
+            return odin != 0;
+    }
+    env::odin_only_note_fallback();
+    const bool cxx = touch_selected_cxx(controlsVisible, lastTouch);
+    if (env::ODIN.enabled())
+        odin_compare_phone_touch(controlsVisible, lastTouch, cxx ? 1 : 0);
+    return cxx;
 }
 bool odin_take_phone_allowed(int mode, bool touch, bool motor, int* out);
 void odin_compare_phone_allowed(int mode, bool touch, bool motor, int cxx);

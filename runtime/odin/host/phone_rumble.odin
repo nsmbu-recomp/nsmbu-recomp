@@ -27,3 +27,11 @@ phone_rumble_allowed :: proc(mode: c.int, touch, motor: c.bool, out: ^c.int) {
 	on := mode != 0 && (touch == true || (mode == 2 && motor == false))
 	out^ = 1 if on else 0
 }
+
+@(export)
+phone_rumble_touch :: proc(controls, last: c.bool, out: ^c.int) {
+	if out == nil {
+		return
+	}
+	out^ = 1 if controls == true && last == true else 0
+}

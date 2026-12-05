@@ -113,6 +113,32 @@ int main() {
     assert(logs.empty());
 #endif
     unsetenv(env::ODIN_ONLY.name());
+    bool saved_touch[4];
+    int t = 0;
+    for (int controls = 0; controls < 2; controls++)
+        for (int last = 0; last < 2; last++)
+            saved_touch[t++] = phone_rumble::touch_selected(controls, last);
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    t = 0;
+    for (int controls = 0; controls < 2; controls++)
+        for (int last = 0; last < 2; last++)
+            assert(phone_rumble::touch_selected(controls, last) == saved_touch[t++]);
+    assert(logs.empty());
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    logs.clear();
+    assert(phone_rumble::touch_selected(true, true));
+#if NSMBU_HAS_ODIN
+    assert(!logs.empty());
+    for (const std::string& line : logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(logs.empty());
+#endif
+    unsetenv(env::ODIN_ONLY.name());
     assert(!std::strcmp(env::PHONE_RUMBLE.name(), "NSMBU_PHONE_RUMBLE"));
     std::puts("touch controls policy: ok");
     return 0;

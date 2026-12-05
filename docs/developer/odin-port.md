@@ -255,6 +255,7 @@ These packages keep the C++ result until `NSMBU_ODIN_ONLY=1`. `NSMBU_ODIN=1` log
 | `enabled_value` | `script_frame_test` |
 | `parse` | `touch_controls_test` |
 | `allowed` | `touch_controls_test` |
+| `touch_selected` | `touch_controls_test` |
 
 ## Move the next pure packages
 
