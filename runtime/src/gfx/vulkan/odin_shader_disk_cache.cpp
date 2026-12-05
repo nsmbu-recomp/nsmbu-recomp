@@ -10,6 +10,7 @@ void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 extern "C" void gfx_disk_checksum(const uint8_t* p, int n, uint64_t* out);
 extern "C" void gfx_disk_put(uint64_t value, int bytes, uint8_t* dst, int dst_cap, int* n);
 extern "C" void gfx_disk_spirv_valid(const uint32_t* words, int count, bool* out);
+extern "C" void gfx_disk_take(const uint8_t* data, int data_len, int offset, int bytes, bool* ok, uint64_t* value, int* new_offset);
 #endif
 
 namespace gfxvk::vk::diskcache {
@@ -110,6 +111,70 @@ bool odin_take_spirv_valid(const std::vector<uint32_t>& words, bool* out) {
     (void)words;
     (void)out;
     return false;
+#endif
+}
+
+bool odin_take_take(const std::vector<uint8_t>& in, size_t offset, size_t bytes, bool* ok, uint64_t* value, size_t* new_offset) {
+#if NSMBU_HAS_ODIN
+    if (!ok || !value || !new_offset)
+        return false;
+    if (bytes > 8)
+        return false;
+    if (in.size() > static_cast<size_t>(INT_MAX) || offset > static_cast<size_t>(INT_MAX) ||
+        bytes > static_cast<size_t>(INT_MAX))
+        return false;
+    odin_only_log("take");
+    int out_offset = 0;
+    const uint8_t* p = in.empty() ? nullptr : in.data();
+    gfx_disk_take(p, static_cast<int>(in.size()), static_cast<int>(offset), static_cast<int>(bytes), ok, value, &out_offset);
+    *new_offset = static_cast<size_t>(out_offset);
+    return true;
+#else
+    (void)in;
+    (void)offset;
+    (void)bytes;
+    (void)ok;
+    (void)value;
+    (void)new_offset;
+    return false;
+#endif
+}
+
+void odin_compare_take(const std::vector<uint8_t>& in, size_t offset, size_t bytes, bool cxx_ok, uint64_t cxx_value,
+                       size_t cxx_offset) {
+#if NSMBU_HAS_ODIN
+    if (in.size() > static_cast<size_t>(INT_MAX) || offset > static_cast<size_t>(INT_MAX) ||
+        bytes > static_cast<size_t>(INT_MAX))
+        return;
+    bool ok = false;
+    uint64_t odin_value = 0;
+    int odin_offset = 0;
+    const uint8_t* p = in.empty() ? nullptr : in.data();
+    gfx_disk_take(p, static_cast<int>(in.size()), static_cast<int>(offset), static_cast<int>(bytes), &ok, &odin_value,
+                  &odin_offset);
+    if (cxx_ok != ok) {
+        log_msg("[odin] DIFFER take field=ok cpp=%llu odin=%llu", (unsigned long long)(cxx_ok ? 1 : 0),
+                (unsigned long long)(ok ? 1 : 0));
+        return;
+    }
+    if (!ok)
+        return;
+    if (cxx_offset != static_cast<size_t>(odin_offset)) {
+        log_msg("[odin] DIFFER take field=offset cpp=%llu odin=%llu", (unsigned long long)cxx_offset,
+                (unsigned long long)static_cast<size_t>(odin_offset));
+        return;
+    }
+    if (cxx_value != odin_value) {
+        log_msg("[odin] DIFFER take field=value cpp=%llu odin=%llu", (unsigned long long)cxx_value,
+                (unsigned long long)odin_value);
+    }
+#else
+    (void)in;
+    (void)offset;
+    (void)bytes;
+    (void)cxx_ok;
+    (void)cxx_value;
+    (void)cxx_offset;
 #endif
 }
 

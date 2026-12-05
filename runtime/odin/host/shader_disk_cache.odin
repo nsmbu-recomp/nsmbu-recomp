@@ -84,6 +84,32 @@ disk_spirv_valid_body :: proc(words: [^]u32, count: c.int) -> bool {
 	return count > 5
 }
 
+@(private="file")
+disk_take_body :: proc(data: [^]u8, offset: c.int, bytes: c.int) -> u64 {
+	value: u64 = 0
+	for i in 0 ..< bytes {
+		value |= u64(data[offset + i]) << u64(i * 8)
+	}
+	return value
+}
+
+@(export)
+gfx_disk_take :: proc(data: [^]u8, data_len: c.int, offset: c.int, bytes: c.int, ok: ^c.bool, value: ^u64, new_offset: ^c.int) {
+	if ok == nil || value == nil || new_offset == nil do return
+	if bytes < 0 || bytes > 8 do return
+	if offset < 0 || data_len < 0 do return
+	if data == nil && data_len > 0 do return
+	if offset > data_len || bytes > data_len - offset {
+		ok^ = false
+		value^ = 0
+		new_offset^ = offset
+		return
+	}
+	ok^ = true
+	value^ = disk_take_body(data, offset, bytes)
+	new_offset^ = offset + bytes
+}
+
 @(export)
 gfx_disk_spirv_valid :: proc(words: [^]u32, count: c.int, out: ^c.bool) {
 	if out == nil do return

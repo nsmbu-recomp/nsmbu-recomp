@@ -83,11 +83,33 @@ inline void put(std::vector<uint8_t>& out, uint64_t value, size_t bytes) {
     if (env::ODIN.enabled())
         odin_compare_put(value, bytes, out.data() + before, out.size() - before);
 }
-inline bool take(const std::vector<uint8_t>& in, size_t& offset, uint64_t& value, size_t bytes) {
+inline bool take_cxx(const std::vector<uint8_t>& in, size_t& offset, uint64_t& value, size_t bytes) {
     if (offset > in.size() || bytes > in.size() - offset) return false;
     value = 0;
     for (size_t i = 0; i < bytes; ++i) value |= uint64_t(in[offset++]) << (i * 8);
     return true;
+}
+bool odin_take_take(const std::vector<uint8_t>& in, size_t offset, size_t bytes, bool* ok, uint64_t* value, size_t* new_offset);
+void odin_compare_take(const std::vector<uint8_t>& in, size_t offset, size_t bytes, bool cxx_ok, uint64_t cxx_value, size_t cxx_offset);
+inline bool take(const std::vector<uint8_t>& in, size_t& offset, uint64_t& value, size_t bytes) {
+    if (env::ODIN_ONLY.enabled()) {
+        bool ok = false;
+        uint64_t odin_value = 0;
+        size_t new_offset = offset;
+        if (odin_take_take(in, offset, bytes, &ok, &odin_value, &new_offset)) {
+            if (ok) {
+                value = odin_value;
+                offset = new_offset;
+            }
+            return ok;
+        }
+    }
+    env::odin_only_note_fallback();
+    const size_t saved_offset = offset;
+    const bool cxx_ok = take_cxx(in, offset, value, bytes);
+    if (env::ODIN.enabled())
+        odin_compare_take(in, saved_offset, bytes, cxx_ok, value, offset);
+    return cxx_ok;
 }
 inline bool spirv_valid_cxx(const std::vector<uint32_t>& words) {
     if (words.size() < 5 || words.size() > kMaxSpirvWords || words[0] != 0x07230203 ||
