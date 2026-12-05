@@ -8,7 +8,23 @@ namespace quitprompt {
 
 constexpr int kSaveSlot = 1;
 
-inline bool gameplay_stage(const std::string& stage) { return !stage.empty(); }
+bool odin_take_gameplay_stage(const std::string& stage, bool* out);
+void odin_compare_gameplay_stage(const std::string& stage, bool cxx);
+
+inline bool gameplay_stage_cxx(const std::string& stage) { return !stage.empty(); }
+
+inline bool gameplay_stage(const std::string& stage) {
+    if (env::ODIN_ONLY.enabled()) {
+        bool odin = false;
+        if (odin_take_gameplay_stage(stage, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const bool cxx = gameplay_stage_cxx(stage);
+    if (env::ODIN.enabled())
+        odin_compare_gameplay_stage(stage, cxx);
+    return cxx;
+}
 
 using Env = const char* (*)(const env::Var&);
 inline bool env_on(const char* v) { return v && *v && strcmp(v, "0") != 0; }

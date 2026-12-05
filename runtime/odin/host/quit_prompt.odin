@@ -25,3 +25,15 @@ quit_decide :: proc(confirmed, busy, game_window, gameplay, suppressed, test_ans
 	}
 	out^ = 1
 }
+
+@(export)
+quit_gameplay_stage :: proc(text: [^]u8, n: c.int, out: ^c.bool) {
+	if out == nil {
+		return
+	}
+	if n > 0 && text == nil {
+		out^ = false
+		return
+	}
+	out^ = c.bool(n > 0)
+}

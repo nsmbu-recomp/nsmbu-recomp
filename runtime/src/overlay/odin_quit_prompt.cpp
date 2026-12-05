@@ -2,11 +2,14 @@
 
 #include "core/odin_log.h"
 
+#include <cstdint>
+
 void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 
 #if NSMBU_HAS_ODIN
 extern "C" void quit_decide(bool confirmed, bool busy, bool game_window, bool gameplay, bool suppressed,
                             bool test_answer, int* out);
+extern "C" void quit_gameplay_stage(const uint8_t* text, int n, bool* out);
 #endif
 
 namespace quitprompt {
@@ -35,6 +38,34 @@ void odin_compare_decide(const Request& request, int cxx) {
         log_msg("[odin] DIFFER decide field=action cpp=%d odin=%d", cxx, odin);
 #else
     (void)request;
+    (void)cxx;
+#endif
+}
+
+bool odin_take_gameplay_stage(const std::string& stage, bool* out) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("gameplay_stage");
+    if (!out)
+        return false;
+    const auto* bytes = reinterpret_cast<const uint8_t*>(stage.data());
+    quit_gameplay_stage(stage.empty() ? nullptr : bytes, int(stage.size()), out);
+    return true;
+#else
+    (void)stage;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_gameplay_stage(const std::string& stage, bool cxx) {
+#if NSMBU_HAS_ODIN
+    bool odin = false;
+    const auto* bytes = reinterpret_cast<const uint8_t*>(stage.data());
+    quit_gameplay_stage(stage.empty() ? nullptr : bytes, int(stage.size()), &odin);
+    if (cxx != odin)
+        log_msg("[odin] DIFFER gameplay_stage field=stage cpp=%d odin=%d", int(cxx), int(odin));
+#else
+    (void)stage;
     (void)cxx;
 #endif
 }

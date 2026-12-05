@@ -116,12 +116,27 @@ int main() {
     CHECK(decide(shadow) == Action::Quit);
     shadow.test_answer = true;
     CHECK(decide(shadow) == Action::Ask);
+    CHECK(!gameplay_stage(""));
+    CHECK(gameplay_stage("1-1"));
     CHECK(g_logs.empty());
     clear_env(env::ODIN.name());
     put_env(env::ODIN_ONLY.name(), "1");
     env::odin_only_fallback_count() = 0;
     g_logs.clear();
     CHECK(decide(playing) == Action::Ask);
+#if NSMBU_HAS_ODIN
+    CHECK(!g_logs.empty());
+    for (const std::string& line : g_logs)
+        CHECK(line.compare(0, 12, "[odin] ONLY ") == 0);
+    CHECK(env::odin_only_fallback_count() == 0);
+#else
+    CHECK(g_logs.empty());
+#endif
+    clear_env(env::ODIN_ONLY.name());
+    put_env(env::ODIN_ONLY.name(), "1");
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    CHECK(gameplay_stage("1-1"));
 #if NSMBU_HAS_ODIN
     CHECK(!g_logs.empty());
     for (const std::string& line : g_logs)
