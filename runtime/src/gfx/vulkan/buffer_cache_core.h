@@ -108,6 +108,8 @@ bool odin_take_idle(uint64_t lastUse, uint64_t frame, uint64_t until, bool* out)
 void odin_compare_idle(uint64_t lastUse, uint64_t frame, uint64_t until, bool cxx);
 bool odin_take_resident_target(uint64_t budget, uint64_t* out);
 void odin_compare_resident_target(uint64_t budget, uint64_t cxx);
+bool odin_take_sweep(bool over, uint64_t frame, uint64_t lastSweep, bool* out);
+void odin_compare_sweep(bool over, uint64_t frame, uint64_t lastSweep, bool cxx);
 bool odin_take_round(uint64_t n, uint64_t* out);
 void odin_compare_round(uint64_t n, uint64_t cxx);
 bool odin_take_verify(
@@ -499,6 +501,19 @@ class Cache {
     return cxx;
   }
 
+  static bool sweep(bool over, uint64_t frame, uint64_t lastSweep) {
+    if (env::ODIN_ONLY.enabled()) {
+      bool odin = false;
+      if (odin_take_sweep(over, frame, lastSweep, &odin))
+        return odin;
+    }
+    env::odin_only_note_fallback();
+    const bool cxx = sweep_cxx(over, frame, lastSweep);
+    if (env::ODIN.enabled())
+      odin_compare_sweep(over, frame, lastSweep, cxx);
+    return cxx;
+  }
+
   explicit Cache(Backing& backing) : backing_(backing) {}
   ~Cache() { clear(); }
 
@@ -621,7 +636,7 @@ class Cache {
 
   void end_frame(uint64_t budgetBytes) {
     const bool over = resident_ > budgetBytes || pressure_;
-    if (!over && frame_ - lastSweep_ < 64) return;
+    if (!sweep_cxx(over, frame_, lastSweep_)) return;
     lastSweep_ = frame_;
     pressure_ = false;
     for (auto it = map_.begin(); it != map_.end();) {
@@ -668,6 +683,9 @@ class Cache {
     return lastUse + kIdleFrames < frame && frame >= dynamicUntil;
   }
   static uint64_t resident_target_cxx(uint64_t budget) { return budget / 4 * 3; }
+  static bool sweep_cxx(bool over, uint64_t frame, uint64_t lastSweep) {
+    return over || frame - lastSweep >= 64;
+  }
   bool verify_cxx(Entry& e, const void* expected, uint32_t n, uint32_t* firstDiff) {
     ++stats.verifyChecks;
     n = std::min(n, e.outSize);

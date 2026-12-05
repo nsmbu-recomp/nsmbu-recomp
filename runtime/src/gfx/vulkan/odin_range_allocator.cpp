@@ -82,6 +82,7 @@ extern "C" void gfx_buf_current(
     uint64_t* out_checked);
 extern "C" void gfx_buf_idle(uint64_t last_use, uint64_t frame, uint64_t until, bool* out);
 extern "C" void gfx_buf_resident_target(uint64_t budget, uint64_t* out);
+extern "C" void gfx_buf_sweep(bool over, uint64_t frame, uint64_t last_sweep, bool* out);
 #endif
 
 namespace gfxvk::bufcache {
@@ -606,6 +607,40 @@ void odin_compare_resident_target(uint64_t budget, uint64_t cxx) {
     }
 #else
     (void)budget;
+    (void)cxx;
+#endif
+}
+
+bool odin_take_sweep(bool over, uint64_t frame, uint64_t lastSweep, bool* out) {
+#if NSMBU_HAS_ODIN
+    if (!out)
+        return false;
+    odin_only_log("sweep");
+    gfx_buf_sweep(over, frame, lastSweep, out);
+    return true;
+#else
+    (void)over;
+    (void)frame;
+    (void)lastSweep;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_sweep(bool over, uint64_t frame, uint64_t lastSweep, bool cxx) {
+#if NSMBU_HAS_ODIN
+    bool odin = false;
+    gfx_buf_sweep(over, frame, lastSweep, &odin);
+    if (cxx != odin) {
+        log_msg(
+            "[odin] DIFFER sweep field=sweep cpp=%llu odin=%llu",
+            (unsigned long long)(cxx ? 1u : 0u),
+            (unsigned long long)(odin ? 1u : 0u));
+    }
+#else
+    (void)over;
+    (void)frame;
+    (void)lastSweep;
     (void)cxx;
 #endif
 }

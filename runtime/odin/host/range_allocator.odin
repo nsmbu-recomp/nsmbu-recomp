@@ -442,6 +442,14 @@ gfx_buf_resident_target :: proc(budget: u64, out: ^u64) {
 }
 
 @(export)
+gfx_buf_sweep :: proc(over: c.bool, frame, last_sweep: u64, out: ^c.bool) {
+	if out == nil {
+		return
+	}
+	out^ = over == true || frame - last_sweep >= 64
+}
+
+@(export)
 gfx_buf_idle :: proc(last_use, frame, until: u64, out: ^c.bool) {
 	if out == nil {
 		return
