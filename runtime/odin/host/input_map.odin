@@ -389,3 +389,15 @@ input_map_reserved_key :: proc(code: c.int) -> cstring {
 		return nil
 	}
 }
+
+@(export)
+input_map_face_layout_label :: proc(layout: c.int) -> cstring {
+	switch layout {
+	case 0:
+		return "by position (Nintendo)"
+	case 1:
+		return "by label (Xbox)"
+	case:
+		return "custom"
+	}
+}

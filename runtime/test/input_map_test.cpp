@@ -575,6 +575,14 @@ int main() {
     CHECK(reserved_key(kVK_ANSI_M) != nullptr);
     CHECK(reserved_key(kVK_ANSI_R) == nullptr);
 
+    g_logs.clear();
+    (void)face_layout_label(FaceLayout::kPosition);
+    (void)face_layout_label(FaceLayout::kLabels);
+    (void)face_layout_label(FaceLayout::kCustom);
+    (void)face_layout_label(static_cast<FaceLayout>(-1));
+    CHECK(g_logs.empty());
+    CHECK(std::strcmp(face_layout_label(FaceLayout::kPosition), "by position (Nintendo)") == 0);
+
     printf("input_map_test: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }

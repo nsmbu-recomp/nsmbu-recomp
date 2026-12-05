@@ -163,6 +163,14 @@ const char* reserved_key_cxx(int code) {
     default: return nullptr;
     }
 }
+
+const char* face_layout_label_cxx(FaceLayout l) {
+    switch (l) {
+    case FaceLayout::kPosition: return "by position (Nintendo)";
+    case FaceLayout::kLabels: return "by label (Xbox)";
+    default: return "custom";
+    }
+}
 }
 
 const char* action_id(int a) {
@@ -277,11 +285,9 @@ void apply_face_layout(Mapping& m, FaceLayout layout) {
 }
 
 const char* face_layout_label(FaceLayout l) {
-    switch (l) {
-    case FaceLayout::kPosition: return "by position (Nintendo)";
-    case FaceLayout::kLabels: return "by label (Xbox)";
-    default: return "custom";
-    }
+    const char* result = face_layout_label_cxx(l);
+    if (env::ODIN.enabled()) odin_compare_face_layout_label(static_cast<int>(l), result);
+    return result;
 }
 
 int face_input(int action) {
