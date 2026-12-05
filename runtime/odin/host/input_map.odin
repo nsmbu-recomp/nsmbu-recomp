@@ -78,6 +78,26 @@ input_map_pad_id :: proc(p: c.int) -> cstring {
 	return cstring(raw_data(PAD_IDS[p]))
 }
 
+@(private="file")
+PAD_LABELS: [26]string = {
+	"",
+	"A / Cross / South", "B / Circle / East", "X / Square / West", "Y / Triangle / North",
+	"LB / L1", "RB / R1", "LT / L2", "RT / R2",
+	"Menu / Options", "View / Share", "Home / Guide",
+	"Left stick click", "Right stick click",
+	"D-pad ↑", "D-pad ↓", "D-pad ←", "D-pad →",
+	"Left stick ↑", "Left stick ↓", "Left stick ←", "Left stick →",
+	"Right stick ↑", "Right stick ↓", "Right stick ←", "Right stick →",
+}
+
+@(export)
+input_map_pad_label :: proc(p: c.int) -> cstring {
+	if p <= 0 || p >= len(PAD_LABELS) {
+		return ""
+	}
+	return cstring(raw_data(PAD_LABELS[p]))
+}
+
 @(export)
 input_map_pad_from_id :: proc(id: cstring) -> c.int {
 	if id == nil {

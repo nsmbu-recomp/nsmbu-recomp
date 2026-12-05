@@ -39,6 +39,7 @@ enum Pad : int {
 const char* pad_id(int p);
 void odin_compare_pad_id(int p, const char* cxx);
 void odin_compare_pad_from_id(const char* id, int cxx);
+void odin_compare_pad_label(int p, const char* cxx);
 const char* pad_label(int p);
 int pad_from_id(const std::string& id);
 

@@ -115,6 +115,8 @@ const char* action_label_cxx(int a) { return a >= 0 && a < kActionCount ? kActio
 
 const char* pad_id_cxx(int p) { return p >= 0 && p < kPadCount ? kPads[p].id : ""; }
 
+const char* pad_label_cxx(int p) { return p > 0 && p < kPadCount ? kPads[p].label : ""; }
+
 int pad_from_id_cxx(const std::string& id) {
     if (id.empty()) return kPadNone;
     for (int p = 1; p < kPadCount; p++)
@@ -172,7 +174,11 @@ const char* pad_id(int p) {
     if (env::ODIN.enabled()) odin_compare_pad_id(p, result);
     return result;
 }
-const char* pad_label(int p) { return p > 0 && p < kPadCount ? kPads[p].label : ""; }
+const char* pad_label(int p) {
+    const char* result = pad_label_cxx(p);
+    if (env::ODIN.enabled()) odin_compare_pad_label(p, result);
+    return result;
+}
 int pad_from_id(const std::string& id) {
     const int result = pad_from_id_cxx(id);
     if (env::ODIN.enabled()) odin_compare_pad_from_id(id.c_str(), result);
