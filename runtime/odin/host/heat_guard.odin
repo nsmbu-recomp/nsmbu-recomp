@@ -102,3 +102,19 @@ heat_to_device :: proc(value: c.int, out: ^c.int) {
 	}
 	out^ = 0
 }
+
+@(export)
+heat_to_setting :: proc(value: c.int, out: ^c.int) {
+	if out == nil {
+		return
+	}
+	if value == 1 {
+		out^ = 1
+		return
+	}
+	if value == 2 {
+		out^ = 2
+		return
+	}
+	out^ = 0
+}

@@ -12,6 +12,7 @@ extern "C" void heat_next_paused(bool paused, float headroom, bool active, float
 extern "C" void heat_parse(const char* text, int* out);
 extern "C" void heat_name(int setting, const char** out);
 extern "C" void heat_to_device(int value, int* out);
+extern "C" void heat_to_setting(int value, int* out);
 #endif
 
 namespace heat_guard {
@@ -158,6 +159,32 @@ void odin_compare_to_device(int value, int cxx) {
     heat_to_device(value, &odin);
     if (cxx != odin)
         log_msg("[odin] DIFFER to_device field=device cpp=%d odin=%d", cxx, odin);
+#else
+    (void)value;
+    (void)cxx;
+#endif
+}
+
+bool odin_take_to_setting(int value, int* out) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("to_setting");
+    if (!out)
+        return false;
+    heat_to_setting(value, out);
+    return true;
+#else
+    (void)value;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_to_setting(int value, int cxx) {
+#if NSMBU_HAS_ODIN
+    int odin = 0;
+    heat_to_setting(value, &odin);
+    if (cxx != odin)
+        log_msg("[odin] DIFFER to_setting field=setting cpp=%d odin=%d", cxx, odin);
 #else
     (void)value;
     (void)cxx;

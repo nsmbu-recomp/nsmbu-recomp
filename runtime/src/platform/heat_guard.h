@@ -25,6 +25,8 @@ bool odin_take_name(int setting, const char** out);
 void odin_compare_name(int setting, const char* cxx);
 bool odin_take_to_device(int value, int* out);
 void odin_compare_to_device(int value, int cxx);
+bool odin_take_to_setting(int value, int* out);
+void odin_compare_to_setting(int value, int cxx);
 
 inline Limits limits_cxx(DeviceClass device, Setting setting) {
     if (setting == kOff) return {false, 0.0f, 0.0f};
@@ -115,7 +117,20 @@ inline DeviceClass to_device(int v) {
         odin_compare_to_device(v, cxx);
     return cxx;
 }
-inline Setting to_setting(int v) { return v == kRelaxed ? kRelaxed : v == kOff ? kOff : kNormal; }
+inline Setting to_setting_cxx(int v) { return v == kRelaxed ? kRelaxed : v == kOff ? kOff : kNormal; }
+
+inline Setting to_setting(int v) {
+    if (env::ODIN_ONLY.enabled()) {
+        int odin = kNormal;
+        if (odin_take_to_setting(v, &odin))
+            return Setting(odin);
+    }
+    env::odin_only_note_fallback();
+    const Setting cxx = to_setting_cxx(v);
+    if (env::ODIN.enabled())
+        odin_compare_to_setting(v, cxx);
+    return cxx;
+}
 
 inline std::atomic<int> device{kPhone};
 inline std::atomic<int> choice{parse(env::HEAT_GUARD())};
