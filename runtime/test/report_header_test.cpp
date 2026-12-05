@@ -337,6 +337,67 @@ int main() {
 #endif
     unsetenv(env::ODIN_ONLY.name());
 
+    Info vulkan;
+    vulkan.version = "v0.2.5";
+    vulkan.commit = "2ff030c";
+    vulkan.os = "Windows 11 23H2 (build 22631.4317)";
+    vulkan.gpu = "AMD Radeon RX 6700 XT, driver 2.0.302, Vulkan 1.3.287";
+    vulkan.renderer = "Vulkan";
+    vulkan.host = "SDL";
+    vulkan.fps = "60 fps interpolation";
+    vulkan.scale = 2.0f;
+    vulkan.bufferCache = 0;
+    vulkan.overrides = {"NSMBU_VK_REUSE_VERTEX_SNAPSHOTS=0"};
+    const std::string one = format(vulkan);
+    vulkan.overrides.push_back("NSMBU_VK_ASYNC_PRESENT=0");
+    vulkan.gyro = "controller";
+    vulkan.bufferCache = 1;
+    const std::string two = format(vulkan);
+    Info metal;
+    metal.version = "v0.2.5+3";
+    metal.commit = "abcdef0-dirty";
+    metal.os = "macOS 15.6.1 (24G90)";
+    metal.gpu = "Apple M3 Max";
+    metal.renderer = "Metal";
+    metal.host = "AppKit";
+    metal.fps = "30 fps";
+    metal.scale = 1.5f;
+    const std::string metal_line = format(metal);
+    metal.gpu.clear();
+    const std::string bare = format(metal);
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    vulkan.overrides = {"NSMBU_VK_REUSE_VERTEX_SNAPSHOTS=0"};
+    vulkan.gyro.clear();
+    vulkan.bufferCache = 0;
+    expect(format(vulkan), one, "odin format one");
+    vulkan.overrides.push_back("NSMBU_VK_ASYNC_PRESENT=0");
+    vulkan.gyro = "controller";
+    vulkan.bufferCache = 1;
+    expect(format(vulkan), two, "odin format two");
+    metal.gpu = "Apple M3 Max";
+    expect(format(metal), metal_line, "odin format metal");
+    metal.gpu.clear();
+    expect(format(metal), bare, "odin format bare");
+    if (!logs.empty())
+        failures++;
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    logs.clear();
+    expect(format(metal), bare, "odin only format");
+#if NSMBU_HAS_ODIN
+    if (logs.empty() || env::odin_only_fallback_count() != 0)
+        failures++;
+    for (const std::string& line : logs)
+        if (line.compare(0, 12, "[odin] ONLY ") != 0)
+            failures++;
+#else
+    if (!logs.empty())
+        failures++;
+#endif
+    unsetenv(env::ODIN_ONLY.name());
+
     if (failures) {
         fprintf(stderr, "%d failure(s)\n", failures);
         return 1;

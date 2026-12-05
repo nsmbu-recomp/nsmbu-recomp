@@ -236,3 +236,83 @@ report_vulkan_overrides :: proc(names: [^]cstring, values: [^]cstring, cpu_count
 	}
 	mode^ = 1
 }
+
+format_add :: proc(out: [^]u8, cap: int, at: ^int, text: cstring) -> bool {
+	if text == nil {
+		return true
+	}
+	n := int(libc.strlen(text))
+	if at^ + n + 1 > cap {
+		return false
+	}
+	bytes := ([^]u8)(cast(uintptr)cast(rawptr)text)
+	for i in 0 ..< n {
+		out[at^ + i] = bytes[i]
+	}
+	at^ += n
+	out[at^] = 0
+	return true
+}
+
+format_lit :: proc(out: [^]u8, cap: int, at: ^int, text: string) -> bool {
+	return format_add(out, cap, at, cast(cstring)raw_data(text))
+}
+
+@(export)
+report_format :: proc(title, version, commit, os_name, gpu, renderer, host_name, fps, gyro: cstring, scale: c.double, buffer_cache: c.int, overrides: [^]cstring, override_count: c.int, out: [^]u8, cap: c.size_t, mode: ^c.int) {
+	if mode == nil {
+		return
+	}
+	mode^ = 2
+	if out == nil || cap < 2 {
+		return
+	}
+	out[0] = 0
+	at := 0
+	room := int(cap)
+	scale_buf: [32]u8
+	wrote := libc.snprintf(cast([^]u8)&scale_buf[0], 32, "%.1fx", scale)
+	if wrote < 0 || wrote >= 32 {
+		return
+	}
+	if !format_add(out, room, &at, title) || !format_lit(out, room, &at, " ") || !format_add(out, room, &at, version) || !format_lit(out, room, &at, " (") || !format_add(out, room, &at, commit) || !format_lit(out, room, &at, "), ") || !format_add(out, room, &at, os_name) {
+		return
+	}
+	if gpu != nil && libc.strlen(gpu) > 0 {
+		if !format_lit(out, room, &at, ", ") || !format_add(out, room, &at, gpu) {
+			return
+		}
+	}
+	if !format_lit(out, room, &at, "\nperformance report: renderer ") || !format_add(out, room, &at, renderer) || !format_lit(out, room, &at, ", host ") || !format_add(out, room, &at, host_name) || !format_lit(out, room, &at, ", ") || !format_add(out, room, &at, fps) || !format_lit(out, room, &at, ", internal scale ") || !format_add(out, room, &at, cast(cstring)cast(rawptr)&scale_buf[0]) {
+		return
+	}
+	if buffer_cache >= 0 {
+		cache := ", buffer cache off"
+		if buffer_cache != 0 {
+			cache = ", buffer cache on"
+		}
+		if !format_lit(out, room, &at, cache) {
+			return
+		}
+	}
+	if gyro != nil && libc.strlen(gyro) > 0 {
+		if !format_lit(out, room, &at, ", gyro ") || !format_add(out, room, &at, gyro) {
+			return
+		}
+	}
+	if overrides != nil {
+		for i in 0 ..< int(override_count) {
+			lead := ", "
+			if i == 0 {
+				lead = "; overrides: "
+			}
+			if !format_lit(out, room, &at, lead) || !format_add(out, room, &at, overrides[i]) {
+				return
+			}
+		}
+	}
+	if !format_lit(out, room, &at, "\n") {
+		return
+	}
+	mode^ = 1
+}

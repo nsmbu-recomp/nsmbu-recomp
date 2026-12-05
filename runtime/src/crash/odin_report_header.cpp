@@ -1,3 +1,4 @@
+#include "app_title.h"
 #include "crash/report_header.h"
 
 #include "core/odin_log.h"
@@ -17,6 +18,10 @@ extern "C" void report_vulkan_gpu(const char* device, uint32_t vendor, uint32_t 
                                   char* out, size_t cap, int* mode);
 extern "C" void report_vulkan_overrides(const char** names, const char** values, int cpu_count, int total, char* out,
                                         size_t cap, int* mode);
+extern "C" void report_format(const char* title, const char* version, const char* commit, const char* os_name,
+                              const char* gpu, const char* renderer, const char* host_name, const char* fps,
+                              const char* gyro, double scale, int buffer_cache, const char** overrides,
+                              int override_count, char* out, size_t cap, int* mode);
 #endif
 
 namespace reporthdr {
@@ -244,6 +249,47 @@ void odin_compare_vulkan_overrides(GetEnv env, const std::vector<std::string>& c
     }
 #else
     (void)env;
+    (void)cxx;
+#endif
+}
+
+bool odin_take_format(const Info& in, char* out, size_t cap) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("format");
+    std::vector<const char*> overs;
+    overs.reserve(in.overrides.size());
+    for (const std::string& line : in.overrides)
+        overs.push_back(line.c_str());
+    int mode = 2;
+    report_format(app_title::kName, in.version.c_str(), in.commit.c_str(), in.os.c_str(), in.gpu.c_str(),
+                  in.renderer.c_str(), in.host.c_str(), in.fps.c_str(), in.gyro.c_str(), in.scale, in.bufferCache,
+                  overs.empty() ? nullptr : overs.data(), (int)overs.size(), out, cap, &mode);
+    return mode == 1;
+#else
+    (void)in;
+    (void)out;
+    (void)cap;
+    return false;
+#endif
+}
+
+void odin_compare_format(const Info& in, const char* cxx) {
+#if NSMBU_HAS_ODIN
+    std::vector<const char*> overs;
+    overs.reserve(in.overrides.size());
+    for (const std::string& line : in.overrides)
+        overs.push_back(line.c_str());
+    char buf[4096];
+    int mode = 2;
+    report_format(app_title::kName, in.version.c_str(), in.commit.c_str(), in.os.c_str(), in.gpu.c_str(),
+                  in.renderer.c_str(), in.host.c_str(), in.fps.c_str(), in.gyro.c_str(), in.scale, in.bufferCache,
+                  overs.empty() ? nullptr : overs.data(), (int)overs.size(), buf, sizeof buf, &mode);
+    if (mode != 1)
+        return;
+    if (!cxx || std::strcmp(cxx, buf) != 0)
+        log_msg("[odin] DIFFER format cpp=%s odin=%s", cxx ? cxx : "", buf);
+#else
+    (void)in;
     (void)cxx;
 #endif
 }

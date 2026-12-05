@@ -279,7 +279,10 @@ std::vector<std::string> vulkan_overrides(GetEnv env) {
     return cxx;
 }
 
-std::string format(const Info& in) {
+bool odin_take_format(const Info& in, char* out, size_t cap);
+void odin_compare_format(const Info& in, const char* cxx);
+
+std::string format_cxx(const Info& in) {
     std::string s = std::string(app_title::kName) + " " + in.version + " (" + in.commit + "), " + in.os;
     if (!in.gpu.empty()) s += ", " + in.gpu;
     char scale[32];
@@ -290,6 +293,19 @@ std::string format(const Info& in) {
     if (!in.gyro.empty()) s += ", gyro " + in.gyro;
     for (size_t i = 0; i < in.overrides.size(); i++) s += (i ? ", " : "; overrides: ") + in.overrides[i];
     return s + "\n";
+}
+
+std::string format(const Info& in) {
+    if (env::ODIN_ONLY.enabled()) {
+        char buf[4096];
+        if (odin_take_format(in, buf, sizeof buf))
+            return buf;
+    }
+    env::odin_only_note_fallback();
+    const std::string cxx = format_cxx(in);
+    if (env::ODIN.enabled())
+        odin_compare_format(in, cxx.c_str());
+    return cxx;
 }
 
 }
