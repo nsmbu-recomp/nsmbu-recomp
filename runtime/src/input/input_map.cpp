@@ -670,9 +670,8 @@ std::string quote(const std::string& s) {
     }
     return o + "\"";
 }
-}
 
-std::string to_json(const Mapping& m) {
+std::string to_json_cxx(const Mapping& m) {
     std::string o = "{\n  \"version\": 1,\n  \"keyboard\": {\n";
     for (int a = 0; a < kActionCount; a++) {
         o += "    " + quote(action_id(a)) + ": [";
@@ -693,6 +692,14 @@ std::string to_json(const Mapping& m) {
     snprintf(opt, sizeof opt, "  },\n  \"options\": {\n    \"stick_deadzone\": %.3g,\n    \"invert_camera_y\": %s\n  }\n}\n",
              m.deadzone, m.invert_camera_y ? "true" : "false");
     return o + opt;
+}
+}
+
+std::string to_json(const Mapping& m) {
+    const std::string result = to_json_cxx(m);
+    if (env::ODIN.enabled())
+        odin_compare_to_json(&m.keys[0][0], m.pad.data(), m.deadzone, m.invert_camera_y ? 1 : 0, result.c_str());
+    return result;
 }
 
 namespace {

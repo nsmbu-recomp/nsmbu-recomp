@@ -33,6 +33,7 @@ extern "C" void input_map_keyboard_state(const int* binds, int invert, const uin
                                          float* lx, float* ly, float* rx, float* ry);
 extern "C" void input_map_controller_state(const int* pads, float deadzone, int invert, int menu, const float* values,
                                            uint32_t* buttons, float* lx, float* ly, float* rx, float* ry);
+extern "C" int input_map_to_json(const int* binds, const int* pads, float deadzone, int invert, char* out, int cap);
 #endif
 
 static bool keyboard_state_float_match(float cxx, float odin) { return std::fabs(cxx - odin) <= 1e-5f; }
@@ -386,5 +387,21 @@ void input_map::odin_compare_controller_state(const int* pads, float deadzone, i
     (void)ly;
     (void)rx;
     (void)ry;
+#endif
+}
+
+void input_map::odin_compare_to_json(const int* binds, const int* pads, float deadzone, int invert, const char* cxx) {
+#if NSMBU_HAS_ODIN
+    char buf[8192];
+    input_map_to_json(binds, pads, deadzone, invert, buf, (int)sizeof buf);
+    const char* cxx_str = cxx ? cxx : "";
+    if (std::strcmp(cxx_str, buf) != 0)
+        log_msg("[odin] DIFFER to_json cpp=%s odin=%s", cxx_str, buf);
+#else
+    (void)binds;
+    (void)pads;
+    (void)deadzone;
+    (void)invert;
+    (void)cxx;
 #endif
 }

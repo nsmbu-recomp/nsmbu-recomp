@@ -1,6 +1,7 @@
 package host
 
 import "core:c"
+import "core:c/libc"
 import "core:math"
 
 @(private="file")
@@ -950,4 +951,134 @@ input_map_controller_state :: proc(
 	if ry != nil {
 		ry^ = out_ry
 	}
+}
+
+@(private="file")
+TO_JSON_OPT_FMT :: cstring("  },\n  \"options\": {\n    \"stick_deadzone\": %.3g,\n    \"invert_camera_y\": %s\n  }\n}\n")
+
+@(private="file")
+sn_write_byte :: proc(out: [^]u8, cap: c.int, pos: ^int, need: ^int, b: u8) {
+	need^ += 1
+	if out == nil || cap < 1 {
+		return
+	}
+	p := pos^
+	limit := int(cap) - 1
+	if p < limit {
+		out[p] = b
+		pos^ = p + 1
+	}
+}
+
+@(private="file")
+sn_write_str :: proc(out: [^]u8, cap: c.int, pos: ^int, need: ^int, s: string) {
+	for i in 0 ..< len(s) {
+		sn_write_byte(out, cap, pos, need, s[i])
+	}
+}
+
+@(private="file")
+write_json_quote :: proc(out: [^]u8, cap: c.int, pos: ^int, need: ^int, s: string) {
+	sn_write_byte(out, cap, pos, need, '"')
+	for i in 0 ..< len(s) {
+		c := s[i]
+		if c == '"' || c == '\\' {
+			sn_write_byte(out, cap, pos, need, '\\')
+		}
+		sn_write_byte(out, cap, pos, need, c)
+	}
+	sn_write_byte(out, cap, pos, need, '"')
+}
+
+@(export)
+input_map_to_json :: proc(
+	binds, pads: [^]c.int,
+	deadzone: f32,
+	invert: c.int,
+	out: [^]u8,
+	cap: c.int,
+) -> c.int {
+	if out == nil || cap < 1 {
+		return 0
+	}
+	pos := 0
+	need := 0
+	sn_write_str(out, cap, &pos, &need, "{\n  \"version\": 1,\n  \"keyboard\": {\n")
+	for a in 0 ..< K_ACTION_COUNT {
+		sn_write_str(out, cap, &pos, &need, "    ")
+		action := string(input_map_action_id(c.int(a)))
+		write_json_quote(out, cap, &pos, &need, action)
+		sn_write_str(out, cap, &pos, &need, ": [")
+		first := true
+		for k in 0 ..< K_KEYS_PER_ACTION {
+			code := K_NO_KEY
+			if binds != nil {
+				code = int(binds[a * K_KEYS_PER_ACTION + k])
+			}
+			if code == K_NO_KEY {
+				continue
+			}
+			key_buf: [32]u8
+			input_map_key_id(c.int(code), &key_buf[0], 32)
+			key_str := string(cstring(&key_buf[0]))
+			if !first {
+				sn_write_str(out, cap, &pos, &need, ", ")
+			}
+			write_json_quote(out, cap, &pos, &need, key_str)
+			first = false
+		}
+		if a + 1 < K_ACTION_COUNT {
+			sn_write_str(out, cap, &pos, &need, "],\n")
+		} else {
+			sn_write_str(out, cap, &pos, &need, "]\n")
+		}
+	}
+	sn_write_str(out, cap, &pos, &need, "  },\n  \"controller\": {\n")
+	for a in 0 ..< K_ACTION_COUNT {
+		sn_write_str(out, cap, &pos, &need, "    ")
+		action := string(input_map_action_id(c.int(a)))
+		write_json_quote(out, cap, &pos, &need, action)
+		sn_write_str(out, cap, &pos, &need, ": ")
+		pad := K_PAD_NONE
+		if pads != nil {
+			pad = int(pads[a])
+		}
+		if pad == K_PAD_NONE {
+			sn_write_str(out, cap, &pos, &need, "null")
+		} else {
+			pad_str := string(input_map_pad_id(c.int(pad)))
+			write_json_quote(out, cap, &pos, &need, pad_str)
+		}
+		if a + 1 < K_ACTION_COUNT {
+			sn_write_str(out, cap, &pos, &need, ",\n")
+		} else {
+			sn_write_str(out, cap, &pos, &need, "\n")
+		}
+	}
+	invert_str: cstring = "false"
+	if invert != 0 {
+		invert_str = "true"
+	}
+	opt_buf: [160]u8
+	opt_len := libc.snprintf(
+		cast([^]c.char)(&opt_buf[0]),
+		160,
+		TO_JSON_OPT_FMT,
+		f64(deadzone),
+		invert_str,
+	)
+	if opt_len > 0 {
+		n := int(opt_len)
+		for i in 0 ..< n {
+			sn_write_byte(out, cap, &pos, &need, opt_buf[i])
+		}
+	}
+	nul_at := pos
+	if nul_at >= int(cap) {
+		nul_at = int(cap) - 1
+	}
+	if nul_at >= 0 {
+		out[nul_at] = 0
+	}
+	return c.int(need)
 }

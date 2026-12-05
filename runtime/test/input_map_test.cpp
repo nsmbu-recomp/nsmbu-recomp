@@ -742,6 +742,19 @@ int main() {
     }
     CHECK(g_logs.empty());
 
+    g_logs.clear();
+    (void)to_json(Mapping::defaults());
+    {
+        Mapping m = Mapping::defaults();
+        m.deadzone = 0.2f;
+        m.invert_camera_y = true;
+        m.keys[kA][0] = kVK_ANSI_J;
+        m.pad[kHome] = kPadNone;
+        (void)to_json(m);
+    }
+    CHECK(g_logs.empty());
+    CHECK(to_json(Mapping::defaults()).find("\"version\": 1") != std::string::npos);
+
     printf("input_map_test: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }

@@ -104,6 +104,7 @@ void odin_compare_keyboard_state(const int* binds, int invert, const uint8_t* do
                                  float ly, float rx, float ry);
 void odin_compare_controller_state(const int* pads, float deadzone, int invert, int menu, const float* values,
                                    uint32_t buttons, float lx, float ly, float rx, float ry);
+void odin_compare_to_json(const int* binds, const int* pads, float deadzone, int invert, const char* cxx);
 
 std::string key_short_label(int code);
 const char* pad_short_label(int p);
