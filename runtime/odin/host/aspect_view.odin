@@ -129,3 +129,47 @@ aspect_expand_perspective :: proc(fovy, aspect, requested: f32, ofovy, oaspect: 
 	ofovy^ = out_fovy
 	oaspect^ = requested
 }
+
+@(export)
+aspect_fullscreen_quad :: proc(values: [^]f32, count: c.int, width, height: f32, out: ^c.bool) {
+	if out == nil {
+		return
+	}
+	if values == nil || count < 4 || width < 32 || height < 32 {
+		out^ = false
+		return
+	}
+	wide := false
+	inset := false
+	i: c.int = 0
+	for i + 3 < count {
+		w := values[i]
+		h := values[i + 1]
+		x := values[i + 2]
+		y := values[i + 3]
+		is_rect :=
+			w > 32 &&
+			h > 16 &&
+			w < 4000 &&
+			h < 2000 &&
+			math.abs(x) <= 2500 &&
+			math.abs(y) <= 2500 &&
+			!(w <= 255 && h <= 255 && x >= 0 && y >= 0 && x <= 255 && y <= 255)
+		if is_rect {
+			if w >= width * f32(0.85) && h >= 64 {
+				wide = true
+			} else {
+				inset = true
+			}
+		}
+		i += 4
+	}
+	if count >= 6 &&
+	   math.abs(values[0] - width) < 8 &&
+	   math.abs(values[1]) < 1 &&
+	   math.abs(values[4]) < 1 &&
+	   math.abs(values[5] - height) < 8 {
+		wide = true
+	}
+	out^ = c.bool(wide && !inset)
+}

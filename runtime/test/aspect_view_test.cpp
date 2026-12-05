@@ -204,6 +204,12 @@ int main() {
         Persp zero = expand_perspective(0.0f, kBase, tall);
         check(zero.fovy == 0.0f && zero.aspect == kBase);
     }
+    check(fullscreen_quad(background, 8, 1280, 720));
+    check(fullscreen_quad(band, 8, 1280, 720));
+    check(fullscreen_quad(plate, 12, 1280, 720));
+    check(!fullscreen_quad(sprite, 12, 1280, 720));
+    check(!fullscreen_quad(card, 8, 1280, 720));
+    check(!fullscreen_quad(nullptr, 0, 1280, 720));
     check(g_logs.empty());
 
     clear_env(env::ODIN.name());
@@ -249,6 +255,17 @@ int main() {
         Persp ten = expand_perspective(0.7f, kBase, tall);
         check(same(ten.fovy, want_persp) && ten.aspect == tall);
     }
+#if NSMBU_HAS_ODIN
+    check(!g_logs.empty());
+    for (const std::string& line : g_logs)
+        check(line.compare(0, 12, "[odin] ONLY ") == 0);
+    check(env::odin_only_fallback_count() == 0);
+#else
+    check(g_logs.empty());
+#endif
+
+    g_logs.clear();
+    check(fullscreen_quad(background, 8, 1280, 720));
 #if NSMBU_HAS_ODIN
     check(!g_logs.empty());
     for (const std::string& line : g_logs)

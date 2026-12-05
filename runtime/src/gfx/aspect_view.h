@@ -143,7 +143,10 @@ inline Persp expand_perspective(float fovy, float aspect, float requested) {
     return cxx;
 }
 
-inline bool fullscreen_quad(const float* values, size_t count, float width, float height) {
+bool odin_take_fullscreen_quad(const float* values, size_t count, float width, float height, bool* out);
+void odin_compare_fullscreen_quad(const float* values, size_t count, float width, float height, bool cxx);
+
+inline bool fullscreen_quad_cxx(const float* values, size_t count, float width, float height) {
     if (!values || count < 4 || !(width >= 32.0f && height >= 32.0f)) return false;
     bool wide = false;
     bool inset = false;
@@ -162,6 +165,17 @@ inline bool fullscreen_quad(const float* values, size_t count, float width, floa
         std::fabs(values[5] - height) < 8.0f)
         wide = true;
     return wide && !inset;
+}
+
+inline bool fullscreen_quad(const float* values, size_t count, float width, float height) {
+    bool odin = false;
+    if (env::ODIN_ONLY.enabled() && odin_take_fullscreen_quad(values, count, width, height, &odin))
+        return odin;
+    env::odin_only_note_fallback();
+    const bool cxx = fullscreen_quad_cxx(values, count, width, height);
+    if (env::ODIN.enabled())
+        odin_compare_fullscreen_quad(values, count, width, height, cxx);
+    return cxx;
 }
 
 inline bool screen_ortho_scale(const float* values, size_t count, float width, float height) {

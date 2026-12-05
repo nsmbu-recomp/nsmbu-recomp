@@ -45,6 +45,7 @@ These packages keep the C++ result until `NSMBU_ODIN_ONLY=1`. `NSMBU_ODIN=1` log
 | `near_base`, `gamepad_target`, `factors` | `aspect_view_test` |
 | `expand_ortho` | `aspect_view_test` |
 | `expand_perspective` | `aspect_view_test` |
+| `fullscreen_quad` | `aspect_view_test` |
 | `OutputSelect::parse`, `gamepad_audible`, `OutputSelect::update` | `audio_output_test` |
 | `crc32` | `portable_state_test` |
 | `from_sdl` | `motion_test` |

@@ -1,6 +1,7 @@
 #include "core/odin_log.h"
 #include "gfx/aspect_view.h"
 
+#include <climits>
 #include <cmath>
 #include <cstdint>
 
@@ -13,6 +14,7 @@ extern "C" void aspect_factors(float aspect, float* kx, float* ky);
 extern "C" void aspect_expand_ortho(float top, float bottom, float left, float right, float aspect, float* ot,
                                     float* ob, float* ol, float* orr);
 extern "C" void aspect_expand_perspective(float fovy, float aspect, float requested, float* ofovy, float* oaspect);
+extern "C" void aspect_fullscreen_quad(const float* values, int count, float width, float height, bool* out);
 #endif
 
 static bool aspect_float_match(float cxx, float odin) { return std::fabs(cxx - odin) <= 1e-5f; }
@@ -175,6 +177,42 @@ void aspect::view::odin_compare_expand_perspective(float fovy, float aspect, flo
     (void)fovy;
     (void)aspect;
     (void)requested;
+    (void)cxx;
+#endif
+}
+
+bool aspect::view::odin_take_fullscreen_quad(const float* values, size_t count, float width, float height, bool* out) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("fullscreen_quad");
+    if (!out)
+        return false;
+    if (count > static_cast<size_t>(INT_MAX))
+        return false;
+    aspect_fullscreen_quad(values, static_cast<int>(count), width, height, out);
+    return true;
+#else
+    (void)values;
+    (void)count;
+    (void)width;
+    (void)height;
+    (void)out;
+    return false;
+#endif
+}
+
+void aspect::view::odin_compare_fullscreen_quad(const float* values, size_t count, float width, float height, bool cxx) {
+#if NSMBU_HAS_ODIN
+    if (count > static_cast<size_t>(INT_MAX))
+        return;
+    bool odin = false;
+    aspect_fullscreen_quad(values, static_cast<int>(count), width, height, &odin);
+    if (cxx != odin)
+        log_msg("[odin] DIFFER fullscreen_quad field=quad cpp=%d odin=%d", (int)cxx, (int)odin);
+#else
+    (void)values;
+    (void)count;
+    (void)width;
+    (void)height;
     (void)cxx;
 #endif
 }
