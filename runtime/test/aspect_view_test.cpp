@@ -210,6 +210,33 @@ int main() {
     check(!fullscreen_quad(sprite, 12, 1280, 720));
     check(!fullscreen_quad(card, 8, 1280, 720));
     check(!fullscreen_quad(nullptr, 0, 1280, 720));
+    check(framebuffer_ortho(360, -360, -640, 640));
+    check(framebuffer_ortho(240, -240, -427, 427));
+    check(!framebuffer_ortho(3780, -3780, -6720, 6720));
+    float scale_matrix[8] = {2.0f / 1280.0f, 0, 0, 0, 0, 2.0f / 720.0f, 0, 0};
+    check(screen_ortho_scale(scale_matrix, 8, 1280, 720));
+    scale_matrix[0] = 1.358f;
+    scale_matrix[5] = 2.414f;
+    check(!screen_ortho_scale(scale_matrix, 8, 1280, 720));
+    float range_rows[16] = {};
+    range_rows[0] = 2.0f / 1280.0f;
+    range_rows[5] = 2.0f / 720.0f;
+    uint32_t range_begin[4] = {0, 4, 8, 12};
+    uint32_t range_end[4] = {4, 8, 12, 16};
+    check(screen_ortho_ranges(range_rows, range_begin, range_end, 4, 1280, 720));
+    check(!screen_ortho_ranges(range_rows, range_begin, range_end, 1, 1280, 720));
+    check(cover_min(10.0f, 720) == 10);
+    check(cover_max(720.0f, 720) == 720);
+    check(cover_max(1280.0f * (1707.0f / 1280.0f), 1707) == 1707);
+    check(center_framebuffer_draw(true, true, false));
+    check(!center_framebuffer_draw(true, true, true));
+    float guest_shadow[8] = {2.0f / 1280.0f, 0, 0, 0, 0, 2.0f / 720.0f, -1, 1};
+    scale_guest_ortho(guest_shadow, 8, 1280, 720, ax, 1);
+    check(same(guest_shadow[0], 2.0f / (1280.0f * ax)));
+    check(same(guest_shadow[5], 2.0f / 720.0f));
+    OrthoPlace centered_shadow =
+        place_ortho(640, 640, 360, 360, extent, 720, 1280, 720, extent / 1280.0f, 1, ax, 1, true);
+    check(same(centered_shadow.w, 1280) && same(centered_shadow.x, (extent - 1280.0f) * 0.5f));
     check(g_logs.empty());
 
     clear_env(env::ODIN.name());
@@ -266,6 +293,31 @@ int main() {
 
     g_logs.clear();
     check(fullscreen_quad(background, 8, 1280, 720));
+#if NSMBU_HAS_ODIN
+    check(!g_logs.empty());
+    for (const std::string& line : g_logs)
+        check(line.compare(0, 12, "[odin] ONLY ") == 0);
+    check(env::odin_only_fallback_count() == 0);
+#else
+    check(g_logs.empty());
+#endif
+
+    g_logs.clear();
+    check(framebuffer_ortho(360, -360, -640, 640));
+    float only_matrix[8] = {2.0f / 1280.0f, 0, 0, 0, 0, 2.0f / 720.0f, 0, 0};
+    check(screen_ortho_scale(only_matrix, 8, 1280, 720));
+    range_rows[0] = 2.0f / 1280.0f;
+    range_rows[5] = 2.0f / 720.0f;
+    check(screen_ortho_ranges(range_rows, range_begin, range_end, 4, 1280, 720));
+    check(cover_min(10.0f, 720) == 10);
+    check(cover_max(720.0f, 720) == 720);
+    check(center_framebuffer_draw(true, true, false));
+    float guest_only[8] = {2.0f / 1280.0f, 0, 0, 0, 0, 2.0f / 720.0f, -1, 1};
+    scale_guest_ortho(guest_only, 8, 1280, 720, ax, 1);
+    check(same(guest_only[0], 2.0f / (1280.0f * ax)));
+    OrthoPlace place_only =
+        place_ortho(640, 640, 360, 360, extent, 720, 1280, 720, extent / 1280.0f, 1, ax, 1, true);
+    check(same(place_only.w, 1280));
 #if NSMBU_HAS_ODIN
     check(!g_logs.empty());
     for (const std::string& line : g_logs)

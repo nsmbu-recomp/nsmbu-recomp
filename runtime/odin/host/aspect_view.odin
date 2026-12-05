@@ -173,3 +173,218 @@ aspect_fullscreen_quad :: proc(values: [^]f32, count: c.int, width, height: f32,
 	}
 	out^ = c.bool(wide && !inset)
 }
+
+near_px :: proc(value, size: f32) -> bool {
+	return math.abs(value - size) <= 1
+}
+
+@(export)
+aspect_framebuffer_ortho :: proc(top, bottom, left, right: f32, out: ^c.bool) {
+	if out == nil {
+		return
+	}
+	w := math.abs(right - left)
+	h := math.abs(top - bottom)
+	hit :=
+		(near_px(w, 1280) && near_px(h, 720)) ||
+		(near_px(w, 640) && near_px(h, 360)) ||
+		((near_px(w, 854) || near_px(w, 855)) && near_px(h, 480)) ||
+		((near_px(w, 427) || near_px(w, 428)) && near_px(h, 240))
+	out^ = c.bool(hit)
+}
+
+screen_scale_from :: proc(values: [^]f32, begin, count: c.int, width, height: f32) -> bool {
+	if values == nil || count < 8 || width < 32 || height < 32 {
+		return false
+	}
+	sx := f32(2) / width
+	sy := f32(2) / height
+	tx := f32(0.02) * sx
+	i: c.int = 0
+	for i + 6 < count {
+		if math.abs(values[begin + i + 1]) > tx || math.abs(values[begin + i + 4]) > tx {
+			i += 1
+			continue
+		}
+		zx := values[begin + i] / sx
+		zy := math.abs(values[begin + i + 5]) / sy
+		if zx < 0.2 || zx > 5 {
+			i += 1
+			continue
+		}
+		if math.abs(zx - zy) <= f32(0.02) * zx {
+			return true
+		}
+		i += 1
+	}
+	return false
+}
+
+@(export)
+aspect_screen_ortho_scale :: proc(values: [^]f32, count: c.int, width, height: f32, out: ^c.bool) {
+	if out == nil {
+		return
+	}
+	out^ = c.bool(screen_scale_from(values, 0, count, width, height))
+}
+
+@(export)
+aspect_screen_ortho_ranges :: proc(
+	base: [^]f32,
+	begin, end: [^]u32,
+	count: c.int,
+	width, height: f32,
+	out: ^c.bool,
+) {
+	if out == nil {
+		return
+	}
+	if base == nil || begin == nil || end == nil || count <= 0 {
+		out^ = false
+		return
+	}
+	n := count
+	if n > 64 {
+		n = 64
+	}
+	order: [64]c.int
+	for i in 0 ..< n {
+		order[i] = i
+	}
+	for i in 1 ..< n {
+		j := i
+		for j > 0 {
+			a := order[j]
+			b := order[j - 1]
+			if begin[a] < begin[b] || (begin[a] == begin[b] && a < b) {
+				order[j], order[j - 1] = order[j - 1], order[j]
+				j -= 1
+			} else {
+				break
+			}
+		}
+	}
+	start := begin[order[0]]
+	stop := end[order[0]]
+	i: c.int = 1
+	for i < n {
+		next := begin[order[i]]
+		next_end := end[order[i]]
+		if next <= stop {
+			if next_end > stop {
+				stop = next_end
+			}
+		} else {
+			if stop > start && screen_scale_from(base, c.int(start), c.int(stop - start), width, height) {
+				out^ = true
+				return
+			}
+			start = next
+			stop = next_end
+		}
+		i += 1
+	}
+	out^ = c.bool(stop > start && screen_scale_from(base, c.int(start), c.int(stop - start), width, height))
+}
+
+clamp_cover :: proc(value: f64, limit: u32) -> u32 {
+	v := value
+	if v < 0 {
+		v = 0
+	}
+	hi := f64(limit)
+	if v > hi {
+		v = hi
+	}
+	return u32(v)
+}
+
+@(export)
+aspect_cover_min :: proc(value: f32, limit: u32, out: ^u32) {
+	if out == nil {
+		return
+	}
+	out^ = clamp_cover(math.floor(f64(value) + 0.001), limit)
+}
+
+@(export)
+aspect_cover_max :: proc(value: f32, limit: u32, out: ^u32) {
+	if out == nil {
+		return
+	}
+	out^ = clamp_cover(math.ceil(f64(value) - 0.001), limit)
+}
+
+@(export)
+aspect_center_framebuffer :: proc(wide_target, screen_ortho, cover: c.bool, out: ^c.bool) {
+	if out == nil {
+		return
+	}
+	out^ = c.bool(wide_target == true && screen_ortho == true && cover == false)
+}
+
+@(export)
+aspect_scale_guest :: proc(
+	values: [^]f32,
+	count: c.int,
+	guest_w, guest_h, kx, ky: f32,
+	out: [^]f32,
+) {
+	if out == nil || values == nil || count <= 0 {
+		return
+	}
+	for i in 0 ..< count {
+		out[i] = values[i]
+	}
+	if guest_w < 32 || guest_h < 32 || (kx == 1 && ky == 1) {
+		return
+	}
+	sx := f32(2) / guest_w
+	sy := f32(2) / guest_h
+	ax := f32(2) / (guest_w * kx)
+	ay := f32(2) / (guest_h * ky)
+	tx := f32(0.02) * sx
+	ty := f32(0.02) * sy
+	for i in 0 ..< count {
+		v := out[i]
+		a := math.abs(v)
+		if math.abs(a - sx) <= tx && math.abs(a - ax) > tx {
+			out[i] = v / kx
+		} else if math.abs(a - sy) <= ty && math.abs(a - ay) > ty {
+			out[i] = v / ky
+		}
+	}
+}
+
+@(export)
+aspect_place_ortho :: proc(
+	xo, xs, yo, ys, extent_w, extent_h, logical_w, logical_h, sx, sy, ax, ay: f32,
+	center: c.bool,
+	ox, oy, ow, oh, opx, opy, osx, osy: ^f32,
+) {
+	if ox == nil || oy == nil || ow == nil || oh == nil || opx == nil || opy == nil || osx == nil || osy == nil {
+		return
+	}
+	scale_x := sx
+	scale_y := sy
+	if center == true && ax > 0 {
+		scale_x = sx / ax
+	}
+	if center == true && ay > 0 {
+		scale_y = sy / ay
+	}
+	pad_x: f32 = 0
+	pad_y: f32 = 0
+	if center == true {
+		pad_x = (extent_w - logical_w * scale_x) * 0.5
+		pad_y = (extent_h - logical_h * scale_y) * 0.5
+	}
+	ox^ = pad_x + (xo - xs) * scale_x
+	oy^ = pad_y + (yo - ys) * scale_y
+	ow^ = xs * 2 * scale_x
+	oh^ = ys * 2 * scale_y
+	opx^ = pad_x
+	opy^ = pad_y
+	osx^ = scale_x
+	osy^ = scale_y
+}

@@ -46,6 +46,14 @@ These packages keep the C++ result until `NSMBU_ODIN_ONLY=1`. `NSMBU_ODIN=1` log
 | `expand_ortho` | `aspect_view_test` |
 | `expand_perspective` | `aspect_view_test` |
 | `fullscreen_quad` | `aspect_view_test` |
+| `framebuffer_ortho` | `aspect_view_test` |
+| `screen_ortho_scale` | `aspect_view_test` |
+| `screen_ortho_ranges` | `aspect_view_test` |
+| `cover_min` | `aspect_view_test` |
+| `cover_max` | `aspect_view_test` |
+| `center_framebuffer_draw` | `aspect_view_test` |
+| `scale_guest_ortho` | `aspect_view_test` |
+| `place_ortho` | `aspect_view_test` |
 | `OutputSelect::parse`, `gamepad_audible`, `OutputSelect::update` | `audio_output_test` |
 | `crc32` | `portable_state_test` |
 | `from_sdl` | `motion_test` |
