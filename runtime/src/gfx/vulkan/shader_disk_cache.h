@@ -2,6 +2,7 @@
 #pragma once
 // SPIR-V disk cache file format (vulkan-shaders/spirv.bin). No Vulkan, guest
 // memory or renderer state: the decoder/encoder run on immutable data only.
+#include "core/env.h"
 #include "shader_source.h"
 #include <bit>
 #include <cstring>
@@ -43,10 +44,24 @@ struct Entry {
 };
 using Map = std::unordered_map<uint64_t, Entry>;
 using Snapshot = std::vector<std::pair<uint64_t, Entry>>;
-inline uint64_t checksum(const uint8_t* p, size_t n) {
+inline uint64_t checksum_cxx(const uint8_t* p, size_t n) {
     uint64_t h = 14695981039346656037ull;
     for (size_t i = 0; i < n; ++i) h = (h ^ p[i]) * 1099511628211ull;
     return h;
+}
+bool odin_take_checksum(const uint8_t* p, size_t n, uint64_t* out);
+void odin_compare_checksum(const uint8_t* p, size_t n, uint64_t cxx);
+inline uint64_t checksum(const uint8_t* p, size_t n) {
+    if (env::ODIN_ONLY.enabled()) {
+        uint64_t odin = 0;
+        if (odin_take_checksum(p, n, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const uint64_t cxx = checksum_cxx(p, n);
+    if (env::ODIN.enabled())
+        odin_compare_checksum(p, n, cxx);
+    return cxx;
 }
 inline void put(std::vector<uint8_t>& out, uint64_t value, size_t bytes) {
     for (size_t i = 0; i < bytes; ++i) out.push_back(uint8_t(value >> (i * 8)));
