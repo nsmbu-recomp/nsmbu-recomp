@@ -41,10 +41,18 @@ inline float next_res_preset_cxx(float cur) {
     return kResPresets[0].scale;
 }
 
+bool odin_take_clamp_res_scale(float f, float* out);
+bool odin_take_next_res_preset(float cur, float* out);
 void odin_compare_clamp_res_scale(float f, float cxx);
 void odin_compare_next_res_preset(float cur, float cxx);
 
 inline float clamp_res_scale(float f) {
+    if (env::ODIN_ONLY.enabled()) {
+        float odin = 0.0f;
+        if (odin_take_clamp_res_scale(f, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
     const float cxx = clamp_res_scale_cxx(f);
     if (env::ODIN.enabled())
         odin_compare_clamp_res_scale(f, cxx);
@@ -52,6 +60,12 @@ inline float clamp_res_scale(float f) {
 }
 
 inline float next_res_preset(float cur) {
+    if (env::ODIN_ONLY.enabled()) {
+        float odin = 0.0f;
+        if (odin_take_next_res_preset(cur, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
     const float cxx = next_res_preset_cxx(cur);
     if (env::ODIN.enabled())
         odin_compare_next_res_preset(cur, cxx);

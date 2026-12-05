@@ -110,6 +110,37 @@ void odin_compare_from_json(const char* text, bool cxx_ok, const int* keys, cons
 void odin_compare_config_to_json(const int* keys, const int* pads, const float* deadzones, const int* inverts, int sync,
                                  const char* cxx);
 
+bool odin_take_action_bit(int a, uint32_t* out);
+bool odin_take_action_from_id(const char* id, int* out);
+bool odin_take_action_id(int a, const char** out);
+bool odin_take_action_label(int a, const char** out);
+bool odin_take_pad_id(int p, const char** out);
+bool odin_take_pad_from_id(const char* id, int* out);
+bool odin_take_pad_label(int p, const char** out);
+bool odin_take_pad_short_label(int p, const char** out);
+bool odin_take_key_id(int code, std::string* out);
+bool odin_take_key_from_id(const char* id, int* out);
+bool odin_take_key_label(int code, std::string* out);
+bool odin_take_key_short_label(int code, std::string* out);
+bool odin_take_reserved_key(int code, const char** out);
+bool odin_take_apply_face_layout(int layout, int before_a, int before_b, int before_x, int before_y, int* after_a,
+                                 int* after_b, int* after_x, int* after_y);
+bool odin_take_face_layout(int a, int b, int x, int y, int* out);
+bool odin_take_face_layout_label(int layout, const char** out);
+bool odin_take_position_pad(int action, int* out);
+bool odin_take_key_users(const int* keys, int code, int except, int* out, int cap, int* n);
+bool odin_take_pad_users(const int* pads, int pad, int except, int* out, int cap, int* n);
+bool odin_take_has_conflict(const int* keys, const int* pads, int action, bool* out);
+bool odin_take_conflict_count(const int* keys, const int* pads, int* out);
+bool odin_take_keyboard_state(const int* binds, int invert, const uint8_t* down, uint32_t* buttons, float* lx,
+                              float* ly, float* rx, float* ry);
+bool odin_take_controller_state(const int* pads, float deadzone, int invert, int menu, const float* values,
+                                uint32_t* buttons, float* lx, float* ly, float* rx, float* ry);
+bool odin_take_to_json(const int* binds, const int* pads, float deadzone, int invert, std::string* out);
+bool odin_take_from_json(const char* text, Mapping& out, std::string* error, bool* ok);
+bool odin_take_config_to_json(const int* keys, const int* pads, const float* deadzones, const int* inverts, int sync,
+                              std::string* out);
+
 std::string key_short_label(int code);
 const char* pad_short_label(int p);
 

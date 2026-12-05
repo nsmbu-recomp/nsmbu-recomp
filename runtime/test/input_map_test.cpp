@@ -462,8 +462,10 @@ static void test_menu_fallback() {
 int main() {
 #ifdef _WIN32
     _putenv_s(env::ODIN.name(), "");
+    _putenv_s(env::ODIN_ONLY.name(), "");
 #else
     unsetenv(env::ODIN.name());
+    unsetenv(env::ODIN_ONLY.name());
 #endif
     test_conflict_helpers();
     test_touch_face();
@@ -483,10 +485,25 @@ int main() {
     test_menu_fallback();
     test_files();
 
+    for (int odin_pass = 0; odin_pass < 2; ++odin_pass) {
 #ifdef _WIN32
-    _putenv_s(env::ODIN.name(), "1");
+    if (odin_pass == 0) {
+        _putenv_s(env::ODIN.name(), "1");
+        _putenv_s(env::ODIN_ONLY.name(), "");
+    } else {
+        _putenv_s(env::ODIN.name(), "");
+        _putenv_s(env::ODIN_ONLY.name(), "1");
+        env::odin_only_fallback_count() = 0;
+    }
 #else
-    setenv(env::ODIN.name(), "1", 1);
+    if (odin_pass == 0) {
+        setenv(env::ODIN.name(), "1", 1);
+        unsetenv(env::ODIN_ONLY.name());
+    } else {
+        unsetenv(env::ODIN.name());
+        setenv(env::ODIN_ONLY.name(), "1", 1);
+        env::odin_only_fallback_count() = 0;
+    }
 #endif
     g_logs.clear();
     (void)action_bit(kA);
@@ -782,6 +799,11 @@ int main() {
     }
     CHECK(g_logs.empty());
     CHECK(config_to_json(Config::defaults()).find("\"version\": 2") != std::string::npos);
+#if NSMBU_HAS_ODIN
+    if (odin_pass == 1)
+        CHECK(env::odin_only_fallback_count() == 0);
+#endif
+    }
 
     printf("input_map_test: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;

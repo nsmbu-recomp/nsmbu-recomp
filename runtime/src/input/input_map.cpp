@@ -203,59 +203,125 @@ std::string key_short_label_cxx(int code) {
 }
 
 const char* action_id(int a) {
+    if (env::ODIN_ONLY.enabled()) {
+        const char* odin = nullptr;
+        if (odin_take_action_id(a, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
     const char* result = action_id_cxx(a);
     if (env::ODIN.enabled()) odin_compare_action_id(a, result);
     return result;
 }
 const char* action_label(int a) {
+    if (env::ODIN_ONLY.enabled()) {
+        const char* odin = nullptr;
+        if (odin_take_action_label(a, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
     const char* result = action_label_cxx(a);
     if (env::ODIN.enabled()) odin_compare_action_label(a, result);
     return result;
 }
 uint32_t action_bit(int a) {
+    if (env::ODIN_ONLY.enabled()) {
+        uint32_t odin = 0;
+        if (odin_take_action_bit(a, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
     const uint32_t result = action_bit_cxx(a);
     if (env::ODIN.enabled()) odin_compare_action_bit(a, result);
     return result;
 }
 int action_from_id(const std::string& id) {
+    if (env::ODIN_ONLY.enabled()) {
+        int odin = 0;
+        if (odin_take_action_from_id(id.c_str(), &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
     const int result = action_from_id_cxx(id);
     if (env::ODIN.enabled()) odin_compare_action_from_id(id.c_str(), result);
     return result;
 }
 
 const char* pad_id(int p) {
+    if (env::ODIN_ONLY.enabled()) {
+        const char* odin = nullptr;
+        if (odin_take_pad_id(p, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
     const char* result = pad_id_cxx(p);
     if (env::ODIN.enabled()) odin_compare_pad_id(p, result);
     return result;
 }
 const char* pad_label(int p) {
+    if (env::ODIN_ONLY.enabled()) {
+        const char* odin = nullptr;
+        if (odin_take_pad_label(p, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
     const char* result = pad_label_cxx(p);
     if (env::ODIN.enabled()) odin_compare_pad_label(p, result);
     return result;
 }
 int pad_from_id(const std::string& id) {
+    if (env::ODIN_ONLY.enabled()) {
+        int odin = 0;
+        if (odin_take_pad_from_id(id.c_str(), &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
     const int result = pad_from_id_cxx(id);
     if (env::ODIN.enabled()) odin_compare_pad_from_id(id.c_str(), result);
     return result;
 }
 
 std::string key_id(int code) {
+    if (env::ODIN_ONLY.enabled()) {
+        std::string odin;
+        if (odin_take_key_id(code, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
     const std::string result = key_id_cxx(code);
     if (env::ODIN.enabled()) odin_compare_key_id(code, result.c_str());
     return result;
 }
 std::string key_label(int code) {
+    if (env::ODIN_ONLY.enabled()) {
+        std::string odin;
+        if (odin_take_key_label(code, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
     const std::string result = key_label_cxx(code);
     if (env::ODIN.enabled()) odin_compare_key_label(code, result.c_str());
     return result;
 }
 int key_from_id(const std::string& id) {
+    if (env::ODIN_ONLY.enabled()) {
+        int odin = 0;
+        if (odin_take_key_from_id(id.c_str(), &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
     const int result = key_from_id_cxx(id);
     if (env::ODIN.enabled()) odin_compare_key_from_id(id.c_str(), result);
     return result;
 }
 
 const char* reserved_key(int code) {
+    if (env::ODIN_ONLY.enabled()) {
+        const char* odin = nullptr;
+        if (odin_take_reserved_key(code, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
     const char* result = reserved_key_cxx(code);
     if (env::ODIN.enabled()) odin_compare_reserved_key(code, result);
     return result;
@@ -314,6 +380,12 @@ void apply_face_layout_cxx(Mapping& m, FaceLayout layout) {
 }
 
 FaceLayout face_layout(const Mapping& m) {
+    if (env::ODIN_ONLY.enabled()) {
+        int odin = 0;
+        if (odin_take_face_layout(m.pad[kA], m.pad[kB], m.pad[kX], m.pad[kY], &odin))
+            return static_cast<FaceLayout>(odin);
+    }
+    env::odin_only_note_fallback();
     const FaceLayout result = face_layout_cxx(m);
     if (env::ODIN.enabled())
         odin_compare_face_layout(m.pad[kA], m.pad[kB], m.pad[kX], m.pad[kY], static_cast<int>(result));
@@ -325,6 +397,21 @@ void apply_face_layout(Mapping& m, FaceLayout layout) {
     const int before_b = m.pad[kB];
     const int before_x = m.pad[kX];
     const int before_y = m.pad[kY];
+    if (env::ODIN_ONLY.enabled()) {
+        int a = before_a;
+        int b = before_b;
+        int x = before_x;
+        int y = before_y;
+        if (odin_take_apply_face_layout(static_cast<int>(layout), before_a, before_b, before_x, before_y, &a, &b, &x,
+                                        &y)) {
+            m.pad[kA] = a;
+            m.pad[kB] = b;
+            m.pad[kX] = x;
+            m.pad[kY] = y;
+            return;
+        }
+    }
+    env::odin_only_note_fallback();
     apply_face_layout_cxx(m, layout);
     if (env::ODIN.enabled())
         odin_compare_apply_face_layout(static_cast<int>(layout), before_a, before_b, before_x, before_y, m.pad[kA],
@@ -332,6 +419,12 @@ void apply_face_layout(Mapping& m, FaceLayout layout) {
 }
 
 const char* face_layout_label(FaceLayout l) {
+    if (env::ODIN_ONLY.enabled()) {
+        const char* odin = nullptr;
+        if (odin_take_face_layout_label(static_cast<int>(l), &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
     const char* result = face_layout_label_cxx(l);
     if (env::ODIN.enabled()) odin_compare_face_layout_label(static_cast<int>(l), result);
     return result;
@@ -351,6 +444,12 @@ int position_pad_cxx(int action) {
 }
 
 int position_pad(int action) {
+    if (env::ODIN_ONLY.enabled()) {
+        int odin = 0;
+        if (odin_take_position_pad(action, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
     const int result = position_pad_cxx(action);
     if (env::ODIN.enabled()) odin_compare_position_pad(action, result);
     return result;
@@ -373,6 +472,13 @@ std::vector<int> key_users_cxx(const Mapping& m, int code, int except) {
 }
 
 std::vector<int> key_users(const Mapping& m, int code, int except) {
+    if (env::ODIN_ONLY.enabled()) {
+        int buf[kActionCount];
+        int n = 0;
+        if (odin_take_key_users(&m.keys[0][0], code, except, buf, kActionCount, &n))
+            return std::vector<int>(buf, buf + n);
+    }
+    env::odin_only_note_fallback();
     const std::vector<int> result = key_users_cxx(m, code, except);
     if (env::ODIN.enabled())
         odin_compare_key_users(&m.keys[0][0], code, except, result.empty() ? nullptr : result.data(),
@@ -388,6 +494,13 @@ std::vector<int> pad_users_cxx(const Mapping& m, int pad, int except) {
 }
 
 std::vector<int> pad_users(const Mapping& m, int pad, int except) {
+    if (env::ODIN_ONLY.enabled()) {
+        int buf[kActionCount];
+        int n = 0;
+        if (odin_take_pad_users(m.pad.data(), pad, except, buf, kActionCount, &n))
+            return std::vector<int>(buf, buf + n);
+    }
+    env::odin_only_note_fallback();
     const std::vector<int> result = pad_users_cxx(m, pad, except);
     if (env::ODIN.enabled())
         odin_compare_pad_users(m.pad.data(), pad, except, result.empty() ? nullptr : result.data(),
@@ -403,6 +516,12 @@ bool has_conflict_cxx(const Mapping& m, int a) {
 }
 
 bool has_conflict(const Mapping& m, int a) {
+    if (env::ODIN_ONLY.enabled()) {
+        bool odin = false;
+        if (odin_take_has_conflict(&m.keys[0][0], m.pad.data(), a, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
     const bool result = has_conflict_cxx(m, a);
     if (env::ODIN.enabled())
         odin_compare_has_conflict(&m.keys[0][0], m.pad.data(), a, result);
@@ -419,6 +538,12 @@ int conflict_count_cxx(const Mapping& m) {
 }
 
 int conflict_count(const Mapping& m) {
+    if (env::ODIN_ONLY.enabled()) {
+        int odin = 0;
+        if (odin_take_conflict_count(&m.keys[0][0], m.pad.data(), &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
     const int result = conflict_count_cxx(m);
     if (env::ODIN.enabled())
         odin_compare_conflict_count(&m.keys[0][0], m.pad.data(), result);
@@ -426,12 +551,24 @@ int conflict_count(const Mapping& m) {
 }
 
 std::string key_short_label(int code) {
+    if (env::ODIN_ONLY.enabled()) {
+        std::string odin;
+        if (odin_take_key_short_label(code, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
     const std::string result = key_short_label_cxx(code);
     if (env::ODIN.enabled()) odin_compare_key_short_label(code, result.c_str());
     return result;
 }
 
 const char* pad_short_label(int p) {
+    if (env::ODIN_ONLY.enabled()) {
+        const char* odin = nullptr;
+        if (odin_take_pad_short_label(p, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
     const char* result = pad_short_label_cxx(p);
     if (env::ODIN.enabled()) odin_compare_pad_short_label(p, result);
     return result;
@@ -457,6 +594,13 @@ input::PadState keyboard_state_cxx(const Mapping& m, const bool keys[256]) {
 }
 
 input::PadState keyboard_state(const Mapping& m, const bool keys[256]) {
+    if (env::ODIN_ONLY.enabled()) {
+        input::PadState odin;
+        if (odin_take_keyboard_state(&m.keys[0][0], m.invert_camera_y ? 1 : 0, reinterpret_cast<const uint8_t*>(keys),
+                                     &odin.buttons, &odin.lx, &odin.ly, &odin.rx, &odin.ry))
+            return odin;
+    }
+    env::odin_only_note_fallback();
     const input::PadState result = keyboard_state_cxx(m, keys);
     if (env::ODIN.enabled())
         odin_compare_keyboard_state(&m.keys[0][0], m.invert_camera_y ? 1 : 0, reinterpret_cast<const uint8_t*>(keys),
@@ -520,6 +664,13 @@ input::PadState controller_state_cxx(const Mapping& m, const float values[kPadCo
 }
 
 input::PadState controller_state(const Mapping& m, const float values[kPadCount]) {
+    if (env::ODIN_ONLY.enabled()) {
+        input::PadState odin;
+        if (odin_take_controller_state(m.pad.data(), m.deadzone, m.invert_camera_y ? 1 : 0, menu_navigation() ? 1 : 0,
+                                       values, &odin.buttons, &odin.lx, &odin.ly, &odin.rx, &odin.ry))
+            return odin;
+    }
+    env::odin_only_note_fallback();
     const input::PadState result = controller_state_cxx(m, values);
     if (env::ODIN.enabled())
         odin_compare_controller_state(m.pad.data(), m.deadzone, m.invert_camera_y ? 1 : 0, menu_navigation() ? 1 : 0,
@@ -696,6 +847,12 @@ std::string to_json_cxx(const Mapping& m) {
 }
 
 std::string to_json(const Mapping& m) {
+    if (env::ODIN_ONLY.enabled()) {
+        std::string odin;
+        if (odin_take_to_json(&m.keys[0][0], m.pad.data(), m.deadzone, m.invert_camera_y ? 1 : 0, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
     const std::string result = to_json_cxx(m);
     if (env::ODIN.enabled())
         odin_compare_to_json(&m.keys[0][0], m.pad.data(), m.deadzone, m.invert_camera_y ? 1 : 0, result.c_str());
@@ -796,6 +953,12 @@ bool from_json_cxx(const std::string& text, Mapping& out, std::string* error) {
 }
 
 bool from_json(const std::string& text, Mapping& out, std::string* error) {
+    if (env::ODIN_ONLY.enabled()) {
+        bool ok = false;
+        if (odin_take_from_json(text.c_str(), out, error, &ok))
+            return ok;
+    }
+    env::odin_only_note_fallback();
     Mapping snapshot = out;
     const bool ok = from_json_cxx(text, out, error);
     if (env::ODIN.enabled()) {
@@ -823,6 +986,23 @@ std::string config_to_json_cxx(const Config& c) {
 }
 
 std::string config_to_json(const Config& c) {
+    if (env::ODIN_ONLY.enabled()) {
+        int keys[kPlayers * kActionCount * kKeysPerAction];
+        int pads[kPlayers * kActionCount];
+        float deadzones[kPlayers];
+        int inverts[kPlayers];
+        for (int i = 0; i < kPlayers; i++) {
+            std::memcpy(&keys[i * kActionCount * kKeysPerAction], &c.players[i].keys[0][0],
+                        kActionCount * kKeysPerAction * sizeof(int));
+            std::memcpy(&pads[i * kActionCount], c.players[i].pad.data(), kActionCount * sizeof(int));
+            deadzones[i] = c.players[i].deadzone;
+            inverts[i] = c.players[i].invert_camera_y ? 1 : 0;
+        }
+        std::string odin;
+        if (odin_take_config_to_json(keys, pads, deadzones, inverts, c.sync ? 1 : 0, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
     const std::string result = config_to_json_cxx(c);
     if (env::ODIN.enabled()) {
         int keys[kPlayers * kActionCount * kKeysPerAction];

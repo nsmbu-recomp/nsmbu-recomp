@@ -609,6 +609,7 @@ static void test_blend_off_paces_at_60() {
 
 int main() {
     clear_env(env::ODIN.name());
+    clear_env(env::ODIN_ONLY.name());
     test_blends();
     test_blend_off_paces_at_60();
     test_slerp();
@@ -672,6 +673,32 @@ int main() {
     g_logs.clear();
     (void)one_frame_budget(33366666, 16683333);
     CHECK(g_logs.empty());
+
+    clear_env(env::ODIN.name());
+    put_env(env::ODIN_ONLY.name(), "1");
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    test_blends();
+    test_blend_off_paces_at_60();
+    test_slerp();
+    test_cap();
+    test_accumulator();
+    test_present_gap();
+    test_swap_align();
+    test_hold_shed();
+    test_issue_44_map_shadow_draw();
+    test_present_sample_order();
+    test_camera_hold_stays_ahead();
+    test_present_spacing();
+    test_late_flip();
+    test_keep_game_speed();
+    test_even_schedule();
+    (void)present_period_ns(0);
+    (void)present_period_ns(1);
+    CHECK(g_logs.empty());
+#if NSMBU_HAS_ODIN
+    CHECK(env::odin_only_fallback_count() == 0);
+#endif
 
     if (g_failed) {
         std::fprintf(stderr, "interp_pacing_test: %d check(s) failed\n", g_failed);

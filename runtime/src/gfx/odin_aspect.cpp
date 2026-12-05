@@ -13,6 +13,41 @@ extern "C" void aspect_factors(float aspect, float* kx, float* ky);
 
 static bool aspect_float_match(float cxx, float odin) { return std::fabs(cxx - odin) <= 1e-5f; }
 
+bool aspect::view::odin_take_near_base(float aspect, bool* out) {
+#if NSMBU_HAS_ODIN
+    *out = aspect_near_base(aspect);
+    return true;
+#else
+    (void)aspect;
+    (void)out;
+    return false;
+#endif
+}
+
+bool aspect::view::odin_take_gamepad_target(uint32_t width, uint32_t height, bool* out) {
+#if NSMBU_HAS_ODIN
+    *out = aspect_gamepad_target(width, height);
+    return true;
+#else
+    (void)width;
+    (void)height;
+    (void)out;
+    return false;
+#endif
+}
+
+bool aspect::view::odin_take_factors(float aspect, float* kx, float* ky) {
+#if NSMBU_HAS_ODIN
+    aspect_factors(aspect, kx, ky);
+    return true;
+#else
+    (void)aspect;
+    (void)kx;
+    (void)ky;
+    return false;
+#endif
+}
+
 void aspect::view::odin_compare_near_base(float aspect, bool cxx) {
 #if NSMBU_HAS_ODIN
     const bool odin = aspect_near_base(aspect);

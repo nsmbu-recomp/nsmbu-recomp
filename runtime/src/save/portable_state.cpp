@@ -184,6 +184,9 @@ void seal_savedata_cxx(std::vector<uint8_t>& block) {
 }
 
 void seal_savedata(std::vector<uint8_t>& block) {
+    if (env::ODIN_ONLY.enabled() && odin_take_seal_savedata(block))
+        return;
+    env::odin_only_note_fallback();
     if (!env::ODIN.enabled()) {
         seal_savedata_cxx(block);
         return;
@@ -223,6 +226,9 @@ void seal_nsmbu_savedata_cxx(std::vector<uint8_t>& block) {
 }
 
 void seal_nsmbu_savedata(std::vector<uint8_t>& block) {
+    if (env::ODIN_ONLY.enabled() && odin_take_seal_nsmbu_savedata(block))
+        return;
+    env::odin_only_note_fallback();
     if (!env::ODIN.enabled()) {
         seal_nsmbu_savedata_cxx(block);
         return;
@@ -251,6 +257,12 @@ bool nsmbu_savedata_ok_cxx(const std::vector<uint8_t>& block) {
 }
 
 bool nsmbu_savedata_ok(const std::vector<uint8_t>& block) {
+    if (env::ODIN_ONLY.enabled()) {
+        bool odin = false;
+        if (odin_take_nsmbu_savedata_ok(block.empty() ? nullptr : block.data(), block.size(), &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
     const bool cxx = nsmbu_savedata_ok_cxx(block);
     if (env::ODIN.enabled())
         odin_compare_nsmbu_savedata_ok(block.empty() ? nullptr : block.data(), block.size(), cxx);
@@ -373,6 +385,12 @@ bool blob_check_cxx(const std::string& text, std::string& why) {
 }
 
 bool blob_check(const std::string& text, std::string& why) {
+    if (env::ODIN_ONLY.enabled()) {
+        bool odin = false;
+        if (odin_take_blob_check(text.c_str(), &odin, why))
+            return odin;
+    }
+    env::odin_only_note_fallback();
     const bool cxx = blob_check_cxx(text, why);
     if (env::ODIN.enabled()) odin_compare_blob_check(text.c_str(), cxx, cxx ? "" : why.c_str());
     return cxx;

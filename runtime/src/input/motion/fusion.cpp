@@ -40,6 +40,16 @@ static void from_sdl_cxx(const float g[3], const float a[3], Vec3& gyro_h, Vec3&
 }
 
 void from_sdl(const float g[3], const float a[3], Vec3& gyro_h, Vec3& acc_h) {
+    if (env::ODIN_ONLY.enabled()) {
+        float gyro[3] = {};
+        float acc[3] = {};
+        if (odin_take_from_sdl(g, a, gyro, acc)) {
+            gyro_h = {gyro[0], gyro[1], gyro[2]};
+            acc_h = {acc[0], acc[1], acc[2]};
+            return;
+        }
+    }
+    env::odin_only_note_fallback();
     from_sdl_cxx(g, a, gyro_h, acc_h);
     if (env::ODIN.enabled())
         odin_compare_from_sdl(g, a, gyro_h.x, gyro_h.y, gyro_h.z, acc_h.x, acc_h.y, acc_h.z);
@@ -52,6 +62,16 @@ static void from_dsu_cxx(const float g[3], const float a[3], Vec3& gyro_h, Vec3&
 }
 
 void from_dsu(const float g[3], const float a[3], Vec3& gyro_h, Vec3& acc_h) {
+    if (env::ODIN_ONLY.enabled()) {
+        float gyro[3] = {};
+        float acc[3] = {};
+        if (odin_take_from_dsu(g, a, gyro, acc)) {
+            gyro_h = {gyro[0], gyro[1], gyro[2]};
+            acc_h = {acc[0], acc[1], acc[2]};
+            return;
+        }
+    }
+    env::odin_only_note_fallback();
     from_dsu_cxx(g, a, gyro_h, acc_h);
     if (env::ODIN.enabled())
         odin_compare_from_dsu(g, a, gyro_h.x, gyro_h.y, gyro_h.z, acc_h.x, acc_h.y, acc_h.z);

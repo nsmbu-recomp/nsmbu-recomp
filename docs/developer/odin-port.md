@@ -1,12 +1,14 @@
 # Move one host package into Odin
 
-The C++ `nsmbu` binary stays the process. The generated game stays the Clang library `gamecode`. An Odin body sits beside the C++ body. The C++ body still returns the result.
+The C++ `nsmbu` binary stays the process. The generated game stays the Clang library `gamecode`. An Odin body sits beside the C++ body. The C++ body returns the result until `NSMBU_ODIN_ONLY=1`.
 
 The generated C stays in Clang. Those functions use `musttail` from `runtime/include/ppc.h`. The scheduler, the guest memory map, write-watch, and `render::Backend` stay C++ until a later package.
 
 Cross the language boundary with C types. In Odin that is `c.bool` and `u32`.
 
 `NSMBU_ODIN=1` (`env::ODIN`) turns the compare on. A call that agrees stays quiet. A call that disagrees logs one line that starts with `[odin] DIFFER` and lists the inputs and both results. With the variable unset, the Odin body does not run.
+
+`NSMBU_ODIN_ONLY=1` (`env::ODIN_ONLY`) returns the Odin result and skips the C++ body. The compare stays off. A build without the Odin archive still returns the C++ result.
 
 ## Compare color_seed first
 
@@ -20,7 +22,7 @@ A disagreement looks like this:
 [odin] DIFFER seed_new_color_target forRendering=1 isDepth=0 slices=1 is2d=1 compressed=0 guest=1280 x 720 tex=1920 x 1080 cpp=1 odin=0
 ```
 
-The caller still receives the C++ result.
+The caller still receives the C++ result, unless `NSMBU_ODIN_ONLY=1`.
 
 CMake builds `runtime/odin/host` into one `libodin_host.a` when `odin` is on `PATH`. One archive keeps a single Odin runtime. A build without `odin` still compiles. The compare then stays quiet.
 
@@ -34,7 +36,7 @@ The program prints `color_seed_test: all checks passed`. With `NSMBU_ODIN` unset
 
 ## Compared packages
 
-These packages keep the C++ result. `NSMBU_ODIN=1` logs only a disagreement.
+These packages keep the C++ result until `NSMBU_ODIN_ONLY=1`. `NSMBU_ODIN=1` logs only a disagreement.
 
 | Package | Check |
 | --- | --- |
@@ -85,7 +87,7 @@ These packages keep the C++ result. `NSMBU_ODIN=1` logs only a disagreement.
 
 ## Move the next pure packages
 
-Use the same compare for each package. Keep the C++ result. Log `[odin] DIFFER` when `NSMBU_ODIN=1` and the results disagree.
+Use the same compare for each package. Keep the C++ result until `NSMBU_ODIN_ONLY=1`. Log `[odin] DIFFER` when `NSMBU_ODIN=1` and the results disagree.
 
 1. `interp_pacing`.
 2. Hooks that only read or write guest memory. Run a scripted boot after the check program passes.

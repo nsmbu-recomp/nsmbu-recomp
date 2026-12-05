@@ -13,6 +13,28 @@ static bool res_scale_match(float cxx, float odin) {
     return std::fabs(cxx - odin) <= 1e-5f;
 }
 
+bool gfx::odin_take_clamp_res_scale(float f, float* out) {
+#if NSMBU_HAS_ODIN
+    *out = gfx_clamp_res_scale(f);
+    return true;
+#else
+    (void)f;
+    (void)out;
+    return false;
+#endif
+}
+
+bool gfx::odin_take_next_res_preset(float cur, float* out) {
+#if NSMBU_HAS_ODIN
+    *out = gfx_next_res_preset(cur);
+    return true;
+#else
+    (void)cur;
+    (void)out;
+    return false;
+#endif
+}
+
 void gfx::odin_compare_clamp_res_scale(float f, float cxx) {
 #if NSMBU_HAS_ODIN
     const float odin = gfx_clamp_res_scale(f);

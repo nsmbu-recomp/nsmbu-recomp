@@ -18,6 +18,12 @@ inline bool gamepad_audible_cxx(const Fader& tv, const Fader& drc) {
     return !(tv.value >= 1 && tv.goal() >= 1);
 }
 
+bool odin_take_audio_parse(const char* s, int* out);
+bool odin_take_gamepad_audible(float tv_value, float tv_target, uint32_t tv_frames, float drc_value, float drc_target,
+                               uint32_t drc_frames, bool* out);
+bool odin_take_audio_output_update(int source, bool faders_ok, float tv_value, float tv_target, uint32_t tv_frames,
+                                   float drc_value, float drc_target, uint32_t drc_frames, bool* play_tv,
+                                   bool* play_drc);
 void odin_compare_audio_parse(const char* s, int cxx);
 void odin_compare_gamepad_audible(float tv_value, float tv_target, uint32_t tv_frames, float drc_value,
                                   float drc_target, uint32_t drc_frames, bool cxx);
@@ -26,6 +32,12 @@ void odin_compare_audio_output_update(int source, bool faders_ok, float tv_value
                                       bool cxx_play_tv, bool cxx_play_drc);
 
 inline bool gamepad_audible(const Fader& tv, const Fader& drc) {
+    if (env::ODIN_ONLY.enabled()) {
+        bool odin = false;
+        if (odin_take_gamepad_audible(tv.value, tv.target, tv.frames, drc.value, drc.target, drc.frames, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
     const bool cxx = gamepad_audible_cxx(tv, drc);
     if (env::ODIN.enabled())
         odin_compare_gamepad_audible(tv.value, tv.target, tv.frames, drc.value, drc.target, drc.frames, cxx);
@@ -45,6 +57,12 @@ public:
     }
 
     static Source parse(const char* s) {
+        if (env::ODIN_ONLY.enabled()) {
+            int odin = 0;
+            if (odin_take_audio_parse(s, &odin))
+                return static_cast<Source>(odin);
+        }
+        env::odin_only_note_fallback();
         const Source cxx = parse_cxx(s);
         if (env::ODIN.enabled())
             odin_compare_audio_parse(s, static_cast<int>(cxx));
@@ -52,6 +70,17 @@ public:
     }
 
     void update(bool faders_ok, const Fader& tv, const Fader& drc) {
+        if (env::ODIN_ONLY.enabled()) {
+            bool tv_on = false;
+            bool drc_on = false;
+            if (odin_take_audio_output_update(static_cast<int>(source), faders_ok, tv.value, tv.target, tv.frames,
+                                              drc.value, drc.target, drc.frames, &tv_on, &drc_on)) {
+                play_tv = tv_on;
+                play_drc = drc_on;
+                return;
+            }
+        }
+        env::odin_only_note_fallback();
         play_tv = source != kGamePad;
         play_drc = source == kGamePad || (source == kAuto && faders_ok && gamepad_audible_cxx(tv, drc));
         if (env::ODIN.enabled())

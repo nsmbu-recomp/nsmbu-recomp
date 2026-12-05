@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <string>
 #include <vector>
 
 void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
@@ -15,6 +16,67 @@ extern "C" void pstate_seal_nsmbu_savedata(uint8_t* block, size_t n);
 extern "C" bool pstate_nsmbu_savedata_ok(const uint8_t* data, size_t n);
 extern "C" bool pstate_blob_check(const char* text, char* why, size_t why_cap);
 #endif
+
+bool pstate::odin_take_crc32(const void* data, size_t n, uint32_t crc, uint32_t* out) {
+#if NSMBU_HAS_ODIN
+    const uint8_t* bytes = n != 0 ? static_cast<const uint8_t*>(data) : nullptr;
+    *out = pstate_crc32(bytes, n, crc);
+    return true;
+#else
+    (void)data;
+    (void)n;
+    (void)crc;
+    (void)out;
+    return false;
+#endif
+}
+
+bool pstate::odin_take_seal_savedata(std::vector<uint8_t>& block) {
+#if NSMBU_HAS_ODIN
+    pstate_seal_savedata(block.empty() ? nullptr : block.data(), block.size());
+    return true;
+#else
+    (void)block;
+    return false;
+#endif
+}
+
+bool pstate::odin_take_seal_nsmbu_savedata(std::vector<uint8_t>& block) {
+#if NSMBU_HAS_ODIN
+    pstate_seal_nsmbu_savedata(block.empty() ? nullptr : block.data(), block.size());
+    return true;
+#else
+    (void)block;
+    return false;
+#endif
+}
+
+bool pstate::odin_take_nsmbu_savedata_ok(const uint8_t* data, size_t n, bool* out) {
+#if NSMBU_HAS_ODIN
+    *out = pstate_nsmbu_savedata_ok(data, n);
+    return true;
+#else
+    (void)data;
+    (void)n;
+    (void)out;
+    return false;
+#endif
+}
+
+bool pstate::odin_take_blob_check(const char* text, bool* ok, std::string& why) {
+#if NSMBU_HAS_ODIN
+    char why_buf[256] = {};
+    *ok = pstate_blob_check(text != nullptr ? text : "", why_buf, sizeof why_buf);
+    if (!*ok)
+        why = why_buf;
+    return true;
+#else
+    (void)text;
+    (void)ok;
+    (void)why;
+    return false;
+#endif
+}
 
 void pstate::odin_compare_crc32(const void* data, size_t n, uint32_t crc, uint32_t cxx) {
 #if NSMBU_HAS_ODIN

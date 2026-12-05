@@ -11,9 +11,16 @@ constexpr float kMinScreen = 160.0f;
 
 inline bool near_base_cxx(float aspect) { return std::fabs(aspect - kBase) <= 0.01f * kBase; }
 
+bool odin_take_near_base(float aspect, bool* out);
 void odin_compare_near_base(float aspect, bool cxx);
 
 inline bool near_base(float aspect) {
+    if (env::ODIN_ONLY.enabled()) {
+        bool odin = false;
+        if (odin_take_near_base(aspect, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
     const bool cxx = near_base_cxx(aspect);
     if (env::ODIN.enabled())
         odin_compare_near_base(aspect, cxx);
@@ -26,9 +33,16 @@ inline bool gamepad_target_cxx(uint32_t width, uint32_t height) {
     return false;
 }
 
+bool odin_take_gamepad_target(uint32_t width, uint32_t height, bool* out);
 void odin_compare_gamepad_target(uint32_t width, uint32_t height, bool cxx);
 
 inline bool gamepad_target(uint32_t width, uint32_t height) {
+    if (env::ODIN_ONLY.enabled()) {
+        bool odin = false;
+        if (odin_take_gamepad_target(width, height, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
     const bool cxx = gamepad_target_cxx(width, height);
     if (env::ODIN.enabled())
         odin_compare_gamepad_target(width, height, cxx);
@@ -51,9 +65,13 @@ inline void factors_cxx(float aspect, float& kx, float& ky) {
     ky = aspect >= kBase ? 1.0f : kBase / aspect;
 }
 
+bool odin_take_factors(float aspect, float* kx, float* ky);
 void odin_compare_factors(float aspect, float cxx_kx, float cxx_ky);
 
 inline void factors(float aspect, float& kx, float& ky) {
+    if (env::ODIN_ONLY.enabled() && odin_take_factors(aspect, &kx, &ky))
+        return;
+    env::odin_only_note_fallback();
     factors_cxx(aspect, kx, ky);
     if (env::ODIN.enabled())
         odin_compare_factors(aspect, kx, ky);

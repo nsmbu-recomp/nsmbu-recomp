@@ -567,8 +567,10 @@ static void test_settings_and_sources() {
 int main() {
 #ifdef _WIN32
     _putenv_s(env::ODIN.name(), "");
+    _putenv_s(env::ODIN_ONLY.name(), "");
 #else
     unsetenv(env::ODIN.name());
+    unsetenv(env::ODIN_ONLY.name());
 #endif
 
     test_aim_conventions();
@@ -615,6 +617,28 @@ int main() {
         from_dsu(g, a, gh, ah);
         assert(g_logs.empty());
     }
+
+#ifdef _WIN32
+    _putenv_s(env::ODIN.name(), "");
+    _putenv_s(env::ODIN_ONLY.name(), "1");
+#else
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+#endif
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    test_aim_conventions();
+    {
+        float g[3] = {0, 0, 0};
+        float a[3] = {0, 0, 0};
+        Vec3 gh, ah;
+        from_sdl(g, a, gh, ah);
+        from_dsu(g, a, gh, ah);
+        assert(g_logs.empty());
+    }
+#if NSMBU_HAS_ODIN
+    assert(env::odin_only_fallback_count() == 0);
+#endif
 
     puts("motion_test: aim conventions (player space, yaw, roll; SDL and Cemuhook), game reading, bias, sensitivity/invert, "
          "mouse, device switching, timestamps, DSU packets and loopback, settings passed");

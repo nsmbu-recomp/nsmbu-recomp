@@ -13,6 +13,60 @@ extern "C" void audio_output_update(int source, bool faders_ok, float tv_value, 
 
 namespace audio {
 
+bool odin_take_audio_parse(const char* s, int* out) {
+#if NSMBU_HAS_ODIN
+    *out = audio_output_parse(s);
+    return true;
+#else
+    (void)s;
+    (void)out;
+    return false;
+#endif
+}
+
+bool odin_take_gamepad_audible(float tv_value, float tv_target, uint32_t tv_frames, float drc_value, float drc_target,
+                               uint32_t drc_frames, bool* out) {
+#if NSMBU_HAS_ODIN
+    *out = audio_gamepad_audible(tv_value, tv_target, tv_frames, drc_value, drc_target, drc_frames);
+    return true;
+#else
+    (void)tv_value;
+    (void)tv_target;
+    (void)tv_frames;
+    (void)drc_value;
+    (void)drc_target;
+    (void)drc_frames;
+    (void)out;
+    return false;
+#endif
+}
+
+bool odin_take_audio_output_update(int source, bool faders_ok, float tv_value, float tv_target, uint32_t tv_frames,
+                                   float drc_value, float drc_target, uint32_t drc_frames, bool* play_tv,
+                                   bool* play_drc) {
+#if NSMBU_HAS_ODIN
+    int tv = 0;
+    int drc = 0;
+    audio_output_update(source, faders_ok, tv_value, tv_target, tv_frames, drc_value, drc_target, drc_frames, &tv,
+                        &drc);
+    *play_tv = tv != 0;
+    *play_drc = drc != 0;
+    return true;
+#else
+    (void)source;
+    (void)faders_ok;
+    (void)tv_value;
+    (void)tv_target;
+    (void)tv_frames;
+    (void)drc_value;
+    (void)drc_target;
+    (void)drc_frames;
+    (void)play_tv;
+    (void)play_drc;
+    return false;
+#endif
+}
+
 void odin_compare_audio_parse(const char* s, int cxx) {
 #if NSMBU_HAS_ODIN
     const int odin = audio_output_parse(s);

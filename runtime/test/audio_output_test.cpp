@@ -143,6 +143,7 @@ static void check_odin_parity() {
 
 int main() {
     clear_env(env::ODIN.name());
+    clear_env(env::ODIN_ONLY.name());
     {
 
         OutputSelect o;
@@ -250,6 +251,16 @@ int main() {
     g_logs.clear();
     check_odin_parity();
     CHECK(g_logs.empty());
+
+    clear_env(env::ODIN.name());
+    put_env(env::ODIN_ONLY.name(), "1");
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    check_odin_parity();
+    CHECK(g_logs.empty());
+#if NSMBU_HAS_ODIN
+    CHECK(env::odin_only_fallback_count() == 0);
+#endif
 
     if (g_failed) {
         std::fprintf(stderr, "audio_output_test: %d check(s) failed\n", g_failed);

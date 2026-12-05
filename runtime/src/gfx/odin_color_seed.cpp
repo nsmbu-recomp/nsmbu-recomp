@@ -10,6 +10,28 @@ extern "C" bool gfx_seed_new_color_target(bool forRendering, bool isDepth, uint3
                                           uint32_t texHeight);
 #endif
 
+bool gfx::odin_take_color_seed(bool forRendering, bool isDepth, uint32_t slices, bool is2d, bool compressed,
+                               uint32_t guestWidth, uint32_t guestHeight, uint32_t texWidth, uint32_t texHeight,
+                               bool* out) {
+#if NSMBU_HAS_ODIN
+    *out = gfx_seed_new_color_target(forRendering, isDepth, slices, is2d, compressed, guestWidth, guestHeight, texWidth,
+                                     texHeight);
+    return true;
+#else
+    (void)forRendering;
+    (void)isDepth;
+    (void)slices;
+    (void)is2d;
+    (void)compressed;
+    (void)guestWidth;
+    (void)guestHeight;
+    (void)texWidth;
+    (void)texHeight;
+    (void)out;
+    return false;
+#endif
+}
+
 void gfx::odin_compare_color_seed(bool forRendering, bool isDepth, uint32_t slices, bool is2d, bool compressed,
                                   uint32_t guestWidth, uint32_t guestHeight, uint32_t texWidth, uint32_t texHeight,
                                   bool cxx) {

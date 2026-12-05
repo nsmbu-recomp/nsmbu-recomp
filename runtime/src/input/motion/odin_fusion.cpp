@@ -17,6 +17,32 @@ static bool from_sdl_float_match(float cxx, float odin) {
     return std::fabs(cxx - odin) <= 1e-5f;
 }
 
+bool motion::odin_take_from_sdl(const float g[3], const float a[3], float gyro[3], float acc[3]) {
+#if NSMBU_HAS_ODIN
+    motion_from_sdl(g, a, gyro, acc);
+    return true;
+#else
+    (void)g;
+    (void)a;
+    (void)gyro;
+    (void)acc;
+    return false;
+#endif
+}
+
+bool motion::odin_take_from_dsu(const float g[3], const float a[3], float gyro[3], float acc[3]) {
+#if NSMBU_HAS_ODIN
+    motion_from_dsu(g, a, gyro, acc);
+    return true;
+#else
+    (void)g;
+    (void)a;
+    (void)gyro;
+    (void)acc;
+    return false;
+#endif
+}
+
 void motion::odin_compare_from_sdl(const float g[3], const float a[3], float cxx_gx, float cxx_gy, float cxx_gz,
                                    float cxx_ax, float cxx_ay, float cxx_az) {
 #if NSMBU_HAS_ODIN

@@ -342,7 +342,20 @@ ENV(TEST_TOUCH, "NSMBU_TEST_TOUCH")
 
 // Odin host compare. NSMBU_ODIN=1 logs [odin] DIFFER when the results disagree.
 ENV(ODIN, "NSMBU_ODIN")
+// Odin host body. NSMBU_ODIN_ONLY=1 returns the Odin result and skips the C++ body.
+ENV(ODIN_ONLY, "NSMBU_ODIN_ONLY")
 #undef ENV
+
+// Counts a C++ body that still ran while NSMBU_ODIN_ONLY=1. The host tests require zero.
+inline int& odin_only_fallback_count() {
+    static int n = 0;
+    return n;
+}
+
+inline void odin_only_note_fallback() {
+    if (ODIN_ONLY.enabled())
+        odin_only_fallback_count()++;
+}
 
 inline constexpr int vulkan_cpu_path_count = 15;
 extern const Var vulkan_cpu_paths[vulkan_cpu_path_count];

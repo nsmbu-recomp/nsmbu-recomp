@@ -46,6 +46,7 @@ static void clear_env(const char* name) {
 
 int main() {
     clear_env(env::ODIN.name());
+    clear_env(env::ODIN_ONLY.name());
     using namespace aspect::view;
     const float wide = 64.0f / 27.0f, tall = 16.0f / 10.0f;
     Ortho screen = expand_ortho(360, -360, -640, 640, kBase);
@@ -176,6 +177,23 @@ int main() {
     factors(wide, kx, ky);
     factors(tall, kx, ky);
     check(g_logs.empty());
+
+    clear_env(env::ODIN.name());
+    put_env(env::ODIN_ONLY.name(), "1");
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    check(near_base(kBase));
+    check(!near_base(wide));
+    check(gamepad_target(854, 480));
+    check(!gamepad_target(100, 100));
+    factors(kBase, kx, ky);
+    check(std::fabs(kx - 1.0f) <= 1e-5f && std::fabs(ky - 1.0f) <= 1e-5f);
+    factors(wide, kx, ky);
+    check(std::fabs(kx - (wide / kBase)) <= 1e-5f && std::fabs(ky - 1.0f) <= 1e-5f);
+    check(g_logs.empty());
+#if NSMBU_HAS_ODIN
+    check(env::odin_only_fallback_count() == 0);
+#endif
 
     std::puts("aspect view: ortho and perspective passed");
 }

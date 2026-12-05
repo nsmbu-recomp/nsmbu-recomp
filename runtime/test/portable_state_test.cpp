@@ -106,6 +106,11 @@ static std::string reseal(std::string text) {
 
 int main() {
     clear_env_odin();
+#ifdef _WIN32
+    _putenv_s(env::ODIN_ONLY.name(), "");
+#else
+    unsetenv(env::ODIN_ONLY.name());
+#endif
     std::string why;
 
     State s = sample();
@@ -359,7 +364,23 @@ int main() {
 
     CHECK(crc32("123456789", 9) == 0xCBF43926u);
 
-    put_env_odin();
+    for (int odin_pass = 0; odin_pass < 2; ++odin_pass) {
+    if (odin_pass == 0) {
+        put_env_odin();
+#ifdef _WIN32
+        _putenv_s(env::ODIN_ONLY.name(), "");
+#else
+        unsetenv(env::ODIN_ONLY.name());
+#endif
+    } else {
+        clear_env_odin();
+#ifdef _WIN32
+        _putenv_s(env::ODIN_ONLY.name(), "1");
+#else
+        setenv(env::ODIN_ONLY.name(), "1", 1);
+#endif
+        env::odin_only_fallback_count() = 0;
+    }
     g_logs.clear();
     CHECK(crc32("123456789", 9) == 0xCBF43926u);
     CHECK(g_logs.empty());
@@ -416,6 +437,11 @@ int main() {
         std::string t = text + "extra = 1\n";
         CHECK(!blob_check(t, w));
         CHECK(g_logs.empty());
+    }
+#if NSMBU_HAS_ODIN
+    if (odin_pass == 1)
+        CHECK(env::odin_only_fallback_count() == 0);
+#endif
     }
 
     if (failures) {

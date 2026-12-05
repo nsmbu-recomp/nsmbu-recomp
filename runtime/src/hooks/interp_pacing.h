@@ -87,9 +87,16 @@ inline int pace_fps_cxx(int output, bool blend, bool fast_forward) {
     return output;
 }
 
+bool odin_take_pace_fps(int output, bool blend, bool fast_forward, int* out);
 void odin_compare_pace_fps(int output, bool blend, bool fast_forward, int cxx);
 
 inline int pace_fps(int output, bool blend, bool fast_forward) {
+    if (env::ODIN_ONLY.enabled()) {
+        int odin = 0;
+        if (odin_take_pace_fps(output, blend, fast_forward, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
     const int cxx = pace_fps_cxx(output, blend, fast_forward);
     if (env::ODIN.enabled())
         odin_compare_pace_fps(output, blend, fast_forward, cxx);
@@ -102,10 +109,17 @@ inline bool wants_holds_cxx(bool uncapped, bool shed, bool blend, bool unlocked,
     return rate_on && paced_fps != 60;
 }
 
+bool odin_take_wants_holds(bool uncapped, bool shed, bool blend, bool unlocked, bool rate_on, int paced_fps, bool* out);
 void odin_compare_wants_holds(bool uncapped, bool shed, bool blend, bool unlocked, bool rate_on, int paced_fps,
                               bool cxx);
 
 inline bool wants_holds(bool uncapped, bool shed, bool blend, bool unlocked, bool rate_on, int paced_fps) {
+    if (env::ODIN_ONLY.enabled()) {
+        bool odin = false;
+        if (odin_take_wants_holds(uncapped, shed, blend, unlocked, rate_on, paced_fps, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
     const bool cxx = wants_holds_cxx(uncapped, shed, blend, unlocked, rate_on, paced_fps);
     if (env::ODIN.enabled())
         odin_compare_wants_holds(uncapped, shed, blend, unlocked, rate_on, paced_fps, cxx);
@@ -171,9 +185,16 @@ inline int64_t present_period_ns_cxx(int present_cap) {
     return (1'000'000'000LL + present_cap / 2) / present_cap;
 }
 
+bool odin_take_present_period_ns(int present_cap, int64_t* out);
 void odin_compare_present_period_ns(int present_cap, int64_t cxx);
 
 inline int64_t present_period_ns(int present_cap) {
+    if (env::ODIN_ONLY.enabled()) {
+        int64_t odin = 0;
+        if (odin_take_present_period_ns(present_cap, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
     const int64_t cxx = present_period_ns_cxx(present_cap);
     if (env::ODIN.enabled())
         odin_compare_present_period_ns(present_cap, cxx);
@@ -350,9 +371,16 @@ inline int64_t logic_pass_elapsed(int64_t now, int64_t pass_start, int64_t step_
 
 inline int64_t one_frame_budget_cxx(int64_t step, int64_t frame) { return step + frame; }
 
+bool odin_take_one_frame_budget(int64_t step, int64_t frame, int64_t* out);
 void odin_compare_one_frame_budget(int64_t step, int64_t frame, int64_t cxx);
 
 inline int64_t one_frame_budget(int64_t step, int64_t frame) {
+    if (env::ODIN_ONLY.enabled()) {
+        int64_t odin = 0;
+        if (odin_take_one_frame_budget(step, frame, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
     const int64_t cxx = one_frame_budget_cxx(step, frame);
     if (env::ODIN.enabled())
         odin_compare_one_frame_budget(step, frame, cxx);
@@ -362,9 +390,16 @@ inline int64_t one_frame_budget(int64_t step, int64_t frame) {
 // After a dropped in-between frame at 60 fps (one_frame), the next logic pass starts at once.
 inline bool wait_after_drop_cxx(bool one_frame) { return !one_frame; }
 
+bool odin_take_wait_after_drop(bool one_frame, bool* out);
 void odin_compare_wait_after_drop(bool one_frame, bool cxx);
 
 inline bool wait_after_drop(bool one_frame) {
+    if (env::ODIN_ONLY.enabled()) {
+        bool odin = false;
+        if (odin_take_wait_after_drop(one_frame, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
     const bool cxx = wait_after_drop_cxx(one_frame);
     if (env::ODIN.enabled())
         odin_compare_wait_after_drop(one_frame, cxx);
@@ -399,9 +434,16 @@ inline int64_t keep_window_cxx(int64_t step, int64_t frame, bool one_frame) {
     return one_frame ? 2 * step : step;
 }
 
+bool odin_take_keep_window(int64_t step, int64_t frame, bool one_frame, int64_t* out);
 void odin_compare_keep_window(int64_t step, int64_t frame, bool one_frame, int64_t cxx);
 
 inline int64_t keep_window(int64_t step, int64_t frame, bool one_frame) {
+    if (env::ODIN_ONLY.enabled()) {
+        int64_t odin = 0;
+        if (odin_take_keep_window(step, frame, one_frame, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
     const int64_t cxx = keep_window_cxx(step, frame, one_frame);
     if (env::ODIN.enabled())
         odin_compare_keep_window(step, frame, one_frame, cxx);
@@ -417,9 +459,16 @@ inline bool even_pacing_enabled_cxx(bool android, const char* env_value) {
     return android;
 }
 
+bool odin_take_even_pacing_enabled(bool android, const char* env_value, bool* out);
 void odin_compare_even_pacing_enabled(bool android, const char* env_value, bool cxx);
 
 inline bool even_pacing_enabled(bool android, const char* env_value) {
+    if (env::ODIN_ONLY.enabled()) {
+        bool odin = false;
+        if (odin_take_even_pacing_enabled(android, env_value, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
     const bool cxx = even_pacing_enabled_cxx(android, env_value);
     if (env::ODIN.enabled())
         odin_compare_even_pacing_enabled(android, env_value, cxx);

@@ -1,8 +1,10 @@
 #include "input/input_map.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <string>
 
 void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 
@@ -485,5 +487,366 @@ void input_map::odin_compare_from_json(const char* text, bool cxx_ok, const int*
     (void)deadzone;
     (void)invert;
     (void)cxx_error;
+#endif
+}
+
+bool input_map::odin_take_action_bit(int a, uint32_t* out) {
+#if NSMBU_HAS_ODIN
+    *out = input_map_action_bit(a);
+    return true;
+#else
+    (void)a;
+    (void)out;
+    return false;
+#endif
+}
+
+bool input_map::odin_take_action_from_id(const char* id, int* out) {
+#if NSMBU_HAS_ODIN
+    *out = input_map_action_from_id(id);
+    return true;
+#else
+    (void)id;
+    (void)out;
+    return false;
+#endif
+}
+
+bool input_map::odin_take_action_id(int a, const char** out) {
+#if NSMBU_HAS_ODIN
+    *out = input_map_action_id(a);
+    return true;
+#else
+    (void)a;
+    (void)out;
+    return false;
+#endif
+}
+
+bool input_map::odin_take_action_label(int a, const char** out) {
+#if NSMBU_HAS_ODIN
+    *out = input_map_action_label(a);
+    return true;
+#else
+    (void)a;
+    (void)out;
+    return false;
+#endif
+}
+
+bool input_map::odin_take_pad_id(int p, const char** out) {
+#if NSMBU_HAS_ODIN
+    *out = input_map_pad_id(p);
+    return true;
+#else
+    (void)p;
+    (void)out;
+    return false;
+#endif
+}
+
+bool input_map::odin_take_pad_label(int p, const char** out) {
+#if NSMBU_HAS_ODIN
+    *out = input_map_pad_label(p);
+    return true;
+#else
+    (void)p;
+    (void)out;
+    return false;
+#endif
+}
+
+bool input_map::odin_take_pad_short_label(int p, const char** out) {
+#if NSMBU_HAS_ODIN
+    *out = input_map_pad_short_label(p);
+    return true;
+#else
+    (void)p;
+    (void)out;
+    return false;
+#endif
+}
+
+bool input_map::odin_take_pad_from_id(const char* id, int* out) {
+#if NSMBU_HAS_ODIN
+    *out = input_map_pad_from_id(id);
+    return true;
+#else
+    (void)id;
+    (void)out;
+    return false;
+#endif
+}
+
+bool input_map::odin_take_key_id(int code, std::string* out) {
+#if NSMBU_HAS_ODIN
+    char buf[32];
+    input_map_key_id(code, buf, (int)sizeof buf);
+    *out = buf;
+    return true;
+#else
+    (void)code;
+    (void)out;
+    return false;
+#endif
+}
+
+bool input_map::odin_take_key_from_id(const char* id, int* out) {
+#if NSMBU_HAS_ODIN
+    *out = input_map_key_from_id(id);
+    return true;
+#else
+    (void)id;
+    (void)out;
+    return false;
+#endif
+}
+
+bool input_map::odin_take_key_label(int code, std::string* out) {
+#if NSMBU_HAS_ODIN
+    char buf[64];
+    input_map_key_label(code, buf, (int)sizeof buf);
+    *out = buf;
+    return true;
+#else
+    (void)code;
+    (void)out;
+    return false;
+#endif
+}
+
+bool input_map::odin_take_key_short_label(int code, std::string* out) {
+#if NSMBU_HAS_ODIN
+    char buf[64];
+    input_map_key_short_label(code, buf, (int)sizeof buf);
+    *out = buf;
+    return true;
+#else
+    (void)code;
+    (void)out;
+    return false;
+#endif
+}
+
+bool input_map::odin_take_reserved_key(int code, const char** out) {
+#if NSMBU_HAS_ODIN
+    *out = input_map_reserved_key(code);
+    return true;
+#else
+    (void)code;
+    (void)out;
+    return false;
+#endif
+}
+
+bool input_map::odin_take_apply_face_layout(int layout, int before_a, int before_b, int before_x, int before_y,
+                                            int* after_a, int* after_b, int* after_x, int* after_y) {
+#if NSMBU_HAS_ODIN
+    input_map_apply_face_layout(layout, before_a, before_b, before_x, before_y, after_a, after_b, after_x, after_y);
+    return true;
+#else
+    (void)layout;
+    (void)before_a;
+    (void)before_b;
+    (void)before_x;
+    (void)before_y;
+    (void)after_a;
+    (void)after_b;
+    (void)after_x;
+    (void)after_y;
+    return false;
+#endif
+}
+
+bool input_map::odin_take_face_layout(int a, int b, int x, int y, int* out) {
+#if NSMBU_HAS_ODIN
+    *out = input_map_face_layout(a, b, x, y);
+    return true;
+#else
+    (void)a;
+    (void)b;
+    (void)x;
+    (void)y;
+    (void)out;
+    return false;
+#endif
+}
+
+bool input_map::odin_take_face_layout_label(int layout, const char** out) {
+#if NSMBU_HAS_ODIN
+    *out = input_map_face_layout_label(layout);
+    return true;
+#else
+    (void)layout;
+    (void)out;
+    return false;
+#endif
+}
+
+bool input_map::odin_take_position_pad(int action, int* out) {
+#if NSMBU_HAS_ODIN
+    *out = input_map_position_pad(action);
+    return true;
+#else
+    (void)action;
+    (void)out;
+    return false;
+#endif
+}
+
+bool input_map::odin_take_key_users(const int* keys, int code, int except, int* out, int cap, int* n) {
+#if NSMBU_HAS_ODIN
+    const int count = input_map_key_users(keys, code, except, out, cap);
+    *n = std::clamp(count, 0, cap);
+    return true;
+#else
+    (void)keys;
+    (void)code;
+    (void)except;
+    (void)out;
+    (void)cap;
+    (void)n;
+    return false;
+#endif
+}
+
+bool input_map::odin_take_pad_users(const int* pads, int pad, int except, int* out, int cap, int* n) {
+#if NSMBU_HAS_ODIN
+    const int count = input_map_pad_users(pads, pad, except, out, cap);
+    *n = std::clamp(count, 0, cap);
+    return true;
+#else
+    (void)pads;
+    (void)pad;
+    (void)except;
+    (void)out;
+    (void)cap;
+    (void)n;
+    return false;
+#endif
+}
+
+bool input_map::odin_take_has_conflict(const int* keys, const int* pads, int action, bool* out) {
+#if NSMBU_HAS_ODIN
+    *out = input_map_has_conflict(keys, pads, action) != 0;
+    return true;
+#else
+    (void)keys;
+    (void)pads;
+    (void)action;
+    (void)out;
+    return false;
+#endif
+}
+
+bool input_map::odin_take_conflict_count(const int* keys, const int* pads, int* out) {
+#if NSMBU_HAS_ODIN
+    *out = input_map_conflict_count(keys, pads);
+    return true;
+#else
+    (void)keys;
+    (void)pads;
+    (void)out;
+    return false;
+#endif
+}
+
+bool input_map::odin_take_keyboard_state(const int* binds, int invert, const uint8_t* down, uint32_t* buttons, float* lx,
+                                         float* ly, float* rx, float* ry) {
+#if NSMBU_HAS_ODIN
+    input_map_keyboard_state(binds, invert, down, buttons, lx, ly, rx, ry);
+    return true;
+#else
+    (void)binds;
+    (void)invert;
+    (void)down;
+    (void)buttons;
+    (void)lx;
+    (void)ly;
+    (void)rx;
+    (void)ry;
+    return false;
+#endif
+}
+
+bool input_map::odin_take_controller_state(const int* pads, float deadzone, int invert, int menu, const float* values,
+                                           uint32_t* buttons, float* lx, float* ly, float* rx, float* ry) {
+#if NSMBU_HAS_ODIN
+    input_map_controller_state(pads, deadzone, invert, menu, values, buttons, lx, ly, rx, ry);
+    return true;
+#else
+    (void)pads;
+    (void)deadzone;
+    (void)invert;
+    (void)menu;
+    (void)values;
+    (void)buttons;
+    (void)lx;
+    (void)ly;
+    (void)rx;
+    (void)ry;
+    return false;
+#endif
+}
+
+bool input_map::odin_take_to_json(const int* binds, const int* pads, float deadzone, int invert, std::string* out) {
+#if NSMBU_HAS_ODIN
+    char buf[8192];
+    input_map_to_json(binds, pads, deadzone, invert, buf, (int)sizeof buf);
+    *out = buf;
+    return true;
+#else
+    (void)binds;
+    (void)pads;
+    (void)deadzone;
+    (void)invert;
+    (void)out;
+    return false;
+#endif
+}
+
+bool input_map::odin_take_config_to_json(const int* keys, const int* pads, const float* deadzones, const int* inverts,
+                                         int sync, std::string* out) {
+#if NSMBU_HAS_ODIN
+    char buf[32768];
+    input_map_config_to_json(keys, pads, deadzones, inverts, sync, buf, (int)sizeof buf);
+    *out = buf;
+    return true;
+#else
+    (void)keys;
+    (void)pads;
+    (void)deadzones;
+    (void)inverts;
+    (void)sync;
+    (void)out;
+    return false;
+#endif
+}
+
+bool input_map::odin_take_from_json(const char* text, Mapping& out, std::string* error, bool* ok) {
+#if NSMBU_HAS_ODIN
+    int keys[kActionCount * kKeysPerAction];
+    int pads[kActionCount];
+    float deadzone = 0;
+    int invert = 0;
+    char err[4096];
+    err[0] = '\0';
+    const int parsed = input_map_from_json(text, keys, pads, &deadzone, &invert, err, (int)sizeof err);
+    *ok = parsed != 0;
+    if (*ok) {
+        std::memcpy(&out.keys[0][0], keys, sizeof keys);
+        std::memcpy(out.pad.data(), pads, sizeof pads);
+        out.deadzone = deadzone;
+        out.invert_camera_y = invert != 0;
+    }
+    if (error)
+        *error = err;
+    return true;
+#else
+    (void)text;
+    (void)out;
+    (void)error;
+    (void)ok;
+    return false;
 #endif
 }

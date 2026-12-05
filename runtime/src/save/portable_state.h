@@ -71,8 +71,15 @@ struct State {
 };
 
 uint32_t crc32_cxx(const void* data, size_t n, uint32_t crc);
+bool odin_take_crc32(const void* data, size_t n, uint32_t crc, uint32_t* out);
 void odin_compare_crc32(const void* data, size_t n, uint32_t crc, uint32_t cxx);
 inline uint32_t crc32(const void* data, size_t n, uint32_t crc = 0) {
+    if (env::ODIN_ONLY.enabled()) {
+        uint32_t odin = 0;
+        if (odin_take_crc32(data, n, crc, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
     const uint32_t result = crc32_cxx(data, n, crc);
     if (env::ODIN.enabled()) odin_compare_crc32(data, n, crc, result);
     return result;
@@ -80,12 +87,15 @@ inline uint32_t crc32(const void* data, size_t n, uint32_t crc = 0) {
 
 void save_checksum(const uint8_t* block, uint32_t& sum, uint32_t& complement);
 
+bool odin_take_seal_savedata(std::vector<uint8_t>& block);
 void odin_compare_seal_savedata(const uint8_t* before, size_t before_n, const uint8_t* after, size_t after_n);
 void seal_savedata(std::vector<uint8_t>& block);
 bool savedata_checksum_ok(const std::vector<uint8_t>& block);
 
+bool odin_take_seal_nsmbu_savedata(std::vector<uint8_t>& block);
 void odin_compare_seal_nsmbu_savedata(const uint8_t* before, size_t before_n, const uint8_t* after, size_t after_n);
 void seal_nsmbu_savedata(std::vector<uint8_t>& block);
+bool odin_take_nsmbu_savedata_ok(const uint8_t* data, size_t n, bool* out);
 void odin_compare_nsmbu_savedata_ok(const uint8_t* data, size_t n, bool cxx);
 bool nsmbu_savedata_ok(const std::vector<uint8_t>& block);
 
@@ -93,6 +103,7 @@ std::string write(const State& s, std::string& why);
 
 bool read(const std::string& text, State& out, std::string& why);
 
+bool odin_take_blob_check(const char* text, bool* ok, std::string& why);
 void odin_compare_blob_check(const char* text, bool cxx, const char* cxx_why);
 bool blob_check(const std::string& text, std::string& why);
 
