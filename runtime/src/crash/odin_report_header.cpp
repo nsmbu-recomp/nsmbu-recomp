@@ -9,6 +9,8 @@ void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 #if NSMBU_HAS_ODIN
 extern "C" void report_driver_version(uint32_t vendor, uint32_t v, int windows, char* out, size_t cap, int* mode);
 extern "C" void report_pretty_name(const uint8_t* text, size_t n, char* out, size_t cap, int* mode);
+extern "C" void report_windows_name(uint32_t major, uint32_t minor, uint32_t build, const char* display, uint32_t ubr,
+                                   char* out, size_t cap, int* mode);
 #endif
 
 namespace reporthdr {
@@ -74,6 +76,45 @@ void odin_compare_pretty_name(const char* text, size_t n, const char* cxx) {
 #else
     (void)text;
     (void)n;
+    (void)cxx;
+#endif
+}
+
+bool odin_take_windows_name(uint32_t major, uint32_t minor, uint32_t build, const char* display, uint32_t ubr, char* out,
+                            size_t cap) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("windows_name");
+    int mode = 2;
+    report_windows_name(major, minor, build, display, ubr, out, cap, &mode);
+    return mode == 1;
+#else
+    (void)major;
+    (void)minor;
+    (void)build;
+    (void)display;
+    (void)ubr;
+    (void)out;
+    (void)cap;
+    return false;
+#endif
+}
+
+void odin_compare_windows_name(uint32_t major, uint32_t minor, uint32_t build, const char* display, uint32_t ubr,
+                               const char* cxx) {
+#if NSMBU_HAS_ODIN
+    char buf[512];
+    int mode = 2;
+    report_windows_name(major, minor, build, display, ubr, buf, sizeof buf, &mode);
+    if (mode != 1)
+        return;
+    if (!cxx || std::strcmp(cxx, buf) != 0)
+        log_msg("[odin] DIFFER windows_name cpp=%s odin=%s", cxx ? cxx : "", buf);
+#else
+    (void)major;
+    (void)minor;
+    (void)build;
+    (void)display;
+    (void)ubr;
     (void)cxx;
 #endif
 }

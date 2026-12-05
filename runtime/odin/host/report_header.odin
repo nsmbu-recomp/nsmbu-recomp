@@ -110,3 +110,45 @@ report_pretty_name :: proc(text: [^]u8, n: c.size_t, out: [^]u8, cap: c.size_t, 
 	}
 	mode^ = 1
 }
+
+@(export)
+report_windows_name :: proc(major, minor, build: c.uint32_t, display: cstring, ubr: c.uint32_t, out: [^]u8, cap: c.size_t, mode: ^c.int) {
+	if mode == nil {
+		return
+	}
+	mode^ = 2
+	if out == nil || cap < 8 {
+		return
+	}
+	label := "Windows 10"
+	if major == 10 && minor == 0 {
+		if build >= 22000 {
+			label = "Windows 11"
+		}
+	}
+	show := display != nil && libc.strlen(display) > 0
+	wrote := c.int(0)
+	if major == 10 && minor == 0 {
+		if show && ubr != 0 {
+			wrote = libc.snprintf(out, cap, "%s %s (build %u.%u)", cast(cstring)raw_data(label), display, c.uint(build), c.uint(ubr))
+		} else if show {
+			wrote = libc.snprintf(out, cap, "%s %s (build %u)", cast(cstring)raw_data(label), display, c.uint(build))
+		} else if ubr != 0 {
+			wrote = libc.snprintf(out, cap, "%s (build %u.%u)", cast(cstring)raw_data(label), c.uint(build), c.uint(ubr))
+		} else {
+			wrote = libc.snprintf(out, cap, "%s (build %u)", cast(cstring)raw_data(label), c.uint(build))
+		}
+	} else if show && ubr != 0 {
+		wrote = libc.snprintf(out, cap, "Windows %u.%u %s (build %u.%u)", c.uint(major), c.uint(minor), display, c.uint(build), c.uint(ubr))
+	} else if show {
+		wrote = libc.snprintf(out, cap, "Windows %u.%u %s (build %u)", c.uint(major), c.uint(minor), display, c.uint(build))
+	} else if ubr != 0 {
+		wrote = libc.snprintf(out, cap, "Windows %u.%u (build %u.%u)", c.uint(major), c.uint(minor), c.uint(build), c.uint(ubr))
+	} else {
+		wrote = libc.snprintf(out, cap, "Windows %u.%u (build %u)", c.uint(major), c.uint(minor), c.uint(build))
+	}
+	if wrote < 0 || int(wrote) >= int(cap) {
+		return
+	}
+	mode^ = 1
+}

@@ -62,8 +62,13 @@ std::string vulkan_gpu(const char* deviceName, uint32_t vendorID, uint32_t drive
            driver_version(vendorID, driverVersion, windows) + ", Vulkan " + vk_version(apiVersion);
 }
 
-std::string windows_name(uint32_t major, uint32_t minor, uint32_t build, const std::string& displayVersion,
-                         uint32_t ubr) {
+bool odin_take_windows_name(uint32_t major, uint32_t minor, uint32_t build, const char* display, uint32_t ubr, char* out,
+                            size_t cap);
+void odin_compare_windows_name(uint32_t major, uint32_t minor, uint32_t build, const char* display, uint32_t ubr,
+                               const char* cxx);
+
+std::string windows_name_cxx(uint32_t major, uint32_t minor, uint32_t build, const std::string& displayVersion,
+                             uint32_t ubr) {
     std::string s;
     if (major == 10 && minor == 0)
         s = build >= 22000 ? "Windows 11" : "Windows 10";
@@ -73,6 +78,20 @@ std::string windows_name(uint32_t major, uint32_t minor, uint32_t build, const s
     s += " (build " + std::to_string(build);
     if (ubr) s += "." + std::to_string(ubr);
     return s + ")";
+}
+
+std::string windows_name(uint32_t major, uint32_t minor, uint32_t build, const std::string& displayVersion,
+                         uint32_t ubr) {
+    if (env::ODIN_ONLY.enabled()) {
+        char buf[512];
+        if (odin_take_windows_name(major, minor, build, displayVersion.c_str(), ubr, buf, sizeof buf))
+            return buf;
+    }
+    env::odin_only_note_fallback();
+    const std::string cxx = windows_name_cxx(major, minor, build, displayVersion, ubr);
+    if (env::ODIN.enabled())
+        odin_compare_windows_name(major, minor, build, displayVersion.c_str(), ubr, cxx.c_str());
+    return cxx;
 }
 
 bool odin_take_pretty_name(const char* text, size_t n, char* out, size_t cap);

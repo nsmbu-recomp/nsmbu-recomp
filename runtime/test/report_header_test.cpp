@@ -225,6 +225,39 @@ int main() {
         failures++;
 #endif
     unsetenv(env::ODIN_ONLY.name());
+    struct Win {
+        uint32_t major, minor, build, ubr;
+        const char* display;
+        const char* want;
+    };
+    const Win wins[] = {
+        {10, 0, 22631, 4317, "23H2", "Windows 11 23H2 (build 22631.4317)"},
+        {10, 0, 19045, 0, "22H2", "Windows 10 22H2 (build 19045)"},
+        {10, 0, 18363, 1, "1909", "Windows 10 1909 (build 18363.1)"},
+        {6, 1, 7601, 0, "", "Windows 6.1 (build 7601)"},
+    };
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    for (const Win& w : wins)
+        expect(windows_name(w.major, w.minor, w.build, w.display, w.ubr), w.want, "odin windows_name");
+    if (!logs.empty())
+        failures++;
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    logs.clear();
+    expect(windows_name(10, 0, 22631, "23H2", 4317), "Windows 11 23H2 (build 22631.4317)", "odin only windows_name");
+#if NSMBU_HAS_ODIN
+    if (logs.empty() || env::odin_only_fallback_count() != 0)
+        failures++;
+    for (const std::string& line : logs)
+        if (line.compare(0, 12, "[odin] ONLY ") != 0)
+            failures++;
+#else
+    if (!logs.empty())
+        failures++;
+#endif
+    unsetenv(env::ODIN_ONLY.name());
 
     if (failures) {
         fprintf(stderr, "%d failure(s)\n", failures);
