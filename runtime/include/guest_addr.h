@@ -35,7 +35,7 @@ static inline uint32_t guest_shift(const GuestStep* steps, unsigned n, uint32_t 
 static inline int guest_in_bounds(uint32_t a, uint32_t lo, uint32_t hi) {
     return (!lo && !hi) || (lo <= a && a < hi);
 }
-static inline int guest_code_valid(uint32_t a) {
+static inline int guest_code_valid_body(uint32_t a) {
     if (!guest_in_bounds(a, g_guest_code_lo, g_guest_code_hi)) return 0;
     unsigned lo = 0, hi = g_guest_changed_code_count;
     while (lo < hi) {
@@ -47,6 +47,23 @@ static inline int guest_code_valid(uint32_t a) {
     }
     return 1;
 }
+#ifdef __cplusplus
+#include "core/env.h"
+bool odin_take_guest_code_valid(uint32_t a, int* out);
+void odin_compare_guest_code_valid(uint32_t a, int cxx);
+inline int guest_code_valid(uint32_t a) {
+    if (env::ODIN_ONLY.enabled()) {
+        int odin = 0;
+        if (odin_take_guest_code_valid(a, &odin)) return odin;
+    }
+    env::odin_only_note_fallback();
+    const int cxx = guest_code_valid_body(a);
+    if (env::ODIN.enabled()) odin_compare_guest_code_valid(a, cxx);
+    return cxx;
+}
+#else
+static inline int guest_code_valid(uint32_t a) { return guest_code_valid_body(a); }
+#endif
 static inline int guest_data_valid(uint32_t a) {
     return guest_in_bounds(a, g_guest_data_lo, g_guest_data_hi);
 }
