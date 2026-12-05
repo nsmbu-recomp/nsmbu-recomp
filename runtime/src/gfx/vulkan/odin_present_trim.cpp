@@ -9,9 +9,44 @@ void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 extern "C" void gfx_present_covers(const int* opaque, int opaque_count, int rx0, int ry0, int rx1, int ry1, bool* out);
 extern "C" void gfx_present_pixels(float x, float y, float w, float h, int sx0, int sy0, int sx1, int sy1, int* ox0,
                                    int* oy0, int* ox1, int* oy1);
+extern "C" void gfx_plain_params(int aa, float sharp, float foot, bool* out);
 #endif
 
 namespace gfxvk::present_trim {
+
+#if NSMBU_HAS_ODIN
+static void call_gfx_plain_params(int aa, float sharp, float foot, bool* out) {
+    gfx_plain_params(aa, sharp, foot, out);
+}
+#endif
+
+bool odin_take_plain_params(int aa, float sharp, float foot, bool* out) {
+#if NSMBU_HAS_ODIN
+    if (!out) return false;
+    odin_only_log("plain_params");
+    call_gfx_plain_params(aa, sharp, foot, out);
+    return true;
+#else
+    (void)aa;
+    (void)sharp;
+    (void)foot;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_plain_params(int aa, float sharp, float foot, bool cxx) {
+#if NSMBU_HAS_ODIN
+    bool odin = false;
+    call_gfx_plain_params(aa, sharp, foot, &odin);
+    if (cxx != odin) log_msg("[odin] DIFFER plain_params cpp=%d odin=%d", int(cxx), int(odin));
+#else
+    (void)aa;
+    (void)sharp;
+    (void)foot;
+    (void)cxx;
+#endif
+}
 
 static void call_gfx_present_covers(const std::vector<Rect>& opaque, const Rect& region, bool* out) {
 #if NSMBU_HAS_ODIN

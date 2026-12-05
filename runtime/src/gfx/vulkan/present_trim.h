@@ -15,8 +15,20 @@ inline bool shader() { return mask() & kShader; }
 inline bool clear() { return mask() & kClear; }
 inline bool hidden() { return mask() & kHidden; }
 const char* plain_fragment_source();
-inline bool plain_params(int aa, float sharp, float foot) {
+bool odin_take_plain_params(int aa, float sharp, float foot, bool* out);
+void odin_compare_plain_params(int aa, float sharp, float foot, bool cxx);
+inline bool plain_params_cxx(int aa, float sharp, float foot) {
     return !aa && sharp <= 1.0f && foot <= 1.25f;
+}
+inline bool plain_params(int aa, float sharp, float foot) {
+    if (env::ODIN_ONLY.enabled()) {
+        bool odin = false;
+        if (odin_take_plain_params(aa, sharp, foot, &odin)) return odin;
+    }
+    env::odin_only_note_fallback();
+    const bool cxx = plain_params_cxx(aa, sharp, foot);
+    if (env::ODIN.enabled()) odin_compare_plain_params(aa, sharp, foot, cxx);
+    return cxx;
 }
 
 struct Rect { int x0, y0, x1, y1; };

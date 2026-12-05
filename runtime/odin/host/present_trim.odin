@@ -138,6 +138,14 @@ gfx_present_covers :: proc(
 	out^ = true
 }
 
+@(export)
+gfx_plain_params :: proc(aa: c.int, sharp, foot: f32, out: ^c.bool) {
+	if out == nil {
+		return
+	}
+	out^ = aa == 0 && sharp <= 1.0 && foot <= 1.25
+}
+
 @(private = "file")
 present_pixels_zero :: proc(ox0, oy0, ox1, oy1: ^c.int) {
 	ox0^ = 0
