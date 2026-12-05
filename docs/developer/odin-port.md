@@ -238,6 +238,7 @@ These packages keep the C++ result until `NSMBU_ODIN_ONLY=1`. `NSMBU_ODIN=1` log
 | `layout` | `mobile_ui_test` |
 | `android_settings` | `mobile_ui_test` |
 | `expand_path` | `env_test` |
+| `classify` | `background_shaders_test` |
 
 ## Move the next pure packages
 

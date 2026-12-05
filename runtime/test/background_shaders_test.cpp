@@ -2,6 +2,7 @@
 // (classify, Tracker), the setting (Off by default, switched at once, NSMBU_BG_SHADERS wins, the
 // removed "safe" reads as Off), the 4 ms wait budget, and the log line for an omitted draw.
 // Run as: background_shaders_test (setting), ... env-fast, ... env-off, ... env-safe, ... budget.
+#include "core/env.h"
 #include "gfx/background_shaders.h"
 #include <cassert>
 #include <cstdarg>
@@ -35,6 +36,8 @@ static bool has(const std::string& s, const char* text) { return s.find(text) !=
 using namespace bgshaders;
 
 static void test_classify() {
+    unsetenv(env::ODIN.name());
+    unsetenv(env::ODIN_ONLY.name());
     TargetFacts color, depth, texture, shadow;
     color.redrawn = color.regular = true;
     depth.redrawn = depth.regular = true;
@@ -76,6 +79,29 @@ static void test_classify() {
     TargetFacts copiedDepth = depth;
     copiedDepth.copiedOccasionally = true;
     assert(classify(kLevelFast, &color, 1, &copiedDepth) == kCopied);
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    assert(classify(kLevelOff, &color, 1, &depth) == kOff);
+    assert(classify(kLevelFast, &color, 1, &depth) == kSkippable);
+    assert(classify(kLevelFast, &oneOff, 1, nullptr) == kFirstFrame);
+    assert(classify(kLevelFast, &read, 1, nullptr) == kReadBack);
+    assert(classify(kLevelFast, &copied, 1, &depth) == kCopied);
+    assert(classify(kLevelFast, mixed, 2, &depth) == kFirstFrame);
+    assert(logs.empty());
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    logs.clear();
+    assert(classify(kLevelFast, &color, 1, &depth) == kSkippable);
+#if NSMBU_HAS_ODIN
+    assert(!logs.empty());
+    for (const std::string& line : logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(logs.empty());
+#endif
+    unsetenv(env::ODIN_ONLY.name());
     for (int v = 0; v < kVerdicts; v++) assert(strcmp(verdict_name(Verdict(v)), "?") != 0);
 }
 

@@ -1,0 +1,52 @@
+package host
+
+import "core:c"
+
+Fact :: struct {
+	redrawn: c.bool,
+	regular: c.bool,
+	read_back: c.bool,
+	peeked:   c.bool,
+	copied:   c.bool,
+}
+
+fact_verdict :: proc(t: Fact) -> c.uint8_t {
+	if t.read_back == true || t.peeked == true {
+		return 3
+	}
+	if t.copied == true {
+		return 4
+	}
+	if t.redrawn != true && t.regular != true {
+		return 2
+	}
+	return 0
+}
+
+@(export)
+bg_classify :: proc(level: c.uint8_t, colors: [^]Fact, color_count: c.int, depth: ^Fact, out: ^c.uint8_t) {
+	if out == nil {
+		return
+	}
+	if level != 1 {
+		out^ = 1
+		return
+	}
+	if colors != nil {
+		for i in 0 ..< int(color_count) {
+			v := fact_verdict(colors[i])
+			if v != 0 {
+				out^ = v
+				return
+			}
+		}
+	}
+	if depth != nil {
+		v := fact_verdict(depth^)
+		if v != 0 {
+			out^ = v
+			return
+		}
+	}
+	out^ = 0
+}

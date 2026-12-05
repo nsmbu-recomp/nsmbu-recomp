@@ -69,7 +69,12 @@ const char* verdict_name(Verdict v) {
     return v < kVerdicts ? names[v] : "?";
 }
 
-Verdict classify(Level level, const TargetFacts* colors, int colorCount, const TargetFacts* depth) {
+bool odin_take_classify(uint8_t level, const TargetFacts* colors, int color_count, const TargetFacts* depth,
+                       uint8_t* out);
+void odin_compare_classify(uint8_t level, const TargetFacts* colors, int color_count, const TargetFacts* depth,
+                           uint8_t cxx);
+
+Verdict classify_cxx(Level level, const TargetFacts* colors, int colorCount, const TargetFacts* depth) {
     if (level != kLevelFast) return kOff;
     auto check = [](const TargetFacts& t) {
         if (t.readBack || t.peeked) return kReadBack;
@@ -82,6 +87,19 @@ Verdict classify(Level level, const TargetFacts* colors, int colorCount, const T
     if (depth)
         if (Verdict v = check(*depth); v != kSkippable) return v;
     return kSkippable;
+}
+
+Verdict classify(Level level, const TargetFacts* colors, int colorCount, const TargetFacts* depth) {
+    if (env::ODIN_ONLY.enabled()) {
+        uint8_t odin = 0;
+        if (odin_take_classify((uint8_t)level, colors, colorCount, depth, &odin))
+            return (Verdict)odin;
+    }
+    env::odin_only_note_fallback();
+    const Verdict cxx = classify_cxx(level, colors, colorCount, depth);
+    if (env::ODIN.enabled())
+        odin_compare_classify((uint8_t)level, colors, colorCount, depth, (uint8_t)cxx);
+    return cxx;
 }
 
 void Tracker::drawn(uint32_t addr, uint64_t frame) {
