@@ -70,6 +70,7 @@ function(nsmbu_link_odin_host target)
     "${CMAKE_SOURCE_DIR}/runtime/src/overlay/odin_game_font.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/save/odin_save_preview.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/crash/odin_report_header.cpp"
+    "${CMAKE_SOURCE_DIR}/runtime/src/hooks/odin_register_class.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/gfx/odin_res_presets.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/audio/odin_output.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/gfx/odin_aspect.cpp"

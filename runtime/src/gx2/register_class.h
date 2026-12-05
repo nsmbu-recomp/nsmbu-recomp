@@ -1,4 +1,5 @@
 #pragma once
+#include "core/env.h"
 #include <cstdint>
 #include <vector>
 
@@ -8,7 +9,10 @@ namespace gx2 {
 constexpr uint32_t kNumRegs = 0x10000;
 #endif
 
-inline bool shader_irrelevant_reg(uint32_t reg, bool addressMemo) {
+bool odin_take_shader_irrelevant(uint32_t reg, int memo, int* out);
+void odin_compare_shader_irrelevant(uint32_t reg, int memo, int cxx);
+
+inline bool shader_irrelevant_reg_cxx(uint32_t reg, bool addressMemo) {
     if (addressMemo)
         for (uint32_t base : {uint32_t(0xE000), uint32_t(0xE460), uint32_t(0xE930)})
             if (reg >= base && reg < base + 7 * 18) {
@@ -23,6 +27,19 @@ inline bool shader_irrelevant_reg(uint32_t reg, bool addressMemo) {
         return w != 2;
     }
     return false;
+}
+
+inline bool shader_irrelevant_reg(uint32_t reg, bool addressMemo) {
+    if (env::ODIN_ONLY.enabled()) {
+        int odin = 0;
+        if (odin_take_shader_irrelevant(reg, addressMemo ? 1 : 0, &odin))
+            return odin != 0;
+    }
+    env::odin_only_note_fallback();
+    const bool cxx = shader_irrelevant_reg_cxx(reg, addressMemo);
+    if (env::ODIN.enabled())
+        odin_compare_shader_irrelevant(reg, addressMemo ? 1 : 0, cxx ? 1 : 0);
+    return cxx;
 }
 
 using ShaderKeyMaskFn = bool (*)(uint32_t reg, uint32_t& mask);

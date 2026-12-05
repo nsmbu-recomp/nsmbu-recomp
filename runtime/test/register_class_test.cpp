@@ -1,5 +1,21 @@
+#include "core/env.h"
 #include "gx2/register_class.h"
+#include <cstdarg>
 #include <cstdio>
+#include <cstdlib>
+#include <string>
+#include <vector>
+
+static std::vector<std::string> logs;
+void log_msg(const char* fmt, ...) {
+    char buf[256];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(buf, sizeof buf, fmt, ap);
+    va_end(ap);
+    logs.push_back(buf);
+    fprintf(stderr, "%s\n", buf);
+}
 
 using namespace gx2;
 
@@ -32,6 +48,8 @@ static bool mask_reg5(uint32_t reg, uint32_t& mask) {
 }
 
 int main() {
+    unsetenv(env::ODIN.name());
+    unsetenv(env::ODIN_ONLY.name());
     static RegisterClasses table;
     for (bool memo : {false, true}) {
         table.build(memo, [](uint32_t) { return false; }, nullptr);
@@ -69,6 +87,33 @@ int main() {
     if (table.changed(5, 0, 0x100)) fail("masked bit counted", 5);
     if (!table.changed(5, 0, 1)) fail("key bit ignored", 5);
     if (!table.changed(6, 0, 1)) fail("uncovered register ignored", 6);
+
+    const uint32_t samples[] = {0, 0xC000, 0xCFFF, 0xD000, 0xE000, 0xE002, 0xE7E0, 0xE250, 0xECB0, 0xE8C0, 0xE8C2};
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    for (uint32_t reg : samples)
+        for (bool memo : {false, true})
+            if (shader_irrelevant_reg(reg, memo) != local_irrelevant(reg, memo))
+                fail("odin relevance", reg);
+    if (!logs.empty())
+        failures++;
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    logs.clear();
+    if (shader_irrelevant_reg(0xE000 + 2, true) != local_irrelevant(0xE000 + 2, true))
+        fail("odin only relevance", 0xE002);
+#if NSMBU_HAS_ODIN
+    if (logs.empty() || env::odin_only_fallback_count() != 0)
+        failures++;
+    for (const std::string& line : logs)
+        if (line.compare(0, 12, "[odin] ONLY ") != 0)
+            failures++;
+#else
+    if (!logs.empty())
+        failures++;
+#endif
+    unsetenv(env::ODIN_ONLY.name());
 
     if (failures) {
         std::printf("register_class_test: %d failure(s)\n", failures);
