@@ -74,3 +74,19 @@ heat_parse :: proc(text: cstring, out: ^c.int) {
 	}
 	out^ = 0
 }
+
+@(export)
+heat_name :: proc(setting: c.int, out: ^cstring) {
+	if out == nil {
+		return
+	}
+	if setting == 1 {
+		out^ = "relaxed"
+		return
+	}
+	if setting == 2 {
+		out^ = "off"
+		return
+	}
+	out^ = "normal"
+}

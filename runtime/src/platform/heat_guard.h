@@ -21,6 +21,8 @@ bool odin_take_next_paused(bool paused, float headroom, const Limits& limits, bo
 void odin_compare_next_paused(bool paused, float headroom, const Limits& limits, bool cxx);
 bool odin_take_parse(const char* text, int* out);
 void odin_compare_parse(const char* text, int cxx);
+bool odin_take_name(int setting, const char** out);
+void odin_compare_name(int setting, const char* cxx);
 
 inline Limits limits_cxx(DeviceClass device, Setting setting) {
     if (setting == kOff) return {false, 0.0f, 0.0f};
@@ -81,7 +83,20 @@ inline Setting parse(const char* v) {
         odin_compare_parse(v, cxx);
     return cxx;
 }
-inline const char* name(Setting s) { return s == kRelaxed ? "relaxed" : s == kOff ? "off" : "normal"; }
+inline const char* name_cxx(Setting s) { return s == kRelaxed ? "relaxed" : s == kOff ? "off" : "normal"; }
+
+inline const char* name(Setting s) {
+    if (env::ODIN_ONLY.enabled()) {
+        const char* odin = nullptr;
+        if (odin_take_name(s, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const char* cxx = name_cxx(s);
+    if (env::ODIN.enabled())
+        odin_compare_name(s, cxx);
+    return cxx;
+}
 inline const char* device_name(DeviceClass d) { return d == kFanHandheld ? "handheld (fan)" : "phone"; }
 
 inline DeviceClass to_device(int v) { return v == kFanHandheld ? kFanHandheld : kPhone; }
