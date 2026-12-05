@@ -24,6 +24,7 @@ uint32_t action_bit(int a);
 void odin_compare_action_bit(int a, uint32_t cxx);
 void odin_compare_action_from_id(const char* id, int cxx);
 void odin_compare_action_id(int a, const char* cxx);
+void odin_compare_action_label(int a, const char* cxx);
 int action_from_id(const std::string& id);
 
 enum Pad : int {

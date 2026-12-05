@@ -40,6 +40,25 @@ input_map_action_id :: proc(a: c.int) -> cstring {
 }
 
 @(private="file")
+ACTION_LABELS: [26]string = {
+	"Jump", "Jump", "Run", "Run", "Spin", "Spin", "Spin", "Spin",
+	"Pause", "Bubble, zoom out", "Settings",
+	"Climb", "Crouch", "Walk left", "Walk right",
+	"Left stick press", "Settings",
+	"Climb", "Crouch", "Walk left", "Walk right",
+	"Right stick up", "Right stick down", "Right stick left", "Right stick right",
+	"Screenshot",
+}
+
+@(export)
+input_map_action_label :: proc(a: c.int) -> cstring {
+	if a < 0 || a >= len(ACTION_LABELS) {
+		return ""
+	}
+	return cstring(raw_data(ACTION_LABELS[a]))
+}
+
+@(private="file")
 PAD_IDS: [26]string = {
 	"",
 	"A", "B", "X", "Y",

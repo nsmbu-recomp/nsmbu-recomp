@@ -559,6 +559,11 @@ int main() {
     CHECK(g_logs.empty());
     CHECK(key_label(kVK_ANSI_A) == "A");
 
+    g_logs.clear();
+    for (int a = -1; a <= kActionCount; a++) (void)action_label(a);
+    CHECK(g_logs.empty());
+    CHECK(std::strcmp(action_label(kA), "Jump") == 0);
+
     printf("input_map_test: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }

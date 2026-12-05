@@ -9,6 +9,7 @@ void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 extern "C" uint32_t input_map_action_bit(int a);
 extern "C" int input_map_action_from_id(const char* id);
 extern "C" const char* input_map_action_id(int a);
+extern "C" const char* input_map_action_label(int a);
 extern "C" const char* input_map_pad_id(int p);
 extern "C" int input_map_pad_from_id(const char* id);
 extern "C" void input_map_key_id(int code, char* out, int cap);
@@ -44,6 +45,18 @@ void input_map::odin_compare_action_id(int a, const char* cxx) {
     const bool differ = odin == nullptr || std::strcmp(cxx ? cxx : "", odin) != 0;
     if (differ)
         log_msg("[odin] DIFFER action_id a=%d cpp=%s odin=%s", a, cxx ? cxx : "(null)", odin ? odin : "(null)");
+#else
+    (void)a;
+    (void)cxx;
+#endif
+}
+
+void input_map::odin_compare_action_label(int a, const char* cxx) {
+#if NSMBU_HAS_ODIN
+    const char* odin = input_map_action_label(a);
+    const bool differ = odin == nullptr || std::strcmp(cxx ? cxx : "", odin) != 0;
+    if (differ)
+        log_msg("[odin] DIFFER action_label a=%d cpp=%s odin=%s", a, cxx ? cxx : "(null)", odin ? odin : "(null)");
 #else
     (void)a;
     (void)cxx;

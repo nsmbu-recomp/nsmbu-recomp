@@ -111,6 +111,8 @@ int action_from_id_cxx(const std::string& id) {
 
 const char* action_id_cxx(int a) { return a >= 0 && a < kActionCount ? kActions[a].id : ""; }
 
+const char* action_label_cxx(int a) { return a >= 0 && a < kActionCount ? kActions[a].label : ""; }
+
 const char* pad_id_cxx(int p) { return p >= 0 && p < kPadCount ? kPads[p].id : ""; }
 
 int pad_from_id_cxx(const std::string& id) {
@@ -149,7 +151,11 @@ const char* action_id(int a) {
     if (env::ODIN.enabled()) odin_compare_action_id(a, result);
     return result;
 }
-const char* action_label(int a) { return a >= 0 && a < kActionCount ? kActions[a].label : ""; }
+const char* action_label(int a) {
+    const char* result = action_label_cxx(a);
+    if (env::ODIN.enabled()) odin_compare_action_label(a, result);
+    return result;
+}
 uint32_t action_bit(int a) {
     const uint32_t result = action_bit_cxx(a);
     if (env::ODIN.enabled()) odin_compare_action_bit(a, result);
