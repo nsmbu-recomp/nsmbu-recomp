@@ -140,3 +140,176 @@ pstate_nsmbu_savedata_ok :: proc(data: [^]u8, n: c.size_t) -> c.bool {
 	}
 	return true
 }
+
+@(private = "file")
+PSTATE_MAX_TEXT :: 128
+
+@(private = "file")
+Pstate_KV :: struct {
+	key:   string,
+	value: string,
+}
+
+@(private = "file")
+pstate_trim :: proc(s: string) -> string {
+	start := 0
+	for start < len(s) && (s[start] == ' ' || s[start] == '\t' || s[start] == '\r') {
+		start += 1
+	}
+	end := len(s)
+	for end > start && (s[end - 1] == ' ' || s[end - 1] == '\t' || s[end - 1] == '\r') {
+		end -= 1
+	}
+	return s[start:end]
+}
+
+@(private = "file")
+pstate_why_write :: proc(why: [^]u8, why_cap: c.size_t, msg: string) {
+	if why == nil || why_cap == 0 {
+		return
+	}
+	n := min(len(msg), int(why_cap) - 1)
+	if n > 0 {
+		copy(why[:n], msg[:n])
+	}
+	why[n] = 0
+}
+
+@(private = "file")
+pstate_why_clear :: proc(why: [^]u8, why_cap: c.size_t) {
+	if why != nil && why_cap > 0 {
+		why[0] = 0
+	}
+}
+
+@(private = "file")
+pstate_blob_field_size :: proc(key: string) -> (size: int, ok: bool) {
+	switch key {
+	case "hd_player":
+		return 16, true
+	case "hd_status":
+		return 4, true
+	case "hd_event":
+		return 20, true
+	case "hd_map":
+		return 220, true
+	case "savedata":
+		return 0, true
+	}
+	return 0, false
+}
+
+@(private = "file")
+pstate_is_text_key :: proc(key: string) -> bool {
+	switch key {
+	case "format", "title_id", "title_version", "game_hash", "runtime", "created",
+	     "file_slot", "player_name", "place", "world", "course", "section", "node",
+	     "stage", "start_point", "start_room", "layer", "room", "player_pos",
+	     "player_angle_y", "player_proc", "on_ship", "has_ship", "ship_pos",
+	     "ship_angle_y", "time_of_day", "date", "controller":
+		return true
+	}
+	return false
+}
+
+@(private = "file")
+pstate_lines_of :: proc(
+	text: string,
+	kv: ^[dynamic]Pstate_KV,
+	why: [^]u8,
+	why_cap: c.size_t,
+) -> bool {
+	if len(text) > 128 * 1024 {
+		pstate_why_write(why, why_cap, "file is larger than 128 KB")
+		return false
+	}
+	at := 0
+	for at < len(text) {
+		end := strings.index_byte(text[at:], '\n')
+		line: string
+		if end < 0 {
+			line = text[at:]
+			at = len(text)
+		} else {
+			line = text[at : at + end]
+			at += end + 1
+		}
+		if len(line) > 128 * 1024 {
+			pstate_why_write(why, why_cap, "line too long")
+			return false
+		}
+		t := pstate_trim(line)
+		if len(t) == 0 || t[0] == '#' {
+			continue
+		}
+		eq := strings.index_byte(t, '=')
+		if eq < 0 {
+			pstate_why_write(why, why_cap, "not a portable save state (line without '=')")
+			return false
+		}
+		k := pstate_trim(t[:eq])
+		v := pstate_trim(t[eq + 1 :])
+		if k == "checksum" {
+			rest: string
+			if at < len(text) {
+				rest = text[at:]
+			}
+			if len(pstate_trim(rest)) > 0 {
+				pstate_why_write(why, why_cap, "data after the checksum")
+				return false
+			}
+			return true
+		}
+		append(kv, Pstate_KV{key = k, value = v})
+	}
+	pstate_why_write(why, why_cap, "no checksum (file is truncated?)")
+	return false
+}
+
+@(export)
+pstate_blob_check :: proc(text: cstring, why: [^]u8, why_cap: c.size_t) -> c.bool {
+	text_str := ""
+	if text != nil {
+		text_str = string(text)
+	}
+	kv: [dynamic]Pstate_KV
+	defer delete(kv)
+	if !pstate_lines_of(text_str, &kv, why, why_cap) {
+		return false
+	}
+	binary: int = 0
+	for pair in kv {
+		if pair.key == "savedata" {
+			hex_len := len(pair.value)
+			if hex_len != 2 * 0xA94 && hex_len != 2 * 0xB134 {
+				pstate_why_write(why, why_cap, "field savedata has the wrong size")
+				return false
+			}
+			binary += hex_len / 2
+		} else if size, ok := pstate_blob_field_size(pair.key); ok && pair.key != "savedata" {
+			if len(pair.value) != 2 * size {
+				msg := strings.concatenate({ "field ", pair.key, " has the wrong size" }, context.temp_allocator)
+				pstate_why_write(why, why_cap, msg)
+				return false
+			}
+			binary += size
+		} else if pstate_is_text_key(pair.key) {
+			if len(pair.value) > PSTATE_MAX_TEXT {
+				msg := strings.concatenate({ "field ", pair.key, " is too long" }, context.temp_allocator)
+				pstate_why_write(why, why_cap, msg)
+				return false
+			}
+		} else {
+			msg := strings.concatenate({ "unknown field ", pair.key }, context.temp_allocator)
+			pstate_why_write(why, why_cap, msg)
+			return false
+		}
+	}
+	expect := 0xB134 + 16 + 4 + 20 + 220
+	if binary > expect {
+		pstate_why_write(why, why_cap, "too much binary data")
+		return false
+	}
+	pstate_why_clear(why, why_cap)
+	return true
+}

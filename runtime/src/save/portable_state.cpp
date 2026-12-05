@@ -334,7 +334,7 @@ std::string write(const State& s, std::string& why) {
     return o;
 }
 
-bool blob_check(const std::string& text, std::string& why) {
+bool blob_check_cxx(const std::string& text, std::string& why) {
     std::vector<std::pair<std::string, std::string>> kv;
     std::string body, ck;
     if (!lines_of(text, kv, body, ck, why)) return false;
@@ -370,6 +370,12 @@ bool blob_check(const std::string& text, std::string& why) {
         return false;
     }
     return true;
+}
+
+bool blob_check(const std::string& text, std::string& why) {
+    const bool cxx = blob_check_cxx(text, why);
+    if (env::ODIN.enabled()) odin_compare_blob_check(text.c_str(), cxx, cxx ? "" : why.c_str());
+    return cxx;
 }
 
 bool read(const std::string& text, State& out, std::string& why) {

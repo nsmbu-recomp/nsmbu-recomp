@@ -46,6 +46,7 @@ These packages keep the C++ result. `NSMBU_ODIN=1` logs only a disagreement.
 | `seal_savedata` | `portable_state_test` |
 | `seal_nsmbu_savedata` | `portable_state_test` |
 | `nsmbu_savedata_ok` | `portable_state_test` |
+| `blob_check` | `portable_state_test` |
 | `one_frame_budget` | `interp_pacing_test` |
 | `wait_after_drop` | `interp_pacing_test` |
 | `keep_window` | `interp_pacing_test` |

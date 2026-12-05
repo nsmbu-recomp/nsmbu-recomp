@@ -13,6 +13,7 @@ extern "C" uint32_t pstate_crc32(const uint8_t* data, size_t n, uint32_t crc);
 extern "C" void pstate_seal_savedata(uint8_t* block, size_t n);
 extern "C" void pstate_seal_nsmbu_savedata(uint8_t* block, size_t n);
 extern "C" bool pstate_nsmbu_savedata_ok(const uint8_t* data, size_t n);
+extern "C" bool pstate_blob_check(const char* text, char* why, size_t why_cap);
 #endif
 
 void pstate::odin_compare_crc32(const void* data, size_t n, uint32_t crc, uint32_t cxx) {
@@ -146,5 +147,23 @@ void pstate::odin_compare_nsmbu_savedata_ok(const uint8_t* data, size_t n, bool 
     (void)data;
     (void)n;
     (void)cxx;
+#endif
+}
+
+void pstate::odin_compare_blob_check(const char* text, bool cxx, const char* cxx_why) {
+#if NSMBU_HAS_ODIN
+    char why_buf[256];
+    const bool odin = pstate_blob_check(text != nullptr ? text : "", why_buf, sizeof why_buf);
+    const char* why = cxx_why != nullptr ? cxx_why : "";
+    bool differ = cxx != odin;
+    if (!differ && !cxx && std::strcmp(why, why_buf) != 0) differ = true;
+    if (differ) {
+        log_msg("[odin] DIFFER blob_check cpp=%d odin=%d why=%s odin_why=%s", cxx ? 1 : 0, odin ? 1 : 0, why,
+                why_buf);
+    }
+#else
+    (void)text;
+    (void)cxx;
+    (void)cxx_why;
 #endif
 }

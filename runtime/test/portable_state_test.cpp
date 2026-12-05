@@ -408,6 +408,16 @@ int main() {
         CHECK(g_logs.empty());
     }
 
+    g_logs.clear();
+    {
+        std::string w;
+        CHECK(blob_check(text, w));
+        CHECK(g_logs.empty());
+        std::string t = text + "extra = 1\n";
+        CHECK(!blob_check(t, w));
+        CHECK(g_logs.empty());
+    }
+
     if (failures) {
         fprintf(stderr, "%d failure(s)\n", failures);
         return 1;

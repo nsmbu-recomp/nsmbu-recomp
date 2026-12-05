@@ -93,6 +93,7 @@ std::string write(const State& s, std::string& why);
 
 bool read(const std::string& text, State& out, std::string& why);
 
+void odin_compare_blob_check(const char* text, bool cxx, const char* cxx_why);
 bool blob_check(const std::string& text, std::string& why);
 
 }
