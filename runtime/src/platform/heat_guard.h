@@ -23,6 +23,8 @@ bool odin_take_parse(const char* text, int* out);
 void odin_compare_parse(const char* text, int cxx);
 bool odin_take_name(int setting, const char** out);
 void odin_compare_name(int setting, const char* cxx);
+bool odin_take_to_device(int value, int* out);
+void odin_compare_to_device(int value, int cxx);
 
 inline Limits limits_cxx(DeviceClass device, Setting setting) {
     if (setting == kOff) return {false, 0.0f, 0.0f};
@@ -99,7 +101,20 @@ inline const char* name(Setting s) {
 }
 inline const char* device_name(DeviceClass d) { return d == kFanHandheld ? "handheld (fan)" : "phone"; }
 
-inline DeviceClass to_device(int v) { return v == kFanHandheld ? kFanHandheld : kPhone; }
+inline DeviceClass to_device_cxx(int v) { return v == kFanHandheld ? kFanHandheld : kPhone; }
+
+inline DeviceClass to_device(int v) {
+    if (env::ODIN_ONLY.enabled()) {
+        int odin = kPhone;
+        if (odin_take_to_device(v, &odin))
+            return DeviceClass(odin);
+    }
+    env::odin_only_note_fallback();
+    const DeviceClass cxx = to_device_cxx(v);
+    if (env::ODIN.enabled())
+        odin_compare_to_device(v, cxx);
+    return cxx;
+}
 inline Setting to_setting(int v) { return v == kRelaxed ? kRelaxed : v == kOff ? kOff : kNormal; }
 
 inline std::atomic<int> device{kPhone};

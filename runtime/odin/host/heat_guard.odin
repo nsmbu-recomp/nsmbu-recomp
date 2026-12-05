@@ -90,3 +90,15 @@ heat_name :: proc(setting: c.int, out: ^cstring) {
 	}
 	out^ = "normal"
 }
+
+@(export)
+heat_to_device :: proc(value: c.int, out: ^c.int) {
+	if out == nil {
+		return
+	}
+	if value == 1 {
+		out^ = 1
+		return
+	}
+	out^ = 0
+}

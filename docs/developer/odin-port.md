@@ -200,6 +200,7 @@ These packages keep the C++ result until `NSMBU_ODIN_ONLY=1`. `NSMBU_ODIN=1` log
 | `next_paused` | `heat_guard_test` |
 | `parse` | `heat_guard_test` |
 | `name` | `heat_guard_test` |
+| `to_device` | `heat_guard_test` |
 
 ## Move the next pure packages
 

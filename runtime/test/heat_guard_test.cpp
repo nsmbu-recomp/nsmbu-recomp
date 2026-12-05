@@ -111,6 +111,7 @@ int main() {
         assert(parse("garbage") == kNormal && parse("") == kNormal);
         for (Setting s : {kNormal, kRelaxed, kOff})
             assert(parse(name(s)) == s);
+        assert(to_device(1) == kFanHandheld && to_device(0) == kPhone && to_device(7) == kPhone);
     }
     assert(g_logs.empty());
     clear_env(env::ODIN.name());
@@ -160,6 +161,19 @@ int main() {
     env::odin_only_fallback_count() = 0;
     g_logs.clear();
     assert(!std::strcmp(name(kRelaxed), "relaxed"));
+#if NSMBU_HAS_ODIN
+    assert(!g_logs.empty());
+    for (const std::string& line : g_logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(g_logs.empty());
+#endif
+    clear_env(env::ODIN_ONLY.name());
+    put_env(env::ODIN_ONLY.name(), "1");
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    assert(to_device(1) == kFanHandheld);
 #if NSMBU_HAS_ODIN
     assert(!g_logs.empty());
     for (const std::string& line : g_logs)
