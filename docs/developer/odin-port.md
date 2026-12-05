@@ -62,6 +62,7 @@ These packages keep the C++ result. `NSMBU_ODIN=1` logs only a disagreement.
 | `apply_face_layout` | `input_map_test` |
 | `pad_short_label` | `input_map_test` |
 | `key_short_label` | `input_map_test` |
+| `key_users` | `input_map_test` |
 | `seal_savedata` | `portable_state_test` |
 | `seal_nsmbu_savedata` | `portable_state_test` |
 | `nsmbu_savedata_ok` | `portable_state_test` |

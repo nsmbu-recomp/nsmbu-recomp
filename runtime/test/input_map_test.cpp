@@ -623,6 +623,17 @@ int main() {
     CHECK(key_short_label(kVK_Shift) == "L ⇧");
     CHECK(key_short_label(kVK_ANSI_Keypad5) == "Num 5");
 
+    g_logs.clear();
+    {
+        Mapping m = Mapping::defaults();
+        (void)key_users(m, kVK_ANSI_K);
+        (void)key_users(m, kVK_ANSI_K, kA);
+        (void)key_users(m, kNoKey);
+        (void)key_users(m, 93);
+        CHECK(g_logs.empty());
+        CHECK(key_users(m, kNoKey).empty());
+    }
+
     printf("input_map_test: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }

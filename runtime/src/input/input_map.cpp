@@ -362,7 +362,7 @@ std::atomic<bool> g_menu_navigation{false};
 void set_menu_navigation(bool on) { g_menu_navigation.store(on); }
 bool menu_navigation() { return g_menu_navigation.load(); }
 
-std::vector<int> key_users(const Mapping& m, int code, int except) {
+std::vector<int> key_users_cxx(const Mapping& m, int code, int except) {
     std::vector<int> v;
     if (code == kNoKey) return v;
     for (int a = 0; a < kActionCount; a++)
@@ -370,6 +370,14 @@ std::vector<int> key_users(const Mapping& m, int code, int except) {
             for (int k : m.keys[a])
                 if (k == code) { v.push_back(a); break; }
     return v;
+}
+
+std::vector<int> key_users(const Mapping& m, int code, int except) {
+    const std::vector<int> result = key_users_cxx(m, code, except);
+    if (env::ODIN.enabled())
+        odin_compare_key_users(&m.keys[0][0], code, except, result.empty() ? nullptr : result.data(),
+                               (int)result.size());
+    return result;
 }
 std::vector<int> pad_users(const Mapping& m, int pad, int except) {
     std::vector<int> v;

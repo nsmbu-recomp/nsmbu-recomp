@@ -90,6 +90,7 @@ void odin_compare_position_pad(int action, int cxx);
 void set_menu_navigation(bool on);
 bool menu_navigation();
 
+void odin_compare_key_users(const int* keys, int code, int except, const int* cxx, int n);
 std::vector<int> key_users(const Mapping& m, int code, int except = -1);
 std::vector<int> pad_users(const Mapping& m, int pad, int except = -1);
 

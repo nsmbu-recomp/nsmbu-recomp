@@ -24,6 +24,7 @@ extern "C" int input_map_face_layout(int a, int b, int x, int y);
 extern "C" void input_map_apply_face_layout(int layout, int a, int b, int x, int y, int* out_a, int* out_b,
                                             int* out_x, int* out_y);
 extern "C" int input_map_position_pad(int action);
+extern "C" int input_map_key_users(const int* keys, int code, int except, int* out, int cap);
 #endif
 
 void input_map::odin_compare_action_bit(int a, uint32_t cxx) {
@@ -248,5 +249,27 @@ void input_map::odin_compare_position_pad(int action, int cxx) {
 #else
     (void)action;
     (void)cxx;
+#endif
+}
+
+void input_map::odin_compare_key_users(const int* keys, int code, int except, const int* cxx, int n) {
+#if NSMBU_HAS_ODIN
+    int odin_buf[26];
+    const int odin_n = input_map_key_users(keys, code, except, odin_buf, 26);
+    bool differ = n != odin_n;
+    if (!differ)
+        for (int i = 0; i < n; i++)
+            if (cxx[i] != odin_buf[i]) {
+                differ = true;
+                break;
+            }
+    if (differ)
+        log_msg("[odin] DIFFER key_users code=%d except=%d cpp_n=%d odin_n=%d", code, except, n, odin_n);
+#else
+    (void)keys;
+    (void)code;
+    (void)except;
+    (void)cxx;
+    (void)n;
 #endif
 }

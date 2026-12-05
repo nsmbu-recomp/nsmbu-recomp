@@ -566,3 +566,40 @@ input_map_position_pad :: proc(action: c.int) -> c.int {
 	}
 	return POSITION_PAD[action]
 }
+
+@(private="file")
+K_ACTION_COUNT :: 26
+@(private="file")
+K_KEYS_PER_ACTION :: 2
+@(private="file")
+K_NO_KEY :: -1
+
+@(export)
+input_map_key_users :: proc(keys: [^]c.int, code, except: c.int, out: [^]c.int, cap: c.int) -> c.int {
+	if keys == nil {
+		return 0
+	}
+	if code == K_NO_KEY {
+		return 0
+	}
+	n := 0
+	for a in 0 ..< K_ACTION_COUNT {
+		if a == int(except) {
+			continue
+		}
+		matched := false
+		for k in 0 ..< K_KEYS_PER_ACTION {
+			if keys[a * K_KEYS_PER_ACTION + k] == code {
+				matched = true
+				break
+			}
+		}
+		if matched {
+			if out != nil && n < int(cap) {
+				out[n] = c.int(a)
+			}
+			n += 1
+		}
+	}
+	return c.int(n)
+}
