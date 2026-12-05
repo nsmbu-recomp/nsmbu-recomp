@@ -12,6 +12,7 @@ extern "C" void gfx_bc_pixel(const uint8_t* block, int block_len, unsigned type,
 extern "C" void gfx_bc_channel(const uint8_t* block, int block_len, unsigned pixel, bool sign, int* out);
 extern "C" void gfx_bc_decode(const uint8_t* blocks, int blocks_len, unsigned w, unsigned h, unsigned slices,
                               unsigned mode, uint8_t* out, int out_cap, int* out_len, int* status);
+extern "C" void gfx_bc_block_bytes(unsigned bc_type, unsigned* out);
 #endif
 
 namespace gfxvk::bc {
@@ -170,6 +171,34 @@ void odin_compare_decode(const std::vector<uint8_t>& blocks, unsigned w, unsigne
     (void)slices;
     (void)mode;
     (void)cxx_status;
+    (void)cxx;
+#endif
+}
+
+bool odin_take_block_bytes(unsigned type, unsigned* out) {
+#if NSMBU_HAS_ODIN
+    if (!out)
+        return false;
+    odin_only_log("block_bytes");
+    unsigned val = 0;
+    gfx_bc_block_bytes(type, &val);
+    *out = val;
+    return true;
+#else
+    (void)type;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_block_bytes(unsigned type, unsigned cxx) {
+#if NSMBU_HAS_ODIN
+    unsigned odin_val = 0;
+    gfx_bc_block_bytes(type, &odin_val);
+    if (cxx != odin_val)
+        log_msg("[odin] DIFFER block_bytes cpp=%u odin=%u", cxx, odin_val);
+#else
+    (void)type;
     (void)cxx;
 #endif
 }

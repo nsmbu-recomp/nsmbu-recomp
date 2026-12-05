@@ -150,6 +150,7 @@ These packages keep the C++ result until `NSMBU_ODIN_ONLY=1`. `NSMBU_ODIN=1` log
 | `pixel` | `bc_reference_test` |
 | `channel` | `bc_reference_test` |
 | `decode` | `bc_reference_test` |
+| `block_bytes` | `bc_reference_test` |
 
 ## Move the next pure packages
 

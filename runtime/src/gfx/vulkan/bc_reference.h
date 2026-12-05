@@ -16,7 +16,19 @@ bool odin_take_decode(const std::vector<uint8_t>& blocks, unsigned w, unsigned h
                       std::vector<uint8_t>* out);
 void odin_compare_decode(const std::vector<uint8_t>& blocks, unsigned w, unsigned h, unsigned slices, unsigned mode,
                          int cxx_status, const std::vector<uint8_t>& cxx);
-inline unsigned block_bytes(unsigned type) { return type == 1 || type == 4 ? 8 : 16; }
+bool odin_take_block_bytes(unsigned type, unsigned* out);
+void odin_compare_block_bytes(unsigned type, unsigned cxx);
+inline unsigned block_bytes_cxx(unsigned type) { return type == 1 || type == 4 ? 8 : 16; }
+inline unsigned block_bytes(unsigned type) {
+    unsigned odin = 0;
+    if (env::ODIN_ONLY.enabled() && odin_take_block_bytes(type, &odin))
+        return odin;
+    env::odin_only_note_fallback();
+    unsigned cxx = block_bytes_cxx(type);
+    if (env::ODIN.enabled())
+        odin_compare_block_bytes(type, cxx);
+    return cxx;
+}
 inline uint32_t word(const uint8_t* p, unsigned n) { return uint32_t(p[n]) | uint32_t(p[n+1]) << 8; }
 inline int channel_cxx(const uint8_t* p, unsigned pixel, bool sign) {
     int a = sign ? std::max(-127, int(int8_t(p[0]))) : p[0];
@@ -77,10 +89,10 @@ inline std::vector<uint8_t> decode_cxx(const std::vector<uint8_t>& blocks, unsig
     unsigned type=mode&255; bool sign=(mode&256)!=0;
     if (type<1 || type>5 || !w || !h || !slices) throw std::invalid_argument("Invalid BC decode geometry");
     size_t bx=(size_t(w)+3)/4,by=(size_t(h)+3)/4;
-    if (blocks.size()!=bx*by*slices*block_bytes(type)) throw std::invalid_argument("Invalid BC data length");
+    if (blocks.size()!=bx*by*slices*block_bytes_cxx(type)) throw std::invalid_argument("Invalid BC data length");
     std::vector<uint8_t> result(size_t(w)*h*slices*4);
     for (unsigned z=0;z<slices;++z) for (unsigned y=0;y<h;++y) for (unsigned x=0;x<w;++x) {
-        auto p=pixel_cxx(blocks.data()+((size_t(z)*by+y/4)*bx+x/4)*block_bytes(type),type,sign,(y%4)*4+x%4);
+        auto p=pixel_cxx(blocks.data()+((size_t(z)*by+y/4)*bx+x/4)*block_bytes_cxx(type),type,sign,(y%4)*4+x%4);
         std::copy(p.begin(),p.end(),result.begin()+((size_t(z)*h+y)*w+x)*4);
     }
     return result;
@@ -94,7 +106,7 @@ inline std::vector<uint8_t> decode(const std::vector<uint8_t>& blocks, unsigned 
         if (type < 1 || type > 5 || !w || !h || !slices)
             throw std::invalid_argument("Invalid BC decode geometry");
         size_t bx = (size_t(w) + 3) / 4, by = (size_t(h) + 3) / 4;
-        if (blocks.size() != bx * by * slices * block_bytes(type))
+        if (blocks.size() != bx * by * slices * block_bytes_cxx(type))
             throw std::invalid_argument("Invalid BC data length");
         throw std::invalid_argument("Invalid BC decode geometry");
     }

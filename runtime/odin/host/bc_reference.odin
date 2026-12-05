@@ -266,6 +266,14 @@ bc_block_bytes :: proc(t: u32) -> int {
 }
 
 @(export)
+gfx_bc_block_bytes :: proc(bc_type: c.uint, out: ^c.uint) {
+	if out == nil {
+		return
+	}
+	out^ = c.uint(bc_block_bytes(u32(bc_type)))
+}
+
+@(export)
 gfx_bc_decode :: proc(
 	blocks: [^]u8,
 	blocks_len: c.int,
