@@ -60,10 +60,27 @@ struct Targets {
     const void* depth = nullptr;
     uint32_t depthSlice = 0, width = 0, height = 0;
 };
-inline uint32_t target_bytes(uint32_t dataSize, uint32_t pitch, uint32_t height, uint32_t slices, uint32_t bytesPerBlock) {
+bool odin_take_target_bytes(uint32_t dataSize, uint32_t pitch, uint32_t height, uint32_t slices, uint32_t bytesPerBlock,
+                            uint32_t* out);
+void odin_compare_target_bytes(uint32_t dataSize, uint32_t pitch, uint32_t height, uint32_t slices,
+                               uint32_t bytesPerBlock, uint32_t cxx);
+inline uint32_t target_bytes_cxx(uint32_t dataSize, uint32_t pitch, uint32_t height, uint32_t slices,
+                                 uint32_t bytesPerBlock) {
     const uint64_t geometry = uint64_t(pitch) * height * (slices ? slices : 1) * bytesPerBlock;
     const uint64_t bytes = dataSize > geometry ? dataSize : geometry;
     return bytes > 0xFFFFFFFFull ? 0xFFFFFFFFu : uint32_t(bytes);
+}
+inline uint32_t target_bytes(uint32_t dataSize, uint32_t pitch, uint32_t height, uint32_t slices, uint32_t bytesPerBlock) {
+    if (env::ODIN_ONLY.enabled()) {
+        uint32_t odin = 0;
+        if (odin_take_target_bytes(dataSize, pitch, height, slices, bytesPerBlock, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const uint32_t cxx = target_bytes_cxx(dataSize, pitch, height, slices, bytesPerBlock);
+    if (env::ODIN.enabled())
+        odin_compare_target_bytes(dataSize, pitch, height, slices, bytesPerBlock, cxx);
+    return cxx;
 }
 inline bool samples_target(uint32_t sampled, uint32_t addr, uint32_t bytes) {
     if (!sampled || !addr) return false;

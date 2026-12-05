@@ -35,6 +35,8 @@ extern "C" void gfx_subset_absent(void** pass_colors, uint32_t* pass_slices, uin
                                   uint32_t pass_h, void** draw_colors, uint32_t* draw_slices, void* draw_depth,
                                   uint32_t draw_depth_slice, uint32_t draw_w, uint32_t draw_h, const uint32_t* sampled,
                                   size_t sampled_count, uint32_t* absent);
+extern "C" void gfx_target_bytes(uint32_t data_size, uint32_t pitch, uint32_t height, uint32_t slices,
+                                 uint32_t bytes_per_block, uint32_t* out);
 #endif
 
 namespace gfxvk::pass_reuse {
@@ -192,6 +194,42 @@ void odin_compare_subset_absent(const Targets& pass, const Targets& draw, const 
     (void)draw;
     (void)sampled;
     (void)sampledCount;
+    (void)cxx;
+#endif
+}
+
+bool odin_take_target_bytes(uint32_t dataSize, uint32_t pitch, uint32_t height, uint32_t slices, uint32_t bytesPerBlock,
+                            uint32_t* out) {
+#if NSMBU_HAS_ODIN
+    if (!out)
+        return false;
+    odin_only_log("target_bytes");
+    gfx_target_bytes(dataSize, pitch, height, slices, bytesPerBlock, out);
+    return true;
+#else
+    (void)dataSize;
+    (void)pitch;
+    (void)height;
+    (void)slices;
+    (void)bytesPerBlock;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_target_bytes(uint32_t dataSize, uint32_t pitch, uint32_t height, uint32_t slices,
+                               uint32_t bytesPerBlock, uint32_t cxx) {
+#if NSMBU_HAS_ODIN
+    uint32_t odin = 0;
+    gfx_target_bytes(dataSize, pitch, height, slices, bytesPerBlock, &odin);
+    if (cxx != odin)
+        log_msg("[odin] DIFFER target_bytes cpp=%u odin=%u", cxx, odin);
+#else
+    (void)dataSize;
+    (void)pitch;
+    (void)height;
+    (void)slices;
+    (void)bytesPerBlock;
     (void)cxx;
 #endif
 }

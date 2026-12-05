@@ -306,6 +306,29 @@ int main() {
 #endif
         clear_env(env::ODIN_ONLY.name());
     }
+    {
+        put_env(env::ODIN.name(), "1");
+        g_logs.clear();
+        check(gfxvk::pass_reuse::target_bytes(10, 4, 2, 1, 4) == 32u, "odin shadow target bytes geometry");
+        check(gfxvk::pass_reuse::target_bytes(100, 4, 2, 1, 4) == 100u, "odin shadow target bytes data size");
+        check(gfxvk::pass_reuse::target_bytes(0, 0xFFFFFFFF, 0xFFFFFFFF, 2, 2) == 0xFFFFFFFFu,
+              "odin shadow target bytes clamp");
+        assert(g_logs.empty());
+        clear_env(env::ODIN.name());
+        put_env(env::ODIN_ONLY.name(), "1");
+        env::odin_only_fallback_count() = 0;
+        g_logs.clear();
+        check(gfxvk::pass_reuse::target_bytes(10, 4, 2, 1, 4) == 32u, "odin only target bytes");
+#if NSMBU_HAS_ODIN
+        assert(!g_logs.empty());
+        for (const std::string& line : g_logs)
+            assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+        assert(env::odin_only_fallback_count() == 0);
+#else
+        assert(g_logs.empty());
+#endif
+        clear_env(env::ODIN_ONLY.name());
+    }
     test_cover();
     test_depth();
     if (fails) {

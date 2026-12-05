@@ -217,3 +217,27 @@ gfx_subset_absent :: proc(
 	}
 	absent^ = candidates
 }
+
+@(export)
+gfx_target_bytes :: proc(
+	data_size, pitch, height, slices, bytes_per_block: u32,
+	out: ^u32,
+) {
+	if out == nil {
+		return
+	}
+	slice_count := slices
+	if slice_count == 0 {
+		slice_count = 1
+	}
+	geometry := u64(pitch) * u64(height) * u64(slice_count) * u64(bytes_per_block)
+	bytes := geometry
+	if u64(data_size) > geometry {
+		bytes = u64(data_size)
+	}
+	if bytes > 0xFFFF_FFFF {
+		out^ = 0xFFFF_FFFF
+	} else {
+		out^ = u32(bytes)
+	}
+}
