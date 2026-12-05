@@ -98,6 +98,13 @@ int main() {
         Limits hand = limits(kFanHandheld, kRelaxed);
         assert(hand.active && hand.pause == 1.10f && hand.resume == 1.00f);
         assert(!limits(kPhone, kOff).active && !limits(kFanHandheld, kOff).active);
+        expect(run(kPhone, kNormal, {0.57f, 0.67f, 0.73f, 0.74f, 0.70f, 0.65f, 0.62f}), "--PPPPP",
+               "odin shadow phone pause");
+        expect(run(kPhone, kNormal, {NAN, 0.80f, NAN, NAN, 0.50f, NAN}), "-PPP--", "odin shadow nan");
+        assert(!next_paused(true, 0.95f, limits(kPhone, kOff)));
+        assert(next_paused(true, 0.95f, limits(kFanHandheld, kNormal)));
+        assert(!next_paused(true, 0.89f, limits(kFanHandheld, kNormal)));
+        assert(next_paused(true, 0.60f, limits(kPhone, kNormal)));
     }
     assert(g_logs.empty());
     clear_env(env::ODIN.name());
@@ -108,6 +115,19 @@ int main() {
         Limits phone = limits(kPhone, kNormal);
         assert(phone.active && phone.pause == 0.72f && phone.resume == 0.60f);
     }
+#if NSMBU_HAS_ODIN
+    assert(!g_logs.empty());
+    for (const std::string& line : g_logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(g_logs.empty());
+#endif
+    clear_env(env::ODIN_ONLY.name());
+    put_env(env::ODIN_ONLY.name(), "1");
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    assert(next_paused(false, 0.73f, limits(kPhone, kNormal)));
 #if NSMBU_HAS_ODIN
     assert(!g_logs.empty());
     for (const std::string& line : g_logs)

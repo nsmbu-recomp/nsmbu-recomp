@@ -33,3 +33,23 @@ heat_limits :: proc(device, setting: c.int, active: ^c.bool, pause, resume: ^f32
 	pause^ = 0.72
 	resume^ = 0.60
 }
+
+@(export)
+heat_next_paused :: proc(paused: c.bool, headroom: f32, active: c.bool, pause, resume: f32, out: ^c.bool) {
+	if out == nil {
+		return
+	}
+	if active != true {
+		out^ = false
+		return
+	}
+	if headroom != headroom {
+		out^ = paused
+		return
+	}
+	if paused != true {
+		out^ = c.bool(headroom >= pause)
+		return
+	}
+	out^ = c.bool(!(headroom < resume))
+}

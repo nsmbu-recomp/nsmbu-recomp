@@ -17,6 +17,8 @@ struct Limits {
 
 bool odin_take_limits(int device, int setting, Limits* out);
 void odin_compare_limits(int device, int setting, const Limits& cxx);
+bool odin_take_next_paused(bool paused, float headroom, const Limits& limits, bool* out);
+void odin_compare_next_paused(bool paused, float headroom, const Limits& limits, bool cxx);
 
 inline Limits limits_cxx(DeviceClass device, Setting setting) {
     if (setting == kOff) return {false, 0.0f, 0.0f};
@@ -38,11 +40,24 @@ inline Limits limits(DeviceClass device, Setting setting) {
     return cxx;
 }
 
-inline bool next_paused(bool paused, float headroom, Limits l) {
+inline bool next_paused_cxx(bool paused, float headroom, Limits l) {
     if (!l.active) return false;
     if (std::isnan(headroom)) return paused;
     if (!paused) return headroom >= l.pause;
     return !(headroom < l.resume);
+}
+
+inline bool next_paused(bool paused, float headroom, Limits l) {
+    if (env::ODIN_ONLY.enabled()) {
+        bool odin = false;
+        if (odin_take_next_paused(paused, headroom, l, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const bool cxx = next_paused_cxx(paused, headroom, l);
+    if (env::ODIN.enabled())
+        odin_compare_next_paused(paused, headroom, l, cxx);
+    return cxx;
 }
 
 inline Setting parse(const char* v) {

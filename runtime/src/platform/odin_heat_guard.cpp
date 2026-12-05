@@ -8,6 +8,7 @@ void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 
 #if NSMBU_HAS_ODIN
 extern "C" void heat_limits(int device, int setting, bool* active, float* pause, float* resume);
+extern "C" void heat_next_paused(bool paused, float headroom, bool active, float pause, float resume, bool* out);
 #endif
 
 namespace heat_guard {
@@ -48,6 +49,36 @@ void odin_compare_limits(int device, int setting, const Limits& cxx) {
 #else
     (void)device;
     (void)setting;
+    (void)cxx;
+#endif
+}
+
+bool odin_take_next_paused(bool paused, float headroom, const Limits& limits, bool* out) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("next_paused");
+    if (!out)
+        return false;
+    heat_next_paused(paused, headroom, limits.active, limits.pause, limits.resume, out);
+    return true;
+#else
+    (void)paused;
+    (void)headroom;
+    (void)limits;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_next_paused(bool paused, float headroom, const Limits& limits, bool cxx) {
+#if NSMBU_HAS_ODIN
+    bool odin = false;
+    heat_next_paused(paused, headroom, limits.active, limits.pause, limits.resume, &odin);
+    if (cxx != odin)
+        log_msg("[odin] DIFFER next_paused field=paused cpp=%d odin=%d", int(cxx), int(odin));
+#else
+    (void)paused;
+    (void)headroom;
+    (void)limits;
     (void)cxx;
 #endif
 }
