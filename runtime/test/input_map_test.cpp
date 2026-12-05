@@ -755,6 +755,23 @@ int main() {
     CHECK(g_logs.empty());
     CHECK(to_json(Mapping::defaults()).find("\"version\": 1") != std::string::npos);
 
+    g_logs.clear();
+    {
+        Mapping r;
+        std::string err;
+        CHECK(from_json(to_json(Mapping::defaults()), r, &err) && err.empty() && r == Mapping::defaults());
+        CHECK(from_json(R"({"keyboard": {"A": "J", "B": ["K", "Space"]}, "controller": {"Home": null}})", r, &err));
+        CHECK(from_json(R"({"keyboard": {"A": ["F12", "K"], "Jump": ["J"], "B": ["Bogus"]}, "options": {"stick_deadzone": 5}})", r, &err));
+        Mapping before = r;
+        CHECK(!from_json("{\"keyboard\": {\"A\": [\"K\"]}", r, &err) && !err.empty());
+        CHECK(!from_json("[1, 2]", r, &err));
+        CHECK(!from_json("", r, &err));
+        CHECK(!from_json("{} x", r, &err));
+        CHECK(r == before);
+        CHECK(from_json("{}", r, &err) && r == Mapping::defaults());
+    }
+    CHECK(g_logs.empty());
+
     printf("input_map_test: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }

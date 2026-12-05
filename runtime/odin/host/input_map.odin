@@ -1082,3 +1082,744 @@ input_map_to_json :: proc(
 	}
 	return c.int(need)
 }
+
+@(private="file")
+kVK_TAB :: 0x30
+
+@(private="file")
+J_MAX_NODES :: 128
+@(private="file")
+J_MAX_MEMBERS :: 256
+@(private="file")
+J_MAX_ARR :: 256
+@(private="file")
+J_STR_CAP :: 512
+@(private="file")
+J_KEY_CAP :: 128
+
+@(private="file")
+JType :: enum u8 {
+	Null,
+	Bool,
+	Num,
+	Str,
+	Arr,
+	Obj,
+}
+
+@(private="file")
+JNode :: struct {
+	typ:     JType,
+	b:       bool,
+	n:       f64,
+	s_len:   int,
+	s:       [J_STR_CAP]u8,
+	arr_start, arr_count: int,
+	obj_start, obj_count: int,
+}
+
+@(private="file")
+JMember :: struct {
+	key_len: int,
+	key:     [J_KEY_CAP]u8,
+	val:     int,
+}
+
+@(private="file")
+JArena :: struct {
+	nodes:        [J_MAX_NODES]JNode,
+	node_count:   int,
+	members:      [J_MAX_MEMBERS]JMember,
+	member_count: int,
+	arr_slots:    [J_MAX_ARR]int,
+	arr_count:    int,
+}
+
+@(private="file")
+Parser :: struct {
+	text:  [^]u8,
+	pos:   int,
+	end:   int,
+	err:   [128]u8,
+	err_len: int,
+	arena: ^JArena,
+}
+
+@(private="file")
+parser_fail :: proc(ps: ^Parser, what: cstring) -> bool {
+	if ps.err_len == 0 {
+		s := string(what)
+		n := min(len(s), len(ps.err) - 1)
+		for i in 0 ..< n {
+			ps.err[i] = s[i]
+		}
+		ps.err_len = n
+		ps.err[ps.err_len] = 0
+	}
+	return false
+}
+
+@(private="file")
+parser_ws :: proc(ps: ^Parser) {
+	for ps.pos < ps.end {
+		c := ps.text[ps.pos]
+		if c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\v' || c == '\f' {
+			ps.pos += 1
+			continue
+		}
+		break
+	}
+}
+
+@(private="file")
+utf8_append_buf :: proc(dst: [^]u8, dst_len: ^int, cap: int, cp: u32) {
+	if dst == nil || dst_len == nil {
+		return
+	}
+	if dst_len^ >= cap - 1 {
+		return
+	}
+	if cp < 0x80 {
+		dst[dst_len^] = u8(cp)
+		dst_len^ += 1
+		return
+	}
+	if cp < 0x800 {
+		if dst_len^ >= cap - 2 {
+			return
+		}
+		dst[dst_len^] = u8(0xC0 | cp >> 6)
+		dst_len^ += 1
+		dst[dst_len^] = u8(0x80 | (cp & 0x3F))
+		dst_len^ += 1
+		return
+	}
+	if dst_len^ >= cap - 3 {
+		return
+	}
+	dst[dst_len^] = u8(0xE0 | cp >> 12)
+	dst_len^ += 1
+	dst[dst_len^] = u8(0x80 | ((cp >> 6) & 0x3F))
+	dst_len^ += 1
+	dst[dst_len^] = u8(0x80 | (cp & 0x3F))
+	dst_len^ += 1
+}
+
+@(private="file")
+utf8_append :: proc(dst: ^[J_STR_CAP]u8, dst_len: ^int, cap: int, cp: u32) {
+	if dst_len^ >= cap - 1 {
+		return
+	}
+	if cp < 0x80 {
+		dst[dst_len^] = u8(cp)
+		dst_len^ += 1
+		return
+	}
+	if cp < 0x800 {
+		if dst_len^ >= cap - 2 {
+			return
+		}
+		dst[dst_len^] = u8(0xC0 | cp >> 6)
+		dst_len^ += 1
+		dst[dst_len^] = u8(0x80 | (cp & 0x3F))
+		dst_len^ += 1
+		return
+	}
+	if dst_len^ >= cap - 3 {
+		return
+	}
+	dst[dst_len^] = u8(0xE0 | cp >> 12)
+	dst_len^ += 1
+	dst[dst_len^] = u8(0x80 | ((cp >> 6) & 0x3F))
+	dst_len^ += 1
+	dst[dst_len^] = u8(0x80 | (cp & 0x3F))
+	dst_len^ += 1
+}
+
+@(private="file")
+parser_lit :: proc(ps: ^Parser, w: string) -> bool {
+	if ps.pos + len(w) > ps.end {
+		return false
+	}
+	for i in 0 ..< len(w) {
+		if ps.text[ps.pos + i] != w[i] {
+			return false
+		}
+	}
+	ps.pos += len(w)
+	return true
+}
+
+@(private="file")
+arena_alloc_node :: proc(a: ^JArena) -> int {
+	if a.node_count >= J_MAX_NODES {
+		return -1
+	}
+	idx := a.node_count
+	a.node_count += 1
+	return idx
+}
+
+@(private="file")
+parser_str_into :: proc(ps: ^Parser, dst: [^]u8, dst_cap: int, dst_len: ^int) -> bool {
+	if dst_len == nil {
+		return parser_fail(ps, "expected string")
+	}
+	dst_len^ = 0
+	if ps.pos >= ps.end || ps.text[ps.pos] != '"' {
+		return parser_fail(ps, "expected string")
+	}
+	ps.pos += 1
+	for ps.pos < ps.end && ps.text[ps.pos] != '"' {
+		if ps.text[ps.pos] == '\\' {
+			ps.pos += 1
+			if ps.pos >= ps.end {
+				break
+			}
+			esc := ps.text[ps.pos]
+			switch esc {
+			case 'n':
+				utf8_append_buf(dst, dst_len, dst_cap, '\n')
+			case 't':
+				utf8_append_buf(dst, dst_len, dst_cap, '\t')
+			case 'r':
+				utf8_append_buf(dst, dst_len, dst_cap, '\r')
+			case 'b':
+				utf8_append_buf(dst, dst_len, dst_cap, '\b')
+			case 'f':
+				utf8_append_buf(dst, dst_len, dst_cap, '\f')
+			case 'u':
+				ps.pos += 1
+				if ps.end - ps.pos < 4 {
+					return parser_fail(ps, "bad \\u escape")
+				}
+				hex: u32 = 0
+				for i in 0 ..< 4 {
+					ch := ps.text[ps.pos + i]
+					d: u32 = 0
+					if ch >= '0' && ch <= '9' {
+						d = u32(ch - '0')
+					} else if ch >= 'a' && ch <= 'f' {
+						d = u32(ch - 'a' + 10)
+					} else if ch >= 'A' && ch <= 'F' {
+						d = u32(ch - 'A' + 10)
+					}
+					hex = hex * 16 + d
+				}
+				ps.pos += 4
+				utf8_append_buf(dst, dst_len, dst_cap, hex)
+				continue
+			case:
+				utf8_append_buf(dst, dst_len, dst_cap, u32(esc))
+			}
+			ps.pos += 1
+			continue
+		}
+		utf8_append_buf(dst, dst_len, dst_cap, u32(ps.text[ps.pos]))
+		ps.pos += 1
+	}
+	if ps.pos >= ps.end {
+		return parser_fail(ps, "unterminated string")
+	}
+	ps.pos += 1
+	if dst != nil && dst_cap > 0 {
+		dst[min(dst_len^, dst_cap - 1)] = 0
+	}
+	return true
+}
+
+@(private="file")
+parser_value :: proc(ps: ^Parser, depth: int) -> int {
+	if depth > 32 {
+		parser_fail(ps, "nested too deep")
+		return -1
+	}
+	parser_ws(ps)
+	if ps.pos >= ps.end {
+		parser_fail(ps, "unexpected end")
+		return -1
+	}
+	ch := ps.text[ps.pos]
+	if ch == '{' {
+		idx := arena_alloc_node(ps.arena)
+		if idx < 0 {
+			parser_fail(ps, "unexpected character")
+			return -1
+		}
+		ps.arena.nodes[idx].typ = .Obj
+		ps.pos += 1
+		parser_ws(ps)
+		obj_start := ps.arena.member_count
+		if ps.pos < ps.end && ps.text[ps.pos] == '}' {
+			ps.pos += 1
+			ps.arena.nodes[idx].obj_start = obj_start
+			ps.arena.nodes[idx].obj_count = 0
+			return idx
+		}
+		for {
+			parser_ws(ps)
+			if ps.arena.member_count >= J_MAX_MEMBERS {
+				parser_fail(ps, "unexpected character")
+				return -1
+			}
+			m_i := ps.arena.member_count
+			ps.arena.member_count += 1
+			if !parser_str_into(ps, &ps.arena.members[m_i].key[0], J_KEY_CAP, &ps.arena.members[m_i].key_len) {
+				return -1
+			}
+			ps.arena.members[m_i].key[ps.arena.members[m_i].key_len] = 0
+			parser_ws(ps)
+			if ps.pos >= ps.end || ps.text[ps.pos] != ':' {
+				parser_fail(ps, "expected ':'")
+				return -1
+			}
+			ps.pos += 1
+			child := parser_value(ps, depth + 1)
+			if child < 0 {
+				return -1
+			}
+			ps.arena.members[m_i].val = child
+			parser_ws(ps)
+			if ps.pos < ps.end && ps.text[ps.pos] == ',' {
+				ps.pos += 1
+				continue
+			}
+			if ps.pos < ps.end && ps.text[ps.pos] == '}' {
+				ps.pos += 1
+				ps.arena.nodes[idx].obj_start = obj_start
+				ps.arena.nodes[idx].obj_count = ps.arena.member_count - obj_start
+				return idx
+			}
+			parser_fail(ps, "expected ',' or '}'")
+			return -1
+		}
+	}
+	if ch == '[' {
+		idx := arena_alloc_node(ps.arena)
+		if idx < 0 {
+			parser_fail(ps, "unexpected character")
+			return -1
+		}
+		ps.arena.nodes[idx].typ = .Arr
+		ps.pos += 1
+		parser_ws(ps)
+		arr_start := ps.arena.arr_count
+		if ps.pos < ps.end && ps.text[ps.pos] == ']' {
+			ps.pos += 1
+			ps.arena.nodes[idx].arr_start = arr_start
+			ps.arena.nodes[idx].arr_count = 0
+			return idx
+		}
+		for {
+			child := parser_value(ps, depth + 1)
+			if child < 0 {
+				return -1
+			}
+			if ps.arena.arr_count >= J_MAX_ARR {
+				parser_fail(ps, "unexpected character")
+				return -1
+			}
+			ps.arena.arr_slots[ps.arena.arr_count] = child
+			ps.arena.arr_count += 1
+			parser_ws(ps)
+			if ps.pos < ps.end && ps.text[ps.pos] == ',' {
+				ps.pos += 1
+				continue
+			}
+			if ps.pos < ps.end && ps.text[ps.pos] == ']' {
+				ps.pos += 1
+				ps.arena.nodes[idx].arr_start = arr_start
+				ps.arena.nodes[idx].arr_count = ps.arena.arr_count - arr_start
+				return idx
+			}
+			parser_fail(ps, "expected ',' or ']'")
+			return -1
+		}
+	}
+	if ch == '"' {
+		idx := arena_alloc_node(ps.arena)
+		if idx < 0 {
+			parser_fail(ps, "unexpected character")
+			return -1
+		}
+		ps.arena.nodes[idx].typ = .Str
+		if !parser_str_into(ps, &ps.arena.nodes[idx].s[0], J_STR_CAP, &ps.arena.nodes[idx].s_len) {
+			return -1
+		}
+		return idx
+	}
+	if parser_lit(ps, "true") {
+		idx := arena_alloc_node(ps.arena)
+		if idx < 0 {
+			parser_fail(ps, "unexpected character")
+			return -1
+		}
+		ps.arena.nodes[idx].typ = .Bool
+		ps.arena.nodes[idx].b = true
+		return idx
+	}
+	if parser_lit(ps, "false") {
+		idx := arena_alloc_node(ps.arena)
+		if idx < 0 {
+			parser_fail(ps, "unexpected character")
+			return -1
+		}
+		ps.arena.nodes[idx].typ = .Bool
+		return idx
+	}
+	if parser_lit(ps, "null") {
+		idx := arena_alloc_node(ps.arena)
+		if idx < 0 {
+			parser_fail(ps, "unexpected character")
+			return -1
+		}
+		ps.arena.nodes[idx].typ = .Null
+		return idx
+	}
+	idx := arena_alloc_node(ps.arena)
+	if idx < 0 {
+		parser_fail(ps, "unexpected character")
+		return -1
+	}
+	num_cstr := cstring(&ps.text[ps.pos])
+	endp: [^]c.char
+	ps.arena.nodes[idx].n = libc.strtod(num_cstr, &endp)
+	if endp == cast([^]c.char)(&ps.text[ps.pos]) {
+		parser_fail(ps, "unexpected character")
+		return -1
+	}
+	ps.arena.nodes[idx].typ = .Num
+	ps.pos = int(uintptr(endp) - uintptr(&ps.text[0]))
+	return idx
+}
+
+@(private="file")
+jnode_get :: proc(a: ^JArena, root: int, key: string) -> int {
+	if root < 0 || root >= a.node_count {
+		return -1
+	}
+	node := a.nodes[root]
+	if node.typ != .Obj {
+		return -1
+	}
+	for i in 0 ..< node.obj_count {
+		m := a.members[node.obj_start + i]
+		m_key := string(cstring(&m.key[0]))
+		if m_key == key {
+			return m.val
+		}
+	}
+	return -1
+}
+
+@(private="file")
+WarnBuf :: struct {
+	buf: [4096]u8,
+	len: int,
+}
+
+@(private="file")
+warn_append_str :: proc(w: ^WarnBuf, s: string) {
+	for i in 0 ..< len(s) {
+		if w.len >= len(w.buf) - 1 {
+			return
+		}
+		w.buf[w.len] = s[i]
+		w.len += 1
+	}
+	w.buf[w.len] = 0
+}
+
+@(private="file")
+warn_append_cstr :: proc(w: ^WarnBuf, s: cstring) {
+	if s == nil {
+		return
+	}
+	warn_append_str(w, string(s))
+}
+
+@(private="file")
+write_err_msg :: proc(msg: string, error: [^]u8, error_cap: c.int) {
+	if error == nil || error_cap < 1 {
+		return
+	}
+	limit := int(error_cap) - 1
+	n := min(len(msg), limit)
+	for i in 0 ..< n {
+		error[i] = msg[i]
+	}
+	error[n] = 0
+}
+
+@(private="file")
+write_json_parse_error :: proc(ps: ^Parser, error: [^]u8, error_cap: c.int) {
+	prefix := "JSON: "
+	err_str := string(cstring(&ps.err[0]))
+	tmp: [256]u8
+	pos := 0
+	{
+		n := min(len(prefix), len(tmp) - 1 - pos)
+		for i in 0 ..< n {
+			tmp[pos] = prefix[i]
+			pos += 1
+		}
+	}
+	{
+		n := min(len(err_str), len(tmp) - 1 - pos)
+		for i in 0 ..< n {
+			tmp[pos] = err_str[i]
+			pos += 1
+		}
+	}
+	tmp[pos] = 0
+	write_err_msg(string(cstring(&tmp[0])), error, error_cap)
+}
+
+@(private="file")
+default_key_bind :: proc(keys: [^]c.int, a, k0, k1: c.int) {
+	if keys == nil {
+		return
+	}
+	keys[a * K_KEYS_PER_ACTION + 0] = k0
+	keys[a * K_KEYS_PER_ACTION + 1] = k1
+}
+
+@(private="file")
+fill_mapping_defaults :: proc(keys: [^]c.int, pads: [^]c.int, deadzone: ^f32, invert: ^c.int) {
+	if keys != nil {
+		for i in 0 ..< K_ACTION_COUNT * K_KEYS_PER_ACTION {
+			keys[i] = K_NO_KEY
+		}
+		default_key_bind(keys, 0, 0x28, 0x31)
+		default_key_bind(keys, 1, 0x26, K_NO_KEY)
+		default_key_bind(keys, 2, 0x25, K_NO_KEY)
+		default_key_bind(keys, 3, 0x38, K_NO_KEY)
+		default_key_bind(keys, 4, 0x0C, K_NO_KEY)
+		default_key_bind(keys, 5, 0x0E, K_NO_KEY)
+		default_key_bind(keys, 7, 0x3B, K_NO_KEY)
+		default_key_bind(keys, 8, 0x24, K_NO_KEY)
+		default_key_bind(keys, 10, 0x04, K_NO_KEY)
+		default_key_bind(keys, 11, 0x12, K_NO_KEY)
+		default_key_bind(keys, 12, 0x13, K_NO_KEY)
+		default_key_bind(keys, 13, 0x14, K_NO_KEY)
+		default_key_bind(keys, 14, 0x15, K_NO_KEY)
+		default_key_bind(keys, 15, 0x07, K_NO_KEY)
+		default_key_bind(keys, 16, 0x09, K_NO_KEY)
+		default_key_bind(keys, 17, 0x0D, K_NO_KEY)
+		default_key_bind(keys, 18, 0x01, K_NO_KEY)
+		default_key_bind(keys, 19, 0x00, K_NO_KEY)
+		default_key_bind(keys, 20, 0x02, K_NO_KEY)
+		default_key_bind(keys, 21, 0x7E, K_NO_KEY)
+		default_key_bind(keys, 22, 0x7D, K_NO_KEY)
+		default_key_bind(keys, 23, 0x7B, K_NO_KEY)
+		default_key_bind(keys, 24, 0x7C, K_NO_KEY)
+		default_key_bind(keys, 25, 0x6D, K_NO_KEY)
+	}
+	if pads != nil {
+		default_pads: [K_ACTION_COUNT]c.int = {
+			0, 0, 0, 0,
+			5, 6, 7, 8, 9, 10, 11,
+			14, 15, 16, 17, 12, 13,
+			18, 19, 20, 21, 22, 23, 24, 25,
+			0,
+		}
+		for a in 0 ..< K_ACTION_COUNT {
+			pads[a] = default_pads[a]
+		}
+		for i in 0 ..< 4 {
+			pads[i] = FACE_BY_POSITION[i]
+		}
+	}
+	if deadzone != nil {
+		deadzone^ = 0
+	}
+	if invert != nil {
+		invert^ = 0
+	}
+}
+
+@(private="file")
+mapping_from_json_arena :: proc(a: ^JArena, root: int, keys: [^]c.int, pads: [^]c.int, deadzone: ^f32, invert: ^c.int, warn: ^WarnBuf) {
+	fill_mapping_defaults(keys, pads, deadzone, invert)
+	if root < 0 {
+		return
+	}
+	kb := jnode_get(a, root, "keyboard")
+	if kb >= 0 && a.nodes[kb].typ == .Obj {
+		kb_node := a.nodes[kb]
+		for i in 0 ..< kb_node.obj_count {
+			m := a.members[kb_node.obj_start + i]
+			id_c := cstring(&m.key[0])
+			a_idx := input_map_action_from_id(id_c)
+			if a_idx < 0 {
+				warn_append_str(warn, "unknown input \"")
+				warn_append_str(warn, string(id_c))
+				warn_append_str(warn, "\"; ")
+				continue
+			}
+			ai := int(a_idx)
+			if keys != nil {
+				keys[ai * K_KEYS_PER_ACTION + 0] = K_NO_KEY
+				keys[ai * K_KEYS_PER_ACTION + 1] = K_NO_KEY
+			}
+			val := m.val
+			if val < 0 {
+				continue
+			}
+			vnode := a.nodes[val]
+			str_nodes: [4]int
+			str_n := 0
+			if vnode.typ == .Arr {
+				for j in 0 ..< vnode.arr_count {
+					if str_n >= len(str_nodes) {
+						break
+					}
+					str_nodes[str_n] = a.arr_slots[vnode.arr_start + j]
+					str_n += 1
+				}
+			} else if vnode.typ == .Str {
+				str_nodes[0] = val
+				str_n = 1
+			}
+			slot := 0
+			for j in 0 ..< str_n {
+				si := str_nodes[j]
+				if si < 0 || a.nodes[si].typ != .Str {
+					continue
+				}
+				k_id := cstring(&a.nodes[si].s[0])
+				k_code := input_map_key_from_id(k_id)
+				if k_code == K_NO_KEY {
+					warn_append_str(warn, "unknown key \"")
+					warn_append_str(warn, string(k_id))
+					warn_append_str(warn, "\"; ")
+					continue
+				}
+				if input_map_reserved_key(k_code) != nil {
+					warn_append_str(warn, "key \"")
+					warn_append_str(warn, string(k_id))
+					warn_append_str(warn, "\" is an app shortcut; ")
+					continue
+				}
+				if slot < K_KEYS_PER_ACTION && keys != nil {
+					keys[ai * K_KEYS_PER_ACTION + slot] = k_code
+					slot += 1
+				}
+			}
+		}
+	}
+	pc := jnode_get(a, root, "controller")
+	if pc >= 0 && a.nodes[pc].typ == .Obj {
+		pc_node := a.nodes[pc]
+		for i in 0 ..< pc_node.obj_count {
+			m := a.members[pc_node.obj_start + i]
+			id_c := cstring(&m.key[0])
+			a_idx := input_map_action_from_id(id_c)
+			if a_idx < 0 {
+				warn_append_str(warn, "unknown input \"")
+				warn_append_str(warn, string(id_c))
+				warn_append_str(warn, "\"; ")
+				continue
+			}
+			ai := int(a_idx)
+			val := m.val
+			if val < 0 {
+				continue
+			}
+			vnode := a.nodes[val]
+			if vnode.typ == .Null {
+				if pads != nil {
+					pads[ai] = 0
+				}
+				continue
+			}
+			if vnode.typ != .Str {
+				continue
+			}
+			p_id := cstring(&vnode.s[0])
+			pad := input_map_pad_from_id(p_id)
+			if pad < 0 {
+				warn_append_str(warn, "unknown controller input \"")
+				warn_append_str(warn, string(p_id))
+				warn_append_str(warn, "\"; ")
+				continue
+			}
+			if pads != nil {
+				pads[ai] = pad
+			}
+		}
+	}
+	op := jnode_get(a, root, "options")
+	if op >= 0 && a.nodes[op].typ == .Obj {
+		dz := jnode_get(a, op, "stick_deadzone")
+		if dz >= 0 && a.nodes[dz].typ == .Num && deadzone != nil {
+			deadzone^ = clamp(f32(a.nodes[dz].n), f32(0), f32(0.9))
+		}
+		inv := jnode_get(a, op, "invert_camera_y")
+		if inv >= 0 && a.nodes[inv].typ == .Bool && invert != nil {
+			if a.nodes[inv].b {
+				invert^ = 1
+			} else {
+				invert^ = 0
+			}
+		}
+	}
+	if keys != nil {
+		for slot in 0 ..< K_KEYS_PER_ACTION {
+			if keys[9 * K_KEYS_PER_ACTION + slot] == kVK_TAB {
+				keys[9 * K_KEYS_PER_ACTION + slot] = K_NO_KEY
+			}
+		}
+	}
+}
+
+@(export)
+input_map_from_json :: proc(
+	text: cstring,
+	keys, pads: [^]c.int,
+	deadzone: ^f32,
+	invert: ^c.int,
+	error: [^]u8,
+	error_cap: c.int,
+) -> c.int {
+	if error != nil && error_cap > 0 {
+		error[0] = 0
+	}
+	if text == nil {
+		write_err_msg("JSON: unexpected end", error, error_cap)
+		return 0
+	}
+	text_ptr := cast([^]u8)text
+	text_len := 0
+	for text_ptr[text_len] != 0 {
+		text_len += 1
+	}
+	arena: JArena
+	ps := Parser {
+		text       = text_ptr,
+		pos        = 0,
+		end        = text_len,
+		err_len    = 0,
+		arena      = &arena,
+	}
+	root := parser_value(&ps, 0)
+	if root < 0 {
+		write_json_parse_error(&ps, error, error_cap)
+		return 0
+	}
+	parser_ws(&ps)
+	if ps.pos != ps.end {
+		write_err_msg("JSON: trailing characters", error, error_cap)
+		return 0
+	}
+	if arena.nodes[root].typ != .Obj {
+		write_err_msg("JSON: expected an object", error, error_cap)
+		return 0
+	}
+	warn: WarnBuf
+	mapping_from_json_arena(&arena, root, keys, pads, deadzone, invert, &warn)
+	if error != nil && error_cap > 0 {
+		write_err_msg(string(cstring(&warn.buf[0])), error, error_cap)
+	}
+	return 1
+}

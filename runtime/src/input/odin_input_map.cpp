@@ -34,6 +34,8 @@ extern "C" void input_map_keyboard_state(const int* binds, int invert, const uin
 extern "C" void input_map_controller_state(const int* pads, float deadzone, int invert, int menu, const float* values,
                                            uint32_t* buttons, float* lx, float* ly, float* rx, float* ry);
 extern "C" int input_map_to_json(const int* binds, const int* pads, float deadzone, int invert, char* out, int cap);
+extern "C" int input_map_from_json(const char* text, int* keys, int* pads, float* deadzone, int* invert, char* error,
+                                   int error_cap);
 #endif
 
 static bool keyboard_state_float_match(float cxx, float odin) { return std::fabs(cxx - odin) <= 1e-5f; }
@@ -403,5 +405,65 @@ void input_map::odin_compare_to_json(const int* binds, const int* pads, float de
     (void)deadzone;
     (void)invert;
     (void)cxx;
+#endif
+}
+
+void input_map::odin_compare_from_json(const char* text, bool cxx_ok, const int* keys, const int* pads, float deadzone,
+                                       int invert, const char* cxx_error) {
+#if NSMBU_HAS_ODIN
+    int odin_keys[52];
+    int odin_pads[26];
+    float odin_dz = 0;
+    int odin_inv = 0;
+    char odin_err[4096];
+    odin_err[0] = '\0';
+    const int odin_ok = input_map_from_json(text, odin_keys, odin_pads, &odin_dz, &odin_inv, odin_err, (int)sizeof odin_err);
+    const int cpp_ok = cxx_ok ? 1 : 0;
+    bool keys_differ = false;
+    bool pads_differ = false;
+    bool differ = cpp_ok != odin_ok;
+    if (!differ && cxx_ok) {
+        for (int i = 0; i < 52; i++)
+            if (keys[i] != odin_keys[i]) {
+                keys_differ = true;
+                differ = true;
+            }
+        for (int i = 0; i < 26; i++)
+            if (pads[i] != odin_pads[i]) {
+                pads_differ = true;
+                differ = true;
+            }
+        if (!keyboard_state_float_match(deadzone, odin_dz))
+            differ = true;
+        if ((invert ? 1 : 0) != odin_inv)
+            differ = true;
+    }
+    const char* cxx_err = cxx_error ? cxx_error : "";
+    if (cxx_ok || cxx_err[0] != '\0') {
+        if (std::strcmp(cxx_err, odin_err) != 0)
+            differ = true;
+    }
+    if (differ) {
+        char suffix[16] = "";
+        char* sp = suffix;
+        if (keys_differ) {
+            std::memcpy(sp, " keys", 6);
+            sp += 5;
+        }
+        if (pads_differ) {
+            std::memcpy(sp, " pads", 6);
+            sp += 5;
+        }
+        log_msg("[odin] DIFFER from_json ok=%d/%d deadzone=%g/%g invert=%d/%d error=%s/%s%s", cpp_ok, odin_ok,
+                (double)deadzone, (double)odin_dz, invert ? 1 : 0, odin_inv, cxx_err, odin_err, suffix);
+    }
+#else
+    (void)text;
+    (void)cxx_ok;
+    (void)keys;
+    (void)pads;
+    (void)deadzone;
+    (void)invert;
+    (void)cxx_error;
 #endif
 }

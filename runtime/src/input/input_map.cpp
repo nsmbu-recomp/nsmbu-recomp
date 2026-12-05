@@ -782,9 +782,8 @@ bool write_text(const std::string& path, const std::string& text) {
     if (!ok) remove(tmp.c_str());
     return ok;
 }
-}
 
-bool from_json(const std::string& text, Mapping& out, std::string* error) {
+bool from_json_cxx(const std::string& text, Mapping& out, std::string* error) {
     Json root;
     if (!parse_json(text, root, error)) return false;
     Mapping m;
@@ -793,6 +792,22 @@ bool from_json(const std::string& text, Mapping& out, std::string* error) {
     out = m;
     if (error) *error = warn;
     return true;
+}
+}
+
+bool from_json(const std::string& text, Mapping& out, std::string* error) {
+    Mapping snapshot = out;
+    const bool ok = from_json_cxx(text, out, error);
+    if (env::ODIN.enabled()) {
+        const char* err_msg = error ? error->c_str() : "";
+        if (ok)
+            odin_compare_from_json(text.c_str(), ok, &out.keys[0][0], out.pad.data(), out.deadzone,
+                                   out.invert_camera_y ? 1 : 0, err_msg);
+        else
+            odin_compare_from_json(text.c_str(), ok, &snapshot.keys[0][0], snapshot.pad.data(), snapshot.deadzone,
+                                   snapshot.invert_camera_y ? 1 : 0, err_msg);
+    }
+    return ok;
 }
 
 std::string config_to_json(const Config& c) {
