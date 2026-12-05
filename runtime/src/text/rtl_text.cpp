@@ -98,6 +98,10 @@ void odin_compare_visual_order(const uint8_t* levels, size_t n, const uint8_t* w
                                const size_t* cxx);
 bool odin_take_resolve_levels(const uint8_t* cls, size_t n, int para, uint8_t* out);
 void odin_compare_resolve_levels(const uint8_t* cls, size_t n, int para, const uint8_t* cxx);
+bool odin_take_reorder_line(const float* pen, const float* advance, const uint8_t* level, const uint8_t* ws, size_t n,
+                            int para, float* out);
+void odin_compare_reorder_line(const float* pen, const float* advance, const uint8_t* level, const uint8_t* ws, size_t n,
+                               int para, const float* cxx);
 
 Joining joining_type_cxx(uint32_t cp) {
     if (cp >= 0x0621 && cp <= 0x064A) return kLetters[cp - 0x0621].join;
@@ -539,7 +543,7 @@ Plan plan(const uint16_t* s, size_t n, const HasGlyph& has) {
     return p;
 }
 
-std::vector<float> reorder_line(const std::vector<Glyph>& g, int para) {
+std::vector<float> reorder_line_cxx(const std::vector<Glyph>& g, int para) {
     const size_t n = g.size();
     std::vector<float> out(n);
     if (!n) return out;
@@ -549,7 +553,7 @@ std::vector<float> reorder_line(const std::vector<Glyph>& g, int para) {
         lv[i] = g[i].level;
         ws[i] = g[i].ws;
     }
-    const std::vector<size_t> order = visual_order(lv, ws, para);
+    const std::vector<size_t> order = visual_order_cxx(lv, ws, para);
 
     auto gap = [&](size_t i) { return i + 1 < n ? g[i + 1].pen - (g[i].pen + g[i].advance) : 0.0f; };
     float x = g[0].pen;
@@ -564,6 +568,28 @@ std::vector<float> reorder_line(const std::vector<Glyph>& g, int para) {
         }
     }
     return out;
+}
+
+std::vector<float> reorder_line(const std::vector<Glyph>& g, int para) {
+    const size_t n = g.size();
+    std::vector<float> pen(n), advance(n);
+    std::vector<uint8_t> level(n), ws(n);
+    for (size_t i = 0; i < n; i++) {
+        pen[i] = g[i].pen;
+        advance[i] = g[i].advance;
+        level[i] = g[i].level;
+        ws[i] = g[i].ws ? 1 : 0;
+    }
+    if (env::ODIN_ONLY.enabled()) {
+        std::vector<float> odin(n);
+        if (odin_take_reorder_line(pen.data(), advance.data(), level.data(), ws.data(), n, para, odin.data()))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const std::vector<float> cxx = reorder_line_cxx(g, para);
+    if (env::ODIN.enabled())
+        odin_compare_reorder_line(pen.data(), advance.data(), level.data(), ws.data(), n, para, cxx.data());
+    return cxx;
 }
 
 }

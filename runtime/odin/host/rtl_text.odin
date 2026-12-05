@@ -414,3 +414,45 @@ rtl_resolve_levels :: proc(cls: [^]u8, n: c.size_t, para: c.int, out: [^]u8) {
 		}
 	}
 }
+
+@(export)
+rtl_reorder_line :: proc(pen: [^]f32, advance: [^]f32, level: [^]u8, ws: [^]u8, n: c.size_t, para: c.int, out: [^]f32) {
+	if out == nil || n == 0 || n > 4096 {
+		return
+	}
+	levels: [4096]u8
+	flags: [4096]u8
+	order: [4096]c.size_t
+	for i in 0 ..< int(n) {
+		levels[i] = level[i]
+		flags[i] = 0
+		if ws != nil && ws[i] != 0 {
+			flags[i] = 1
+		}
+	}
+	rtl_visual_order(&levels[0], n, &flags[0], n, para, &order[0])
+	x := pen[0]
+	for k in 0 ..< int(n) {
+		i := int(order[k])
+		out[i] = x
+		x += advance[i]
+		if k + 1 < int(n) {
+			j := int(order[k + 1])
+			gap_i: f32 = 0
+			if i + 1 < int(n) {
+				gap_i = pen[i + 1] - (pen[i] + advance[i])
+			}
+			gap_j: f32 = 0
+			if j + 1 < int(n) {
+				gap_j = pen[j + 1] - (pen[j] + advance[j])
+			}
+			if j == i + 1 {
+				x += gap_i
+			} else if j + 1 == i {
+				x += gap_j
+			} else {
+				x += gap_i
+			}
+		}
+	}
+}

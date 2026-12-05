@@ -2,6 +2,7 @@
 
 #include "core/odin_log.h"
 
+#include <cmath>
 #include <cstdint>
 #include <vector>
 
@@ -14,6 +15,8 @@ extern "C" void rtl_lam_alef(uint32_t alef, bool final_form, uint32_t* out);
 extern "C" void rtl_bidi_class(uint32_t cp, uint8_t* out);
 extern "C" void rtl_visual_order(const uint8_t* levels, size_t n, const uint8_t* ws, size_t ws_n, int para, size_t* out);
 extern "C" void rtl_resolve_levels(const uint8_t* cls, size_t n, int para, uint8_t* out);
+extern "C" void rtl_reorder_line(const float* pen, const float* advance, const uint8_t* level, const uint8_t* ws,
+                                 size_t n, int para, float* out);
 #endif
 
 namespace rtl {
@@ -201,6 +204,52 @@ void odin_compare_resolve_levels(const uint8_t* cls, size_t n, int para, const u
     }
 #else
     (void)cls;
+    (void)n;
+    (void)para;
+    (void)cxx;
+#endif
+}
+
+bool odin_take_reorder_line(const float* pen, const float* advance, const uint8_t* level, const uint8_t* ws, size_t n,
+                            int para, float* out) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("reorder_line");
+    if (n > 4096 || (n && !out))
+        return false;
+    if (!n)
+        return true;
+    rtl_reorder_line(pen, advance, level, ws, n, para, out);
+    return true;
+#else
+    (void)pen;
+    (void)advance;
+    (void)level;
+    (void)ws;
+    (void)n;
+    (void)para;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_reorder_line(const float* pen, const float* advance, const uint8_t* level, const uint8_t* ws, size_t n,
+                               int para, const float* cxx) {
+#if NSMBU_HAS_ODIN
+    if (n > 4096 || !cxx)
+        return;
+    std::vector<float> odin(n);
+    rtl_reorder_line(pen, advance, level, ws, n, para, odin.data());
+    for (size_t i = 0; i < n; i++) {
+        if (std::fabs(cxx[i] - odin[i]) > 1e-5f) {
+            log_msg("[odin] DIFFER reorder_line field=pen cpp=%f odin=%f", cxx[i], odin[i]);
+            return;
+        }
+    }
+#else
+    (void)pen;
+    (void)advance;
+    (void)level;
+    (void)ws;
     (void)n;
     (void)para;
     (void)cxx;

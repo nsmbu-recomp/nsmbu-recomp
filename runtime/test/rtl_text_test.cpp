@@ -340,6 +340,35 @@ void positions() {
     g = {{100, 10, 1, false}, {110, 10, 1, false}};
     x = rtl::reorder_line(g, 1);
     assert(x[1] == 100 && x[0] == 110);
+
+    setenv(env::ODIN.name(), "1", 1);
+    g_logs.clear();
+    g = {{0, 10, 1, false}, {11, 20, 1, false}, {32, 30, 1, false}};
+    x = rtl::reorder_line(g, 1);
+    assert(x[2] == 0 && x[1] == 31 && x[0] == 52);
+    g = {{0, 10, 1, false}, {10, 5, 2, false}, {15, 5, 2, false}, {20, 10, 1, false}};
+    x = rtl::reorder_line(g, 1);
+    assert(x[3] == 0 && x[1] == 10 && x[2] == 15 && x[0] == 20);
+    g = {{100, 10, 1, false}, {110, 10, 1, false}};
+    x = rtl::reorder_line(g, 1);
+    assert(x[1] == 100 && x[0] == 110);
+    assert(g_logs.empty());
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    g = {{0, 10, 1, false}, {11, 20, 1, false}, {32, 30, 1, false}};
+    x = rtl::reorder_line(g, 1);
+    assert(x[2] == 0 && x[1] == 31 && x[0] == 52);
+#if NSMBU_HAS_ODIN
+    assert(!g_logs.empty());
+    for (const std::string& line : g_logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(g_logs.empty());
+#endif
+    unsetenv(env::ODIN_ONLY.name());
 }
 
 }
