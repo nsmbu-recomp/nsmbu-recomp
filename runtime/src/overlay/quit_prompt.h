@@ -29,10 +29,32 @@ inline bool gameplay_stage(const std::string& stage) {
 using Env = const char* (*)(const env::Var&);
 inline bool env_on(const char* v) { return v && *v && strcmp(v, "0") != 0; }
 
+bool odin_take_suppressed(const char* hidden, const char* exit_frame, const char* no_host, const char* selftest,
+                         const char* opt, bool* out);
+void odin_compare_suppressed(const char* hidden, const char* exit_frame, const char* no_host, const char* selftest,
+                             const char* opt, bool cxx);
+
+inline bool suppressed_cxx(const char* hidden, const char* exit_frame, const char* no_host, const char* selftest,
+                           const char* opt) {
+    return env_on(hidden) || env_on(exit_frame) || no_host || selftest || (opt && !env_on(opt));
+}
+
 inline bool suppressed(Env env) {
+    const char* hidden = env(env::HIDDEN_WINDOWS);
+    const char* exit_frame = env(env::EXIT_AT_FRAME);
+    const char* no_host = env(env::NO_HOST_INPUT);
+    const char* selftest = env(env::CONTROLS_SELFTEST);
     const char* opt = env(env::QUIT_PROMPT);
-    return env_on(env(env::HIDDEN_WINDOWS)) || env_on(env(env::EXIT_AT_FRAME)) || env(env::NO_HOST_INPUT) ||
-           env(env::CONTROLS_SELFTEST) || (opt && !env_on(opt));
+    if (env::ODIN_ONLY.enabled()) {
+        bool odin = false;
+        if (odin_take_suppressed(hidden, exit_frame, no_host, selftest, opt, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const bool cxx = suppressed_cxx(hidden, exit_frame, no_host, selftest, opt);
+    if (env::ODIN.enabled())
+        odin_compare_suppressed(hidden, exit_frame, no_host, selftest, opt, cxx);
+    return cxx;
 }
 
 enum class Answer { None, Quit, Cancel, SaveAndQuit };

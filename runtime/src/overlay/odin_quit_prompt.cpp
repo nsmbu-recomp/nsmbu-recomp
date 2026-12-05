@@ -11,6 +11,8 @@ extern "C" void quit_decide(bool confirmed, bool busy, bool game_window, bool ga
                             bool test_answer, int* out);
 extern "C" void quit_gameplay_stage(const uint8_t* text, int n, bool* out);
 extern "C" void quit_test_answer(const char* text, int* out);
+extern "C" void quit_suppressed(const char* hidden, const char* exit_frame, const char* no_host, const char* selftest,
+                                const char* opt, bool* out);
 #endif
 
 namespace quitprompt {
@@ -93,6 +95,42 @@ void odin_compare_test_answer(const char* text, int cxx) {
         log_msg("[odin] DIFFER test_answer field=answer cpp=%d odin=%d", cxx, odin);
 #else
     (void)text;
+    (void)cxx;
+#endif
+}
+
+bool odin_take_suppressed(const char* hidden, const char* exit_frame, const char* no_host, const char* selftest,
+                         const char* opt, bool* out) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("suppressed");
+    if (!out)
+        return false;
+    quit_suppressed(hidden, exit_frame, no_host, selftest, opt, out);
+    return true;
+#else
+    (void)hidden;
+    (void)exit_frame;
+    (void)no_host;
+    (void)selftest;
+    (void)opt;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_suppressed(const char* hidden, const char* exit_frame, const char* no_host, const char* selftest,
+                             const char* opt, bool cxx) {
+#if NSMBU_HAS_ODIN
+    bool odin = false;
+    quit_suppressed(hidden, exit_frame, no_host, selftest, opt, &odin);
+    if (cxx != odin)
+        log_msg("[odin] DIFFER suppressed field=suppressed cpp=%d odin=%d", int(cxx), int(odin));
+#else
+    (void)hidden;
+    (void)exit_frame;
+    (void)no_host;
+    (void)selftest;
+    (void)opt;
     (void)cxx;
 #endif
 }

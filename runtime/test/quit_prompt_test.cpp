@@ -128,6 +128,20 @@ int main() {
     CHECK(test_answer(fake_env) == Answer::SaveAndQuit);
     g_env = {{env::TEST_QUIT_ANSWER.name(), "maybe"}};
     CHECK(test_answer(fake_env) == Answer::None);
+    g_env.clear();
+    CHECK(!suppressed(fake_env));
+    g_env = {{env::HIDDEN_WINDOWS.name(), "1"}};
+    CHECK(suppressed(fake_env));
+    g_env = {{env::HIDDEN_WINDOWS.name(), "0"}};
+    CHECK(!suppressed(fake_env));
+    g_env = {{env::EXIT_AT_FRAME.name(), "4000"}};
+    CHECK(suppressed(fake_env));
+    g_env = {{env::NO_HOST_INPUT.name(), "1"}};
+    CHECK(suppressed(fake_env));
+    g_env = {{env::QUIT_PROMPT.name(), "0"}};
+    CHECK(suppressed(fake_env));
+    g_env = {{env::QUIT_PROMPT.name(), "1"}};
+    CHECK(!suppressed(fake_env));
     CHECK(g_logs.empty());
     clear_env(env::ODIN.name());
     put_env(env::ODIN_ONLY.name(), "1");
@@ -161,6 +175,20 @@ int main() {
     g_logs.clear();
     g_env = {{env::TEST_QUIT_ANSWER.name(), "quit"}};
     CHECK(test_answer(fake_env) == Answer::Quit);
+#if NSMBU_HAS_ODIN
+    CHECK(!g_logs.empty());
+    for (const std::string& line : g_logs)
+        CHECK(line.compare(0, 12, "[odin] ONLY ") == 0);
+    CHECK(env::odin_only_fallback_count() == 0);
+#else
+    CHECK(g_logs.empty());
+#endif
+    clear_env(env::ODIN_ONLY.name());
+    put_env(env::ODIN_ONLY.name(), "1");
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    g_env = {{env::HIDDEN_WINDOWS.name(), "1"}};
+    CHECK(suppressed(fake_env));
 #if NSMBU_HAS_ODIN
     CHECK(!g_logs.empty());
     for (const std::string& line : g_logs)

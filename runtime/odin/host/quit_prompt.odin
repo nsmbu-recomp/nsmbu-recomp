@@ -62,3 +62,19 @@ quit_test_answer :: proc(text: cstring, out: ^c.int) {
 	}
 	out^ = 0
 }
+
+quit_env_on :: proc(text: cstring) -> bool {
+	if text == nil || libc.strlen(text) == 0 {
+		return false
+	}
+	return libc.strcmp(text, "0") != 0
+}
+
+@(export)
+quit_suppressed :: proc(hidden, exit_frame, no_host, selftest, opt: cstring, out: ^c.bool) {
+	if out == nil {
+		return
+	}
+	out^ = c.bool(quit_env_on(hidden) || quit_env_on(exit_frame) || no_host != nil || selftest != nil ||
+		(opt != nil && !quit_env_on(opt)))
+}
