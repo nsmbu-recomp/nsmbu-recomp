@@ -54,6 +54,18 @@ fail_out :: proc(
 }
 
 @(export)
+gfx_msl_has_depth :: proc(src: [^]u8, n: c.int, out: ^c.bool) {
+	if out == nil {
+		return
+	}
+	if n < 0 || (n > 0 && src == nil) {
+		out^ = false
+		return
+	}
+	out^ = c.bool(find_bytes(src, int(n), MEMBER, 0) >= 0)
+}
+
+@(export)
 gfx_msl_strip_depth :: proc(
 	src: [^]u8,
 	n: c.int,

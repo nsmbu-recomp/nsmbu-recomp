@@ -11,6 +11,7 @@ void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 #if NSMBU_HAS_ODIN
 extern "C" void gfx_msl_strip_depth(const uint8_t* src, int n, bool* out_ok, uint8_t* out_buf, int out_cap,
                                     int* out_len);
+extern "C" void gfx_msl_has_depth(const uint8_t* src, int n, bool* out);
 #endif
 
 namespace gfx::msl_depth {
@@ -63,6 +64,34 @@ void odin_compare_strip_depth(const std::string& original, bool cxx_ok, const st
     (void)original;
     (void)cxx_ok;
     (void)cxx_text;
+#endif
+}
+
+bool odin_take_has_depth(std::string_view msl, bool* out) {
+#if NSMBU_HAS_ODIN
+    if (!out)
+        return false;
+    odin_only_log("has_depth_output");
+    const auto* bytes = reinterpret_cast<const uint8_t*>(msl.data());
+    gfx_msl_has_depth(msl.empty() ? nullptr : bytes, int(msl.size()), out);
+    return true;
+#else
+    (void)msl;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_has_depth(std::string_view msl, bool cxx) {
+#if NSMBU_HAS_ODIN
+    bool odin = false;
+    const auto* bytes = reinterpret_cast<const uint8_t*>(msl.data());
+    gfx_msl_has_depth(msl.empty() ? nullptr : bytes, int(msl.size()), &odin);
+    if (cxx != odin)
+        log_msg("[odin] DIFFER has_depth_output field=has cpp=%d odin=%d", int(cxx), int(odin));
+#else
+    (void)msl;
+    (void)cxx;
 #endif
 }
 

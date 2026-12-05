@@ -23,9 +23,23 @@ constexpr std::string_view kWrite = "out.passDepth = ";
 
 bool odin_take_strip_depth(const std::string& original, std::string* out, bool* ok);
 void odin_compare_strip_depth(const std::string& original, bool cxx_ok, const std::string& cxx_text);
+bool odin_take_has_depth(std::string_view msl, bool* out);
+void odin_compare_has_depth(std::string_view msl, bool cxx);
 
-// whether the MSL declares a depth output
-inline bool has_depth_output(std::string_view msl) { return msl.find(kMember) != std::string_view::npos; }
+inline bool has_depth_output_cxx(std::string_view msl) { return msl.find(kMember) != std::string_view::npos; }
+
+inline bool has_depth_output(std::string_view msl) {
+    if (env::ODIN_ONLY.enabled()) {
+        bool odin = false;
+        if (odin_take_has_depth(msl, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const bool cxx = has_depth_output_cxx(msl);
+    if (env::ODIN.enabled())
+        odin_compare_has_depth(msl, cxx);
+    return cxx;
+}
 
 // Removes the depth output: the FragmentOut member and every write to it. False (msl unchanged)
 // when the text has no depth output or doesn't have the expected shape.

@@ -449,6 +449,9 @@ int main() {
             std::string nosemi = "float passDepth [[depth(any)]];\nout.passDepth = R1f.x";
             check(!gfx::msl_depth::strip_depth_output(nosemi), "odin shadow no semicolon");
         }
+        check(gfx::msl_depth::has_depth_output(good), "odin shadow has depth");
+        check(!gfx::msl_depth::has_depth_output("float passDepth = 1;\n"), "odin shadow no member");
+        check(!gfx::msl_depth::has_depth_output(""), "odin shadow empty has");
         assert(g_logs.empty());
         clear_env(env::ODIN.name());
         put_env(env::ODIN_ONLY.name(), "1");
@@ -459,6 +462,19 @@ int main() {
             check(gfx::msl_depth::strip_depth_output(msl), "odin only strip");
             check(msl.find("passDepth") == std::string::npos, "odin only removed");
         }
+#if NSMBU_HAS_ODIN
+        assert(!g_logs.empty());
+        for (const std::string& line : g_logs)
+            assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+        assert(env::odin_only_fallback_count() == 0);
+#else
+        assert(g_logs.empty());
+#endif
+        clear_env(env::ODIN_ONLY.name());
+        put_env(env::ODIN_ONLY.name(), "1");
+        env::odin_only_fallback_count() = 0;
+        g_logs.clear();
+        check(gfx::msl_depth::has_depth_output(good), "odin only has depth");
 #if NSMBU_HAS_ODIN
         assert(!g_logs.empty());
         for (const std::string& line : g_logs)
