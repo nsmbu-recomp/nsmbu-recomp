@@ -572,8 +572,11 @@ target_compile_options(drc_mode_test PRIVATE -UNDEBUG)
 add_test(NAME drc_mode COMMAND drc_mode_test)
 
 add_executable(tv_stretch_test runtime/test/tv_stretch_test.cpp)
-target_include_directories(tv_stretch_test PRIVATE runtime/src)
+target_include_directories(tv_stretch_test PRIVATE runtime/src ${CMAKE_SOURCE_DIR}/vendor/xxHash)
+target_link_libraries(tv_stretch_test PRIVATE ZLIB::ZLIB)
 target_compile_options(tv_stretch_test PRIVATE -UNDEBUG)
+nsmbu_link_odin_unit(tv_stretch_test "${CMAKE_SOURCE_DIR}/runtime/src/gfx/odin_picture_box.cpp")
+target_sources(tv_stretch_test PRIVATE "${CMAKE_SOURCE_DIR}/runtime/src/gfx/vulkan/odin_shader_disk_cache.cpp")
 add_test(NAME tv_stretch COMMAND tv_stretch_test)
 
 find_package(Python3 COMPONENTS Interpreter QUIET)

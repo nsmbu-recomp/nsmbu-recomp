@@ -56,6 +56,7 @@ function(nsmbu_link_odin_host target)
     "${CMAKE_SOURCE_DIR}/runtime/src/gfx/odin_color_seed.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/gfx/odin_msl_depth.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/platform/odin_heat_guard.cpp"
+    "${CMAKE_SOURCE_DIR}/runtime/src/gfx/odin_picture_box.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/gfx/odin_res_presets.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/audio/odin_output.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/gfx/odin_aspect.cpp"
