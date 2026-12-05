@@ -729,7 +729,7 @@ add_test(NAME script_frame COMMAND script_frame_test)
 add_test(NAME script_frame_fixed_seed COMMAND script_frame_test)
 set_tests_properties(script_frame_fixed_seed PROPERTIES ENVIRONMENT "NSMBU_TEST_FIXED_SEED=1")
 add_test(NAME user_folder_isolation COMMAND ${CMAKE_COMMAND} -DPROBE=$<TARGET_FILE:user_folder_probe>
-         -DWORK=${CMAKE_BINARY_DIR}/user_folder_isolation_work -P ${CMAKE_SOURCE_DIR}/runtime/tools/user_folder_isolation_test.cmake)
+         -DWORK=${CMAKE_BINARY_DIR}/user_folder_isolation_work -P ${CMAKE_SOURCE_DIR}/runtime/test/user_folder_isolation_test.cmake)
 
 add_executable(bg_scroll_wide_test runtime/test/bg_scroll_wide_test.cpp)
 target_include_directories(bg_scroll_wide_test PRIVATE runtime/src)
