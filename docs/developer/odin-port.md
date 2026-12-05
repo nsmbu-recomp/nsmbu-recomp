@@ -165,6 +165,7 @@ These packages keep the C++ result until `NSMBU_ODIN_ONLY=1`. `NSMBU_ODIN=1` log
 | `missed` | `shader_present_gate_test` |
 | `allocate` | `buffer_cache_test` |
 | `release` | `buffer_cache_test` |
+| `reset` | `buffer_cache_test` |
 
 ## Move the next pure packages
 

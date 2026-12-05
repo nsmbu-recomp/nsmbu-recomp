@@ -267,3 +267,29 @@ gfx_range_release :: proc(
 	new_count^ = w
 	out_used^ = used - rel_size
 }
+
+@(export)
+gfx_range_reset :: proc(
+	capacity: u64,
+	out_used, out_capacity: ^u64,
+	new_off, new_len, new_seq: [^]u64,
+	new_cap: c.int,
+	new_count: ^c.int,
+) {
+	if out_used == nil || out_capacity == nil || new_count == nil {
+		return
+	}
+	out_used^ = 0
+	out_capacity^ = capacity
+	if capacity == 0 {
+		new_count^ = 0
+		return
+	}
+	if new_cap < 1 {
+		return
+	}
+	new_off[0] = 0
+	new_len[0] = capacity
+	new_seq[0] = 0
+	new_count^ = 1
+}

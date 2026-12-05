@@ -156,7 +156,36 @@ int main() {
     run_allocator_checks();
     assert(g_logs.empty());
 
+    {
+        RangeAllocator r(100);
+        assert(r.capacity() == 100 && r.used() == 0 && r.free_ranges() == 1);
+        r.reset(0);
+        assert(r.capacity() == 0 && r.used() == 0 && r.free_ranges() == 0);
+        r.reset(50);
+        assert(r.capacity() == 50 && r.used() == 0 && r.free_ranges() == 1);
+    }
+    assert(g_logs.empty());
+
     clear_env(env::ODIN.name());
+    put_env(env::ODIN_ONLY.name(), "1");
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    {
+        RangeAllocator only(1024);
+        assert(only.used() == 0 && only.free_ranges() == 1 && only.capacity() == 1024);
+        only.reset(0);
+        assert(only.used() == 0 && only.free_ranges() == 0 && only.capacity() == 0);
+    }
+#if NSMBU_HAS_ODIN
+    assert(!g_logs.empty());
+    for (const std::string& line : g_logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(g_logs.empty());
+#endif
+    clear_env(env::ODIN_ONLY.name());
+
     put_env(env::ODIN_ONLY.name(), "1");
     env::odin_only_fallback_count() = 0;
     g_logs.clear();

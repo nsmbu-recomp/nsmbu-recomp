@@ -66,15 +66,55 @@ void odin_compare_range_release(
     const uint64_t* cxx_off,
     const uint64_t* cxx_len,
     int cxx_count);
+bool odin_take_range_reset(
+    uint64_t capacity,
+    uint64_t* out_used,
+    uint64_t* out_capacity,
+    uint64_t* new_off,
+    uint64_t* new_len,
+    uint64_t* new_seq,
+    int new_cap,
+    int* new_count);
+void odin_compare_range_reset(
+    uint64_t capacity,
+    uint64_t cxx_used,
+    uint64_t cxx_capacity,
+    const uint64_t* cxx_off,
+    const uint64_t* cxx_len,
+    int cxx_count);
 
 class RangeAllocator {
  public:
   static constexpr uint64_t kFail = ~uint64_t{0};
   explicit RangeAllocator(uint64_t capacity = 0) { reset(capacity); }
   void reset(uint64_t capacity) {
-    byOffset_.clear(); bySize_.clear();
-    capacity_ = capacity; used_ = 0;
-    if (capacity) insert(0, capacity);
+    if (env::ODIN_ONLY.enabled()) {
+      uint64_t odin_used = 0, odin_capacity = 0;
+      uint64_t new_off = 0, new_len = 0, new_seq = 0;
+      int new_count = 0;
+      if (odin_take_range_reset(
+              capacity, &odin_used, &odin_capacity, &new_off, &new_len, &new_seq, 1, &new_count)) {
+        byOffset_.clear();
+        bySize_.clear();
+        used_ = odin_used;
+        capacity_ = odin_capacity;
+        if (new_count == 1)
+          insert(new_off, new_len);
+        return;
+      }
+    }
+    env::odin_only_note_fallback();
+    reset_cxx(capacity);
+    if (env::ODIN.enabled()) {
+      std::vector<uint64_t> after_off, after_len;
+      uint64_t after_seq = 0;
+      for (auto it = bySize_.begin(); it != bySize_.end(); ++it, ++after_seq) {
+        after_off.push_back(it->second);
+        after_len.push_back(it->first);
+      }
+      odin_compare_range_reset(
+          capacity, used_, capacity_, after_off.data(), after_len.data(), (int)after_off.size());
+    }
   }
   uint64_t allocate(uint64_t size) {
     std::vector<uint64_t> off, len, seq;
@@ -208,6 +248,11 @@ class RangeAllocator {
   size_t free_ranges() const { return byOffset_.size(); }
 
  private:
+  void reset_cxx(uint64_t capacity) {
+    byOffset_.clear(); bySize_.clear();
+    capacity_ = capacity; used_ = 0;
+    if (capacity) insert(0, capacity);
+  }
   void release_cxx(uint64_t offset, uint64_t size) {
     if (!size) return;
     used_ -= size;

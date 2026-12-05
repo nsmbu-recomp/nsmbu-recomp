@@ -36,6 +36,15 @@ extern "C" void gfx_range_release(
     uint64_t* new_seq,
     int new_cap,
     int* new_count);
+extern "C" void gfx_range_reset(
+    uint64_t capacity,
+    uint64_t* out_used,
+    uint64_t* out_capacity,
+    uint64_t* new_off,
+    uint64_t* new_len,
+    uint64_t* new_seq,
+    int new_cap,
+    int* new_count);
 #endif
 
 namespace gfxvk::bufcache {
@@ -292,6 +301,92 @@ void odin_compare_range_release(
     (void)rel_size;
     (void)used;
     (void)cxx_used;
+    (void)cxx_off;
+    (void)cxx_len;
+    (void)cxx_count;
+#endif
+}
+
+bool odin_take_range_reset(
+    uint64_t capacity,
+    uint64_t* out_used,
+    uint64_t* out_capacity,
+    uint64_t* new_off,
+    uint64_t* new_len,
+    uint64_t* new_seq,
+    int new_cap,
+    int* new_count) {
+#if NSMBU_HAS_ODIN
+    if (!out_used || !out_capacity || !new_count)
+        return false;
+    odin_only_log("reset");
+    gfx_range_reset(capacity, out_used, out_capacity, new_off, new_len, new_seq, new_cap, new_count);
+    return true;
+#else
+    (void)capacity;
+    (void)out_used;
+    (void)out_capacity;
+    (void)new_off;
+    (void)new_len;
+    (void)new_seq;
+    (void)new_cap;
+    (void)new_count;
+    return false;
+#endif
+}
+
+void odin_compare_range_reset(
+    uint64_t capacity,
+    uint64_t cxx_used,
+    uint64_t cxx_capacity,
+    const uint64_t* cxx_off,
+    const uint64_t* cxx_len,
+    int cxx_count) {
+#if NSMBU_HAS_ODIN
+    uint64_t odin_used = 0;
+    uint64_t odin_capacity = 0;
+    uint64_t odin_off = 0;
+    uint64_t odin_len = 0;
+    uint64_t odin_seq = 0;
+    int odin_count = 0;
+    gfx_range_reset(
+        capacity,
+        &odin_used,
+        &odin_capacity,
+        &odin_off,
+        &odin_len,
+        &odin_seq,
+        1,
+        &odin_count);
+    if (cxx_used != odin_used) {
+        log_msg(
+            "[odin] DIFFER reset field=used cpp=%llu odin=%llu",
+            (unsigned long long)cxx_used,
+            (unsigned long long)odin_used);
+        return;
+    }
+    if (cxx_capacity != odin_capacity) {
+        log_msg(
+            "[odin] DIFFER reset field=capacity cpp=%llu odin=%llu",
+            (unsigned long long)cxx_capacity,
+            (unsigned long long)odin_capacity);
+        return;
+    }
+    if (cxx_count != odin_count) {
+        log_msg(
+            "[odin] DIFFER reset field=count cpp=%llu odin=%llu",
+            (unsigned long long)cxx_count,
+            (unsigned long long)odin_count);
+        return;
+    }
+    if (cxx_count == 1 && (cxx_off[0] != odin_off || cxx_len[0] != odin_len)) {
+        log_msg("[odin] DIFFER reset field=range cpp=%llu odin=%llu", 0ull, 0ull);
+        return;
+    }
+#else
+    (void)capacity;
+    (void)cxx_used;
+    (void)cxx_capacity;
     (void)cxx_off;
     (void)cxx_len;
     (void)cxx_count;
