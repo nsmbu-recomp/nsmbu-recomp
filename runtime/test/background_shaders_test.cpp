@@ -265,6 +265,25 @@ static void test_budget_and_counters() {
     const std::string line = report_line();
     assert(has(line, "Draws left out while compiling: 3 in 2 frames"));
     assert(has(line, "read back 2") && has(line, "new or one-off target 1") && has(line, "depth peeks kept: 1"));
+    const std::string saved_report = report_line();
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    assert(report_line() == saved_report);
+    assert(logs.empty());
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    logs.clear();
+    assert(has(report_line(), "3 in 2 frames"));
+#if NSMBU_HAS_ODIN
+    assert(!logs.empty());
+    for (const std::string& line_only : logs)
+        assert(line_only.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(logs.empty());
+#endif
+    unsetenv(env::ODIN_ONLY.name());
     reset_counters();
     assert(has(report_line(), "Exact waits: none"));
     logs.clear();

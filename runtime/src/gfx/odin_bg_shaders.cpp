@@ -16,6 +16,9 @@ extern "C" void bg_level_value(uint8_t level, const char** out);
 extern "C" void bg_must_wait(bool valid, bool first_frame, uint64_t last_frame, uint64_t frame, int* out);
 extern "C" void bg_left_out(bool present, uint64_t left, uint64_t frame, int* out);
 extern "C" void bg_skipped_frame(uint64_t skip_frame, uint64_t frame, int* out);
+extern "C" void bg_report_line(const char* level_name, const char* source, uint64_t skipped, uint64_t skip_frames,
+                               uint64_t budget_waits, uint64_t budget_wait_ns, uint64_t budget_ran_out, uint64_t peeks,
+                               uint64_t copies, const uint64_t* exact, int exact_n, uint8_t* out, int cap, int* out_n);
 extern "C" void bg_facts(bool present, bool valid, bool first, uint64_t last, bool regular, uint64_t read_back,
                          uint64_t peeked, uint64_t copied, uint64_t copy_run, uint64_t frame,
                          bgshaders::TargetFacts* out);
@@ -205,6 +208,42 @@ void odin_compare_must_wait(bool valid, bool first_frame, uint64_t last_frame, u
 }  // namespace gfx
 
 namespace bgshaders {
+
+bool odin_take_report_line(const Counters& c, const char* level, const char* source, char* out, int cap) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("report_line");
+    if (!out || cap < 2)
+        return false;
+    int n = -1;
+    bg_report_line(level, source, c.skipped, c.skipFrames, c.budgetWaits, c.budgetWaitNs, c.budgetRanOut,
+                   c.peeksWithheld, c.copiesAfterSkip, c.exact, kVerdicts, reinterpret_cast<uint8_t*>(out), cap, &n);
+    return n >= 0;
+#else
+    (void)c;
+    (void)level;
+    (void)source;
+    (void)out;
+    (void)cap;
+    return false;
+#endif
+}
+
+void odin_compare_report_line(const Counters& c, const char* level, const char* source, const std::string& cxx) {
+#if NSMBU_HAS_ODIN
+    char odin[1024];
+    int n = -1;
+    bg_report_line(level, source, c.skipped, c.skipFrames, c.budgetWaits, c.budgetWaitNs, c.budgetRanOut,
+                   c.peeksWithheld, c.copiesAfterSkip, c.exact, kVerdicts, reinterpret_cast<uint8_t*>(odin),
+                   int(sizeof odin), &n);
+    if (n < 0 || cxx != odin)
+        log_msg("[odin] DIFFER report_line cpp=%s odin=%s", cxx.c_str(), n < 0 ? "(overflow)" : odin);
+#else
+    (void)c;
+    (void)level;
+    (void)source;
+    (void)cxx;
+#endif
+}
 
 bool odin_take_skipped_frame(uint64_t skip_frame, uint64_t frame, int* out) {
 #if NSMBU_HAS_ODIN

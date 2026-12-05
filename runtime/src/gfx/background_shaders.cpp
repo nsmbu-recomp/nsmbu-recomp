@@ -308,25 +308,44 @@ void reset_counters() {
     g_budgetFrame = g_skipFrame = g_reportFrame = ~uint64_t{0};
     g_budgetSpent = 0;
 }
-std::string report_line() {
+bool odin_take_report_line(const Counters& c, const char* level, const char* source, char* out, int cap);
+void odin_compare_report_line(const Counters& c, const char* level, const char* source, const std::string& cxx);
+
+std::string report_line_cxx() {
     const Counters c = counters();
     char buf[512];
     int n = snprintf(buf, sizeof buf,
         "Shader compile: %s (%s). Draws left out while compiling: %llu in %llu frames; "
         "budget waits %llu (%.0f ms, %llu ran out); depth peeks kept: %llu; copies after a left-out draw: %llu. "
         "Exact waits:",
-        level_name(level()), source().c_str(), (unsigned long long)c.skipped, (unsigned long long)c.skipFrames,
+        level_name_cxx(level()), source().c_str(), (unsigned long long)c.skipped, (unsigned long long)c.skipFrames,
         (unsigned long long)c.budgetWaits, c.budgetWaitNs / 1e6, (unsigned long long)c.budgetRanOut,
         (unsigned long long)c.peeksWithheld, (unsigned long long)c.copiesAfterSkip);
     std::string line(buf, n > 0 && n < int(sizeof buf) ? size_t(n) : strlen(buf));
     bool any = false;
     for (int v = kOff; v < kVerdicts; v++)
         if (c.exact[v]) {
-            line += std::string(any ? ", " : " ") + verdict_name(Verdict(v)) + " " + std::to_string(c.exact[v]);
+            line += std::string(any ? ", " : " ") + verdict_name_cxx(Verdict(v)) + " " + std::to_string(c.exact[v]);
             any = true;
         }
     if (!any) line += " none";
     return line + "\n";
+}
+
+std::string report_line() {
+    const Counters c = counters();
+    const char* level_text = level_name_cxx(level());
+    const std::string src = source();
+    if (env::ODIN_ONLY.enabled()) {
+        char buf[1024];
+        if (odin_take_report_line(c, level_text, src.c_str(), buf, int(sizeof buf)))
+            return buf;
+    }
+    env::odin_only_note_fallback();
+    const std::string cxx = report_line_cxx();
+    if (env::ODIN.enabled())
+        odin_compare_report_line(c, level_text, src.c_str(), cxx);
+    return cxx;
 }
 
 }  // namespace bgshaders

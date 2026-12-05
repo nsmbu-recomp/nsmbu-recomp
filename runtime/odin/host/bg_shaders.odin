@@ -1,6 +1,7 @@
 package host
 
 import "core:c"
+import "core:c/libc"
 
 Fact :: struct {
 	redrawn: c.bool,
@@ -168,4 +169,100 @@ bg_facts :: proc(present, valid, first: c.bool, last: c.uint64_t, regular: c.boo
 	never := c.uint64_t(0xFFFFFFFFFFFFFFFF)
 	every := facts_within(copied, frame, 1) && copy_run != never && copy_run < copied
 	out.copied = facts_within(copied, frame, 120) && !every
+}
+
+report_add :: proc(out: [^]u8, cap, at: int, text: cstring) -> int {
+	if out == nil || text == nil || at < 0 {
+		return -1
+	}
+	pos := at
+	bytes := ([^]u8)(cast(uintptr)cast(rawptr)text)
+	i := 0
+	for {
+		b := bytes[i]
+		if b == 0 {
+			if pos >= cap {
+				return -1
+			}
+			out[pos] = 0
+			return pos
+		}
+		if pos+1 >= cap {
+			return -1
+		}
+		out[pos] = b
+		pos += 1
+		i += 1
+	}
+}
+
+@(export)
+bg_report_line :: proc(level_name, source: cstring, skipped, skip_frames, budget_waits, budget_wait_ns, budget_ran_out, peeks, copies: c.uint64_t, exact: [^]c.uint64_t, exact_n: c.int, out: [^]u8, cap: c.int, out_n: ^c.int) {
+	if out_n == nil {
+		return
+	}
+	out_n^ = -1
+	if out == nil || cap < 2 || level_name == nil || source == nil || exact == nil {
+		return
+	}
+	prefix: [512]u8
+	ms := f64(budget_wait_ns) / 1e6
+	wrote := libc.snprintf(&prefix[0], 512,
+		"Shader compile: %s (%s). Draws left out while compiling: %llu in %llu frames; budget waits %llu (%.0f ms, %llu ran out); depth peeks kept: %llu; copies after a left-out draw: %llu. Exact waits:",
+		level_name, source, c.ulonglong(skipped), c.ulonglong(skip_frames), c.ulonglong(budget_waits), ms,
+		c.ulonglong(budget_ran_out), c.ulonglong(peeks), c.ulonglong(copies))
+	used := wrote
+	if wrote <= 0 || wrote >= 512 {
+		used = 0
+		for used < 511 && prefix[used] != 0 {
+			used += 1
+		}
+	}
+	pos := 0
+	for i in 0 ..< used {
+		if pos+1 >= int(cap) {
+			return
+		}
+		out[pos] = prefix[i]
+		pos += 1
+	}
+	any := false
+	for v in 1 ..< int(exact_n) {
+		if exact[v] == 0 {
+			continue
+		}
+		gap := ", " if any else " "
+		pos = report_add(out, int(cap), pos, cstring(raw_data(gap)))
+		if pos < 0 {
+			return
+		}
+		name: cstring
+		bg_verdict_name(c.uint8_t(v), &name)
+		pos = report_add(out, int(cap), pos, name)
+		if pos < 0 {
+			return
+		}
+		pos = report_add(out, int(cap), pos, " ")
+		if pos < 0 {
+			return
+		}
+		num: [32]u8
+		libc.snprintf(&num[0], 32, "%llu", c.ulonglong(exact[v]))
+		pos = report_add(out, int(cap), pos, cstring(&num[0]))
+		if pos < 0 {
+			return
+		}
+		any = true
+	}
+	if !any {
+		pos = report_add(out, int(cap), pos, " none")
+		if pos < 0 {
+			return
+		}
+	}
+	pos = report_add(out, int(cap), pos, "\n")
+	if pos < 0 {
+		return
+	}
+	out_n^ = c.int(pos)
 }
