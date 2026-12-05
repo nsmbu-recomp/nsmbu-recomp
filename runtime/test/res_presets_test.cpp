@@ -90,16 +90,7 @@ static void check_odin_compare() {
     (void)gfx::next_res_preset(3.0f);
     (void)gfx::next_res_preset(4.0f);
 
-    CHECK(g_logs.size() >= 4);
-    for (const std::string& line : g_logs) {
-        CHECK(line.find("[odin] ") == 0);
-#if NSMBU_HAS_ODIN
-        CHECK(line.find(" match") != std::string::npos);
-        CHECK(line.find(" differ") == std::string::npos);
-#else
-        CHECK(line.find(" odin=absent") != std::string::npos);
-#endif
-    }
+    CHECK(g_logs.empty());
 }
 
 int main() {

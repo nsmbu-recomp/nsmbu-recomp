@@ -65,20 +65,7 @@ int main() {
     put_env(env::ODIN.name(), "1");
     g_logs.clear();
     check_cases();
-    CHECK(g_logs.size() == 11);
-    if (g_logs.size() == 11)
-        CHECK(g_logs[0].find(
-                  "forRendering=1 isDepth=0 slices=1 is2d=1 compressed=0 guest=1280 x 720 tex=1920 x 1080 cpp=1") !=
-              std::string::npos);
-    for (const std::string& line : g_logs) {
-        CHECK(line.find("[odin] seed_new_color_target ") == 0);
-#if NSMBU_HAS_ODIN
-        CHECK(line.find(" match") != std::string::npos);
-        CHECK(line.find(" differ") == std::string::npos);
-#else
-        CHECK(line.find(" odin=absent") != std::string::npos);
-#endif
-    }
+    CHECK(g_logs.empty());
 
     if (g_failed) {
         std::fprintf(stderr, "color_seed_test: %d check(s) failed\n", g_failed);

@@ -340,7 +340,7 @@ ENV(TEST_STATUS_TRACE, "NSMBU_TEST_STATUS_TRACE")
 ENV(TEST_STICK, "NSMBU_TEST_STICK")
 ENV(TEST_TOUCH, "NSMBU_TEST_TOUCH")
 
-// Odin host compare. NSMBU_ODIN=1 logs each compared call as [odin].
+// Odin host compare. NSMBU_ODIN=1 logs [odin] DIFFER when the results disagree.
 ENV(ODIN, "NSMBU_ODIN")
 #undef ENV
 

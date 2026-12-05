@@ -16,10 +16,11 @@ namespace audio {
 void odin_compare_audio_parse(const char* s, int cxx) {
 #if NSMBU_HAS_ODIN
     const int odin = audio_output_parse(s);
-    log_msg("[odin] audio_output_parse s=%s cpp=%d odin=%d %s", s ? s : "(null)", cxx, odin,
-            cxx == odin ? "match" : "differ");
+    if (cxx != odin)
+        log_msg("[odin] DIFFER audio_output_parse s=%s cpp=%d odin=%d", s ? s : "(null)", cxx, odin);
 #else
-    log_msg("[odin] audio_output_parse s=%s cpp=%d odin=absent", s ? s : "(null)", cxx);
+    (void)s;
+    (void)cxx;
 #endif
 }
 
@@ -27,12 +28,18 @@ void odin_compare_gamepad_audible(float tv_value, float tv_target, uint32_t tv_f
                                   float drc_target, uint32_t drc_frames, bool cxx) {
 #if NSMBU_HAS_ODIN
     const bool odin = audio_gamepad_audible(tv_value, tv_target, tv_frames, drc_value, drc_target, drc_frames);
-    log_msg("[odin] audio_gamepad_audible tv=%g/%g frames=%u drc=%g/%g frames=%u cpp=%d odin=%d %s", tv_value,
-            tv_target, tv_frames, drc_value, drc_target, drc_frames, (int)cxx, (int)odin,
-            cxx == odin ? "match" : "differ");
+    if (cxx != odin) {
+        log_msg("[odin] DIFFER audio_gamepad_audible tv=%g/%g frames=%u drc=%g/%g frames=%u cpp=%d odin=%d", tv_value,
+                tv_target, tv_frames, drc_value, drc_target, drc_frames, (int)cxx, (int)odin);
+    }
 #else
-    log_msg("[odin] audio_gamepad_audible tv=%g/%g frames=%u drc=%g/%g frames=%u cpp=%d odin=absent", tv_value,
-            tv_target, tv_frames, drc_value, drc_target, drc_frames, (int)cxx);
+    (void)tv_value;
+    (void)tv_target;
+    (void)tv_frames;
+    (void)drc_value;
+    (void)drc_target;
+    (void)drc_frames;
+    (void)cxx;
 #endif
 }
 
@@ -44,14 +51,22 @@ void odin_compare_audio_output_update(int source, bool faders_ok, float tv_value
     int odin_play_drc = 0;
     audio_output_update(source, faders_ok, tv_value, tv_target, tv_frames, drc_value, drc_target, drc_frames,
                         &odin_play_tv, &odin_play_drc);
-    const bool match = cxx_play_tv == (odin_play_tv != 0) && cxx_play_drc == (odin_play_drc != 0);
-    log_msg("[odin] audio_output_update source=%d faders_ok=%d cpp_play_tv=%d cpp_play_drc=%d odin_play_tv=%d "
-            "odin_play_drc=%d %s",
-            source, (int)faders_ok, (int)cxx_play_tv, (int)cxx_play_drc, odin_play_tv, odin_play_drc,
-            match ? "match" : "differ");
+    if (cxx_play_tv != (odin_play_tv != 0) || cxx_play_drc != (odin_play_drc != 0)) {
+        log_msg("[odin] DIFFER audio_output_update source=%d faders_ok=%d cpp_play_tv=%d cpp_play_drc=%d "
+                "odin_play_tv=%d odin_play_drc=%d",
+                source, (int)faders_ok, (int)cxx_play_tv, (int)cxx_play_drc, odin_play_tv, odin_play_drc);
+    }
 #else
-    log_msg("[odin] audio_output_update source=%d faders_ok=%d cpp_play_tv=%d cpp_play_drc=%d odin=absent", source,
-            (int)faders_ok, (int)cxx_play_tv, (int)cxx_play_drc);
+    (void)source;
+    (void)faders_ok;
+    (void)tv_value;
+    (void)tv_target;
+    (void)tv_frames;
+    (void)drc_value;
+    (void)drc_target;
+    (void)drc_frames;
+    (void)cxx_play_tv;
+    (void)cxx_play_drc;
 #endif
 }
 

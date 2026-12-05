@@ -16,20 +16,23 @@ static bool aspect_float_match(float cxx, float odin) { return std::fabs(cxx - o
 void aspect::view::odin_compare_near_base(float aspect, bool cxx) {
 #if NSMBU_HAS_ODIN
     const bool odin = aspect_near_base(aspect);
-    log_msg("[odin] near_base aspect=%g cpp=%d odin=%d %s", aspect, (int)cxx, (int)odin,
-            cxx == odin ? "match" : "differ");
+    if (cxx != odin)
+        log_msg("[odin] DIFFER near_base aspect=%g cpp=%d odin=%d", aspect, (int)cxx, (int)odin);
 #else
-    log_msg("[odin] near_base aspect=%g cpp=%d odin=absent", aspect, (int)cxx);
+    (void)aspect;
+    (void)cxx;
 #endif
 }
 
 void aspect::view::odin_compare_gamepad_target(uint32_t width, uint32_t height, bool cxx) {
 #if NSMBU_HAS_ODIN
     const bool odin = aspect_gamepad_target(width, height);
-    log_msg("[odin] gamepad_target width=%u height=%u cpp=%d odin=%d %s", width, height, (int)cxx, (int)odin,
-            cxx == odin ? "match" : "differ");
+    if (cxx != odin)
+        log_msg("[odin] DIFFER gamepad_target width=%u height=%u cpp=%d odin=%d", width, height, (int)cxx, (int)odin);
 #else
-    log_msg("[odin] gamepad_target width=%u height=%u cpp=%d odin=absent", width, height, (int)cxx);
+    (void)width;
+    (void)height;
+    (void)cxx;
 #endif
 }
 
@@ -38,10 +41,13 @@ void aspect::view::odin_compare_factors(float aspect, float cxx_kx, float cxx_ky
     float odin_kx = 0.0f;
     float odin_ky = 0.0f;
     aspect_factors(aspect, &odin_kx, &odin_ky);
-    const bool match = aspect_float_match(cxx_kx, odin_kx) && aspect_float_match(cxx_ky, odin_ky);
-    log_msg("[odin] factors aspect=%g cpp_kx=%g cpp_ky=%g odin_kx=%g odin_ky=%g %s", aspect, cxx_kx, cxx_ky, odin_kx,
-            odin_ky, match ? "match" : "differ");
+    if (!aspect_float_match(cxx_kx, odin_kx) || !aspect_float_match(cxx_ky, odin_ky)) {
+        log_msg("[odin] DIFFER factors aspect=%g cpp_kx=%g cpp_ky=%g odin_kx=%g odin_ky=%g", aspect, cxx_kx, cxx_ky,
+                odin_kx, odin_ky);
+    }
 #else
-    log_msg("[odin] factors aspect=%g cpp_kx=%g cpp_ky=%g odin=absent", aspect, cxx_kx, cxx_ky);
+    (void)aspect;
+    (void)cxx_kx;
+    (void)cxx_ky;
 #endif
 }

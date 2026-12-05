@@ -249,16 +249,7 @@ int main() {
     put_env(env::ODIN.name(), "1");
     g_logs.clear();
     check_odin_parity();
-    CHECK(g_logs.size() == 9);
-    for (const std::string& line : g_logs) {
-        CHECK(line.find("[odin] ") == 0);
-#if NSMBU_HAS_ODIN
-        CHECK(line.find(" match") != std::string::npos);
-        CHECK(line.find(" differ") == std::string::npos);
-#else
-        CHECK(line.find(" odin=absent") != std::string::npos);
-#endif
-    }
+    CHECK(g_logs.empty());
 
     if (g_failed) {
         std::fprintf(stderr, "audio_output_test: %d check(s) failed\n", g_failed);

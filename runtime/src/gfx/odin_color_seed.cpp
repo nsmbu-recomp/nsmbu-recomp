@@ -16,14 +16,22 @@ void gfx::odin_compare_color_seed(bool forRendering, bool isDepth, uint32_t slic
 #if NSMBU_HAS_ODIN
     const bool odin = gfx_seed_new_color_target(forRendering, isDepth, slices, is2d, compressed, guestWidth, guestHeight,
                                                 texWidth, texHeight);
-    log_msg("[odin] seed_new_color_target forRendering=%d isDepth=%d slices=%u is2d=%d compressed=%d guest=%u x %u "
-            "tex=%u x %u cpp=%d odin=%d %s",
-            (int)forRendering, (int)isDepth, slices, (int)is2d, (int)compressed, guestWidth, guestHeight, texWidth,
-            texHeight, (int)cxx, (int)odin, cxx == odin ? "match" : "differ");
+    if (cxx != odin) {
+        log_msg("[odin] DIFFER seed_new_color_target forRendering=%d isDepth=%d slices=%u is2d=%d compressed=%d "
+                "guest=%u x %u tex=%u x %u cpp=%d odin=%d",
+                (int)forRendering, (int)isDepth, slices, (int)is2d, (int)compressed, guestWidth, guestHeight, texWidth,
+                texHeight, (int)cxx, (int)odin);
+    }
 #else
-    log_msg("[odin] seed_new_color_target forRendering=%d isDepth=%d slices=%u is2d=%d compressed=%d guest=%u x %u "
-            "tex=%u x %u cpp=%d odin=absent",
-            (int)forRendering, (int)isDepth, slices, (int)is2d, (int)compressed, guestWidth, guestHeight, texWidth,
-            texHeight, (int)cxx);
+    (void)forRendering;
+    (void)isDepth;
+    (void)slices;
+    (void)is2d;
+    (void)compressed;
+    (void)guestWidth;
+    (void)guestHeight;
+    (void)texWidth;
+    (void)texHeight;
+    (void)cxx;
 #endif
 }

@@ -11,6 +11,7 @@ if(NSMBU_HAS_ODIN)
   add_custom_command(
     OUTPUT "${NSMBU_ODIN_HOST_A}"
     COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_BINARY_DIR}/generated"
+    COMMAND "${CMAKE_COMMAND}" -E rm -f "${NSMBU_ODIN_HOST_A}"
     COMMAND "${NSMBU_ODIN}" build "${CMAKE_SOURCE_DIR}/runtime/odin/host"
             -build-mode:static -no-entry-point
             -out:${NSMBU_ODIN_HOST_A}

@@ -175,16 +175,7 @@ int main() {
     factors(kBase, kx, ky);
     factors(wide, kx, ky);
     factors(tall, kx, ky);
-    check(g_logs.size() == 9);
-    for (const std::string& line : g_logs) {
-        check(line.rfind("[odin] ", 0) == 0);
-#if NSMBU_HAS_ODIN
-        check(line.find(" match") != std::string::npos);
-        check(line.find(" differ") == std::string::npos);
-#else
-        check(line.find(" odin=absent") != std::string::npos);
-#endif
-    }
+    check(g_logs.empty());
 
     std::puts("aspect view: ortho and perspective passed");
 }
