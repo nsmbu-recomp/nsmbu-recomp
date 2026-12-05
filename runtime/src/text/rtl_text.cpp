@@ -89,6 +89,8 @@ bool odin_take_joining_type(uint32_t cp, uint8_t* out);
 void odin_compare_joining_type(uint32_t cp, uint8_t cxx);
 bool odin_take_presentation_form(uint32_t cp, uint8_t form, uint32_t* out);
 void odin_compare_presentation_form(uint32_t cp, uint8_t form, uint32_t cxx);
+bool odin_take_lam_alef(uint32_t alef, bool final_form, uint32_t* out);
+void odin_compare_lam_alef(uint32_t alef, bool final_form, uint32_t cxx);
 
 Joining joining_type_cxx(uint32_t cp) {
     if (cp >= 0x0621 && cp <= 0x064A) return kLetters[cp - 0x0621].join;
@@ -142,7 +144,7 @@ uint32_t presentation_form(uint32_t cp, Form form) {
     return cxx;
 }
 
-uint32_t lam_alef(uint32_t alef, bool final_form) {
+uint32_t lam_alef_cxx(uint32_t alef, bool final_form) {
     uint32_t base;
     switch (alef) {
     case 0x0622: base = 0xFEF5; break;
@@ -152,6 +154,19 @@ uint32_t lam_alef(uint32_t alef, bool final_form) {
     default: return 0;
     }
     return base + (final_form ? 1 : 0);
+}
+
+uint32_t lam_alef(uint32_t alef, bool final_form) {
+    if (env::ODIN_ONLY.enabled()) {
+        uint32_t odin = 0;
+        if (odin_take_lam_alef(alef, final_form, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const uint32_t cxx = lam_alef_cxx(alef, final_form);
+    if (env::ODIN.enabled())
+        odin_compare_lam_alef(alef, final_form, cxx);
+    return cxx;
 }
 
 bool is_rtl_mark(uint32_t cp) {

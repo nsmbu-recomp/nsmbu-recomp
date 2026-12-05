@@ -9,6 +9,7 @@ void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 #if NSMBU_HAS_ODIN
 extern "C" void rtl_joining_type(uint32_t cp, uint8_t* out);
 extern "C" void rtl_presentation_form(uint32_t cp, uint8_t form, uint32_t* out);
+extern "C" void rtl_lam_alef(uint32_t alef, bool final_form, uint32_t* out);
 #endif
 
 namespace rtl {
@@ -63,6 +64,34 @@ void odin_compare_presentation_form(uint32_t cp, uint8_t form, uint32_t cxx) {
 #else
     (void)cp;
     (void)form;
+    (void)cxx;
+#endif
+}
+
+bool odin_take_lam_alef(uint32_t alef, bool final_form, uint32_t* out) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("lam_alef");
+    if (!out)
+        return false;
+    rtl_lam_alef(alef, final_form, out);
+    return true;
+#else
+    (void)alef;
+    (void)final_form;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_lam_alef(uint32_t alef, bool final_form, uint32_t cxx) {
+#if NSMBU_HAS_ODIN
+    uint32_t odin = 0;
+    rtl_lam_alef(alef, final_form, &odin);
+    if (cxx != odin)
+        log_msg("[odin] DIFFER lam_alef field=code cpp=%u odin=%u", cxx, odin);
+#else
+    (void)alef;
+    (void)final_form;
     (void)cxx;
 #endif
 }

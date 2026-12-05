@@ -103,3 +103,28 @@ rtl_presentation_form :: proc(cp: c.uint32_t, form: c.uint8_t, out: ^c.uint32_t)
 	}
 	out^ = first + c.uint32_t(form)
 }
+
+@(export)
+rtl_lam_alef :: proc(alef: c.uint32_t, final_form: c.bool, out: ^c.uint32_t) {
+	if out == nil {
+		return
+	}
+	base: c.uint32_t = 0
+	if alef == 0x0622 {
+		base = 0xFEF5
+	} else if alef == 0x0623 {
+		base = 0xFEF7
+	} else if alef == 0x0625 {
+		base = 0xFEF9
+	} else if alef == 0x0627 {
+		base = 0xFEFB
+	} else {
+		out^ = 0
+		return
+	}
+	if final_form == true {
+		out^ = base + 1
+		return
+	}
+	out^ = base
+}

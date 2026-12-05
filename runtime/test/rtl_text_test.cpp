@@ -141,6 +141,28 @@ void forms() {
 #endif
     unsetenv(env::ODIN_ONLY.name());
     assert(rtl::lam_alef(0x0627, true) == 0xFEFC && rtl::lam_alef(0x0622, false) == 0xFEF5 && !rtl::lam_alef(0x0628, false));
+    setenv(env::ODIN.name(), "1", 1);
+    g_logs.clear();
+    assert(rtl::lam_alef(0x0627, true) == 0xFEFC);
+    assert(rtl::lam_alef(0x0622, false) == 0xFEF5);
+    assert(rtl::lam_alef(0x0623, true) == 0xFEF8);
+    assert(rtl::lam_alef(0x0625, false) == 0xFEF9);
+    assert(rtl::lam_alef(0x0628, false) == 0);
+    assert(g_logs.empty());
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    assert(rtl::lam_alef(0x0627, true) == 0xFEFC);
+#if NSMBU_HAS_ODIN
+    assert(!g_logs.empty());
+    for (const std::string& line : g_logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(g_logs.empty());
+#endif
+    unsetenv(env::ODIN_ONLY.name());
 }
 
 void shaping() {
