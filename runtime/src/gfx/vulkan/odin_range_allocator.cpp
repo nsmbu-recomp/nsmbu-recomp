@@ -83,6 +83,7 @@ extern "C" void gfx_buf_current(
 extern "C" void gfx_buf_idle(uint64_t last_use, uint64_t frame, uint64_t until, bool* out);
 extern "C" void gfx_buf_resident_target(uint64_t budget, uint64_t* out);
 extern "C" void gfx_buf_sweep(bool over, uint64_t frame, uint64_t last_sweep, bool* out);
+extern "C" void gfx_buf_classify(bool inserted, bool valid, bool epoch_ok, bool fits, bool current_ok, int* out);
 #endif
 
 namespace gfxvk::bufcache {
@@ -641,6 +642,41 @@ void odin_compare_sweep(bool over, uint64_t frame, uint64_t lastSweep, bool cxx)
     (void)over;
     (void)frame;
     (void)lastSweep;
+    (void)cxx;
+#endif
+}
+
+bool odin_take_classify(bool inserted, bool valid, bool epoch_ok, bool fits, bool current_ok, int* out) {
+#if NSMBU_HAS_ODIN
+    if (!out)
+        return false;
+    odin_only_log("classify");
+    gfx_buf_classify(inserted, valid, epoch_ok, fits, current_ok, out);
+    return true;
+#else
+    (void)inserted;
+    (void)valid;
+    (void)epoch_ok;
+    (void)fits;
+    (void)current_ok;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_classify(bool inserted, bool valid, bool epoch_ok, bool fits, bool current_ok, int cxx) {
+#if NSMBU_HAS_ODIN
+    int odin = 0;
+    gfx_buf_classify(inserted, valid, epoch_ok, fits, current_ok, &odin);
+    if (cxx != odin) {
+        log_msg("[odin] DIFFER classify field=code cpp=%d odin=%d", cxx, odin);
+    }
+#else
+    (void)inserted;
+    (void)valid;
+    (void)epoch_ok;
+    (void)fits;
+    (void)current_ok;
     (void)cxx;
 #endif
 }

@@ -450,6 +450,37 @@ gfx_buf_sweep :: proc(over: c.bool, frame, last_sweep: u64, out: ^c.bool) {
 }
 
 @(export)
+gfx_buf_classify :: proc(
+	inserted, valid, epoch_ok, fits, current_ok: c.bool,
+	out: ^c.int,
+) {
+	if out == nil {
+		return
+	}
+	if inserted == true {
+		out^ = 1
+		return
+	}
+	if valid == false {
+		out^ = 1
+		return
+	}
+	if epoch_ok == false {
+		out^ = 2
+		return
+	}
+	if fits == false {
+		out^ = 4
+		return
+	}
+	if current_ok == false {
+		out^ = 3
+		return
+	}
+	out^ = 0
+}
+
+@(export)
 gfx_buf_idle :: proc(last_use, frame, until: u64, out: ^c.bool) {
 	if out == nil {
 		return

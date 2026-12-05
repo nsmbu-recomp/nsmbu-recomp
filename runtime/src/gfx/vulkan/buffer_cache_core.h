@@ -110,6 +110,8 @@ bool odin_take_resident_target(uint64_t budget, uint64_t* out);
 void odin_compare_resident_target(uint64_t budget, uint64_t cxx);
 bool odin_take_sweep(bool over, uint64_t frame, uint64_t lastSweep, bool* out);
 void odin_compare_sweep(bool over, uint64_t frame, uint64_t lastSweep, bool cxx);
+bool odin_take_classify(bool inserted, bool valid, bool epoch_ok, bool fits, bool current_ok, int* out);
+void odin_compare_classify(bool inserted, bool valid, bool epoch_ok, bool fits, bool current_ok, int cxx);
 bool odin_take_round(uint64_t n, uint64_t* out);
 void odin_compare_round(uint64_t n, uint64_t cxx);
 bool odin_take_verify(
@@ -514,6 +516,19 @@ class Cache {
     return cxx;
   }
 
+  static int classify(bool inserted, bool valid, bool epoch_ok, bool fits, bool current_ok) {
+    if (env::ODIN_ONLY.enabled()) {
+      int odin = 0;
+      if (odin_take_classify(inserted, valid, epoch_ok, fits, current_ok, &odin))
+        return odin;
+    }
+    env::odin_only_note_fallback();
+    const int cxx = classify_cxx(inserted, valid, epoch_ok, fits, current_ok);
+    if (env::ODIN.enabled())
+      odin_compare_classify(inserted, valid, epoch_ok, fits, current_ok, cxx);
+    return cxx;
+  }
+
   explicit Cache(Backing& backing) : backing_(backing) {}
   ~Cache() { clear(); }
 
@@ -545,21 +560,35 @@ class Cache {
     if (inserted) {
       ++stats.newEntries;
       x.addr = key.addr;
-    } else if (x.region.valid()) {
-      if (x.epoch != epoch) {
+    }
+    const bool region_valid = x.region.valid();
+    const bool epoch_ok = x.epoch == epoch;
+    const bool fits = size <= x.size;
+    bool current_ok = false;
+    if (!inserted && region_valid && epoch_ok && fits)
+      current_ok = current(x);
+    switch (classify_cxx(inserted, region_valid, epoch_ok, fits, current_ok)) {
+      case 0:
+        ++stats.hits;
+        return kHit;
+      case 2:
         ++stats.epochDrops;
         drop_region(x);
-      } else if (size <= x.size) {
-        if (current(x)) { ++stats.hits; return kHit; }
+        break;
+      case 3: {
         ++stats.staleWrites;
         const bool hintOnly = !wwatch::written_since(x.addr, x.size, x.stamp);
         stats.staleHintOnly += hintOnly;
         if (note_write(x) && onDynamic) onDynamic(key, x, hintOnly);
         drop_region(x);
-      } else {
+        break;
+      }
+      case 4:
         ++stats.grows;
         drop_region(x);
-      }
+        break;
+      default:
+        break;
     }
     if (frame_ < x.dynamicUntil) {
       ++stats.bypassDynamic;
@@ -685,6 +714,19 @@ class Cache {
   static uint64_t resident_target_cxx(uint64_t budget) { return budget / 4 * 3; }
   static bool sweep_cxx(bool over, uint64_t frame, uint64_t lastSweep) {
     return over || frame - lastSweep >= 64;
+  }
+  static int classify_cxx(bool inserted, bool valid, bool epoch_ok, bool fits, bool current_ok) {
+    if (inserted)
+      return 1;
+    if (!valid)
+      return 1;
+    if (!epoch_ok)
+      return 2;
+    if (!fits)
+      return 4;
+    if (!current_ok)
+      return 3;
+    return 0;
   }
   bool verify_cxx(Entry& e, const void* expected, uint32_t n, uint32_t* firstDiff) {
     ++stats.verifyChecks;
