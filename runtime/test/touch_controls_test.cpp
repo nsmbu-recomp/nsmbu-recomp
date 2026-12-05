@@ -2,11 +2,28 @@
 #include "platform/touch_buttons.h"
 
 #include <cassert>
+#include <cstdarg>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <initializer_list>
+#include <string>
+#include <vector>
+
+static std::vector<std::string> logs;
+void log_msg(const char* fmt, ...) {
+    char buf[256];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(buf, sizeof buf, fmt, ap);
+    va_end(ap);
+    logs.push_back(buf);
+    fprintf(stderr, "%s\n", buf);
+}
 
 int main() {
+    unsetenv(env::ODIN.name());
+    unsetenv(env::ODIN_ONLY.name());
     using namespace touch_buttons;
     assert(visible(Automatic, false, false));
     assert(!visible(Automatic, true, false));
@@ -45,6 +62,29 @@ int main() {
     assert(!lease.send(0, 1000));
     assert(lease.send(32768, 1001));
     assert(lease.send(10000, 1002));
+    const char* texts[] = {nullptr, "1", "touch", "0", "garbage", "2", "fallback"};
+    phone_rumble::Mode saved[7];
+    for (int i = 0; i < 7; i++)
+        saved[i] = phone_rumble::parse(texts[i]);
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    for (int i = 0; i < 7; i++)
+        assert(phone_rumble::parse(texts[i]) == saved[i]);
+    assert(logs.empty());
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    logs.clear();
+    assert(phone_rumble::parse("fallback") == phone_rumble::kFallback);
+#if NSMBU_HAS_ODIN
+    assert(!logs.empty());
+    for (const std::string& line : logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(logs.empty());
+#endif
+    unsetenv(env::ODIN_ONLY.name());
     assert(!std::strcmp(env::PHONE_RUMBLE.name(), "NSMBU_PHONE_RUMBLE"));
     std::puts("touch controls policy: ok");
     return 0;

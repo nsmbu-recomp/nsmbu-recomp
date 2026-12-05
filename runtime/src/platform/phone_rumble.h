@@ -7,10 +7,26 @@
 
 namespace phone_rumble {
 enum Mode { kOff, kTouch, kFallback };
-inline Mode parse(const char* v) {
+bool odin_take_phone_parse(const char* v, int* out);
+void odin_compare_phone_parse(const char* v, int cxx);
+
+inline Mode parse_cxx(const char* v) {
     if (!v || !std::strcmp(v, "touch") || !std::strcmp(v, "1")) return kTouch;
     if (!std::strcmp(v, "fallback") || !std::strcmp(v, "2")) return kFallback;
     return kOff;
+}
+
+inline Mode parse(const char* v) {
+    if (env::ODIN_ONLY.enabled()) {
+        int odin = 0;
+        if (odin_take_phone_parse(v, &odin))
+            return Mode(odin);
+    }
+    env::odin_only_note_fallback();
+    const Mode cxx = parse_cxx(v);
+    if (env::ODIN.enabled())
+        odin_compare_phone_parse(v, int(cxx));
+    return cxx;
 }
 inline bool touch_selected(bool controlsVisible, bool lastTouch) {
     return controlsVisible && lastTouch;
