@@ -40,7 +40,23 @@ const char* level_name(Level l) {
         odin_compare_level_name(uint8_t(l), cxx);
     return cxx;
 }
-const char* level_value(Level l) { return l == kLevelFast ? "fast" : "0"; }
+bool odin_take_level_value(uint8_t level, const char** out);
+void odin_compare_level_value(uint8_t level, const char* cxx);
+
+const char* level_value_cxx(Level l) { return l == kLevelFast ? "fast" : "0"; }
+
+const char* level_value(Level l) {
+    if (env::ODIN_ONLY.enabled()) {
+        const char* odin = nullptr;
+        if (odin_take_level_value(uint8_t(l), &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const char* cxx = level_value_cxx(l);
+    if (env::ODIN.enabled())
+        odin_compare_level_value(uint8_t(l), cxx);
+    return cxx;
+}
 bool odin_take_parse_level(const char* v, uint8_t* out);
 void odin_compare_parse_level(const char* v, uint8_t cxx);
 

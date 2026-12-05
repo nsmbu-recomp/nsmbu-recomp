@@ -12,6 +12,7 @@ extern "C" void bg_classify(uint8_t level, const bgshaders::TargetFacts* colors,
 extern "C" void bg_parse_level(const char* text, uint8_t* out);
 extern "C" void bg_verdict_name(uint8_t verdict, const char** out);
 extern "C" void bg_level_name(uint8_t level, const char** out);
+extern "C" void bg_level_value(uint8_t level, const char** out);
 #endif
 
 namespace bgshaders {
@@ -123,6 +124,33 @@ void odin_compare_level_name(uint8_t level, const char* cxx) {
     bg_level_name(level, &odin);
     if (!cxx || !odin || std::strcmp(cxx, odin) != 0)
         log_msg("[odin] DIFFER level_name level=%u cpp=%s odin=%s", level, cxx ? cxx : "(nil)",
+                odin ? odin : "(nil)");
+#else
+    (void)level;
+    (void)cxx;
+#endif
+}
+
+bool odin_take_level_value(uint8_t level, const char** out) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("level_value");
+    if (!out)
+        return false;
+    bg_level_value(level, out);
+    return true;
+#else
+    (void)level;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_level_value(uint8_t level, const char* cxx) {
+#if NSMBU_HAS_ODIN
+    const char* odin = nullptr;
+    bg_level_value(level, &odin);
+    if (!cxx || !odin || std::strcmp(cxx, odin) != 0)
+        log_msg("[odin] DIFFER level_value level=%u cpp=%s odin=%s", level, cxx ? cxx : "(nil)",
                 odin ? odin : "(nil)");
 #else
     (void)level;

@@ -98,3 +98,17 @@ bg_level_name :: proc(level: c.uint8_t, out: ^cstring) {
 	text := "off"
 	out^ = cast(cstring)raw_data(text)
 }
+
+@(export)
+bg_level_value :: proc(level: c.uint8_t, out: ^cstring) {
+	if out == nil {
+		return
+	}
+	if level == 1 {
+		text := "fast"
+		out^ = cast(cstring)raw_data(text)
+		return
+	}
+	text := "0"
+	out^ = cast(cstring)raw_data(text)
+}
