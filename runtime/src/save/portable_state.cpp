@@ -175,12 +175,23 @@ void save_checksum(const uint8_t* block, uint32_t& sum, uint32_t& complement) {
     }
 }
 
-void seal_savedata(std::vector<uint8_t>& block) {
+void seal_savedata_cxx(std::vector<uint8_t>& block) {
     if (block.size() != kSaveDataSize) return;
     uint32_t s, c;
     save_checksum(block.data(), s, c);
     be32(&block[kSaveChecksumAt], s);
     be32(&block[kSaveChecksumAt + 4], c);
+}
+
+void seal_savedata(std::vector<uint8_t>& block) {
+    if (!env::ODIN.enabled()) {
+        seal_savedata_cxx(block);
+        return;
+    }
+    const std::vector<uint8_t> before = block;
+    seal_savedata_cxx(block);
+    odin_compare_seal_savedata(before.empty() ? nullptr : before.data(), before.size(),
+                              block.empty() ? nullptr : block.data(), block.size());
 }
 
 bool savedata_checksum_ok(const std::vector<uint8_t>& block) {

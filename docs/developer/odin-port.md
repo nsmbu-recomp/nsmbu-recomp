@@ -43,6 +43,7 @@ These packages keep the C++ result. `NSMBU_ODIN=1` logs only a disagreement.
 | `near_base`, `gamepad_target`, `factors` | `aspect_view_test` |
 | `OutputSelect::parse`, `gamepad_audible`, `OutputSelect::update` | `audio_output_test` |
 | `crc32` | `portable_state_test` |
+| `seal_savedata` | `portable_state_test` |
 | `one_frame_budget` | `interp_pacing_test` |
 | `wait_after_drop` | `interp_pacing_test` |
 | `keep_window` | `interp_pacing_test` |

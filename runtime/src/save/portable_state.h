@@ -80,6 +80,7 @@ inline uint32_t crc32(const void* data, size_t n, uint32_t crc = 0) {
 
 void save_checksum(const uint8_t* block, uint32_t& sum, uint32_t& complement);
 
+void odin_compare_seal_savedata(const uint8_t* before, size_t before_n, const uint8_t* after, size_t after_n);
 void seal_savedata(std::vector<uint8_t>& block);
 bool savedata_checksum_ok(const std::vector<uint8_t>& block);
 

@@ -38,3 +38,25 @@ pstate_crc32 :: proc(data: [^]u8, n: c.size_t, crc: u32) -> u32 {
 	}
 	return ~c
 }
+
+@(export)
+pstate_seal_savedata :: proc(block: [^]u8, n: c.size_t) {
+	if block == nil || n != 0xA94 {
+		return
+	}
+	sum: u32 = 0
+	complement: u32 = 0
+	for i in 0 ..< 0xA8C {
+		b := u32(block[i])
+		sum += b
+		complement += ~b
+	}
+	block[0xA8C] = u8(sum >> 24)
+	block[0xA8D] = u8(sum >> 16)
+	block[0xA8E] = u8(sum >> 8)
+	block[0xA8F] = u8(sum)
+	block[0xA90] = u8(complement >> 24)
+	block[0xA91] = u8(complement >> 16)
+	block[0xA92] = u8(complement >> 8)
+	block[0xA93] = u8(complement)
+}

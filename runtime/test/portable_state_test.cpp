@@ -367,6 +367,21 @@ int main() {
     CHECK(g_logs.empty());
     (void)crc32("123456789", 9, 0xCBF43926u);
     CHECK(g_logs.empty());
+    g_logs.clear();
+    {
+        std::vector<uint8_t> block(kSaveDataSize);
+        for (size_t i = 0; i < kSaveDataUsed; i++) block[i] = (uint8_t)(i * 7 + 3);
+        seal_savedata(block);
+        CHECK(g_logs.empty());
+    }
+    {
+        std::vector<uint8_t> block = {1, 1, 1, 1};
+        const std::vector<uint8_t> expected = block;
+        seal_savedata(block);
+        CHECK(block == expected);
+        CHECK(g_logs.empty());
+    }
+
     if (failures) {
         fprintf(stderr, "%d failure(s)\n", failures);
         return 1;

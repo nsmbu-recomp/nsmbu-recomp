@@ -10,7 +10,7 @@ void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 
 #if NSMBU_HAS_ODIN
 extern "C" uint32_t pstate_crc32(const uint8_t* data, size_t n, uint32_t crc);
-extern "C" bool pstate_blob_check(const char* text, char* why, size_t why_cap);
+extern "C" void pstate_seal_savedata(uint8_t* block, size_t n);
 #endif
 
 void pstate::odin_compare_crc32(const void* data, size_t n, uint32_t crc, uint32_t cxx) {
@@ -27,5 +27,57 @@ void pstate::odin_compare_crc32(const void* data, size_t n, uint32_t crc, uint32
     (void)n;
     (void)crc;
     (void)cxx;
+#endif
+}
+
+void pstate::odin_compare_seal_savedata(const uint8_t* before, size_t before_n, const uint8_t* after,
+                                        size_t after_n) {
+#if NSMBU_HAS_ODIN
+    std::vector<uint8_t> odin;
+    if (before == nullptr || before_n == 0) {
+        pstate_seal_savedata(nullptr, 0);
+    } else {
+        odin.assign(before, before + before_n);
+        pstate_seal_savedata(odin.data(), odin.size());
+    }
+
+    if (after_n != 0 && after == nullptr) {
+        log_msg("[odin] DIFFER seal_savedata n=%zu cpp0=00 odin0=00", before_n);
+        return;
+    }
+
+    const size_t odin_n = odin.size();
+    const size_t max_n = std::max(after_n, odin_n);
+    uint8_t cpp0 = 0;
+    uint8_t odin0 = 0;
+    bool differ = before_n != after_n;
+
+    for (size_t i = 0; i < max_n; i++) {
+        const uint8_t c = i < after_n ? after[i] : 0;
+        const uint8_t o = i < odin_n ? odin[i] : 0;
+        if (c != o) {
+            differ = true;
+            cpp0 = i < after_n ? after[i] : 0;
+            odin0 = i < odin_n ? odin[i] : 0;
+            break;
+        }
+    }
+
+    if (differ && cpp0 == 0 && odin0 == 0 && before_n != after_n) {
+        const size_t i = std::min(after_n, odin_n);
+        if (after_n > odin_n)
+            cpp0 = after[i];
+        else if (odin_n > after_n)
+            odin0 = odin[i];
+    }
+
+    if (differ) {
+        log_msg("[odin] DIFFER seal_savedata n=%zu cpp0=%02X odin0=%02X", before_n, cpp0, odin0);
+    }
+#else
+    (void)before;
+    (void)before_n;
+    (void)after;
+    (void)after_n;
 #endif
 }
