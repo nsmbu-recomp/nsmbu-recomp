@@ -439,6 +439,49 @@ int main() {
     printf("verify: ok\n");
 
     {
+        put_env(env::ODIN.name(), "1");
+        g_logs.clear();
+        TestBacking odin_backing;
+        Cache odin_cache(odin_backing);
+        odin_cache.set_frame(1);
+        const uint32_t odin_addr = 0xB00000;
+        Entry* odin_e;
+        use(odin_cache, odin_addr, P, &odin_e);
+        odin_e->region.mapped[5] ^= 0xFF;
+        uint32_t odin_diff = 0;
+        assert(!odin_cache.verify(*odin_e, g_mem + odin_addr, P, &odin_diff) && odin_diff == 5);
+        odin_e->region.mapped[5] ^= 0xFF;
+        g_mem[odin_addr + 9] ^= 0xFF;
+        assert(odin_cache.verify(*odin_e, g_mem + odin_addr, P));
+        g_mem[odin_addr + 9] ^= 0xFF;
+        assert(g_logs.empty());
+
+        clear_env(env::ODIN.name());
+        put_env(env::ODIN_ONLY.name(), "1");
+        env::odin_only_fallback_count() = 0;
+        g_logs.clear();
+        TestBacking only_backing;
+        Cache only_cache(only_backing);
+        only_cache.set_frame(1);
+        const uint32_t only_addr = 0xB80000;
+        Entry* only_e;
+        use(only_cache, only_addr, P, &only_e);
+        only_e->region.mapped[5] ^= 0xFF;
+        odin_diff = 0;
+        assert(!only_cache.verify(*only_e, g_mem + only_addr, P, &odin_diff) && odin_diff == 5);
+        only_e->region.mapped[5] ^= 0xFF;
+#if NSMBU_HAS_ODIN
+        assert(!g_logs.empty());
+        for (const std::string& line : g_logs)
+            assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+        assert(env::odin_only_fallback_count() == 0);
+#else
+        assert(g_logs.empty());
+#endif
+        clear_env(env::ODIN_ONLY.name());
+    }
+
+    {
         const uint32_t base = 0x1000000, ranges = 64, len = 3000;
         std::atomic<bool> stop{false};
         std::thread writer([&] {

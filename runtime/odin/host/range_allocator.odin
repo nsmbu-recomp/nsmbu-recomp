@@ -321,3 +321,40 @@ gfx_buf_round :: proc(n: u64, out: ^u64) {
 	}
 	out^ = ((v + k_align - 1) / k_align) * k_align
 }
+
+@(export)
+gfx_buf_verify :: proc(
+	expected, have: [^]u8,
+	n: c.uint,
+	raced: c.bool,
+	out_ok: ^c.bool,
+	out_diff: ^c.uint,
+) {
+	if out_ok == nil || out_diff == nil {
+		return
+	}
+	if n == 0 {
+		out_ok^ = true
+		out_diff^ = 0
+		return
+	}
+	if expected == nil || have == nil {
+		out_ok^ = false
+		out_diff^ = 0
+		return
+	}
+	for i in 0 ..< int(n) {
+		if expected[c.uint(i)] != have[c.uint(i)] {
+			if raced {
+				out_ok^ = true
+				out_diff^ = 0
+			} else {
+				out_ok^ = false
+				out_diff^ = c.uint(i)
+			}
+			return
+		}
+	}
+	out_ok^ = true
+	out_diff^ = 0
+}

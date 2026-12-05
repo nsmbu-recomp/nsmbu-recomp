@@ -47,6 +47,13 @@ extern "C" void gfx_range_reset(
     int* new_count);
 extern "C" void gfx_buf_key_hash(uint32_t addr, uint32_t kind, uint64_t params, uint32_t extra, uint64_t* out);
 extern "C" void gfx_buf_round(uint64_t n, uint64_t* out);
+extern "C" void gfx_buf_verify(
+    const uint8_t* expected,
+    const uint8_t* have,
+    uint32_t n,
+    bool raced,
+    bool* out_ok,
+    uint32_t* out_diff);
 #endif
 
 namespace gfxvk::bufcache {
@@ -458,6 +465,64 @@ void odin_compare_round(uint64_t n, uint64_t cxx) {
 #else
     (void)n;
     (void)cxx;
+#endif
+}
+
+bool odin_take_verify(
+    const uint8_t* expected,
+    const uint8_t* have,
+    uint32_t n,
+    bool raced,
+    bool* out_ok,
+    uint32_t* out_diff) {
+#if NSMBU_HAS_ODIN
+    if (!out_ok || !out_diff)
+        return false;
+    odin_only_log("verify");
+    gfx_buf_verify(expected, have, n, raced, out_ok, out_diff);
+    return true;
+#else
+    (void)expected;
+    (void)have;
+    (void)n;
+    (void)raced;
+    (void)out_ok;
+    (void)out_diff;
+    return false;
+#endif
+}
+
+void odin_compare_verify(
+    const uint8_t* expected,
+    const uint8_t* have,
+    uint32_t n,
+    bool raced,
+    bool cxx_ok,
+    uint32_t cxx_diff) {
+#if NSMBU_HAS_ODIN
+    bool odin_ok = false;
+    uint32_t odin_diff = 0;
+    gfx_buf_verify(expected, have, n, raced, &odin_ok, &odin_diff);
+    if (cxx_ok != odin_ok) {
+        log_msg(
+            "[odin] DIFFER verify field=ok cpp=%llu odin=%llu",
+            (unsigned long long)(cxx_ok ? 1 : 0),
+            (unsigned long long)(odin_ok ? 1 : 0));
+        return;
+    }
+    if (!cxx_ok && cxx_diff != odin_diff) {
+        log_msg(
+            "[odin] DIFFER verify field=diff cpp=%llu odin=%llu",
+            (unsigned long long)cxx_diff,
+            (unsigned long long)odin_diff);
+    }
+#else
+    (void)expected;
+    (void)have;
+    (void)n;
+    (void)raced;
+    (void)cxx_ok;
+    (void)cxx_diff;
 #endif
 }
 

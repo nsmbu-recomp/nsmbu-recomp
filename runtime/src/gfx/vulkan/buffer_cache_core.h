@@ -86,6 +86,20 @@ bool odin_take_key_hash(uint32_t addr, uint32_t kind, uint64_t params, uint32_t 
 void odin_compare_key_hash(uint32_t addr, uint32_t kind, uint64_t params, uint32_t extra, uint64_t cxx);
 bool odin_take_round(uint64_t n, uint64_t* out);
 void odin_compare_round(uint64_t n, uint64_t cxx);
+bool odin_take_verify(
+    const uint8_t* expected,
+    const uint8_t* have,
+    uint32_t n,
+    bool raced,
+    bool* out_ok,
+    uint32_t* out_diff);
+void odin_compare_verify(
+    const uint8_t* expected,
+    const uint8_t* have,
+    uint32_t n,
+    bool raced,
+    bool cxx_ok,
+    uint32_t cxx_diff);
 
 class RangeAllocator {
  public:
@@ -489,19 +503,33 @@ class Cache {
   }
 
   bool verify(Entry& e, const void* expected, uint32_t n, uint32_t* firstDiff = nullptr) {
-    ++stats.verifyChecks;
-    n = std::min(n, e.outSize);
+    const uint32_t clipped = std::min(n, e.outSize);
     const auto* a = static_cast<const uint8_t*>(expected);
-    const uint8_t* have = e.shadow.size() >= n ? e.shadow.data() : e.region.mapped;
-    if (!std::memcmp(a, have, n)) return true;
-    if (wwatch::changed_since(e.addr, e.size, e.stamp)) { ++stats.verifyRaced; return true; }
-    ++stats.verifyMismatches;
-    if (firstDiff) {
-      uint32_t i = 0;
-      while (i < n && a[i] == have[i]) ++i;
-      *firstDiff = i;
+    const uint8_t* have = e.shadow.size() >= clipped ? e.shadow.data() : e.region.mapped;
+    bool raced = false;
+    if (clipped > 0 && a && have && std::memcmp(a, have, clipped) != 0)
+      raced = wwatch::changed_since(e.addr, e.size, e.stamp);
+    if (env::ODIN_ONLY.enabled()) {
+      bool odin_ok = false;
+      uint32_t odin_diff = 0;
+      if (odin_take_verify(a, have, clipped, raced, &odin_ok, &odin_diff)) {
+        ++stats.verifyChecks;
+        if (odin_ok && raced) ++stats.verifyRaced;
+        if (!odin_ok) {
+          ++stats.verifyMismatches;
+          if (firstDiff) *firstDiff = odin_diff;
+        }
+        return odin_ok;
+      }
     }
-    return false;
+    env::odin_only_note_fallback();
+    const bool cxx_ok = verify_cxx(e, expected, n, firstDiff);
+    if (env::ODIN.enabled()) {
+      uint32_t cxx_diff = 0;
+      if (!cxx_ok && firstDiff) cxx_diff = *firstDiff;
+      odin_compare_verify(a, have, clipped, raced, cxx_ok, cxx_diff);
+    }
+    return cxx_ok;
   }
 
   void end_frame(uint64_t budgetBytes) {
@@ -549,6 +577,21 @@ class Cache {
   MemoSlot memo_[32]{};
   void forget_memo() { for (auto& s : memo_) s.entry = nullptr; }
   static uint64_t round_cxx(uint64_t n) { return (std::max<uint64_t>(n, 16) + kAlign - 1) / kAlign * kAlign; }
+  bool verify_cxx(Entry& e, const void* expected, uint32_t n, uint32_t* firstDiff) {
+    ++stats.verifyChecks;
+    n = std::min(n, e.outSize);
+    const auto* a = static_cast<const uint8_t*>(expected);
+    const uint8_t* have = e.shadow.size() >= n ? e.shadow.data() : e.region.mapped;
+    if (!std::memcmp(a, have, n)) return true;
+    if (wwatch::changed_since(e.addr, e.size, e.stamp)) { ++stats.verifyRaced; return true; }
+    ++stats.verifyMismatches;
+    if (firstDiff) {
+      uint32_t i = 0;
+      while (i < n && a[i] == have[i]) ++i;
+      *firstDiff = i;
+    }
+    return false;
+  }
   bool current(Entry& e) {
     const uint64_t seq = wwatch::write_seq();
     if (seq == e.checkedSeq) return true;
