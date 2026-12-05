@@ -772,6 +772,17 @@ int main() {
     }
     CHECK(g_logs.empty());
 
+    g_logs.clear();
+    (void)config_to_json(Config::defaults());
+    {
+        Config c = Config::defaults();
+        c.sync = false;
+        c.players[1].deadzone = 0.25f;
+        (void)config_to_json(c);
+    }
+    CHECK(g_logs.empty());
+    CHECK(config_to_json(Config::defaults()).find("\"version\": 2") != std::string::npos);
+
     printf("input_map_test: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }

@@ -70,6 +70,7 @@ These packages keep the C++ result. `NSMBU_ODIN=1` logs only a disagreement.
 | `controller_state` | `input_map_test` |
 | `to_json` | `input_map_test` |
 | `from_json` | `input_map_test` |
+| `config_to_json` | `input_map_test` |
 | `seal_savedata` | `portable_state_test` |
 | `seal_nsmbu_savedata` | `portable_state_test` |
 | `nsmbu_savedata_ok` | `portable_state_test` |

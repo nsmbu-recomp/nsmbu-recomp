@@ -1083,6 +1083,67 @@ input_map_to_json :: proc(
 	return c.int(need)
 }
 
+K_PLAYERS :: 4
+K_MAPPING_KEYS :: K_ACTION_COUNT * K_KEYS_PER_ACTION
+
+@(export)
+input_map_config_to_json :: proc(
+	keys, pads: [^]c.int,
+	deadzones: [^]f32,
+	inverts: [^]c.int,
+	sync: c.int,
+	out: [^]u8,
+	cap: c.int,
+) -> c.int {
+	if out == nil || cap < 1 {
+		return 0
+	}
+	pos := 0
+	need := 0
+	sn_write_str(out, cap, &pos, &need, "{\n  \"version\": 2,\n  \"sync\": ")
+	if sync != 0 {
+		sn_write_str(out, cap, &pos, &need, "true")
+	} else {
+		sn_write_str(out, cap, &pos, &need, "false")
+	}
+	sn_write_str(out, cap, &pos, &need, ",\n  \"players\": [\n")
+	player_buf: [8192]u8
+	for i in 0 ..< K_PLAYERS {
+		keys_ptr: [^]c.int = nil
+		pads_ptr: [^]c.int = nil
+		dz: f32 = 0
+		inv: c.int = 0
+		if keys != nil {
+			keys_ptr = cast([^]c.int)&keys[i * K_MAPPING_KEYS]
+		}
+		if pads != nil {
+			pads_ptr = cast([^]c.int)&pads[i * K_ACTION_COUNT]
+		}
+		if deadzones != nil {
+			dz = deadzones[i]
+		}
+		if inverts != nil {
+			inv = inverts[i]
+		}
+		input_map_to_json(keys_ptr, pads_ptr, dz, inv, &player_buf[0], 8192)
+		player_str := string(cstring(&player_buf[0]))
+		sn_write_str(out, cap, &pos, &need, player_str)
+		if i + 1 < K_PLAYERS {
+			sn_write_byte(out, cap, &pos, &need, ',')
+		}
+		sn_write_byte(out, cap, &pos, &need, '\n')
+	}
+	sn_write_str(out, cap, &pos, &need, "  ]\n}\n")
+	nul_at := pos
+	if nul_at >= int(cap) {
+		nul_at = int(cap) - 1
+	}
+	if nul_at >= 0 {
+		out[nul_at] = 0
+	}
+	return c.int(need)
+}
+
 @(private="file")
 kVK_TAB :: 0x30
 

@@ -107,6 +107,8 @@ void odin_compare_controller_state(const int* pads, float deadzone, int invert, 
 void odin_compare_to_json(const int* binds, const int* pads, float deadzone, int invert, const char* cxx);
 void odin_compare_from_json(const char* text, bool cxx_ok, const int* keys, const int* pads, float deadzone,
                             int invert, const char* cxx_error);
+void odin_compare_config_to_json(const int* keys, const int* pads, const float* deadzones, const int* inverts, int sync,
+                                 const char* cxx);
 
 std::string key_short_label(int code);
 const char* pad_short_label(int p);
