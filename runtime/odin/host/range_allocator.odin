@@ -481,6 +481,18 @@ gfx_buf_classify :: proc(
 }
 
 @(export)
+gfx_buf_bypass_or_miss :: proc(frame, until: u64, out: ^c.int) {
+	if out == nil {
+		return
+	}
+	if frame < until {
+		out^ = 2
+	} else {
+		out^ = 1
+	}
+}
+
+@(export)
 gfx_buf_idle :: proc(last_use, frame, until: u64, out: ^c.bool) {
 	if out == nil {
 		return

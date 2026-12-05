@@ -112,6 +112,8 @@ bool odin_take_sweep(bool over, uint64_t frame, uint64_t lastSweep, bool* out);
 void odin_compare_sweep(bool over, uint64_t frame, uint64_t lastSweep, bool cxx);
 bool odin_take_classify(bool inserted, bool valid, bool epoch_ok, bool fits, bool current_ok, int* out);
 void odin_compare_classify(bool inserted, bool valid, bool epoch_ok, bool fits, bool current_ok, int cxx);
+bool odin_take_bypass_or_miss(uint64_t frame, uint64_t until, int* out);
+void odin_compare_bypass_or_miss(uint64_t frame, uint64_t until, int cxx);
 bool odin_take_round(uint64_t n, uint64_t* out);
 void odin_compare_round(uint64_t n, uint64_t cxx);
 bool odin_take_verify(
@@ -529,6 +531,19 @@ class Cache {
     return cxx;
   }
 
+  static int bypass_or_miss(uint64_t frame, uint64_t until) {
+    if (env::ODIN_ONLY.enabled()) {
+      int odin = 0;
+      if (odin_take_bypass_or_miss(frame, until, &odin))
+        return odin;
+    }
+    env::odin_only_note_fallback();
+    const int cxx = bypass_or_miss_cxx(frame, until);
+    if (env::ODIN.enabled())
+      odin_compare_bypass_or_miss(frame, until, cxx);
+    return cxx;
+  }
+
   explicit Cache(Backing& backing) : backing_(backing) {}
   ~Cache() { clear(); }
 
@@ -590,7 +605,7 @@ class Cache {
       default:
         break;
     }
-    if (frame_ < x.dynamicUntil) {
+    if (bypass_or_miss_cxx(frame_, x.dynamicUntil) == 2) {
       ++stats.bypassDynamic;
       x.armed = false;
       return kBypass;
@@ -727,6 +742,9 @@ class Cache {
     if (!current_ok)
       return 3;
     return 0;
+  }
+  static int bypass_or_miss_cxx(uint64_t frame, uint64_t until) {
+    return frame < until ? 2 : 1;
   }
   bool verify_cxx(Entry& e, const void* expected, uint32_t n, uint32_t* firstDiff) {
     ++stats.verifyChecks;

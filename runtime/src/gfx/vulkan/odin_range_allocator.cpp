@@ -84,6 +84,7 @@ extern "C" void gfx_buf_idle(uint64_t last_use, uint64_t frame, uint64_t until, 
 extern "C" void gfx_buf_resident_target(uint64_t budget, uint64_t* out);
 extern "C" void gfx_buf_sweep(bool over, uint64_t frame, uint64_t last_sweep, bool* out);
 extern "C" void gfx_buf_classify(bool inserted, bool valid, bool epoch_ok, bool fits, bool current_ok, int* out);
+extern "C" void gfx_buf_bypass_or_miss(uint64_t frame, uint64_t until, int* out);
 #endif
 
 namespace gfxvk::bufcache {
@@ -677,6 +678,35 @@ void odin_compare_classify(bool inserted, bool valid, bool epoch_ok, bool fits, 
     (void)epoch_ok;
     (void)fits;
     (void)current_ok;
+    (void)cxx;
+#endif
+}
+
+bool odin_take_bypass_or_miss(uint64_t frame, uint64_t until, int* out) {
+#if NSMBU_HAS_ODIN
+    if (!out)
+        return false;
+    odin_only_log("bypass_or_miss");
+    gfx_buf_bypass_or_miss(frame, until, out);
+    return true;
+#else
+    (void)frame;
+    (void)until;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_bypass_or_miss(uint64_t frame, uint64_t until, int cxx) {
+#if NSMBU_HAS_ODIN
+    int odin = 0;
+    gfx_buf_bypass_or_miss(frame, until, &odin);
+    if (cxx != odin) {
+        log_msg("[odin] DIFFER bypass_or_miss field=status cpp=%d odin=%d", cxx, odin);
+    }
+#else
+    (void)frame;
+    (void)until;
     (void)cxx;
 #endif
 }
