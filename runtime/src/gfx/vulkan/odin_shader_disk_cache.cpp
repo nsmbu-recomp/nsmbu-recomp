@@ -21,6 +21,10 @@ extern "C" void gfx_disk_decode(
     uint32_t* rec_src_len, int* rec_mod_idx, int* rec_legacy_src_off, int* mod_count, int mod_cap, int* mod_word_off,
     int* mod_word_len, uint32_t* mod_words, int mod_words_cap, int* mod_words_total, uint8_t* legacy_src, int legacy_src_cap,
     int* legacy_src_len);
+extern "C" void gfx_disk_encode(uint64_t fingerprint, int rec_count, const uint64_t* rec_keys, const bool* rec_vertex,
+                                const uint32_t* rec_usage, const uint64_t* rec_src_low, const uint64_t* rec_src_high,
+                                const uint32_t* rec_src_len, const uint32_t* const* rec_words, const int* rec_word_count,
+                                uint8_t* dst, int dst_cap, int* out_len, bool* ok);
 #endif
 
 extern "C" int gfx_disk_zlib_unpack(const uint8_t* packed, int packed_len, uint32_t* words, int word_count) {
@@ -31,6 +35,23 @@ extern "C" int gfx_disk_zlib_unpack(const uint8_t* packed, int packed_len, uint3
                    length == uLongf(word_count) * 4
                ? 1
                : 0;
+}
+
+extern "C" int gfx_disk_zlib_bound(int word_count) {
+    if (word_count < 0)
+        return 0;
+    return static_cast<int>(compressBound(uLong(word_count) * 4));
+}
+
+extern "C" int gfx_disk_zlib_compress(const uint32_t* words, int word_count, uint8_t* dst, int dst_cap,
+                                      int* packed_len) {
+    if (!words || !dst || !packed_len || word_count < 0 || dst_cap < 0)
+        return 0;
+    uLongf size = uLongf(dst_cap);
+    if (compress2(dst, &size, reinterpret_cast<const Bytef*>(words), uLong(word_count) * 4, 1) != Z_OK)
+        return 0;
+    *packed_len = static_cast<int>(size);
+    return 1;
 }
 
 namespace gfxvk::vk::diskcache {
@@ -372,8 +393,105 @@ Map map_from_odin(const OdinDecodeScratch& meta, const std::vector<uint64_t>& re
     return decoded;
 }
 
+bool odin_fill_encode(const Snapshot& snapshot, uint64_t fingerprint, std::vector<uint8_t>& out) {
+    const int rec_count = static_cast<int>(snapshot.size());
+    if (rec_count > static_cast<int>(INT_MAX))
+        return false;
+    std::vector<uint64_t> rec_keys(static_cast<size_t>(rec_count));
+    std::vector<uint8_t> rec_vertex(static_cast<size_t>(rec_count));
+    std::vector<uint32_t> rec_usage(static_cast<size_t>(rec_count));
+    std::vector<uint64_t> rec_src_low(static_cast<size_t>(rec_count));
+    std::vector<uint64_t> rec_src_high(static_cast<size_t>(rec_count));
+    std::vector<uint32_t> rec_src_len(static_cast<size_t>(rec_count));
+    std::vector<const uint32_t*> rec_words(static_cast<size_t>(rec_count));
+    std::vector<int> rec_word_count(static_cast<size_t>(rec_count));
+    for (int i = 0; i < rec_count; ++i) {
+        const auto& [key, entry] = snapshot[static_cast<size_t>(i)];
+        rec_keys[static_cast<size_t>(i)] = key;
+        rec_vertex[static_cast<size_t>(i)] = entry.vertex ? 1 : 0;
+        rec_usage[static_cast<size_t>(i)] = entry.usage;
+        rec_src_low[static_cast<size_t>(i)] = entry.source.low;
+        rec_src_high[static_cast<size_t>(i)] = entry.source.high;
+        rec_src_len[static_cast<size_t>(i)] = entry.source.length;
+        if (!entry.words) {
+            rec_words[static_cast<size_t>(i)] = nullptr;
+            rec_word_count[static_cast<size_t>(i)] = 0;
+        } else {
+            if (entry.words->size() > static_cast<size_t>(INT_MAX))
+                return false;
+            rec_words[static_cast<size_t>(i)] = entry.words->empty() ? nullptr : entry.words->data();
+            rec_word_count[static_cast<size_t>(i)] = static_cast<int>(entry.words->size());
+        }
+    }
+    bool ok = false;
+    int out_len = 0;
+    gfx_disk_encode(fingerprint, rec_count, rec_keys.empty() ? nullptr : rec_keys.data(),
+                    rec_vertex.empty() ? nullptr : reinterpret_cast<const bool*>(rec_vertex.data()),
+                    rec_usage.empty() ? nullptr : rec_usage.data(), rec_src_low.empty() ? nullptr : rec_src_low.data(),
+                    rec_src_high.empty() ? nullptr : rec_src_high.data(), rec_src_len.empty() ? nullptr : rec_src_len.data(),
+                    rec_words.empty() ? nullptr : rec_words.data(),
+                    rec_word_count.empty() ? nullptr : rec_word_count.data(), nullptr, 0, &out_len, &ok);
+    if (!ok) {
+        out.clear();
+        return true;
+    }
+    if (out_len <= 0) {
+        out.clear();
+        return true;
+    }
+    out.resize(static_cast<size_t>(out_len));
+    gfx_disk_encode(fingerprint, rec_count, rec_keys.empty() ? nullptr : rec_keys.data(),
+                    rec_vertex.empty() ? nullptr : reinterpret_cast<const bool*>(rec_vertex.data()),
+                    rec_usage.empty() ? nullptr : rec_usage.data(), rec_src_low.empty() ? nullptr : rec_src_low.data(),
+                    rec_src_high.empty() ? nullptr : rec_src_high.data(), rec_src_len.empty() ? nullptr : rec_src_len.data(),
+                    rec_words.empty() ? nullptr : rec_words.data(),
+                    rec_word_count.empty() ? nullptr : rec_word_count.data(), out.data(), out_len, &out_len, &ok);
+    if (!ok)
+        out.clear();
+    return true;
+}
+
 } // namespace
 #endif
+
+bool odin_take_encode(const Snapshot& snapshot, uint64_t fingerprint, std::vector<uint8_t>* out) {
+#if NSMBU_HAS_ODIN
+    if (!out)
+        return false;
+    odin_only_log("encode");
+    return odin_fill_encode(snapshot, fingerprint, *out);
+#else
+    (void)snapshot;
+    (void)fingerprint;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_encode(const Snapshot& snapshot, uint64_t fingerprint, const std::vector<uint8_t>& cxx) {
+#if NSMBU_HAS_ODIN
+    std::vector<uint8_t> odin;
+    if (!odin_fill_encode(snapshot, fingerprint, odin))
+        return;
+    if (cxx.empty() && odin.empty())
+        return;
+    if (cxx.size() != odin.size()) {
+        log_msg("[odin] DIFFER encode field=len cpp=%llu odin=%llu", (unsigned long long)cxx.size(),
+                (unsigned long long)odin.size());
+        return;
+    }
+    for (size_t i = 0; i < cxx.size(); ++i) {
+        if (cxx[i] != odin[i]) {
+            log_msg("[odin] DIFFER encode field=byte cpp=%llu odin=%llu", (unsigned long long)i, (unsigned long long)i);
+            return;
+        }
+    }
+#else
+    (void)snapshot;
+    (void)fingerprint;
+    (void)cxx;
+#endif
+}
 
 bool odin_take_decode(const std::vector<uint8_t>& file, uint64_t fingerprint, Map& result, WordPool* pool,
                       DecodeResult* out) {

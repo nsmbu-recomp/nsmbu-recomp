@@ -181,6 +181,8 @@ struct DecodeResult {
 };
 bool odin_take_decode(const std::vector<uint8_t>& file, uint64_t fingerprint, Map& result, WordPool* pool, DecodeResult* out);
 void odin_compare_decode(const std::vector<uint8_t>& file, uint64_t fingerprint, const DecodeResult& cxx, const Map& cxx_map);
+bool odin_take_encode(const Snapshot& snapshot, uint64_t fingerprint, std::vector<uint8_t>* out);
+void odin_compare_encode(const Snapshot& snapshot, uint64_t fingerprint, const std::vector<uint8_t>& cxx);
 inline bool unpack(const uint8_t* packed, size_t size, std::vector<uint32_t>& words) {
     uLongf length = uLongf(words.size()) * 4;
     return uncompress(reinterpret_cast<Bytef*>(words.data()), &length, packed, uLong(size)) == Z_OK &&
@@ -281,7 +283,7 @@ inline DecodeResult decode(const std::vector<uint8_t>& file, uint64_t fingerprin
     return cxx_out;
 }
 // Empty result: the snapshot does not fit the limit (distinct words, kMaxBytes).
-inline std::vector<uint8_t> encode(const Snapshot& snapshot, uint64_t fingerprint) {
+inline std::vector<uint8_t> encode_cxx(const Snapshot& snapshot, uint64_t fingerprint) {
     WordPool pool;
     std::vector<SpirvWords> modules;
     std::unordered_map<const std::vector<uint32_t>*, uint32_t> index;
@@ -289,43 +291,62 @@ inline std::vector<uint8_t> encode(const Snapshot& snapshot, uint64_t fingerprin
     recordModule.reserve(snapshot.size());
     size_t accounted = kHeaderBytes + 8;
     for (const auto& [key, entry] : snapshot) {
+        (void)key;
         if (!entry.words || entry.words->size() < 5 || entry.words->size() > kMaxSpirvWords) return {};
         bool fresh;
         const SpirvWords shared = pool.intern(entry.words, fresh);
         auto [it, added] = index.emplace(shared.get(), uint32_t(modules.size()));
         if (added) modules.push_back(shared);
         recordModule.push_back(it->second);
-        const size_t bytes = record_bytes(entry.words->size(), added);
+        const size_t bytes = record_bytes_cxx(entry.words->size(), added);
         if (bytes > kMaxBytes - accounted) return {};
         accounted += bytes;
     }
     std::vector<uint8_t> file;
     file.resize(kHeaderBytes);
-    put(file, modules.size(), 8);
+    put_cxx(file, modules.size(), 8);
     for (const auto& words : modules) {
         uLongf size = compressBound(uLong(words->size() * 4));
         std::vector<uint8_t> packed(size);
         // Level 1: ~0.2 ms per module on the saving thread, ~3x smaller than the words.
         if (compress2(packed.data(), &size, reinterpret_cast<const Bytef*>(words->data()), uLong(words->size() * 4), 1) != Z_OK)
             return {};
-        put(file, words->size(), 4); put(file, size, 4);
+        put_cxx(file, words->size(), 4);
+        put_cxx(file, size, 4);
         file.insert(file.end(), packed.begin(), packed.begin() + size);
         while (file.size() % 4) file.push_back(0);
     }
     size_t at = 0;
     for (const auto& [key, entry] : snapshot) {
-        put(file, key, 8); put(file, entry.vertex, 4); put(file, entry.source.length, 4);
-        put(file, entry.source.low, 8); put(file, entry.source.high, 8);
-        put(file, entry.usage, 4); put(file, recordModule[at++], 4);
+        put_cxx(file, key, 8);
+        put_cxx(file, entry.vertex, 4);
+        put_cxx(file, entry.source.length, 4);
+        put_cxx(file, entry.source.low, 8);
+        put_cxx(file, entry.source.high, 8);
+        put_cxx(file, entry.usage, 4);
+        put_cxx(file, recordModule[at++], 4);
     }
     if (file.size() > kMaxBytes) return {};
     std::vector<uint8_t> header;
     header.insert(header.end(), kMagic, kMagic + 8);
-    put(header, fingerprint, 8); put(header, file.size() - kHeaderBytes, 8);
-    put(header, checksum(file.data() + kHeaderBytes, file.size() - kHeaderBytes), 8);
-    put(header, snapshot.size(), 8);
+    put_cxx(header, fingerprint, 8);
+    put_cxx(header, file.size() - kHeaderBytes, 8);
+    put_cxx(header, checksum_cxx(file.data() + kHeaderBytes, file.size() - kHeaderBytes), 8);
+    put_cxx(header, snapshot.size(), 8);
     memcpy(file.data(), header.data(), kHeaderBytes);
     return file;
+}
+inline std::vector<uint8_t> encode(const Snapshot& snapshot, uint64_t fingerprint) {
+    if (env::ODIN_ONLY.enabled()) {
+        std::vector<uint8_t> odin_out;
+        if (odin_take_encode(snapshot, fingerprint, &odin_out))
+            return odin_out;
+    }
+    env::odin_only_note_fallback();
+    const std::vector<uint8_t> cxx_out = encode_cxx(snapshot, fingerprint);
+    if (env::ODIN.enabled())
+        odin_compare_encode(snapshot, fingerprint, cxx_out);
+    return cxx_out;
 }
 }
 }

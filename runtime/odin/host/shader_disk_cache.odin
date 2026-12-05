@@ -157,6 +157,14 @@ foreign {
 		words: [^]u32,
 		word_count: c.int,
 	) -> c.int ---
+	gfx_disk_zlib_bound :: proc "c" (word_count: c.int) -> c.int ---
+	gfx_disk_zlib_compress :: proc "c" (
+		words: [^]u32,
+		word_count: c.int,
+		dst: [^]u8,
+		dst_cap: c.int,
+		packed_len: ^c.int,
+	) -> c.int ---
 }
 
 @(private = "file")
@@ -721,4 +729,375 @@ gfx_disk_decode :: proc(
 		return
 	}
 	ok^ = true
+}
+
+@(private = "file")
+DiskEncodeModule :: struct {
+	words: [^]u32,
+	word_count: c.int,
+}
+
+@(private = "file")
+DiskEncodeBuf :: struct {
+	data: [^]u8,
+	len: c.int,
+	cap: c.int,
+}
+
+@(private = "file")
+disk_encode_buf_clear :: proc(b: ^DiskEncodeBuf) {
+	if b.data != nil {
+		libc.free(b.data)
+		b.data = nil
+	}
+	b.len = 0
+	b.cap = 0
+}
+
+@(private = "file")
+disk_encode_buf_reserve :: proc(b: ^DiskEncodeBuf, need: c.int) -> bool {
+	if need <= b.cap {
+		return true
+	}
+	new_cap := b.cap == 0 ? 64 : b.cap
+	for new_cap < need {
+		new_cap *= 2
+	}
+	ptr := cast([^]u8) libc.realloc(b.data, c.size_t(new_cap))
+	if ptr == nil {
+		return false
+	}
+	b.data = ptr
+	b.cap = new_cap
+	return true
+}
+
+@(private = "file")
+disk_encode_buf_put :: proc(b: ^DiskEncodeBuf, value: u64, bytes: c.int) -> bool {
+	if !disk_encode_buf_reserve(b, b.len + bytes) {
+		return false
+	}
+	disk_put_body(value, bytes, &b.data[b.len])
+	b.len += bytes
+	return true
+}
+
+@(private = "file")
+disk_encode_buf_append :: proc(b: ^DiskEncodeBuf, src: [^]u8, n: c.int) -> bool {
+	if n <= 0 {
+		return true
+	}
+	if !disk_encode_buf_reserve(b, b.len + n) {
+		return false
+	}
+	libc.memcpy(&b.data[b.len], src, c.size_t(n))
+	b.len += n
+	return true
+}
+
+@(private = "file")
+disk_encode_buf_pad4 :: proc(b: ^DiskEncodeBuf) -> bool {
+	pad := (-b.len) & 3
+	for pad > 0 {
+		if !disk_encode_buf_reserve(b, b.len + 1) {
+			return false
+		}
+		b.data[b.len] = 0
+		b.len += 1
+		pad -= 1
+	}
+	return true
+}
+
+@(private = "file")
+DiskEncodePlan :: struct {
+	rec_count: c.int,
+	rec_keys: [^]u64,
+	rec_vertex: [^]c.bool,
+	rec_usage: [^]u32,
+	rec_src_low: [^]u64,
+	rec_src_high: [^]u64,
+	rec_src_len: [^]u32,
+	rec_words: [^][^]u32,
+	rec_word_count: [^]c.int,
+	modules: [^]DiskEncodeModule,
+	module_n: c.int,
+	module_cap: c.int,
+	rec_mod_idx: [^]c.int,
+}
+
+@(private = "file")
+disk_encode_plan_clear :: proc(p: ^DiskEncodePlan) {
+	if p.modules != nil {
+		libc.free(p.modules)
+		p.modules = nil
+	}
+	if p.rec_mod_idx != nil {
+		libc.free(p.rec_mod_idx)
+		p.rec_mod_idx = nil
+	}
+	p.module_n = 0
+	p.module_cap = 0
+}
+
+@(private = "file")
+disk_encode_find_module :: proc(
+	mods: [^]DiskEncodeModule,
+	mod_n: c.int,
+	words: [^]u32,
+	word_n: c.int,
+) -> c.int {
+	for i in 0 ..< mod_n {
+		if disk_words_equal(words, word_n, mods[i].words, mods[i].word_count) {
+			return i
+		}
+	}
+	return -1
+}
+
+@(private = "file")
+disk_encode_plan_run :: proc(p: ^DiskEncodePlan) -> bool {
+	if p.rec_count < 0 {
+		return false
+	}
+	if p.rec_count == 0 {
+		p.rec_mod_idx = nil
+		p.modules = nil
+		p.module_n = 0
+		p.module_cap = 0
+		return true
+	}
+	if p.rec_keys == nil ||
+	   p.rec_vertex == nil ||
+	   p.rec_usage == nil ||
+	   p.rec_src_low == nil ||
+	   p.rec_src_high == nil ||
+	   p.rec_src_len == nil ||
+	   p.rec_words == nil ||
+	   p.rec_word_count == nil {
+		return false
+	}
+	p.rec_mod_idx = cast([^]c.int) libc.malloc(c.size_t(p.rec_count * size_of(c.int)))
+	if p.rec_mod_idx == nil {
+		return false
+	}
+	accounted: u64 = DISK_HEADER_BYTES + 8
+	for i in 0 ..< p.rec_count {
+		words := p.rec_words[i]
+		word_n := p.rec_word_count[i]
+		if words == nil || word_n < 5 || word_n > MAX_SPIRV_WORDS {
+			return false
+		}
+		mod_idx := disk_encode_find_module(p.modules, p.module_n, words, word_n)
+		added := false
+		if mod_idx < 0 {
+			if p.module_n >= p.module_cap {
+				new_cap := p.module_cap == 0 ? 8 : p.module_cap * 2
+				new_mods := cast([^]DiskEncodeModule) libc.realloc(p.modules, c.size_t(new_cap * size_of(DiskEncodeModule)))
+				if new_mods == nil {
+					return false
+				}
+				p.modules = new_mods
+				p.module_cap = new_cap
+			}
+			p.modules[p.module_n] = DiskEncodeModule{words, word_n}
+			mod_idx = p.module_n
+			p.module_n += 1
+			added = true
+		}
+		p.rec_mod_idx[i] = mod_idx
+		addend := disk_record_bytes_body(u64(word_n), added)
+		if addend > MAX_DISK_FILE_BYTES - accounted {
+			return false
+		}
+		accounted += addend
+	}
+	return true
+}
+
+@(private = "file")
+disk_encode_write_body :: proc(p: ^DiskEncodePlan, fingerprint: u64, b: ^DiskEncodeBuf) -> bool {
+	if !disk_encode_buf_reserve(b, DISK_HEADER_BYTES) {
+		return false
+	}
+	for i in 0 ..< DISK_HEADER_BYTES {
+		b.data[i] = 0
+	}
+	b.len = DISK_HEADER_BYTES
+	if !disk_encode_buf_put(b, u64(p.module_n), 8) {
+		return false
+	}
+	for i in 0 ..< p.module_n {
+		mod := p.modules[i]
+		word_count := mod.word_count
+		bound := gfx_disk_zlib_bound(word_count)
+		if bound <= 0 {
+			return false
+		}
+		packed := cast([^]u8) libc.malloc(c.size_t(bound))
+		if packed == nil {
+			return false
+		}
+		packed_len: c.int = 0
+		compressed := gfx_disk_zlib_compress(mod.words, word_count, packed, bound, &packed_len) == 1
+		ok_put := false
+		if compressed && packed_len > 0 {
+			ok_put = disk_encode_buf_put(b, u64(word_count), 4) &&
+			         disk_encode_buf_put(b, u64(packed_len), 4) &&
+			         disk_encode_buf_append(b, packed, packed_len) &&
+			         disk_encode_buf_pad4(b)
+		}
+		libc.free(packed)
+		if !compressed || !ok_put {
+			return false
+		}
+	}
+	for i in 0 ..< p.rec_count {
+		if !disk_encode_buf_put(b, p.rec_keys[i], 8) {
+			return false
+		}
+		vertex: u64 = 0
+		if p.rec_vertex[i] {
+			vertex = 1
+		}
+		if !disk_encode_buf_put(b, vertex, 4) {
+			return false
+		}
+		if !disk_encode_buf_put(b, u64(p.rec_src_len[i]), 4) {
+			return false
+		}
+		if !disk_encode_buf_put(b, p.rec_src_low[i], 8) {
+			return false
+		}
+		if !disk_encode_buf_put(b, p.rec_src_high[i], 8) {
+			return false
+		}
+		if !disk_encode_buf_put(b, u64(p.rec_usage[i]), 4) {
+			return false
+		}
+		if !disk_encode_buf_put(b, u64(p.rec_mod_idx[i]), 4) {
+			return false
+		}
+	}
+	if u64(b.len) > MAX_DISK_FILE_BYTES {
+		return false
+	}
+	body_len := b.len - DISK_HEADER_BYTES
+	csum := disk_checksum_body(&b.data[DISK_HEADER_BYTES], body_len)
+	magic := MAGIC_INDEXED
+	for i in 0 ..< 8 {
+		b.data[i] = magic[i]
+	}
+	disk_put_body(fingerprint, 8, &b.data[8])
+	disk_put_body(u64(body_len), 8, &b.data[16])
+	disk_put_body(csum, 8, &b.data[24])
+	disk_put_body(u64(p.rec_count), 8, &b.data[32])
+	return true
+}
+
+@(private = "file")
+disk_encode_build :: proc(
+	rec_count: c.int,
+	rec_keys: [^]u64,
+	rec_vertex: [^]c.bool,
+	rec_usage: [^]u32,
+	rec_src_low: [^]u64,
+	rec_src_high: [^]u64,
+	rec_src_len: [^]u32,
+	rec_words: [^][^]u32,
+	rec_word_count: [^]c.int,
+	fingerprint: u64,
+	out_buf: ^[^]u8,
+	out_len: ^c.int,
+) -> bool {
+	out_buf^ = nil
+	out_len^ = 0
+	plan := DiskEncodePlan{
+		rec_count = rec_count,
+		rec_keys = rec_keys,
+		rec_vertex = rec_vertex,
+		rec_usage = rec_usage,
+		rec_src_low = rec_src_low,
+		rec_src_high = rec_src_high,
+		rec_src_len = rec_src_len,
+		rec_words = rec_words,
+		rec_word_count = rec_word_count,
+	}
+	defer disk_encode_plan_clear(&plan)
+	if !disk_encode_plan_run(&plan) {
+		return false
+	}
+	file := DiskEncodeBuf{}
+	defer disk_encode_buf_clear(&file)
+	if !disk_encode_write_body(&plan, fingerprint, &file) {
+		return false
+	}
+	out_buf^ = file.data
+	out_len^ = file.len
+	file.data = nil
+	file.len = 0
+	file.cap = 0
+	return true
+}
+
+@(export)
+gfx_disk_encode :: proc(
+	fingerprint: u64,
+	rec_count: c.int,
+	rec_keys: [^]u64,
+	rec_vertex: [^]c.bool,
+	rec_usage: [^]u32,
+	rec_src_low: [^]u64,
+	rec_src_high: [^]u64,
+	rec_src_len: [^]u32,
+	rec_words: [^][^]u32,
+	rec_word_count: [^]c.int,
+	dst: [^]u8,
+	dst_cap: c.int,
+	out_len: ^c.int,
+	ok: ^c.bool,
+) {
+	if out_len == nil || ok == nil do return
+	ok^ = false
+	out_len^ = 0
+	if rec_count < 0 {
+		return
+	}
+	built: bool
+	data: [^]u8 = nil
+	n: c.int = 0
+	built = disk_encode_build(
+		rec_count,
+		rec_keys,
+		rec_vertex,
+		rec_usage,
+		rec_src_low,
+		rec_src_high,
+		rec_src_len,
+		rec_words,
+		rec_word_count,
+		fingerprint,
+		&data,
+		&n,
+	)
+	if !built || data == nil || n <= 0 {
+		if data != nil {
+			libc.free(data)
+		}
+		return
+	}
+	if dst == nil {
+		out_len^ = n
+		ok^ = true
+		libc.free(data)
+		return
+	}
+	if dst_cap < n {
+		libc.free(data)
+		return
+	}
+	libc.memcpy(dst, data, c.size_t(n))
+	out_len^ = n
+	ok^ = true
+	libc.free(data)
 }

@@ -380,5 +380,39 @@ int main() {
         clear_env(env::ODIN_ONLY.name());
     }
 
+    put_env(env::ODIN.name(), "1");
+    g_logs.clear();
+    {
+        const uint64_t encode_fp = 42;
+        dc::Snapshot encode_snap{{1, entry(a, true, 7, 3)}, {2, entry(b, false, 9)}};
+        auto encode_file = dc::encode(encode_snap, encode_fp);
+        dc::Map encode_map;
+        auto encode_decoded = dc::decode(encode_file, encode_fp, encode_map);
+        assert(encode_decoded.ok && encode_map.size() == 2);
+        assert(*encode_map.at(1).words == module(7) && *encode_map.at(2).words == module(9));
+
+        dc::Snapshot no_words{{1, entry(a, true, 7)}};
+        no_words[0].second.words.reset();
+        assert(dc::encode(no_words, encode_fp).empty());
+        assert(g_logs.empty());
+
+        dc::Snapshot only_encode_snap = encode_snap;
+        clear_env(env::ODIN.name());
+        put_env(env::ODIN_ONLY.name(), "1");
+        env::odin_only_fallback_count() = 0;
+        g_logs.clear();
+        auto only_encode_file = dc::encode(only_encode_snap, encode_fp);
+        assert(!only_encode_file.empty());
+#if NSMBU_HAS_ODIN
+        assert(!g_logs.empty());
+        for (const std::string& line : g_logs)
+            assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+        assert(env::odin_only_fallback_count() == 0);
+#else
+        assert(g_logs.empty());
+#endif
+        clear_env(env::ODIN_ONLY.name());
+    }
+
     std::puts("shader_disk_cache_test: ok");
 }
