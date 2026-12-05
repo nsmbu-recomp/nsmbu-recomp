@@ -1,6 +1,7 @@
 package host
 
 import "core:c"
+import "core:c/libc"
 
 @(export)
 heat_limits :: proc(device, setting: c.int, active: ^c.bool, pause, resume: ^f32) {
@@ -52,4 +53,24 @@ heat_next_paused :: proc(paused: c.bool, headroom: f32, active: c.bool, pause, r
 		return
 	}
 	out^ = c.bool(!(headroom < resume))
+}
+
+@(export)
+heat_parse :: proc(text: cstring, out: ^c.int) {
+	if out == nil {
+		return
+	}
+	if text == nil {
+		out^ = 0
+		return
+	}
+	if libc.strcmp(text, "relaxed") == 0 || libc.strcmp(text, "1") == 0 {
+		out^ = 1
+		return
+	}
+	if libc.strcmp(text, "off") == 0 || libc.strcmp(text, "2") == 0 {
+		out^ = 2
+		return
+	}
+	out^ = 0
 }

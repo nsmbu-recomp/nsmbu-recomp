@@ -9,6 +9,7 @@ void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 #if NSMBU_HAS_ODIN
 extern "C" void heat_limits(int device, int setting, bool* active, float* pause, float* resume);
 extern "C" void heat_next_paused(bool paused, float headroom, bool active, float pause, float resume, bool* out);
+extern "C" void heat_parse(const char* text, int* out);
 #endif
 
 namespace heat_guard {
@@ -79,6 +80,32 @@ void odin_compare_next_paused(bool paused, float headroom, const Limits& limits,
     (void)paused;
     (void)headroom;
     (void)limits;
+    (void)cxx;
+#endif
+}
+
+bool odin_take_parse(const char* text, int* out) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("parse");
+    if (!out)
+        return false;
+    heat_parse(text, out);
+    return true;
+#else
+    (void)text;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_parse(const char* text, int cxx) {
+#if NSMBU_HAS_ODIN
+    int odin = 0;
+    heat_parse(text, &odin);
+    if (cxx != odin)
+        log_msg("[odin] DIFFER parse field=setting cpp=%d odin=%d", cxx, odin);
+#else
+    (void)text;
     (void)cxx;
 #endif
 }
