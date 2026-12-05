@@ -14,6 +14,9 @@ extern "C" void bg_verdict_name(uint8_t verdict, const char** out);
 extern "C" void bg_level_name(uint8_t level, const char** out);
 extern "C" void bg_level_value(uint8_t level, const char** out);
 extern "C" void bg_must_wait(bool valid, bool first_frame, uint64_t last_frame, uint64_t frame, int* out);
+extern "C" void bg_facts(bool present, bool valid, bool first, uint64_t last, bool regular, uint64_t read_back,
+                         uint64_t peeked, uint64_t copied, uint64_t copy_run, uint64_t frame,
+                         bgshaders::TargetFacts* out);
 #endif
 
 namespace bgshaders {
@@ -198,3 +201,57 @@ void odin_compare_must_wait(bool valid, bool first_frame, uint64_t last_frame, u
 }
 
 }  // namespace gfx
+
+namespace bgshaders {
+
+bool odin_take_facts(bool present, bool valid, bool first, uint64_t last, bool regular, uint64_t read_back,
+                     uint64_t peeked, uint64_t copied, uint64_t copy_run, uint64_t frame, TargetFacts* out) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("facts");
+    if (!out)
+        return false;
+    bg_facts(present, valid, first, last, regular, read_back, peeked, copied, copy_run, frame, out);
+    return true;
+#else
+    (void)present;
+    (void)valid;
+    (void)first;
+    (void)last;
+    (void)regular;
+    (void)read_back;
+    (void)peeked;
+    (void)copied;
+    (void)copy_run;
+    (void)frame;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_facts(bool present, bool valid, bool first, uint64_t last, bool regular, uint64_t read_back,
+                        uint64_t peeked, uint64_t copied, uint64_t copy_run, uint64_t frame, const TargetFacts& cxx) {
+#if NSMBU_HAS_ODIN
+    TargetFacts odin{};
+    bg_facts(present, valid, first, last, regular, read_back, peeked, copied, copy_run, frame, &odin);
+    if (cxx.redrawn != odin.redrawn || cxx.regular != odin.regular || cxx.readBack != odin.readBack ||
+        cxx.peeked != odin.peeked || cxx.copiedOccasionally != odin.copiedOccasionally)
+        log_msg("[odin] DIFFER facts frame=%llu cpp=%d%d%d%d%d odin=%d%d%d%d%d",
+                static_cast<unsigned long long>(frame), cxx.redrawn, cxx.regular, cxx.readBack, cxx.peeked,
+                cxx.copiedOccasionally, odin.redrawn, odin.regular, odin.readBack, odin.peeked,
+                odin.copiedOccasionally);
+#else
+    (void)present;
+    (void)valid;
+    (void)first;
+    (void)last;
+    (void)regular;
+    (void)read_back;
+    (void)peeked;
+    (void)copied;
+    (void)copy_run;
+    (void)frame;
+    (void)cxx;
+#endif
+}
+
+}  // namespace bgshaders

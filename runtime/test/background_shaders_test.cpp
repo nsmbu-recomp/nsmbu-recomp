@@ -153,6 +153,39 @@ static void test_tracker() {
     assert(!t.facts(linear, 51).readBack && !t.facts(every, 31).redrawn);
     TargetFacts picture = f;
     assert(classify(kLevelFast, &picture, 1, nullptr) == kSkippable);
+    const uint32_t seen[] = {scene, photo, linear, every, 1u};
+    const uint64_t frames[] = {3, 4, 24, 31, 51, 500};
+    TargetFacts saved_facts[30];
+    int n = 0;
+    for (uint32_t addr : seen)
+        for (uint64_t frame : frames)
+            saved_facts[n++] = t.facts(addr, frame);
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    n = 0;
+    for (uint32_t addr : seen)
+        for (uint64_t frame : frames) {
+            const TargetFacts got = t.facts(addr, frame);
+            const TargetFacts want = saved_facts[n++];
+            assert(got.redrawn == want.redrawn && got.regular == want.regular && got.readBack == want.readBack &&
+                   got.peeked == want.peeked && got.copiedOccasionally == want.copiedOccasionally);
+        }
+    assert(logs.empty());
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    logs.clear();
+    const TargetFacts only = t.facts(scene, 500);
+    assert(only.regular && !only.redrawn && !only.peeked);
+#if NSMBU_HAS_ODIN
+    assert(!logs.empty());
+    for (const std::string& line : logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(logs.empty());
+#endif
+    unsetenv(env::ODIN_ONLY.name());
 }
 
 static void test_budget_and_counters() {

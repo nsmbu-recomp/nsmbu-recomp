@@ -128,3 +128,28 @@ bg_must_wait :: proc(valid, first_frame: c.bool, last_frame, frame: c.uint64_t, 
 	}
 	out^ = 1 if on else 0
 }
+
+facts_within :: proc(at, frame, window: c.uint64_t) -> bool {
+	never := c.uint64_t(0xFFFFFFFFFFFFFFFF)
+	return at != never && at <= frame && frame - at <= window
+}
+
+@(export)
+bg_facts :: proc(present, valid, first: c.bool, last: c.uint64_t, regular: c.bool, read_back, peeked, copied, copy_run, frame: c.uint64_t, out: ^Fact) {
+	if out == nil {
+		return
+	}
+	out^ = {}
+	if present != true {
+		return
+	}
+	wait: c.int
+	bg_must_wait(valid, first, last, frame, &wait)
+	out.redrawn = wait == 0
+	out.read_back = facts_within(read_back, frame, 120)
+	out.peeked = facts_within(peeked, frame, 120)
+	out.regular = regular == true
+	never := c.uint64_t(0xFFFFFFFFFFFFFFFF)
+	every := facts_within(copied, frame, 1) && copy_run != never && copy_run < copied
+	out.copied = facts_within(copied, frame, 120) && !every
+}

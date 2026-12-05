@@ -136,6 +136,7 @@ public:
     void read_back(uint32_t addr, uint64_t frame) { use_[addr].readBack = frame; }
     void peeked(uint32_t addr, uint64_t frame) { use_[addr].peeked = frame; }
     TargetFacts facts(uint32_t addr, uint64_t frame) const;
+    TargetFacts facts_cxx(uint32_t addr, uint64_t frame) const;
     // save state loaded: surfaces were forgotten. What each frame did is dropped; which targets the
     // game redraws regularly is kept.
     void forget();

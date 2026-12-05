@@ -194,19 +194,43 @@ bool Tracker::copied(uint32_t addr, uint64_t frame) {
     }
     return afterSkip;
 }
-TargetFacts Tracker::facts(uint32_t addr, uint64_t frame) const {
+bool odin_take_facts(bool present, bool valid, bool first, uint64_t last, bool regular, uint64_t read_back,
+                     uint64_t peeked, uint64_t copied, uint64_t copy_run, uint64_t frame, TargetFacts* out);
+void odin_compare_facts(bool present, bool valid, bool first, uint64_t last, bool regular, uint64_t read_back,
+                        uint64_t peeked, uint64_t copied, uint64_t copy_run, uint64_t frame, const TargetFacts& cxx);
+
+TargetFacts Tracker::facts_cxx(uint32_t addr, uint64_t frame) const {
     TargetFacts f;
     auto it = use_.find(addr);
     if (it == use_.end()) return f;
     const Use& u = it->second;
     auto within = [frame](uint64_t at, uint64_t frames) { return at != kNever && at <= frame && frame - at <= frames; };
-    f.redrawn = !u.history.must_wait(frame);
+    f.redrawn = !u.history.must_wait_cxx(frame);
     f.readBack = within(u.readBack, kQuietFrames);
     f.peeked = within(u.peeked, kQuietFrames);
     f.regular = u.regular;
     const bool everyFrame = within(u.copied, 1) && u.copyRunStart != kNever && u.copyRunStart < u.copied;
     f.copiedOccasionally = within(u.copied, kQuietFrames) && !everyFrame;
     return f;
+}
+
+TargetFacts Tracker::facts(uint32_t addr, uint64_t frame) const {
+    auto it = use_.find(addr);
+    const bool present = it != use_.end();
+    const Use empty;
+    const Use& u = present ? it->second : empty;
+    if (env::ODIN_ONLY.enabled()) {
+        TargetFacts odin;
+        if (odin_take_facts(present, u.history.valid, u.history.first_frame, u.history.last_frame, u.regular,
+                            u.readBack, u.peeked, u.copied, u.copyRunStart, frame, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const TargetFacts cxx = facts_cxx(addr, frame);
+    if (env::ODIN.enabled())
+        odin_compare_facts(present, u.history.valid, u.history.first_frame, u.history.last_frame, u.regular,
+                           u.readBack, u.peeked, u.copied, u.copyRunStart, frame, cxx);
+    return cxx;
 }
 Tracker& tracker() {
     static Tracker t;
