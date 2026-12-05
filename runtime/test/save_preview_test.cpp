@@ -171,6 +171,67 @@ int main() {
     assert(logs.empty());
 #endif
     unsetenv(env::ODIN_ONLY.name());
-    puts("save_preview_test: summary passed");
+    auto rich = blank();
+    rich[7] = 1;
+    uint8_t* rec = main_rec(rich, 1);
+    rec[0] = 1;
+    rec[2] = 42;
+    rec[4] = 2;
+    rec[5] = 1;
+    rec[6] = 7;
+    rec[0x0C] = 8;
+    put_be32(rec + 0x30, 3661);
+    rec[0x6B] = 1;
+    rec[0x6B + 1] = 2;
+    auto quick = blank();
+    main_rec(quick, 0)[0] = 1;
+    main_rec(quick, 0)[0x0C] = 3;
+    quick_rec(quick, 0)[0] = 1;
+    quick_rec(quick, 0)[4] = 4;
+    auto two = blank();
+    main_rec(two, 0)[0] = 1;
+    main_rec(two, 2)[0] = 1;
+    two[7] = 2;
+    auto high = blank();
+    high[7] = 9;
+    auto bad = blank();
+    bad[0] = 'X';
+    std::vector<uint8_t> short_buf(16, 0);
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    auto miss = save_preview::inspect_bytes(nullptr, 0);
+    auto tiny = save_preview::inspect_bytes(short_buf.data(), short_buf.size());
+    auto broke = save_preview::inspect_bytes(bad.data(), bad.size());
+    auto empty = save_preview::inspect_bytes(blank().data(), blank().size());
+    auto full = save_preview::inspect_bytes(rich.data(), rich.size());
+    auto fast = save_preview::inspect_bytes(quick.data(), quick.size());
+    auto pair = save_preview::inspect_bytes(two.data(), two.size());
+    auto clamped = save_preview::inspect_bytes(high.data(), high.size());
+    assert(!miss.present && !tiny.present);
+    assert(broke.present && !broke.readable);
+    assert(empty.readable && empty.used_files == 0 && !empty.current.used && empty.version[0] == 1);
+    assert(full.used_files == 1 && full.last_file == 1 && full.current.coins == 42 && full.current.world == 2);
+    assert(full.current.section == 1 && full.current.node == 7 && full.current.lives == 8);
+    assert(full.current.courses == 2 && full.current.play_seconds == 3661 && !full.current.from_quick);
+    assert(fast.current.from_quick && fast.current.lives == 5 && fast.current.world == 4);
+    assert(pair.used_files == 2 && pair.last_file == 2 && pair.current.used);
+    assert(clamped.readable && clamped.last_file == 5 && !clamped.current.used);
+    assert(logs.empty());
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    logs.clear();
+    auto only = save_preview::inspect_bytes(rich.data(), rich.size());
+    assert(only.current.courses == 2 && only.current.play_seconds == 3661 && only.last_file == 1);
+#if NSMBU_HAS_ODIN
+    assert(!logs.empty());
+    for (const std::string& line : logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(logs.empty());
+#endif
+    unsetenv(env::ODIN_ONLY.name());
+    puts("save_preview_test: summary and inspect_bytes passed");
     return 0;
 }

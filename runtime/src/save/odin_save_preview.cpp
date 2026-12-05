@@ -7,6 +7,7 @@
 void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 
 #if NSMBU_HAS_ODIN
+extern "C" void save_inspect_bytes(const uint8_t* data, size_t size, uint32_t* out);
 extern "C" void save_summary(int present, int readable, uint8_t v0, uint8_t v1, uint8_t v2, uint8_t last_file,
                              int used_files, int used, uint8_t lives, uint8_t coins, uint8_t world, int courses,
                              uint32_t play_seconds, char* out, size_t cap, int* mode);
@@ -30,6 +31,67 @@ void call_summary(const Info& info, char* out, size_t cap, int* mode) {
 #endif
 }
 
+}
+
+Info inspect_from_fields(const uint32_t* fields) {
+    Info out;
+    out.present = fields[0] != 0;
+    out.readable = fields[1] != 0;
+    out.version[0] = (uint8_t)fields[2];
+    out.version[1] = (uint8_t)fields[3];
+    out.version[2] = (uint8_t)fields[4];
+    out.last_file = (uint8_t)fields[5];
+    out.used_files = (int)fields[6];
+    out.current.used = fields[7] != 0;
+    out.current.from_quick = fields[8] != 0;
+    out.current.lives = (uint8_t)fields[9];
+    out.current.coins = (uint8_t)fields[10];
+    out.current.world = (uint8_t)fields[11];
+    out.current.section = (uint8_t)fields[12];
+    out.current.node = (uint8_t)fields[13];
+    out.current.courses = (int)fields[14];
+    out.current.play_seconds = fields[15];
+    return out;
+}
+
+bool same_info(const Info& a, const Info& b) {
+    const FileInfo& x = a.current;
+    const FileInfo& y = b.current;
+    return a.present == b.present && a.readable == b.readable && a.version[0] == b.version[0] && a.version[1] == b.version[1] &&
+           a.version[2] == b.version[2] && a.last_file == b.last_file && a.used_files == b.used_files && x.used == y.used &&
+           x.from_quick == y.from_quick && x.lives == y.lives && x.coins == y.coins && x.world == y.world && x.section == y.section &&
+           x.node == y.node && x.courses == y.courses && x.play_seconds == y.play_seconds;
+}
+
+bool odin_take_inspect_bytes(const uint8_t* data, size_t n, uint32_t* fields) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("inspect_bytes");
+    if (!fields)
+        return false;
+    save_inspect_bytes(data, n, fields);
+    return true;
+#else
+    (void)data;
+    (void)n;
+    (void)fields;
+    return false;
+#endif
+}
+
+void odin_compare_inspect_bytes(const uint8_t* data, size_t n, const Info& cxx) {
+#if NSMBU_HAS_ODIN
+    uint32_t fields[16] = {};
+    save_inspect_bytes(data, n, fields);
+    const Info odin = inspect_from_fields(fields);
+    if (!same_info(cxx, odin))
+        log_msg("[odin] DIFFER inspect_bytes cpp_present=%d odin_present=%d cpp_files=%d odin_files=%d cpp_courses=%d odin_courses=%d",
+                cxx.present ? 1 : 0, odin.present ? 1 : 0, cxx.used_files, odin.used_files, cxx.current.courses,
+                odin.current.courses);
+#else
+    (void)data;
+    (void)n;
+    (void)cxx;
+#endif
 }
 
 bool odin_take_summary(const Info& info, char* out, size_t cap) {

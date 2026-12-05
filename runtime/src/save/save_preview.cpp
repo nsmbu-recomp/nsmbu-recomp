@@ -57,7 +57,10 @@ std::string play_time(uint32_t seconds) {
 
 }
 
-Info inspect_bytes(const uint8_t* data, size_t n) {
+bool odin_take_inspect_bytes(const uint8_t* data, size_t n, uint32_t* fields);
+void odin_compare_inspect_bytes(const uint8_t* data, size_t n, const Info& cxx);
+
+Info inspect_bytes_cxx(const uint8_t* data, size_t n) {
     Info out;
     if (!data || n < pstate::kNsmbuSaveDataSize) return out;
     out.present = true;
@@ -73,6 +76,37 @@ Info inspect_bytes(const uint8_t* data, size_t n) {
     }
     out.current = active_record(data, out.last_file);
     return out;
+}
+
+Info inspect_bytes(const uint8_t* data, size_t n) {
+    if (env::ODIN_ONLY.enabled()) {
+        uint32_t fields[16] = {};
+        if (odin_take_inspect_bytes(data, n, fields)) {
+            Info out;
+            out.present = fields[0] != 0;
+            out.readable = fields[1] != 0;
+            out.version[0] = (uint8_t)fields[2];
+            out.version[1] = (uint8_t)fields[3];
+            out.version[2] = (uint8_t)fields[4];
+            out.last_file = (uint8_t)fields[5];
+            out.used_files = (int)fields[6];
+            out.current.used = fields[7] != 0;
+            out.current.from_quick = fields[8] != 0;
+            out.current.lives = (uint8_t)fields[9];
+            out.current.coins = (uint8_t)fields[10];
+            out.current.world = (uint8_t)fields[11];
+            out.current.section = (uint8_t)fields[12];
+            out.current.node = (uint8_t)fields[13];
+            out.current.courses = (int)fields[14];
+            out.current.play_seconds = fields[15];
+            return out;
+        }
+    }
+    env::odin_only_note_fallback();
+    const Info cxx = inspect_bytes_cxx(data, n);
+    if (env::ODIN.enabled())
+        odin_compare_inspect_bytes(data, n, cxx);
+    return cxx;
 }
 
 Info inspect_file(const std::string& path) {

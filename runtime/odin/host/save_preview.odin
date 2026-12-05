@@ -3,6 +3,11 @@ package host
 import "core:c"
 import "core:c/libc"
 
+SAVE_SIZE :: 0xB134
+SAVE_SLOT :: 0x204
+SAVE_MAIN :: 0x10
+SAVE_QUICK :: 0xC28
+
 save_copy :: proc(out: [^]u8, cap: int, head, extra: [^]u8) -> bool {
 	hn := int(libc.strlen(cast(cstring)cast(rawptr)head))
 	en := int(libc.strlen(cast(cstring)cast(rawptr)extra))
@@ -26,6 +31,81 @@ save_time :: proc(seconds: c.uint, buf: [^]u8) {
 		return
 	}
 	libc.snprintf(buf, 32, "%us", seconds)
+}
+
+save_be32 :: proc(data: [^]u8, at: int) -> u32 {
+	b0 := u32(data[at])
+	b1 := u32(data[at + 1])
+	b2 := u32(data[at + 2])
+	b3 := u32(data[at + 3])
+	return b0 << 24 | b1 << 16 | b2 << 8 | b3
+}
+
+save_view :: proc(data: [^]u8, rec: int, out: [^]u32) {
+	if data[rec] == 0 {
+		return
+	}
+	out[7] = 1
+	out[10] = u32(data[rec + 2])
+	out[11] = u32(data[rec + 4])
+	out[12] = u32(data[rec + 5])
+	out[13] = u32(data[rec + 6])
+	lives := u32(data[rec + 0x0C])
+	if lives == 0 {
+		lives = 5
+	}
+	out[9] = lives
+	out[15] = save_be32(data, rec + 0x30)
+	courses: u32 = 0
+	for i in 0 ..< 123 {
+		if data[rec + 0x6B + i] != 0 {
+			courses += 1
+		}
+	}
+	out[14] = courses
+}
+
+@(export)
+save_inspect_bytes :: proc(data: [^]u8, size: c.size_t, out: [^]u32) {
+	if out == nil {
+		return
+	}
+	for i in 0 ..< 16 {
+		out[i] = 0
+	}
+	n := int(size)
+	if data == nil || n < SAVE_SIZE {
+		return
+	}
+	out[0] = 1
+	if data[0] != 'R' || data[1] != 'P' || data[2] != 'S' || data[3] != 'D' {
+		return
+	}
+	out[1] = 1
+	out[2] = u32(data[4])
+	out[3] = u32(data[5])
+	out[4] = u32(data[6])
+	last := u32(data[7])
+	if last > 5 {
+		last = 5
+	}
+	out[5] = last
+	used: u32 = 0
+	for i in 0 ..< 3 {
+		if data[SAVE_MAIN + i * SAVE_SLOT] != 0 {
+			used += 1
+		}
+	}
+	out[6] = used
+	file := int(last)
+	quick := SAVE_QUICK + file * SAVE_SLOT
+	main := SAVE_MAIN + file * SAVE_SLOT
+	if data[quick] != 0 {
+		save_view(data, quick, out)
+		out[8] = 1
+		return
+	}
+	save_view(data, main, out)
 }
 
 @(export)
