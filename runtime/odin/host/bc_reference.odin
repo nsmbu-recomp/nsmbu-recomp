@@ -1,0 +1,198 @@
+package host
+
+import "core:c"
+
+@(private = "file")
+bc_word :: proc(block: [^]u8, color_off, n: int) -> u32 {
+	return u32(block[color_off + n]) | (u32(block[color_off + n + 1]) << 8)
+}
+
+@(private = "file")
+bc_signed_endpoint :: proc(v: u8) -> i32 {
+	sv := i32(i8(v))
+	if sv < -127 {
+		return -127
+	}
+	return sv
+}
+
+@(private = "file")
+bc_channel :: proc(block: [^]u8, base: int, pixel_index: u32, sign: bool) -> u8 {
+	a, b: i32
+	if sign {
+		a = bc_signed_endpoint(block[base + 0])
+		b = bc_signed_endpoint(block[base + 1])
+	} else {
+		a = i32(block[base + 0])
+		b = i32(block[base + 1])
+	}
+	bits: u64 = 0
+	for n in 0 ..< 6 {
+		shift := u64(8 * u64(n))
+		bits |= u64(block[base + 2 + n]) << shift
+	}
+	i := u32((bits >> u64(3 * u64(pixel_index))) & 7)
+	ch: i32
+	if i == 0 {
+		ch = a
+	} else if i == 1 {
+		ch = b
+	} else if a > b {
+		ch = ((8 - i32(i)) * a + (i32(i) - 1) * b) / 7
+	} else if i < 6 {
+		ch = ((6 - i32(i)) * a + (i32(i) - 1) * b) / 5
+	} else if i == 6 {
+		if sign {
+			ch = -127
+		} else {
+			ch = 0
+		}
+	} else {
+		if sign {
+			ch = 127
+		} else {
+			ch = 255
+		}
+	}
+	return u8(ch)
+}
+
+@(private = "file")
+bc_expand_component :: proc(value: i32, n: int) -> i32 {
+	v := u32(value)
+	if n == 1 {
+		return i32((v << 2) | (v >> 4))
+	}
+	return i32((v << 3) | (v >> 2))
+}
+
+@(private = "file")
+bc_color_component :: proc(comp_a, comp_b: i32, index: u32, c0, c1, t: u32) -> u8 {
+	if index == 0 {
+		return u8(comp_a)
+	}
+	if index == 1 {
+		return u8(comp_b)
+	}
+	if c0 > c1 || t != 1 {
+		if index == 2 {
+			return u8((2 * comp_a + comp_b) / 3)
+		}
+		return u8((comp_a + 2 * comp_b) / 3)
+	}
+	if index == 2 {
+		return u8((comp_a + comp_b) / 2)
+	}
+	return 0
+}
+
+@(private = "file")
+bc_pixel_impl :: proc(
+	block: [^]u8,
+	block_len: c.int,
+	bc_type: c.uint,
+	sign: c.bool,
+	pixel_index: c.uint,
+	out: [^]u8,
+) {
+	out[0] = 0
+	out[1] = 0
+	out[2] = 0
+	if sign {
+		out[3] = 127
+	} else {
+		out[3] = 255
+	}
+
+	t := u32(bc_type)
+	pix := u32(pixel_index)
+
+	if t >= 4 {
+		out[0] = bc_channel(block, 0, pix, bool(sign))
+		if t == 5 {
+			out[1] = bc_channel(block, 8, pix, bool(sign))
+		}
+		return
+	}
+
+	color_off := 0
+	if t != 1 {
+		color_off = 8
+	}
+
+	c0 := bc_word(block, color_off, 0)
+	c1 := bc_word(block, color_off, 2)
+
+	a0 := i32(c0 >> 11)
+	a1 := i32((c0 >> 5) & 63)
+	a2 := i32(c0 & 31)
+	b0 := i32(c1 >> 11)
+	b1 := i32((c1 >> 5) & 63)
+	b2 := i32(c1 & 31)
+
+	a0 = bc_expand_component(a0, 0)
+	a1 = bc_expand_component(a1, 1)
+	a2 = bc_expand_component(a2, 2)
+	b0 = bc_expand_component(b0, 0)
+	b1 = bc_expand_component(b1, 1)
+	b2 = bc_expand_component(b2, 2)
+
+	idx_byte := block[color_off + 4 + int(pix / 4)]
+	shift := 2 * (pix % 4)
+	i := u32((u32(idx_byte) >> shift) & 3)
+
+	out[0] = bc_color_component(a0, b0, i, c0, c1, t)
+	out[1] = bc_color_component(a1, b1, i, c0, c1, t)
+	out[2] = bc_color_component(a2, b2, i, c0, c1, t)
+
+	if t == 1 && c0 <= c1 && i == 3 {
+		out[3] = 0
+	}
+	if t == 2 {
+		alpha_byte := block[int(pix / 2)]
+		ashift := 4 * (pix % 2)
+		out[3] = u8((u32(alpha_byte) >> ashift) & 15) * 17
+	}
+	if t == 3 {
+		out[3] = bc_channel(block, 0, pix, false)
+	}
+}
+
+@(export)
+gfx_bc_pixel :: proc(
+	block: [^]u8,
+	block_len: c.int,
+	bc_type: c.uint,
+	sign: c.bool,
+	pixel_index: c.uint,
+	out: [^]u8,
+) {
+	if out == nil {
+		return
+	}
+	if block == nil {
+		return
+	}
+	if block_len < 8 {
+		return
+	}
+
+	t := u32(bc_type)
+	if t >= 4 {
+		if t == 5 && block_len < 16 {
+			return
+		}
+		bc_pixel_impl(block, block_len, bc_type, sign, pixel_index, out)
+		return
+	}
+
+	color_off := 0
+	if t != 1 {
+		color_off = 8
+	}
+	if color_off == 8 && block_len < 16 {
+		return
+	}
+
+	bc_pixel_impl(block, block_len, bc_type, sign, pixel_index, out)
+}

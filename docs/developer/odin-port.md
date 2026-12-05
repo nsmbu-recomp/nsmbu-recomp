@@ -147,6 +147,7 @@ These packages keep the C++ result until `NSMBU_ODIN_ONLY=1`. `NSMBU_ODIN=1` log
 | `target_bytes` | `wwhd_ports_test` |
 | `clear_mask` | `wwhd_ports_test` |
 | `plain_params` | `wwhd_ports_test` |
+| `pixel` | `bc_reference_test` |
 
 ## Move the next pure packages
 

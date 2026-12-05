@@ -1,10 +1,13 @@
 #pragma once
+#include "core/env.h"
 #include <algorithm>
 #include <array>
 #include <cstdint>
 #include <stdexcept>
 #include <vector>
 namespace gfxvk::bc {
+bool odin_take_pixel(const uint8_t* block, unsigned type, bool sign, unsigned pixel, std::array<uint8_t,4>* out);
+void odin_compare_pixel(const uint8_t* block, unsigned type, bool sign, unsigned pixel, const std::array<uint8_t,4>& cxx);
 inline unsigned block_bytes(unsigned type) { return type == 1 || type == 4 ? 8 : 16; }
 inline uint32_t word(const uint8_t* p, unsigned n) { return uint32_t(p[n]) | uint32_t(p[n+1]) << 8; }
 inline int channel(const uint8_t* p, unsigned pixel, bool sign) {
@@ -18,7 +21,7 @@ inline int channel(const uint8_t* p, unsigned pixel, bool sign) {
     if (i < 6) return ((6-int(i))*a + (int(i)-1)*b)/5;
     return i == 6 ? (sign ? -127 : 0) : (sign ? 127 : 255);
 }
-inline std::array<uint8_t,4> pixel(const uint8_t* block, unsigned type, bool sign, unsigned pixel) {
+inline std::array<uint8_t,4> pixel_cxx(const uint8_t* block, unsigned type, bool sign, unsigned pixel) {
     std::array<uint8_t,4> out{0,0,0,uint8_t(sign ? 127 : 255)};
     if (type >= 4) {
         out[0] = uint8_t(channel(block,pixel,sign));
@@ -41,6 +44,16 @@ inline std::array<uint8_t,4> pixel(const uint8_t* block, unsigned type, bool sig
     if (type == 2) out[3] = ((block[pixel/2] >> (4*(pixel%2))) & 15)*17;
     if (type == 3) out[3] = uint8_t(channel(block,pixel,false));
     return out;
+}
+inline std::array<uint8_t,4> pixel(const uint8_t* block, unsigned type, bool sign, unsigned pixel) {
+    std::array<uint8_t,4> odin{};
+    if (env::ODIN_ONLY.enabled() && odin_take_pixel(block, type, sign, pixel, &odin))
+        return odin;
+    env::odin_only_note_fallback();
+    auto cxx = pixel_cxx(block, type, sign, pixel);
+    if (env::ODIN.enabled())
+        odin_compare_pixel(block, type, sign, pixel, cxx);
+    return cxx;
 }
 inline std::vector<uint8_t> decode(const std::vector<uint8_t>& blocks, unsigned w, unsigned h, unsigned slices, unsigned mode) {
     unsigned type=mode&255; bool sign=mode&256;

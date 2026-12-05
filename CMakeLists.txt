@@ -651,6 +651,7 @@ endif()
 add_executable(bc_reference_test runtime/test/bc_reference_test.cpp)
 target_include_directories(bc_reference_test PRIVATE runtime/src)
 target_compile_options(bc_reference_test PRIVATE -UNDEBUG)
+nsmbu_link_odin_unit(bc_reference_test "${CMAKE_SOURCE_DIR}/runtime/src/gfx/vulkan/odin_bc_reference.cpp")
 add_test(NAME bc_reference COMMAND bc_reference_test)
 
 if(ANDROID)
