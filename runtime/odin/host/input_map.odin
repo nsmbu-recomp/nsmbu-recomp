@@ -327,3 +327,65 @@ input_map_key_from_id :: proc(id: cstring) -> c.int {
 	}
 	return -1
 }
+
+// macOS virtual key codes from runtime/src/platform/keycodes.h
+@(private="file")
+kVK_ANSI_6 :: 0x16
+@(private="file")
+kVK_ANSI_8 :: 0x1C
+@(private="file")
+kVK_ANSI_9 :: 0x19
+@(private="file")
+kVK_ANSI_P :: 0x23
+@(private="file")
+kVK_ANSI_N :: 0x2D
+@(private="file")
+kVK_ANSI_M :: 0x2E
+@(private="file")
+kVK_ANSI_Grave :: 0x32
+@(private="file")
+kVK_Escape :: 0x35
+@(private="file")
+kVK_RightCommand :: 0x36
+@(private="file")
+kVK_Command :: 0x37
+@(private="file")
+kVK_F5 :: 0x60
+@(private="file")
+kVK_F3 :: 0x63
+@(private="file")
+kVK_F12 :: 0x6F
+@(private="file")
+kVK_F4 :: 0x76
+@(private="file")
+kVK_F2 :: 0x78
+@(private="file")
+kVK_F1 :: 0x7A
+
+@(export)
+input_map_reserved_key :: proc(code: c.int) -> cstring {
+	switch code {
+	case kVK_ANSI_M:
+		return "Audio › Mute"
+	case kVK_ANSI_N:
+		return "Graphics › Anisotropic filtering"
+	case kVK_ANSI_6:
+		return "Graphics › 60 fps: frame interpolation"
+	case kVK_ANSI_8:
+		return "Graphics › FXAA"
+	case kVK_ANSI_9:
+		return "Graphics › Record sound activity"
+	case kVK_ANSI_P:
+		return "Graphics › Capture frame"
+	case kVK_ANSI_Grave, kVK_F12:
+		return "the settings overlay (` or F12)"
+	case kVK_F1, kVK_F2, kVK_F3, kVK_F4, kVK_F5:
+		return "Save States (F1-F5 load, Shift+F1-F5 save)"
+	case kVK_Escape:
+		return "cancelling a key assignment"
+	case kVK_Command, kVK_RightCommand:
+		return "menu shortcuts (⌘)"
+	case:
+		return nil
+	}
+}

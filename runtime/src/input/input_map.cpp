@@ -146,6 +146,23 @@ std::string key_label_cxx(int code) {
     if (auto* k = find_key(code)) return k->label;
     return "Key " + std::to_string(code);
 }
+
+const char* reserved_key_cxx(int code) {
+    switch (code) {
+    case kVK_ANSI_M: return "Audio › Mute";
+    case kVK_ANSI_N: return "Graphics › Anisotropic filtering";
+    case kVK_ANSI_6: return "Graphics › 60 fps: frame interpolation";
+    case kVK_ANSI_8: return "Graphics › FXAA";
+    case kVK_ANSI_9: return "Graphics › Record sound activity";
+    case kVK_ANSI_P: return "Graphics › Capture frame";
+    case kVK_ANSI_Grave: case kVK_F12: return "the settings overlay (` or F12)";
+    case kVK_F1: case kVK_F2: case kVK_F3: case kVK_F4: case kVK_F5:
+        return "Save States (F1-F5 load, Shift+F1-F5 save)";
+    case kVK_Escape: return "cancelling a key assignment";
+    case kVK_Command: case kVK_RightCommand: return "menu shortcuts (⌘)";
+    default: return nullptr;
+    }
+}
 }
 
 const char* action_id(int a) {
@@ -202,21 +219,9 @@ int key_from_id(const std::string& id) {
 }
 
 const char* reserved_key(int code) {
-
-    switch (code) {
-    case kVK_ANSI_M: return "Audio › Mute";
-    case kVK_ANSI_N: return "Graphics › Anisotropic filtering";
-    case kVK_ANSI_6: return "Graphics › 60 fps: frame interpolation";
-    case kVK_ANSI_8: return "Graphics › FXAA";
-    case kVK_ANSI_9: return "Graphics › Record sound activity";
-    case kVK_ANSI_P: return "Graphics › Capture frame";
-    case kVK_ANSI_Grave: case kVK_F12: return "the settings overlay (` or F12)";
-    case kVK_F1: case kVK_F2: case kVK_F3: case kVK_F4: case kVK_F5:
-        return "Save States (F1-F5 load, Shift+F1-F5 save)";
-    case kVK_Escape: return "cancelling a key assignment";
-    case kVK_Command: case kVK_RightCommand: return "menu shortcuts (⌘)";
-    default: return nullptr;
-    }
+    const char* result = reserved_key_cxx(code);
+    if (env::ODIN.enabled()) odin_compare_reserved_key(code, result);
+    return result;
 }
 
 Config Config::defaults() {

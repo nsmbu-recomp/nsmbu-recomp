@@ -53,6 +53,7 @@ std::string key_id(int code);
 std::string key_label(int code);
 int key_from_id(const std::string& id);
 
+void odin_compare_reserved_key(int code, const char* cxx);
 const char* reserved_key(int code);
 
 struct Mapping {

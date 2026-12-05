@@ -569,6 +569,12 @@ int main() {
     CHECK(g_logs.empty());
     CHECK(std::strcmp(pad_label(kPadA), "A / Cross / South") == 0);
 
+    g_logs.clear();
+    for (int code = -1; code <= 256; code++) (void)reserved_key(code);
+    CHECK(g_logs.empty());
+    CHECK(reserved_key(kVK_ANSI_M) != nullptr);
+    CHECK(reserved_key(kVK_ANSI_R) == nullptr);
+
     printf("input_map_test: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }
