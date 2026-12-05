@@ -1,6 +1,7 @@
 package host
 
 import "core:c"
+import "core:math"
 
 @(private="file")
 ACTION_IDS: [26]string = {
@@ -749,6 +750,190 @@ input_map_keyboard_state :: proc(
 	}
 	if invert != 0 {
 		out_ry = -out_ry
+	}
+	if buttons != nil {
+		buttons^ = b
+	}
+	if lx != nil {
+		lx^ = out_lx
+	}
+	if ly != nil {
+		ly^ = out_ly
+	}
+	if rx != nil {
+		rx^ = out_rx
+	}
+	if ry != nil {
+		ry^ = out_ry
+	}
+}
+
+@(private="file")
+K_PAD_NONE :: 0
+
+@(private="file")
+K_A :: 0
+@(private="file")
+K_Y :: 3
+@(private="file")
+K_PLUS :: 8
+@(private="file")
+K_D_UP :: 11
+@(private="file")
+K_D_DOWN :: 12
+@(private="file")
+K_D_LEFT :: 13
+@(private="file")
+K_D_RIGHT :: 14
+
+@(private="file")
+K_PAD_MENU :: 9
+@(private="file")
+K_PAD_D_UP :: 14
+@(private="file")
+K_PAD_D_DOWN :: 15
+@(private="file")
+K_PAD_D_LEFT :: 16
+@(private="file")
+K_PAD_D_RIGHT :: 17
+@(private="file")
+K_PAD_LS_UP :: 18
+@(private="file")
+K_PAD_LS_DOWN :: 19
+@(private="file")
+K_PAD_LS_LEFT :: 20
+@(private="file")
+K_PAD_LS_RIGHT :: 21
+
+@(private="file")
+INPUT_K_UP :: u32(0x0200)
+@(private="file")
+INPUT_K_DOWN :: u32(0x0100)
+@(private="file")
+INPUT_K_LEFT :: u32(0x0800)
+@(private="file")
+INPUT_K_RIGHT :: u32(0x0400)
+
+@(private="file")
+apply_deadzone :: proc(x, y: ^f32, dz: f32) {
+	len := math.sqrt(x^ * x^ + y^ * y^)
+	if dz <= 0 {
+		return
+	}
+	if len <= dz {
+		x^ = 0
+		y^ = 0
+		return
+	}
+	scale := min(f32(1), (len - dz) / (1 - dz)) / len
+	x^ *= scale
+	y^ *= scale
+}
+
+@(private="file")
+controller_fallback :: proc(menu: c.int, values: [^]f32, action, physical: c.int, buttons: ^u32) {
+	if menu == 0 {
+		return
+	}
+	if physical <= K_PAD_NONE || physical >= K_PAD_COUNT {
+		return
+	}
+	if values[physical] > 0.5 {
+		bit := input_map_action_bit(action)
+		if bit != 0 {
+			buttons^ |= bit
+		}
+	}
+}
+
+@(export)
+input_map_controller_state :: proc(
+	pads: [^]c.int,
+	deadzone: f32,
+	invert: c.int,
+	menu: c.int,
+	values: [^]f32,
+	buttons: ^u32,
+	lx, ly, rx, ry: ^f32,
+) {
+	if pads == nil || values == nil {
+		if buttons != nil {
+			buttons^ = 0
+		}
+		if lx != nil {
+			lx^ = 0
+		}
+		if ly != nil {
+			ly^ = 0
+		}
+		if rx != nil {
+			rx^ = 0
+		}
+		if ry != nil {
+			ry^ = 0
+		}
+		return
+	}
+	v: [K_ACTION_COUNT]f32
+	for a in 0 ..< K_ACTION_COUNT {
+		p := pads[a]
+		if p > K_PAD_NONE && p < K_PAD_COUNT {
+			v[a] = values[p]
+		} else {
+			v[a] = 0
+		}
+	}
+	b: u32 = 0
+	for a in 0 ..< K_ACTION_COUNT {
+		if input_map_action_bit(c.int(a)) != 0 && v[a] > 0.5 {
+			b |= input_map_action_bit(c.int(a))
+		}
+	}
+	out_lx := v[K_L_RIGHT] - v[K_L_LEFT]
+	out_ly := v[K_L_UP] - v[K_L_DOWN]
+	out_rx := v[K_R_RIGHT] - v[K_R_LEFT]
+	out_ry := v[K_R_UP] - v[K_R_DOWN]
+	dz := clamp(deadzone, f32(0), f32(0.9))
+	apply_deadzone(&out_lx, &out_ly, dz)
+	apply_deadzone(&out_rx, &out_ry, dz)
+	if invert != 0 {
+		out_ry = -out_ry
+	}
+	for a in K_A ..= K_Y {
+		controller_fallback(menu, values, c.int(a), input_map_position_pad(c.int(a)), &b)
+	}
+	controller_fallback(menu, values, K_PLUS, K_PAD_MENU, &b)
+	controller_fallback(menu, values, K_D_UP, K_PAD_D_UP, &b)
+	controller_fallback(menu, values, K_D_DOWN, K_PAD_D_DOWN, &b)
+	controller_fallback(menu, values, K_D_LEFT, K_PAD_D_LEFT, &b)
+	controller_fallback(menu, values, K_D_RIGHT, K_PAD_D_RIGHT, &b)
+	stick_unbound :=
+		pads[K_L_UP] == K_PAD_NONE &&
+		pads[K_L_DOWN] == K_PAD_NONE &&
+		pads[K_L_LEFT] == K_PAD_NONE &&
+		pads[K_L_RIGHT] == K_PAD_NONE
+	if menu != 0 || stick_unbound {
+		ls_lx := values[K_PAD_LS_RIGHT] - values[K_PAD_LS_LEFT]
+		ls_ly := values[K_PAD_LS_UP] - values[K_PAD_LS_DOWN]
+		apply_deadzone(&ls_lx, &ls_ly, dz)
+		if stick_unbound || math.abs(ls_lx) > math.abs(out_lx) {
+			out_lx = ls_lx
+		}
+		if stick_unbound || math.abs(ls_ly) > math.abs(out_ly) {
+			out_ly = ls_ly
+		}
+	}
+	if out_lx <= -0.5 {
+		b &= ~INPUT_K_LEFT
+	}
+	if out_lx >= 0.5 {
+		b &= ~INPUT_K_RIGHT
+	}
+	if out_ly >= 0.5 {
+		b &= ~INPUT_K_UP
+	}
+	if out_ly <= -0.5 {
+		b &= ~INPUT_K_DOWN
 	}
 	if buttons != nil {
 		buttons^ = b

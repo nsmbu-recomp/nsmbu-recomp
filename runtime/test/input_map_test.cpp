@@ -690,6 +690,58 @@ int main() {
         CHECK(keyboard_state(m, down).buttons == input::kA);
     }
 
+    g_logs.clear();
+    {
+        Mapping m = Mapping::defaults();
+        float v[kPadCount] = {};
+        v[kPadA] = 1;
+        (void)controller_state(m, v);
+        v[kPadA] = 0;
+        v[kPadB] = 1;
+        (void)controller_state(m, v);
+        v[kPadB] = 0;
+        v[kPadLT] = 0.4f;
+        (void)controller_state(m, v);
+        v[kPadLT] = 0.8f;
+        (void)controller_state(m, v);
+        v[kPadLT] = 0;
+        v[kPadLSLeft] = 0.6f;
+        v[kPadRSUp] = 0.3f;
+        (void)controller_state(m, v);
+
+        m = Mapping::defaults();
+        m.deadzone = 0.2f;
+        std::memset(v, 0, sizeof v);
+        v[kPadLSRight] = 0.15f;
+        (void)controller_state(m, v);
+        v[kPadLSRight] = 1.0f;
+        (void)controller_state(m, v);
+        v[kPadLSRight] = 0.6f;
+        (void)controller_state(m, v);
+        v[kPadLSRight] = 0;
+        v[kPadRSDown] = 0.6f;
+        m.invert_camera_y = true;
+        (void)controller_state(m, v);
+
+        m = Mapping::defaults();
+        m.pad[kA] = kPadNone;
+        std::memset(v, 0, sizeof v);
+        v[position_pad(kA)] = 1;
+        set_menu_navigation(false);
+        (void)controller_state(m, v);
+        set_menu_navigation(true);
+        (void)controller_state(m, v);
+        m.pad[kA] = kPadLB;
+        set_menu_navigation(false);
+        v[position_pad(kA)] = 1;
+        v[kPadLB] = 0;
+        (void)controller_state(m, v);
+        set_menu_navigation(true);
+        (void)controller_state(m, v);
+        set_menu_navigation(false);
+    }
+    CHECK(g_logs.empty());
+
     printf("input_map_test: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }

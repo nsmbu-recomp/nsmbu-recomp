@@ -473,7 +473,7 @@ static void apply_deadzone(float& x, float& y, float dz) {
     y *= scale;
 }
 
-input::PadState controller_state(const Mapping& m, const float values[kPadCount]) {
+input::PadState controller_state_cxx(const Mapping& m, const float values[kPadCount]) {
     float v[kActionCount];
     for (int a = 0; a < kActionCount; a++) {
         int p = m.pad[a];
@@ -517,6 +517,14 @@ input::PadState controller_state(const Mapping& m, const float values[kPadCount]
     if (s.ly >= 0.5f) s.buttons &= ~input::kUp;
     if (s.ly <= -0.5f) s.buttons &= ~input::kDown;
     return s;
+}
+
+input::PadState controller_state(const Mapping& m, const float values[kPadCount]) {
+    const input::PadState result = controller_state_cxx(m, values);
+    if (env::ODIN.enabled())
+        odin_compare_controller_state(m.pad.data(), m.deadzone, m.invert_camera_y ? 1 : 0, menu_navigation() ? 1 : 0,
+                                      values, result.buttons, result.lx, result.ly, result.rx, result.ry);
+    return result;
 }
 
 void deadzone_values(const Mapping& m, float values[kPadCount]) {

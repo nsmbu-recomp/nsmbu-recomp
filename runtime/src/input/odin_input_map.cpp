@@ -31,6 +31,8 @@ extern "C" int input_map_has_conflict(const int* keys, const int* pads, int acti
 extern "C" int input_map_conflict_count(const int* keys, const int* pads);
 extern "C" void input_map_keyboard_state(const int* binds, int invert, const uint8_t* down, uint32_t* buttons,
                                          float* lx, float* ly, float* rx, float* ry);
+extern "C" void input_map_controller_state(const int* pads, float deadzone, int invert, int menu, const float* values,
+                                           uint32_t* buttons, float* lx, float* ly, float* rx, float* ry);
 #endif
 
 static bool keyboard_state_float_match(float cxx, float odin) { return std::fabs(cxx - odin) <= 1e-5f; }
@@ -349,6 +351,36 @@ void input_map::odin_compare_keyboard_state(const int* binds, int invert, const 
     (void)binds;
     (void)invert;
     (void)down;
+    (void)buttons;
+    (void)lx;
+    (void)ly;
+    (void)rx;
+    (void)ry;
+#endif
+}
+
+void input_map::odin_compare_controller_state(const int* pads, float deadzone, int invert, int menu,
+                                              const float* values, uint32_t buttons, float lx, float ly, float rx,
+                                              float ry) {
+#if NSMBU_HAS_ODIN
+    uint32_t odin_b = 0;
+    float odin_lx = 0;
+    float odin_ly = 0;
+    float odin_rx = 0;
+    float odin_ry = 0;
+    input_map_controller_state(pads, deadzone, invert, menu, values, &odin_b, &odin_lx, &odin_ly, &odin_rx, &odin_ry);
+    bool differ = buttons != odin_b || !keyboard_state_float_match(lx, odin_lx) ||
+                  !keyboard_state_float_match(ly, odin_ly) || !keyboard_state_float_match(rx, odin_rx) ||
+                  !keyboard_state_float_match(ry, odin_ry);
+    if (differ)
+        log_msg("[odin] DIFFER controller_state cpp_b=%08X odin_b=%08X cpp_s=%g %g %g %g odin_s=%g %g %g %g", buttons,
+                odin_b, lx, ly, rx, ry, odin_lx, odin_ly, odin_rx, odin_ry);
+#else
+    (void)pads;
+    (void)deadzone;
+    (void)invert;
+    (void)menu;
+    (void)values;
     (void)buttons;
     (void)lx;
     (void)ly;
