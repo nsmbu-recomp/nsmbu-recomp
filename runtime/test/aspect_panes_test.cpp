@@ -128,6 +128,16 @@ int main() {
     check(aspect::mode_from_text("4:3", mode_custom) == aspect::kCustom && std::fabs(mode_custom - 4.f / 3.f) < 1e-4f);
     check(aspect::mode_from_text("", mode_custom) == aspect::kOriginal);
     check(aspect::mode_from_text(nullptr, mode_custom) == aspect::kOriginal);
+    char mode_token[32];
+    aspect::text_from_mode(aspect::k21x9, 0, mode_token, sizeof mode_token);
+    check(!std::strcmp(mode_token, "21:9"));
+    aspect::text_from_mode(aspect::kWindow, 0, mode_token, sizeof mode_token);
+    check(!std::strcmp(mode_token, "window"));
+    aspect::text_from_mode(aspect::kCustom, 2.5f, mode_token, sizeof mode_token);
+    float mode_again = 0;
+    check(aspect::mode_from_text(mode_token, mode_again) == aspect::kCustom && std::fabs(mode_again - 2.5f) < 1e-4f);
+    aspect::text_from_mode(-1, 0, mode_token, sizeof mode_token);
+    check(!std::strcmp(mode_token, "16:9"));
     check(g_logs.empty());
     clear_env(env::ODIN.name());
     put_env(env::ODIN_ONLY.name(), "1");
@@ -224,6 +234,23 @@ int main() {
     {
         float custom = 0;
         check(aspect::mode_from_text("21:9", custom) == aspect::k21x9);
+    }
+#if NSMBU_HAS_ODIN
+    check(!g_logs.empty());
+    for (const std::string& line : g_logs)
+        check(line.compare(0, 12, "[odin] ONLY ") == 0);
+    check(env::odin_only_fallback_count() == 0);
+#else
+    check(g_logs.empty());
+#endif
+    clear_env(env::ODIN_ONLY.name());
+    put_env(env::ODIN_ONLY.name(), "1");
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    {
+        char token[32];
+        aspect::text_from_mode(aspect::k21x9, 0, token, sizeof token);
+        check(!std::strcmp(token, "21:9"));
     }
 #if NSMBU_HAS_ODIN
     check(!g_logs.empty());

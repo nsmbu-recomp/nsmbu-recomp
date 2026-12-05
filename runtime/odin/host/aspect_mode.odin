@@ -58,3 +58,25 @@ aspect_mode_from_text :: proc(text: cstring, custom: ^f32, out: ^c.int) {
 	}
 	out^ = 5
 }
+
+@(export)
+aspect_text_from_mode :: proc(mode: c.int, custom: f32, out: [^]u8, n: c.size_t) {
+	if out == nil || n == 0 {
+		return
+	}
+	if mode == 5 {
+		libc.snprintf(out, n, "%.6g", c.double(custom))
+		return
+	}
+	token := "16:9"
+	if mode == 1 {
+		token = "window"
+	} else if mode == 2 {
+		token = "16:10"
+	} else if mode == 3 {
+		token = "21:9"
+	} else if mode == 4 {
+		token = "32:9"
+	}
+	libc.snprintf(out, n, "%s", cast(cstring)raw_data(token))
+}

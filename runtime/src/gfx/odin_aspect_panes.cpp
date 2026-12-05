@@ -4,6 +4,7 @@
 #include "core/odin_log.h"
 
 #include <cmath>
+#include <vector>
 
 void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 
@@ -17,6 +18,7 @@ extern "C" void aspect_pane_parked(float x, float y, bool* out);
 extern "C" void aspect_pane_projected(const uint8_t* name, int n, bool* out);
 extern "C" void aspect_pane_edge(const uint8_t* name, int n, bool* out);
 extern "C" void aspect_mode_from_text(const char* text, float* custom, int* out);
+extern "C" void aspect_text_from_mode(int mode, float custom, char* out, size_t n);
 #endif
 
 namespace aspect::panes {
@@ -265,6 +267,36 @@ void odin_compare_mode_from_text(const char* text, float before, float custom, i
     (void)before;
     (void)custom;
     (void)cxx;
+#endif
+}
+
+bool odin_take_text_from_mode(int mode, float custom, char* out, size_t n) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("text_from_mode");
+    aspect_text_from_mode(mode, custom, out, n);
+    return true;
+#else
+    (void)mode;
+    (void)custom;
+    (void)out;
+    (void)n;
+    return false;
+#endif
+}
+
+void odin_compare_text_from_mode(int mode, float custom, const char* cxx, size_t n) {
+#if NSMBU_HAS_ODIN
+    if (!cxx || n == 0)
+        return;
+    std::vector<char> odin(n);
+    aspect_text_from_mode(mode, custom, odin.data(), n);
+    if (std::strcmp(cxx, odin.data()) != 0)
+        log_msg("[odin] DIFFER text_from_mode field=text cpp=%s odin=%s", cxx, odin.data());
+#else
+    (void)mode;
+    (void)custom;
+    (void)cxx;
+    (void)n;
 #endif
 }
 
