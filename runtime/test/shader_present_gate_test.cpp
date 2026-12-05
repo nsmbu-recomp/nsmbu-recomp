@@ -87,6 +87,44 @@ int main() {
 #endif
     clear_env(env::ODIN_ONLY.name());
 
+    put_env(env::ODIN.name(), "1");
+    g_logs.clear();
+    {
+        gfxvk::ShaderPresentGate gate;
+        const int64_t period = 16666667;
+        check(!gate.due(1, 1000, period), "first demand in a frame waits one period");
+        check(!gate.due(1, 1000 + period - 1, period), "still inside the first period");
+        check(gate.due(1, 1000 + period, period), "due after one period");
+        gate.presented(1000 + period, period);
+        check(!gate.due(1, 1000 + period, period), "a present starts the next period");
+        check(gate.due(1, 1000 + period * 2, period), "the next repeat is one period later");
+        gate.missed(5000);
+        check(!gate.due(1, 5000, period), "a missed present waits before retrying");
+        check(gate.due(1, 5000 + 2000000, period), "a missed present retries after 2 ms");
+        check(!gate.due(2, 9000, period), "a new frame waits a fresh period");
+        check(gate.due(2, 9000 + period, period), "the new frame is due after that period");
+    }
+    assert(g_logs.empty());
+
+    clear_env(env::ODIN.name());
+    put_env(env::ODIN_ONLY.name(), "1");
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    {
+        gfxvk::ShaderPresentGate gate;
+        const int64_t period = 16666667;
+        check(!gate.due(1, 1000, period), "odin only due waits one period");
+#if NSMBU_HAS_ODIN
+        assert(!g_logs.empty());
+        for (const std::string& line : g_logs)
+            assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+        assert(env::odin_only_fallback_count() == 0);
+#else
+        assert(g_logs.empty());
+#endif
+    }
+    clear_env(env::ODIN_ONLY.name());
+
     if (fails) {
         std::fprintf(stderr, "%d shader present gate checks failed\n", fails);
         return 1;

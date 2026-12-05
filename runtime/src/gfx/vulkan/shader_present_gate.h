@@ -6,6 +6,8 @@
 namespace gfxvk {
 bool odin_take_period_or(int64_t periodNs, int64_t* out);
 void odin_compare_period_or(int64_t periodNs, int64_t cxx);
+bool odin_take_due(uint64_t frame, int64_t nextNs, uint64_t frameNow, int64_t nowNs, int64_t periodNs, uint64_t* out_frame, int64_t* out_next, bool* out_due);
+void odin_compare_due(uint64_t frame, int64_t nextNs, uint64_t frameNow, int64_t nowNs, int64_t periodNs, bool cxx_due, uint64_t cxx_frame, int64_t cxx_next);
 // When a shader or pipeline compile starts, wait one display period before repeating the last
 // finished picture. A short compile then adds no extra present. Later repeats in that same frame
 // stay on the display period.
@@ -25,13 +27,32 @@ struct ShaderPresentGate {
             odin_compare_period_or(periodNs, cxx);
         return cxx;
     }
-    bool due(uint64_t frameNow, int64_t nowNs, int64_t periodNs) {
+    bool due_cxx(uint64_t frameNow, int64_t nowNs, int64_t periodNs) {
         periodNs = period_or_cxx(periodNs);
         if (frame != frameNow) {
             frame = frameNow;
             nextNs = std::max(nextNs, nowNs + periodNs);
         }
         return nowNs >= nextNs;
+    }
+    bool due(uint64_t frameNow, int64_t nowNs, int64_t periodNs) {
+        const uint64_t savedFrame = frame;
+        const int64_t savedNextNs = nextNs;
+        if (env::ODIN_ONLY.enabled()) {
+            bool odinDue = false;
+            uint64_t odinFrame = 0;
+            int64_t odinNextNs = 0;
+            if (odin_take_due(savedFrame, savedNextNs, frameNow, nowNs, periodNs, &odinFrame, &odinNextNs, &odinDue)) {
+                frame = odinFrame;
+                nextNs = odinNextNs;
+                return odinDue;
+            }
+        }
+        env::odin_only_note_fallback();
+        const bool cxxDue = due_cxx(frameNow, nowNs, periodNs);
+        if (env::ODIN.enabled())
+            odin_compare_due(savedFrame, savedNextNs, frameNow, nowNs, periodNs, cxxDue, frame, nextNs);
+        return cxxDue;
     }
     void presented(int64_t nowNs, int64_t periodNs) { nextNs = nowNs + period_or_cxx(periodNs); }
     void missed(int64_t nowNs) { nextNs = nowNs + 2000000; }
