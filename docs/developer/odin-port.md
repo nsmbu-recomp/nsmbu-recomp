@@ -134,6 +134,7 @@ These packages keep the C++ result until `NSMBU_ODIN_ONLY=1`. `NSMBU_ODIN=1` log
 | `attachment_view_usage_wanted` | `attachment_view_usage_test` |
 | `attachment_view_usage` | `attachment_view_usage_test` |
 | `derive_dependency` | `barrier_state_test` |
+| `choose_rendering_path` | `rendering_path_test` |
 
 ## Move the next pure packages
 

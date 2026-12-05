@@ -4,6 +4,8 @@
 #include <cstdint>
 #include <cstring>
 
+#include "core/env.h"
+
 namespace gfxvk {
 enum class RenderingPath { None, Core, KHR, RenderPass };
 struct RenderingCapabilities {
@@ -26,7 +28,7 @@ inline constexpr std::array renderingDriverRules{
     RenderingDriverRule{0x8086, intel_windows_driver(101, 5000), true,
         "driver rule: Intel Windows < 101.5000"},
 };
-inline RenderingChoice choose_rendering_path(RenderingCapabilities caps, uint32_t vendor,
+inline RenderingChoice choose_rendering_path_cxx(RenderingCapabilities caps, uint32_t vendor,
         uint32_t driver, bool windows, const char* forceRenderPass) {
     if (caps.api < VK_API_VERSION_1_1) return {};
     const bool forceOn = forceRenderPass && !std::strcmp(forceRenderPass, "1");
@@ -41,6 +43,25 @@ inline RenderingChoice choose_rendering_path(RenderingCapabilities caps, uint32_
         return {RenderingPath::KHR, forceOff ? "NSMBU_VK_FORCE_RENDERPASS=0" : "VK_KHR_dynamic_rendering"};
     if (forceOff) return {RenderingPath::None, "NSMBU_VK_FORCE_RENDERPASS=0 but dynamic rendering unavailable"};
     return {RenderingPath::RenderPass, "dynamic rendering unavailable"};
+}
+
+bool odin_take_choose_rendering_path(RenderingCapabilities caps, uint32_t vendor, uint32_t driver, bool windows,
+        const char* forceRenderPass, RenderingChoice* out);
+void odin_compare_choose_rendering_path(RenderingCapabilities caps, uint32_t vendor, uint32_t driver, bool windows,
+        const char* forceRenderPass, const RenderingChoice& cxx);
+
+inline RenderingChoice choose_rendering_path(RenderingCapabilities caps, uint32_t vendor,
+        uint32_t driver, bool windows, const char* forceRenderPass) {
+    if (env::ODIN_ONLY.enabled()) {
+        RenderingChoice odin{};
+        if (odin_take_choose_rendering_path(caps, vendor, driver, windows, forceRenderPass, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const RenderingChoice cxx = choose_rendering_path_cxx(caps, vendor, driver, windows, forceRenderPass);
+    if (env::ODIN.enabled())
+        odin_compare_choose_rendering_path(caps, vendor, driver, windows, forceRenderPass, cxx);
+    return cxx;
 }
 inline const char* rendering_path_name(RenderingPath path) {
     switch (path) {
