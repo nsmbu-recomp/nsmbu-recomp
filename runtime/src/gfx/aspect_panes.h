@@ -105,7 +105,10 @@ inline bool projected_root_name(std::string_view name) {
         odin_compare_projected_root(name, cxx);
     return cxx;
 }
-inline bool edge_anchor(std::string_view name) {
+bool odin_take_edge_anchor(std::string_view name, bool* out);
+void odin_compare_edge_anchor(std::string_view name, bool cxx);
+
+inline bool edge_anchor_cxx(std::string_view name) {
     constexpr std::string_view names[] = {
         "N_L_00", "N_R_00",
         "P_ArrowL_00", "P_ArrowR_00", "P_ArrowT_00", "P_ArrowU_00",
@@ -113,6 +116,19 @@ inline bool edge_anchor(std::string_view name) {
         "N_Free_00", "N_VSPlayer_00", "N_FreeZanki_00"};
     for (auto n : names) if (name == n) return true;
     return false;
+}
+
+inline bool edge_anchor(std::string_view name) {
+    if (env::ODIN_ONLY.enabled()) {
+        bool odin = false;
+        if (odin_take_edge_anchor(name, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const bool cxx = edge_anchor_cxx(name);
+    if (env::ODIN.enabled())
+        odin_compare_edge_anchor(name, cxx);
+    return cxx;
 }
 
 bool odin_take_clip(uint32_t w, uint32_t h, float kx, float ky, uint32_t* x, uint32_t* y, uint32_t* ex, uint32_t* ey);

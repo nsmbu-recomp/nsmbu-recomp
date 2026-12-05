@@ -150,3 +150,24 @@ aspect_pane_projected :: proc(name: [^]u8, n: c.int, out: ^c.bool) {
 	out^ = c.bool(name_eq(name, count, "N_EnemyHP_00") || name_eq(name, count, "T_CommandA_00") ||
 		name_eq(name, count, "P_SetSeatASpecial_00"))
 }
+
+@(export)
+aspect_pane_edge :: proc(name: [^]u8, n: c.int, out: ^c.bool) {
+	if out == nil {
+		return
+	}
+	names := [?]string{
+		"N_L_00", "N_R_00",
+		"P_ArrowL_00", "P_ArrowR_00", "P_ArrowT_00", "P_ArrowU_00",
+		"N_ZankiAll_00", "N_Coin_00", "N_TimerScore_00", "N_Scroll_00",
+		"N_Free_00", "N_VSPlayer_00", "N_FreeZanki_00",
+	}
+	count := int(n)
+	for s in names {
+		if name_eq(name, count, s) {
+			out^ = true
+			return
+		}
+	}
+	out^ = false
+}

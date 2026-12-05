@@ -117,6 +117,8 @@ int main() {
     check(!projected_root_name("W_Cursor_00") && !projected_root_name("N_FloorCenter_00"));
     check(projected_root_name("N_EnemyHP_00") && projected_root_name("T_CommandA_00") &&
           projected_root_name("P_SetSeatASpecial_00"));
+    check(edge_anchor("N_L_00") && edge_anchor("N_R_00") && edge_anchor("P_ArrowL_00") && edge_anchor("N_Coin_00"));
+    check(!edge_anchor("N_Arrow_00") && !edge_anchor("W_Frame_00") && !edge_anchor("T_100_00") && !edge_anchor("N_Btn_00"));
     check(g_logs.empty());
     clear_env(env::ODIN.name());
     put_env(env::ODIN_ONLY.name(), "1");
@@ -185,6 +187,19 @@ int main() {
     env::odin_only_fallback_count() = 0;
     g_logs.clear();
     check(projected_root_name("N_EnemyHP_00"));
+#if NSMBU_HAS_ODIN
+    check(!g_logs.empty());
+    for (const std::string& line : g_logs)
+        check(line.compare(0, 12, "[odin] ONLY ") == 0);
+    check(env::odin_only_fallback_count() == 0);
+#else
+    check(g_logs.empty());
+#endif
+    clear_env(env::ODIN_ONLY.name());
+    put_env(env::ODIN_ONLY.name(), "1");
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    check(edge_anchor("N_L_00"));
 #if NSMBU_HAS_ODIN
     check(!g_logs.empty());
     for (const std::string& line : g_logs)
