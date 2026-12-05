@@ -635,6 +635,14 @@ int main() {
     (void)even_pacing_enabled(true, "");
     CHECK(g_logs.empty());
 
+    g_logs.clear();
+    (void)present_period_ns(60);
+    (void)present_period_ns(120);
+    (void)present_period_ns(1);
+    (void)present_period_ns(30);
+    (void)present_period_ns(0);
+    CHECK(g_logs.empty());
+
     if (g_failed) {
         std::fprintf(stderr, "interp_pacing_test: %d check(s) failed\n", g_failed);
         return 1;

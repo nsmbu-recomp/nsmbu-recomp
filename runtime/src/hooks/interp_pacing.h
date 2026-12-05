@@ -147,9 +147,18 @@ inline WakePlan advance_accumulator(int64_t acc_ns, int64_t dt_ns, bool interpol
     return out;
 }
 
-inline int64_t present_period_ns(int present_cap) {
+inline int64_t present_period_ns_cxx(int present_cap) {
     present_cap = std::max(1, present_cap);
     return (1'000'000'000LL + present_cap / 2) / present_cap;
+}
+
+void odin_compare_present_period_ns(int present_cap, int64_t cxx);
+
+inline int64_t present_period_ns(int present_cap) {
+    const int64_t cxx = present_period_ns_cxx(present_cap);
+    if (env::ODIN.enabled())
+        odin_compare_present_period_ns(present_cap, cxx);
+    return cxx;
 }
 
 constexpr int kShedResumeFrames = 8;

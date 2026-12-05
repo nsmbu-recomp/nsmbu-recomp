@@ -4,6 +4,7 @@ void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 
 #if NSMBU_HAS_ODIN
 extern "C" bool interp_even_pacing_enabled(bool android, const char* env_value);
+extern "C" int64_t interp_present_period_ns(int present_cap);
 #endif
 
 void interp::pacing::odin_compare_even_pacing_enabled(bool android, const char* env_value, bool cxx) {
@@ -15,6 +16,18 @@ void interp::pacing::odin_compare_even_pacing_enabled(bool android, const char* 
 #else
     (void)android;
     (void)env_value;
+    (void)cxx;
+#endif
+}
+
+void interp::pacing::odin_compare_present_period_ns(int present_cap, int64_t cxx) {
+#if NSMBU_HAS_ODIN
+    const int64_t odin = interp_present_period_ns(present_cap);
+    if (odin != cxx)
+        log_msg("[odin] DIFFER present_period_ns cap=%d cpp=%lld odin=%lld", present_cap, (long long)cxx,
+                (long long)odin);
+#else
+    (void)present_cap;
     (void)cxx;
 #endif
 }

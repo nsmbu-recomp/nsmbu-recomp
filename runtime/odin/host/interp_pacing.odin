@@ -10,3 +10,11 @@ interp_even_pacing_enabled :: proc(android: c.bool, env_value: cstring) -> c.boo
 	}
 	return c.bool(libc.atoi(env_value) != 0)
 }
+
+@(export)
+interp_present_period_ns :: proc(present_cap: c.int) -> i64 {
+	cap := present_cap
+	if cap < 1 { cap = 1 }
+	half := cap / 2
+	return (1_000_000_000 + i64(half)) / i64(cap)
+}
