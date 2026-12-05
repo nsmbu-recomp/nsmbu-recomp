@@ -252,5 +252,29 @@ int main() {
 
     clear_env(env::ODIN_ONLY.name());
 
+    put_env(env::ODIN.name(), "1");
+    g_logs.clear();
+    assert(dc::spirv_valid(module(7)));
+    assert(!dc::spirv_valid(std::vector<uint32_t>{}));
+    assert(!dc::spirv_valid({0, 0x00010300, 0, 16, 0}));
+    assert(!dc::spirv_valid({0x07230203, 0x00010300, 0, 16, 0}));
+    assert(g_logs.empty());
+
+    clear_env(env::ODIN.name());
+    put_env(env::ODIN_ONLY.name(), "1");
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    assert(dc::spirv_valid(module(7)));
+#if NSMBU_HAS_ODIN
+    assert(!g_logs.empty());
+    for (const std::string& line : g_logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(g_logs.empty());
+#endif
+
+    clear_env(env::ODIN_ONLY.name());
+
     std::puts("shader_disk_cache_test: ok");
 }

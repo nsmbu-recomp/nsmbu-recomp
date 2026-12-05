@@ -89,7 +89,7 @@ inline bool take(const std::vector<uint8_t>& in, size_t& offset, uint64_t& value
     for (size_t i = 0; i < bytes; ++i) value |= uint64_t(in[offset++]) << (i * 8);
     return true;
 }
-inline bool spirv_valid(const std::vector<uint32_t>& words) {
+inline bool spirv_valid_cxx(const std::vector<uint32_t>& words) {
     if (words.size() < 5 || words.size() > kMaxSpirvWords || words[0] != 0x07230203 ||
         words[1] != 0x00010300 || !words[3] || words[3] > 0x400000 || words[4] != 0) return false;
     for (size_t i = 5; i < words.size();) {
@@ -98,6 +98,20 @@ inline bool spirv_valid(const std::vector<uint32_t>& words) {
         i += length;
     }
     return words.size() > 5;
+}
+bool odin_take_spirv_valid(const std::vector<uint32_t>& words, bool* out);
+void odin_compare_spirv_valid(const std::vector<uint32_t>& words, bool cxx);
+inline bool spirv_valid(const std::vector<uint32_t>& words) {
+    if (env::ODIN_ONLY.enabled()) {
+        bool odin = false;
+        if (odin_take_spirv_valid(words, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const bool cxx = spirv_valid_cxx(words);
+    if (env::ODIN.enabled())
+        odin_compare_spirv_valid(words, cxx);
+    return cxx;
 }
 // Bytes a record adds: its fields, plus its words when no other record holds the same module.
 inline size_t record_bytes(size_t wordCount, bool newWords = true) { return kRecordBytes + (newWords ? wordCount * 4 : 0); }

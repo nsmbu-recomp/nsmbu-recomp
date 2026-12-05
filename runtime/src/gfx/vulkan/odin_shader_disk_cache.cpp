@@ -9,6 +9,7 @@ void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 #if NSMBU_HAS_ODIN
 extern "C" void gfx_disk_checksum(const uint8_t* p, int n, uint64_t* out);
 extern "C" void gfx_disk_put(uint64_t value, int bytes, uint8_t* dst, int dst_cap, int* n);
+extern "C" void gfx_disk_spirv_valid(const uint32_t* words, int count, bool* out);
 #endif
 
 namespace gfxvk::vk::diskcache {
@@ -89,6 +90,40 @@ void odin_compare_checksum(const uint8_t* p, size_t n, uint64_t cxx) {
 #else
     (void)p;
     (void)n;
+    (void)cxx;
+#endif
+}
+
+bool odin_take_spirv_valid(const std::vector<uint32_t>& words, bool* out) {
+#if NSMBU_HAS_ODIN
+    if (!out)
+        return false;
+    if (words.size() > static_cast<size_t>(INT_MAX))
+        return false;
+    odin_only_log("spirv_valid");
+    bool result = false;
+    const uint32_t* p = words.empty() ? nullptr : words.data();
+    gfx_disk_spirv_valid(p, static_cast<int>(words.size()), &result);
+    *out = result;
+    return true;
+#else
+    (void)words;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_spirv_valid(const std::vector<uint32_t>& words, bool cxx) {
+#if NSMBU_HAS_ODIN
+    if (words.size() > static_cast<size_t>(INT_MAX))
+        return;
+    bool odin = false;
+    const uint32_t* p = words.empty() ? nullptr : words.data();
+    gfx_disk_spirv_valid(p, static_cast<int>(words.size()), &odin);
+    if (cxx != odin)
+        log_msg("[odin] DIFFER spirv_valid cpp=%d odin=%d", cxx ? 1 : 0, odin ? 1 : 0);
+#else
+    (void)words;
     (void)cxx;
 #endif
 }

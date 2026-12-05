@@ -46,3 +46,52 @@ gfx_disk_put :: proc(value: u64, bytes: c.int, dst: [^]u8, dst_cap: c.int, n: ^c
 	}
 	n^ = bytes
 }
+
+MAX_SPIRV_WORDS :: 1024 * 1024
+
+@(private="file")
+disk_spirv_valid_body :: proc(words: [^]u32, count: c.int) -> bool {
+	if count < 5 || count > MAX_SPIRV_WORDS {
+		return false
+	}
+	if words[0] != 0x07230203 {
+		return false
+	}
+	if words[1] != 0x00010300 {
+		return false
+	}
+	if words[3] == 0 {
+		return false
+	}
+	if words[3] > 0x400000 {
+		return false
+	}
+	if words[4] != 0 {
+		return false
+	}
+	i: c.int = 5
+	for i < count {
+		length := c.int(words[i] >> 16)
+		if length == 0 {
+			return false
+		}
+		remaining := count - i
+		if length > remaining {
+			return false
+		}
+		i += length
+	}
+	return count > 5
+}
+
+@(export)
+gfx_disk_spirv_valid :: proc(words: [^]u32, count: c.int, out: ^c.bool) {
+	if out == nil do return
+	if count < 0 do return
+	if words == nil && count > 0 do return
+	if words == nil {
+		out^ = false
+		return
+	}
+	out^ = disk_spirv_valid_body(words, count)
+}
