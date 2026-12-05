@@ -56,9 +56,7 @@ inline Layout android_settings(float dpi, float density, float width, float heig
     return l;
 }
 
-inline float desktop_scale(float density, float window_height) {
-    return std::max({1.0f, density, window_height / 820.0f});
-}
+float desktop_scale(float density, float window_height);
 
 template <class Style> void apply_touch_style(Style& s, const Layout& l) {
     s.FramePadding.x = 10;

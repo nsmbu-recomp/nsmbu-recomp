@@ -1,7 +1,23 @@
+#include "core/env.h"
 #include "overlay/mobile_ui.h"
 
 #include <cmath>
+#include <cstdarg>
 #include <cstdio>
+#include <cstdlib>
+#include <string>
+#include <vector>
+
+static std::vector<std::string> g_logs;
+void log_msg(const char* fmt, ...) {
+    char buf[512];
+    va_list ap;
+    va_start(ap, fmt);
+    std::vsnprintf(buf, sizeof buf, fmt, ap);
+    va_end(ap);
+    g_logs.emplace_back(buf);
+    std::fprintf(stderr, "%s\n", buf);
+}
 
 static int g_pass = 0, g_fail = 0;
 
@@ -14,6 +30,8 @@ static void check(bool ok, const char* msg) {
 }
 
 int main() {
+    unsetenv(env::ODIN.name());
+    unsetenv(env::ODIN_ONLY.name());
     const mobile_ui::Layout phone = mobile_ui::layout(450, 450 / 160.0f, mobile_ui::kAutomatic, 1080, 2400);
     check(phone.phone, "tall phone");
     check(phone.scale >= 1.0f, "phone scale");
@@ -25,6 +43,26 @@ int main() {
     check(handheld.control_mm(440) >= 10.0f, "android settings control height");
     check(handheld.scale > tablet.scale, "android settings larger than tablet automatic");
     check(std::fabs(mobile_ui::desktop_scale(2.0f, 1504) - 2.0f) < 1e-5f, "desktop hidpi");
+    setenv(env::ODIN.name(), "1", 1);
+    g_logs.clear();
+    check(std::fabs(mobile_ui::desktop_scale(2.0f, 1504) - 2.0f) < 1e-5f, "odin shadow desktop");
+    check(std::fabs(mobile_ui::desktop_scale(1.0f, 400) - 1.0f) < 1e-5f, "odin shadow floor");
+    check(std::fabs(mobile_ui::desktop_scale(1.0f, 1640) - 2.0f) < 1e-5f, "odin shadow tall");
+    check(g_logs.empty(), "odin shadow logs");
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    check(std::fabs(mobile_ui::desktop_scale(2.0f, 1504) - 2.0f) < 1e-5f, "odin only desktop");
+#if NSMBU_HAS_ODIN
+    check(!g_logs.empty(), "odin only log");
+    for (const std::string& line : g_logs)
+        check(line.compare(0, 12, "[odin] ONLY ") == 0, "odin only prefix");
+    check(env::odin_only_fallback_count() == 0, "odin only no fallback");
+#else
+    check(g_logs.empty(), "odin absent");
+#endif
+    unsetenv(env::ODIN_ONLY.name());
     std::printf("mobile_ui_test: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }
