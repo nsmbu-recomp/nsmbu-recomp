@@ -57,6 +57,8 @@ inline bool samples_target(uint32_t sampled, uint32_t addr, uint32_t bytes) {
 }
 bool odin_take_subset_candidates(const Targets& pass, const Targets& draw, uint32_t* absent);
 void odin_compare_subset_candidates(const Targets& pass, const Targets& draw, uint32_t cxx);
+bool odin_take_subset_absent(const Targets& pass, const Targets& draw, const uint32_t* sampled, size_t sampledCount, uint32_t* absent);
+void odin_compare_subset_absent(const Targets& pass, const Targets& draw, const uint32_t* sampled, size_t sampledCount, uint32_t cxx);
 inline uint32_t subset_candidates_cxx(const Targets& pass, const Targets& draw) {
     if (!draw.colors[0] || draw.colors[0] != pass.colors[0] || draw.slices[0] != pass.slices[0]) return 0;
     if (draw.depth != pass.depth || (draw.depth && draw.depthSlice != pass.depthSlice)) return 0;
@@ -94,9 +96,23 @@ inline bool samples_absent(const Targets& pass, uint32_t absent, const uint32_t*
     }
     return false;
 }
+inline uint32_t subset_absent_cxx(const Targets& pass, const Targets& draw, const uint32_t* sampled, size_t sampledCount) {
+    const uint32_t absent = subset_candidates_cxx(pass, draw);
+    if (!absent || samples_absent(pass, absent, sampled, sampledCount))
+        return 0;
+    return absent;
+}
 inline uint32_t subset_absent(const Targets& pass, const Targets& draw, const uint32_t* sampled, size_t sampledCount) {
-    const uint32_t absent = subset_candidates(pass, draw);
-    return absent && !samples_absent(pass, absent, sampled, sampledCount) ? absent : 0;
+    if (env::ODIN_ONLY.enabled()) {
+        uint32_t odin = 0;
+        if (odin_take_subset_absent(pass, draw, sampled, sampledCount, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const uint32_t cxx = subset_absent_cxx(pass, draw, sampled, sampledCount);
+    if (env::ODIN.enabled())
+        odin_compare_subset_absent(pass, draw, sampled, sampledCount, cxx);
+    return cxx;
 }
 inline uint32_t clear_mask(uint32_t absent) {
     uint32_t m = 0;

@@ -151,6 +151,39 @@ int main() {
 #endif
         clear_env(env::ODIN_ONLY.name());
     }
+    {
+        int a = 0, b = 0, depth = 0;
+        gfxvk::pass_reuse::Targets pass{}, draw{};
+        pass.colors = {&a, &b};
+        draw.colors = {&a, nullptr};
+        pass.addr[1] = 0x1000;
+        pass.bytes[1] = 0x100;
+        pass.width = draw.width = 64;
+        pass.height = draw.height = 64;
+        pass.depth = draw.depth = &depth;
+        put_env(env::ODIN.name(), "1");
+        g_logs.clear();
+        uint32_t sampled = 0x1000;
+        check(gfxvk::pass_reuse::subset_absent(pass, draw, &sampled, 1) == 0u, "odin shadow sampled absent target");
+        sampled = 0x2000;
+        check(gfxvk::pass_reuse::subset_absent(pass, draw, &sampled, 1) == 2u, "odin shadow other texture");
+        assert(g_logs.empty());
+        clear_env(env::ODIN.name());
+        put_env(env::ODIN_ONLY.name(), "1");
+        env::odin_only_fallback_count() = 0;
+        g_logs.clear();
+        sampled = 0x2000;
+        check(gfxvk::pass_reuse::subset_absent(pass, draw, &sampled, 1) == 2u, "odin only other texture");
+#if NSMBU_HAS_ODIN
+        assert(!g_logs.empty());
+        for (const std::string& line : g_logs)
+            assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+        assert(env::odin_only_fallback_count() == 0);
+#else
+        assert(g_logs.empty());
+#endif
+        clear_env(env::ODIN_ONLY.name());
+    }
     test_cover();
     test_depth();
     if (fails) {
