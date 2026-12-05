@@ -87,6 +87,8 @@ bool hebrew_letter(uint32_t cp) { return (cp >= 0x05D0 && cp <= 0x05EA) || (cp >
 
 bool odin_take_joining_type(uint32_t cp, uint8_t* out);
 void odin_compare_joining_type(uint32_t cp, uint8_t cxx);
+bool odin_take_presentation_form(uint32_t cp, uint8_t form, uint32_t* out);
+void odin_compare_presentation_form(uint32_t cp, uint8_t form, uint32_t cxx);
 
 Joining joining_type_cxx(uint32_t cp) {
     if (cp >= 0x0621 && cp <= 0x064A) return kLetters[cp - 0x0621].join;
@@ -108,7 +110,7 @@ Joining joining_type(uint32_t cp) {
     return cxx;
 }
 
-uint32_t presentation_form(uint32_t cp, Form form) {
+uint32_t presentation_form_cxx(uint32_t cp, Form form) {
     uint32_t first = 0;
     Joining j = Joining::None;
     if (cp >= 0x0621 && cp <= 0x064A) {
@@ -125,6 +127,19 @@ uint32_t presentation_form(uint32_t cp, Form form) {
     const int k = (int)form;
     if (k >= n) return 0;
     return first + k;
+}
+
+uint32_t presentation_form(uint32_t cp, Form form) {
+    if (env::ODIN_ONLY.enabled()) {
+        uint32_t odin = 0;
+        if (odin_take_presentation_form(cp, (uint8_t)form, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const uint32_t cxx = presentation_form_cxx(cp, form);
+    if (env::ODIN.enabled())
+        odin_compare_presentation_form(cp, (uint8_t)form, cxx);
+    return cxx;
 }
 
 uint32_t lam_alef(uint32_t alef, bool final_form) {

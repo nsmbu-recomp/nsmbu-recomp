@@ -8,6 +8,7 @@ void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 
 #if NSMBU_HAS_ODIN
 extern "C" void rtl_joining_type(uint32_t cp, uint8_t* out);
+extern "C" void rtl_presentation_form(uint32_t cp, uint8_t form, uint32_t* out);
 #endif
 
 namespace rtl {
@@ -34,6 +35,34 @@ void odin_compare_joining_type(uint32_t cp, uint8_t cxx) {
         log_msg("[odin] DIFFER joining_type field=join cpp=%u odin=%u", cxx, odin);
 #else
     (void)cp;
+    (void)cxx;
+#endif
+}
+
+bool odin_take_presentation_form(uint32_t cp, uint8_t form, uint32_t* out) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("presentation_form");
+    if (!out)
+        return false;
+    rtl_presentation_form(cp, form, out);
+    return true;
+#else
+    (void)cp;
+    (void)form;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_presentation_form(uint32_t cp, uint8_t form, uint32_t cxx) {
+#if NSMBU_HAS_ODIN
+    uint32_t odin = 0;
+    rtl_presentation_form(cp, form, &odin);
+    if (cxx != odin)
+        log_msg("[odin] DIFFER presentation_form field=code cpp=%u odin=%u", cxx, odin);
+#else
+    (void)cp;
+    (void)form;
     (void)cxx;
 #endif
 }

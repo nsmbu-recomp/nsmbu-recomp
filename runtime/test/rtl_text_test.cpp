@@ -115,6 +115,31 @@ void forms() {
     assert(rtl::presentation_form(0x0649, Form::Medial) == 0xFBE9);
     assert(rtl::presentation_form(0x0671, Form::Final) == 0xFB51);
     assert(rtl::presentation_form(0x06CC, Form::Initial) == 0xFBFE);
+    setenv(env::ODIN.name(), "1", 1);
+    g_logs.clear();
+    assert(rtl::presentation_form(0x0628, Form::Isolated) == 0xFE8F);
+    assert(rtl::presentation_form(0x0628, Form::Medial) == 0xFE92);
+    assert(rtl::presentation_form(0x0627, Form::Final) == 0xFE8E);
+    assert(rtl::presentation_form(0x0627, Form::Initial) == 0);
+    assert(rtl::presentation_form(0x064A, Form::Medial) == 0xFEF4);
+    assert(rtl::presentation_form(0x0649, Form::Medial) == 0xFBE9);
+    assert(rtl::presentation_form(0x0671, Form::Final) == 0xFB51);
+    assert(rtl::presentation_form(0x06CC, Form::Initial) == 0xFBFE);
+    assert(g_logs.empty());
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    assert(rtl::presentation_form(0x0628, Form::Isolated) == 0xFE8F);
+#if NSMBU_HAS_ODIN
+    assert(!g_logs.empty());
+    for (const std::string& line : g_logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(g_logs.empty());
+#endif
+    unsetenv(env::ODIN_ONLY.name());
     assert(rtl::lam_alef(0x0627, true) == 0xFEFC && rtl::lam_alef(0x0622, false) == 0xFEF5 && !rtl::lam_alef(0x0628, false));
 }
 

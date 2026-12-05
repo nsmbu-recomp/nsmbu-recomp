@@ -225,6 +225,7 @@ These packages keep the C++ result until `NSMBU_ODIN_ONLY=1`. `NSMBU_ODIN=1` log
 | `format_game_label` | `window_title_test` |
 | `format_base` | `window_title_test` |
 | `joining_type` | `rtl_text_test` |
+| `presentation_form` | `rtl_text_test` |
 
 ## Move the next pure packages
 
