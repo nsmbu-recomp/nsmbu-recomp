@@ -1,4 +1,6 @@
 #pragma once
+#include "core/env.h"
+
 #include <cmath>
 #include <cstddef>
 
@@ -39,9 +41,25 @@ inline bool screen_ortho_packed(const float* values, size_t count, float width, 
     return false;
 }
 
-inline bool screen_matrix(const float* values, size_t count, float width, float height) {
+bool odin_take_screen_matrix(const float* values, size_t count, float width, float height, bool* out);
+void odin_compare_screen_matrix(const float* values, size_t count, float width, float height, bool cxx);
+
+inline bool screen_matrix_cxx(const float* values, size_t count, float width, float height) {
     return screen_ortho_scale(values, count, width, height) || screen_ortho_vec2(values, count, width, height) ||
            screen_ortho_packed(values, count, width, height);
+}
+
+inline bool screen_matrix(const float* values, size_t count, float width, float height) {
+    if (env::ODIN_ONLY.enabled()) {
+        bool odin = false;
+        if (odin_take_screen_matrix(values, count, width, height, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const bool cxx = screen_matrix_cxx(values, count, width, height);
+    if (env::ODIN.enabled())
+        odin_compare_screen_matrix(values, count, width, height, cxx);
+    return cxx;
 }
 
 }

@@ -784,7 +784,10 @@ target_include_directories(bg_scroll_wide_test PRIVATE runtime/src)
 add_test(NAME bg_scroll_wide COMMAND bg_scroll_wide_test)
 
 add_executable(aspect_ui_test runtime/test/aspect_ui_test.cpp)
-target_include_directories(aspect_ui_test PRIVATE runtime/src)
+target_include_directories(aspect_ui_test PRIVATE runtime/src ${CMAKE_SOURCE_DIR}/vendor/xxHash)
+target_link_libraries(aspect_ui_test PRIVATE ZLIB::ZLIB)
+nsmbu_link_odin_unit(aspect_ui_test "${CMAKE_SOURCE_DIR}/runtime/src/gfx/odin_aspect_ui.cpp")
+target_sources(aspect_ui_test PRIVATE "${CMAKE_SOURCE_DIR}/runtime/src/gfx/vulkan/odin_shader_disk_cache.cpp")
 add_test(NAME aspect_ui COMMAND aspect_ui_test)
 
 if(NSMBU_HAS_VULKAN)
