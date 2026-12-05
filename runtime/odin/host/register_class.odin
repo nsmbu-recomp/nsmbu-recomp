@@ -46,3 +46,15 @@ gx2_shader_irrelevant :: proc(reg: c.uint32_t, memo: c.int, out: ^c.int) {
 	}
 	out^ = 0
 }
+
+@(export)
+gx2_reg_changed :: proc(empty: c.int, mask, old, value: c.uint32_t, out: ^c.int) {
+	if out == nil {
+		return
+	}
+	if empty != 0 || (u32(old) ~ u32(value)) & u32(mask) != 0 {
+		out^ = 1
+		return
+	}
+	out^ = 0
+}

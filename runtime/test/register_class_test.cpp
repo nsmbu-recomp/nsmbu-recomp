@@ -115,6 +115,34 @@ int main() {
 #endif
     unsetenv(env::ODIN_ONLY.name());
 
+    table.build(false, [](uint32_t) { return false; }, nullptr);
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    if (!table.changed(6, 0, 1) || !table.changed(6, 1, 1))
+        fail("odin empty mask", 6);
+    table.build(false, [](uint32_t) { return false; }, mask_reg5);
+    if (table.changed(5, 0, 0x100) || !table.changed(5, 0, 1) || !table.changed(6, 0, 1) || table.changed(5, 1, 1))
+        fail("odin key mask", 5);
+    if (!logs.empty())
+        failures++;
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    logs.clear();
+    if (!table.changed(5, 0, 1))
+        fail("odin only changed", 5);
+#if NSMBU_HAS_ODIN
+    if (logs.empty() || env::odin_only_fallback_count() != 0)
+        failures++;
+    for (const std::string& line : logs)
+        if (line.compare(0, 12, "[odin] ONLY ") != 0)
+            failures++;
+#else
+    if (!logs.empty())
+        failures++;
+#endif
+    unsetenv(env::ODIN_ONLY.name());
+
     if (failures) {
         std::printf("register_class_test: %d failure(s)\n", failures);
         return 1;

@@ -11,6 +11,8 @@ constexpr uint32_t kNumRegs = 0x10000;
 
 bool odin_take_shader_irrelevant(uint32_t reg, int memo, int* out);
 void odin_compare_shader_irrelevant(uint32_t reg, int memo, int cxx);
+bool odin_take_reg_changed(int empty, uint32_t mask, uint32_t old, uint32_t value, int* out);
+void odin_compare_reg_changed(int empty, uint32_t mask, uint32_t old, uint32_t value, int cxx);
 
 inline bool shader_irrelevant_reg_cxx(uint32_t reg, bool addressMemo) {
     if (addressMemo)
@@ -62,8 +64,22 @@ struct RegisterClasses {
             if (keyMask(r, m)) bits[r] = m;
         }
     }
-    bool changed(uint32_t reg, uint32_t old, uint32_t value) const {
+    bool changed_cxx(uint32_t reg, uint32_t old, uint32_t value) const {
         return bits.empty() || ((old ^ value) & bits[reg]) != 0;
+    }
+    bool changed(uint32_t reg, uint32_t old, uint32_t value) const {
+        const bool empty = bits.empty();
+        const uint32_t mask = empty || reg >= bits.size() ? 0 : bits[reg];
+        if (env::ODIN_ONLY.enabled()) {
+            int odin = 0;
+            if (odin_take_reg_changed(empty ? 1 : 0, mask, old, value, &odin))
+                return odin != 0;
+        }
+        env::odin_only_note_fallback();
+        const bool cxx = changed_cxx(reg, old, value);
+        if (env::ODIN.enabled())
+            odin_compare_reg_changed(empty ? 1 : 0, mask, old, value, cxx ? 1 : 0);
+        return cxx;
     }
 };
 
