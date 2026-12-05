@@ -1,5 +1,7 @@
 
 #pragma once
+#include "core/env.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -31,8 +33,24 @@ inline bool fill_name(std::string_view name) {
     for (auto n : names) if (name == n) return true;
     return false;
 }
-inline bool fill(std::string_view name, bool leaf, float x, float y, float w, float h) {
+bool odin_take_fill(std::string_view name, bool leaf, float x, float y, float w, float h, bool* out);
+void odin_compare_fill(std::string_view name, bool leaf, float x, float y, float w, float h, bool cxx);
+
+inline bool fill_cxx(std::string_view name, bool leaf, float x, float y, float w, float h) {
     return leaf && fill_name(name) && std::fabs(x) < 8 && std::fabs(y) < 8 && w >= 1270 && h >= 710;
+}
+
+inline bool fill(std::string_view name, bool leaf, float x, float y, float w, float h) {
+    if (env::ODIN_ONLY.enabled()) {
+        bool odin = false;
+        if (odin_take_fill(name, leaf, x, y, w, h, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const bool cxx = fill_cxx(name, leaf, x, y, w, h);
+    if (env::ODIN.enabled())
+        odin_compare_fill(name, leaf, x, y, w, h, cxx);
+    return cxx;
 }
 inline bool parked_hud(float x, float y) {
     return std::fabs(x) > 672 || std::fabs(y) > 392;

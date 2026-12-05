@@ -1,0 +1,53 @@
+package host
+
+import "core:c"
+
+known_fill :: proc(name: [^]u8, n: int) -> bool {
+	names := [?]string{
+		"PF_PauseTV_00", "PF_PauseDRC_00", "BootBase_00", "BootDeco_00",
+		"P_Base_00", "P_Base_01", "PF_BG_00", "P_BG_00", "W_BG_00",
+		"P_NoDataBG_00", "P_Dark_00", "P_Dark_01", "P_Light_00", "P_Light_01",
+		"P_Wave00", "P_Wave_01", "P_OpeningPic_00", "W_Wipe_00",
+		"P_BgPattern_00", "W_Shutter_00", "W_FadeWipe_00", "W_FadeWipe_01", "P_FadeWipe_00",
+	}
+	if n <= 0 || name == nil {
+		return false
+	}
+	for s in names {
+		if len(s) != n {
+			continue
+		}
+		bytes := ([^]u8)(raw_data(s))
+		same := true
+		for i in 0 ..< n {
+			if bytes[i] != name[i] {
+				same = false
+				break
+			}
+		}
+		if same {
+			return true
+		}
+	}
+	return false
+}
+
+@(export)
+aspect_pane_fill :: proc(name: [^]u8, n: c.int, leaf: c.bool, x, y, w, h: f32, out: ^c.bool) {
+	if out == nil {
+		return
+	}
+	if leaf != true || !known_fill(name, int(n)) {
+		out^ = false
+		return
+	}
+	ax := x
+	if ax < 0 {
+		ax = -ax
+	}
+	ay := y
+	if ay < 0 {
+		ay = -ay
+	}
+	out^ = c.bool(ax < 8 && ay < 8 && w >= 1270 && h >= 710)
+}

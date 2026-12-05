@@ -1,10 +1,24 @@
 #include "gfx/aspect.h"
 #include "gfx/aspect_panes.h"
+#include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string>
 #include <vector>
 using namespace aspect::panes;
+static std::vector<std::string> g_logs;
+void log_msg(const char* fmt, ...) {
+    char buf[512];
+    va_list ap;
+    va_start(ap, fmt);
+    std::vsnprintf(buf, sizeof buf, fmt, ap);
+    va_end(ap);
+    g_logs.emplace_back(buf);
+    std::fprintf(stderr, "%s\n", buf);
+}
+static void put_env(const char* name, const char* value) { setenv(name, value, 1); }
+static void clear_env(const char* name) { unsetenv(name); }
 static void check(bool ok) { if (!ok) { std::fprintf(stderr,"pane policy check failed\n"); std::exit(1); } }
 struct Pane { const char* name; float x,y,w,h; std::vector<Pane> children; };
 static Transform apply(const Pane& p, float kx, float ky) {
@@ -12,6 +26,8 @@ static Transform apply(const Pane& p, float kx, float ky) {
     return transform(role,p.x,p.y,1,1,kx,ky);
 }
 int main() {
+    clear_env(env::ODIN.name());
+    clear_env(env::ODIN_ONLY.name());
     Pane tree{"RootPane",0,0,1280,720,{
         {"P_BG_00",0,0,1280,720,{}},
         {"PF_PauseTV_00",0,0,1280,720,{}},
@@ -65,5 +81,30 @@ int main() {
     check(!fill("P_BG_00",true,1280,0,1280,720));
     check(!fill("P_BG_00",true,0,0,300,200));
     uint32_t x=0,y=0,ex=1280,ey=720;clip(1280,720,1,1,x,y,ex,ey);check(x==0&&y==0&&ex==1280&&ey==720);
+
+    put_env(env::ODIN.name(), "1");
+    g_logs.clear();
+    check(fill("P_BG_00", true, 0, 0, 1280, 720));
+    check(!fill("P_BG_00", false, 0, 0, 1280, 720));
+    check(!fill("P_BG_00", true, 1280, 0, 1280, 720));
+    check(!fill("P_BG_00", true, 0, 0, 300, 200));
+    check(fill("PF_PauseTV_00", true, 0, 0, 1280, 720));
+    check(!fill("N_Arrow_00", true, 0, 0, 1280, 720));
+    check(g_logs.empty());
+    clear_env(env::ODIN.name());
+    put_env(env::ODIN_ONLY.name(), "1");
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    check(fill("P_BG_00", true, 0, 0, 1280, 720));
+#if NSMBU_HAS_ODIN
+    check(!g_logs.empty());
+    for (const std::string& line : g_logs)
+        check(line.compare(0, 12, "[odin] ONLY ") == 0);
+    check(env::odin_only_fallback_count() == 0);
+#else
+    check(g_logs.empty());
+#endif
+    clear_env(env::ODIN_ONLY.name());
+
     std::puts("pane rules: five aspects, filters, frame trees, cursor alignment, HUD and clipping passed");
 }
