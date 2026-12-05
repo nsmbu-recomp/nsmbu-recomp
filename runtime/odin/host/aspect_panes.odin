@@ -51,3 +51,36 @@ aspect_pane_fill :: proc(name: [^]u8, n: c.int, leaf: c.bool, x, y, w, h: f32, o
 	}
 	out^ = c.bool(ax < 8 && ay < 8 && w >= 1270 && h >= 710)
 }
+
+@(export)
+aspect_pane_transform :: proc(role: c.int, x, y, sx, sy, kx, ky: f32, ox, oy, osx, osy: ^f32) {
+	if ox == nil || oy == nil || osx == nil || osy == nil {
+		return
+	}
+	ox^ = x
+	oy^ = y
+	osx^ = sx
+	osy^ = sy
+	if role == 1 {
+		osx^ = sx * kx
+		osy^ = sy * ky
+	}
+	if role == 3 {
+		ox^ = x * kx
+		oy^ = y * ky
+	}
+	if role == 2 {
+		if x <= -300 {
+			ox^ -= 640 * (kx - 1)
+		}
+		if x >= 300 {
+			ox^ += 640 * (kx - 1)
+		}
+		if y <= -200 {
+			oy^ -= 360 * (ky - 1)
+		}
+		if y >= 200 {
+			oy^ += 360 * (ky - 1)
+		}
+	}
+}

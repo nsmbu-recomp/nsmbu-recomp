@@ -90,12 +90,38 @@ int main() {
     check(!fill("P_BG_00", true, 0, 0, 300, 200));
     check(fill("PF_PauseTV_00", true, 0, 0, 1280, 720));
     check(!fill("N_Arrow_00", true, 0, 0, 1280, 720));
+    const float shadow_wide = (64.f / 27.f) / (16.f / 9.f);
+    auto shadow_hud = transform(Role::Hud, -601, 338, 1, 1, shadow_wide, 1);
+    check(shadow_hud.x == -601 - 640 * (shadow_wide - 1) && shadow_hud.y == 338);
+    auto shadow_world = transform(Role::Projected, 200, 100, 1, 1, shadow_wide, 1);
+    check(shadow_world.x == 200 * shadow_wide && shadow_world.y == 100);
+    auto fill_role = transform(Role::Fill, 0, 0, 1, 1, shadow_wide, 2);
+    check(fill_role.sx == shadow_wide && fill_role.sy == 2);
+    auto shadow_stay = transform(Role::Content, -600, 0, 1, 1, shadow_wide, 1);
+    check(shadow_stay.x == -600 && shadow_stay.y == 0);
     check(g_logs.empty());
     clear_env(env::ODIN.name());
     put_env(env::ODIN_ONLY.name(), "1");
     env::odin_only_fallback_count() = 0;
     g_logs.clear();
     check(fill("P_BG_00", true, 0, 0, 1280, 720));
+#if NSMBU_HAS_ODIN
+    check(!g_logs.empty());
+    for (const std::string& line : g_logs)
+        check(line.compare(0, 12, "[odin] ONLY ") == 0);
+    check(env::odin_only_fallback_count() == 0);
+#else
+    check(g_logs.empty());
+#endif
+    clear_env(env::ODIN_ONLY.name());
+    put_env(env::ODIN_ONLY.name(), "1");
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    {
+        const float wide = (64.f / 27.f) / (16.f / 9.f);
+        auto hud = transform(Role::Hud, -601, 338, 1, 1, wide, 1);
+        check(hud.x == -601 - 640 * (wide - 1) && hud.y == 338);
+    }
 #if NSMBU_HAS_ODIN
     check(!g_logs.empty());
     for (const std::string& line : g_logs)

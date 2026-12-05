@@ -10,7 +10,9 @@
 namespace aspect::panes {
 enum class Role { Content, Fill, Hud, Projected };
 struct Transform { float x, y, sx, sy; };
-inline Transform transform(Role role, float x, float y, float sx, float sy, float kx, float ky) {
+bool odin_take_transform(int role, float x, float y, float sx, float sy, float kx, float ky, Transform* out);
+void odin_compare_transform(int role, float x, float y, float sx, float sy, float kx, float ky, const Transform& cxx);
+inline Transform transform_cxx(Role role, float x, float y, float sx, float sy, float kx, float ky) {
     Transform t{x,y,sx,sy};
     if (role == Role::Fill) { t.sx *= kx; t.sy *= ky; }
     if (role == Role::Projected) { t.x *= kx; t.y *= ky; }
@@ -21,6 +23,19 @@ inline Transform transform(Role role, float x, float y, float sx, float sy, floa
         if (y >= 200) t.y += 360*(ky-1);
     }
     return t;
+}
+
+inline Transform transform(Role role, float x, float y, float sx, float sy, float kx, float ky) {
+    if (env::ODIN_ONLY.enabled()) {
+        Transform odin{};
+        if (odin_take_transform(int(role), x, y, sx, sy, kx, ky, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const Transform cxx = transform_cxx(role, x, y, sx, sy, kx, ky);
+    if (env::ODIN.enabled())
+        odin_compare_transform(int(role), x, y, sx, sy, kx, ky, cxx);
+    return cxx;
 }
 inline bool fill_name(std::string_view name) {
 
