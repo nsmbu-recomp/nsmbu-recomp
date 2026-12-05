@@ -3,6 +3,7 @@
 // samples an absent target still ends the pass. NSMBU_VK_PASS_SUBSET=1 forces this on
 // and =0 forces it off. Unset follows the GPU: on for Mali and PowerVR.
 #pragma once
+#include "core/env.h"
 #include <array>
 #include <atomic>
 #include <cstdint>
@@ -54,7 +55,9 @@ inline bool samples_target(uint32_t sampled, uint32_t addr, uint32_t bytes) {
     const uint64_t hi = uint64_t(addr) + (bytes ? bytes : 1u);
     return sampled >= lo && sampled < hi;
 }
-inline uint32_t subset_candidates(const Targets& pass, const Targets& draw) {
+bool odin_take_subset_candidates(const Targets& pass, const Targets& draw, uint32_t* absent);
+void odin_compare_subset_candidates(const Targets& pass, const Targets& draw, uint32_t cxx);
+inline uint32_t subset_candidates_cxx(const Targets& pass, const Targets& draw) {
     if (!draw.colors[0] || draw.colors[0] != pass.colors[0] || draw.slices[0] != pass.slices[0]) return 0;
     if (draw.depth != pass.depth || (draw.depth && draw.depthSlice != pass.depthSlice)) return 0;
     if (draw.width != pass.width || draw.height != pass.height) return 0;
@@ -68,6 +71,18 @@ inline uint32_t subset_candidates(const Targets& pass, const Targets& draw) {
         }
     }
     return absent;
+}
+inline uint32_t subset_candidates(const Targets& pass, const Targets& draw) {
+    if (env::ODIN_ONLY.enabled()) {
+        uint32_t odin = 0;
+        if (odin_take_subset_candidates(pass, draw, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const uint32_t cxx = subset_candidates_cxx(pass, draw);
+    if (env::ODIN.enabled())
+        odin_compare_subset_candidates(pass, draw, cxx);
+    return cxx;
 }
 inline bool samples_absent(const Targets& pass, uint32_t absent, const uint32_t* sampled, size_t sampledCount) {
     for (int i = 1; i < 8; i++) {

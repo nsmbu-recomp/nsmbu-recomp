@@ -1,12 +1,44 @@
 // Host checks for the renderer ports: batched vertex-shader text, a colour-target subset,
 // window-composite coverage, and stripping a Metal depth output.
+#include "core/env.h"
 #include "gfx/vulkan/batch_glsl.h"
 #include "gfx/vulkan/pass_reuse.h"
 #include "gfx/vulkan/present_trim.h"
 #include "gfx/msl_depth_output.h"
+#include <cassert>
+#include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
+#include <vector>
+
+static std::vector<std::string> g_logs;
+
+void log_msg(const char* fmt, ...) {
+    char buf[512];
+    va_list ap;
+    va_start(ap, fmt);
+    std::vsnprintf(buf, sizeof buf, fmt, ap);
+    va_end(ap);
+    g_logs.emplace_back(buf);
+    std::fprintf(stderr, "%s\n", buf);
+}
+
+static void put_env(const char* name, const char* value) {
+#ifdef _WIN32
+    _putenv_s(name, value);
+#else
+    setenv(name, value, 1);
+#endif
+}
+
+static void clear_env(const char* name) {
+#ifdef _WIN32
+    _putenv_s(name, "");
+#else
+    unsetenv(name);
+#endif
+}
 
 static int fails = 0;
 static void check(bool ok, const char* what) {
@@ -79,8 +111,46 @@ static void test_depth() {
 }
 
 int main() {
+    clear_env(env::ODIN.name());
+    clear_env(env::ODIN_ONLY.name());
     test_rewrite();
     test_subset();
+    {
+        int a = 0, b = 0, depth = 0;
+        gfxvk::pass_reuse::Targets pass{}, draw{};
+        pass.colors = {&a, &b};
+        draw.colors = {&a, nullptr};
+        pass.addr[1] = 0x1000;
+        pass.width = draw.width = 64;
+        pass.height = draw.height = 64;
+        pass.depth = draw.depth = &depth;
+        put_env(env::ODIN.name(), "1");
+        g_logs.clear();
+        check(gfxvk::pass_reuse::subset_candidates(pass, draw) == 2u, "odin shadow absent slot 1");
+        draw.colors[0] = &b;
+        check(gfxvk::pass_reuse::subset_candidates(pass, draw) == 0u, "odin shadow different colour 0");
+        assert(g_logs.empty());
+        clear_env(env::ODIN.name());
+        put_env(env::ODIN_ONLY.name(), "1");
+        env::odin_only_fallback_count() = 0;
+        g_logs.clear();
+        pass.colors = {&a, &b};
+        draw.colors = {&a, nullptr};
+        pass.addr[1] = 0x1000;
+        pass.width = draw.width = 64;
+        pass.height = draw.height = 64;
+        pass.depth = draw.depth = &depth;
+        check(gfxvk::pass_reuse::subset_candidates(pass, draw) == 2u, "odin only absent slot 1");
+#if NSMBU_HAS_ODIN
+        assert(!g_logs.empty());
+        for (const std::string& line : g_logs)
+            assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+        assert(env::odin_only_fallback_count() == 0);
+#else
+        assert(g_logs.empty());
+#endif
+        clear_env(env::ODIN_ONLY.name());
+    }
     test_cover();
     test_depth();
     if (fails) {
