@@ -376,7 +376,19 @@ inline StepPlan slot_step_start(int64_t now, int64_t slot, int64_t frame, int64_
 
 // At 60 fps a step up to two steps late keeps the schedule. Later than that starts a new one.
 // Higher rates keep one step. `frame` is unused.
-inline int64_t keep_window(int64_t step, int64_t /*frame*/, bool one_frame) { return one_frame ? 2 * step : step; }
+inline int64_t keep_window_cxx(int64_t step, int64_t frame, bool one_frame) {
+    (void)frame;
+    return one_frame ? 2 * step : step;
+}
+
+void odin_compare_keep_window(int64_t step, int64_t frame, bool one_frame, int64_t cxx);
+
+inline int64_t keep_window(int64_t step, int64_t frame, bool one_frame) {
+    const int64_t cxx = keep_window_cxx(step, frame, one_frame);
+    if (env::ODIN.enabled())
+        odin_compare_keep_window(step, frame, one_frame, cxx);
+    return cxx;
+}
 
 // Even present holds. Android by default; NSMBU_INTERP_EVEN_PACING=0 or 1 overrides.
 // The game does not wait on the hold: the present call waits, and a frame is never held

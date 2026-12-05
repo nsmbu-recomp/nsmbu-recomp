@@ -31,3 +31,10 @@ interp_wants_holds :: proc(uncapped, shed, blend, unlocked, rate_on: c.bool, pac
 	if unlocked { return c.bool(blend) }
 	return c.bool(rate_on && paced_fps != 60)
 }
+
+@(export)
+interp_keep_window :: proc(step, frame: i64, one_frame: c.bool) -> i64 {
+	_ = frame
+	if one_frame { return 2 * step }
+	return step
+}
