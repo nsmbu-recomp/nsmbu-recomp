@@ -382,6 +382,17 @@ int main() {
         CHECK(g_logs.empty());
     }
 
+    g_logs.clear();
+    (void)nsmbu_image(1);
+    CHECK(g_logs.empty());
+    {
+        std::vector<uint8_t> block = {1, 1, 1, 1};
+        const std::vector<uint8_t> expected = block;
+        seal_nsmbu_savedata(block);
+        CHECK(block == expected);
+        CHECK(g_logs.empty());
+    }
+
     if (failures) {
         fprintf(stderr, "%d failure(s)\n", failures);
         return 1;

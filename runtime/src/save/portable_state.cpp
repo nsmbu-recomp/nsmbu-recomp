@@ -207,7 +207,7 @@ bool block_crc_ok(const uint8_t* block, size_t payload) {
 
 void seal_block(uint8_t* block, size_t payload) { be32(block + payload, crc32(block, payload)); }
 
-void seal_nsmbu_savedata(std::vector<uint8_t>& block) {
+void seal_nsmbu_savedata_cxx(std::vector<uint8_t>& block) {
     if (block.size() != kNsmbuSaveDataSize) return;
     uint8_t* p = block.data();
     seal_block(p, kNsmbuHeaderCrcAt);
@@ -220,6 +220,17 @@ void seal_nsmbu_savedata(std::vector<uint8_t>& block) {
     seal_block(p + kNsmbuCoinOff, kNsmbuCoinCrcAt);
     seal_block(p + kNsmbuTelemetryOff, kNsmbuTelemetryCrcAt);
     seal_block(p + kNsmbuMiiOff, kNsmbuMiiCrcAt);
+}
+
+void seal_nsmbu_savedata(std::vector<uint8_t>& block) {
+    if (!env::ODIN.enabled()) {
+        seal_nsmbu_savedata_cxx(block);
+        return;
+    }
+    const std::vector<uint8_t> before = block;
+    seal_nsmbu_savedata_cxx(block);
+    odin_compare_seal_nsmbu_savedata(before.empty() ? nullptr : before.data(), before.size(),
+                                    block.empty() ? nullptr : block.data(), block.size());
 }
 
 bool nsmbu_savedata_ok(const std::vector<uint8_t>& block) {

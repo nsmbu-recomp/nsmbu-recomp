@@ -60,3 +60,32 @@ pstate_seal_savedata :: proc(block: [^]u8, n: c.size_t) {
 	block[0xA92] = u8(complement >> 8)
 	block[0xA93] = u8(complement)
 }
+
+@(private = "file")
+nsmbu_seal_crc :: proc(block: [^]u8, offset: int, payload: int) {
+	crc := pstate_crc32(block[offset:], c.size_t(payload), 0)
+	at := offset + payload
+	block[at + 0] = u8(crc >> 24)
+	block[at + 1] = u8(crc >> 16)
+	block[at + 2] = u8(crc >> 8)
+	block[at + 3] = u8(crc)
+}
+
+@(export)
+pstate_seal_nsmbu_savedata :: proc(block: [^]u8, n: c.size_t) {
+	if block == nil || n != 0xB134 {
+		return
+	}
+	nsmbu_seal_crc(block, 0, 0xC)
+	for i in 0 ..< 6 {
+		nsmbu_seal_crc(block, 0x10 + i * 0x204, 0x200)
+	}
+	for i in 0 ..< 6 {
+		nsmbu_seal_crc(block, 0xC28 + i * 0x204, 0x200)
+	}
+	nsmbu_seal_crc(block, 0x1840, 0x3608)
+	nsmbu_seal_crc(block, 0x4E4C, 0xA4)
+	nsmbu_seal_crc(block, 0x4EF4, 0x5F34)
+	nsmbu_seal_crc(block, 0xAE2C, 0x90)
+	nsmbu_seal_crc(block, 0xAEC0, 0x270)
+}
