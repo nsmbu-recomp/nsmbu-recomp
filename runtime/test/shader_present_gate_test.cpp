@@ -125,6 +125,36 @@ int main() {
     }
     clear_env(env::ODIN_ONLY.name());
 
+    put_env(env::ODIN.name(), "1");
+    g_logs.clear();
+    {
+        gfxvk::ShaderPresentGate gate;
+        gate.presented(1000 + 16666667, 16666667);
+        check(gate.nextNs == 1000 + 16666667 + 16666667, "presented shadow advances one period");
+        gate.presented(50, 0);
+        check(gate.nextNs == 50 + 16666667, "presented shadow uses 60 Hz when period is tiny");
+    }
+    assert(g_logs.empty());
+
+    clear_env(env::ODIN.name());
+    put_env(env::ODIN_ONLY.name(), "1");
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    {
+        gfxvk::ShaderPresentGate gate;
+        gate.presented(1000, 16666667);
+        check(gate.nextNs == 1000 + 16666667, "odin only presented sets nextNs");
+#if NSMBU_HAS_ODIN
+        assert(!g_logs.empty());
+        for (const std::string& line : g_logs)
+            assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+        assert(env::odin_only_fallback_count() == 0);
+#else
+        assert(g_logs.empty());
+#endif
+    }
+    clear_env(env::ODIN_ONLY.name());
+
     if (fails) {
         std::fprintf(stderr, "%d shader present gate checks failed\n", fails);
         return 1;

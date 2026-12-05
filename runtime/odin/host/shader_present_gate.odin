@@ -47,3 +47,15 @@ gfx_present_due :: proc(
 	out_next^ = next_out
 	out_due^ = now_ns >= next_out
 }
+
+@(export)
+gfx_present_presented :: proc(now_ns: i64, period_ns: i64, out_next: ^i64) {
+	if out_next == nil {
+		return
+	}
+	period := period_ns
+	if period < 1_000_000 {
+		period = 16_666_667
+	}
+	out_next^ = now_ns + period
+}
