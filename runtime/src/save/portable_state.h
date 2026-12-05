@@ -86,6 +86,7 @@ bool savedata_checksum_ok(const std::vector<uint8_t>& block);
 
 void odin_compare_seal_nsmbu_savedata(const uint8_t* before, size_t before_n, const uint8_t* after, size_t after_n);
 void seal_nsmbu_savedata(std::vector<uint8_t>& block);
+void odin_compare_nsmbu_savedata_ok(const uint8_t* data, size_t n, bool cxx);
 bool nsmbu_savedata_ok(const std::vector<uint8_t>& block);
 
 std::string write(const State& s, std::string& why);

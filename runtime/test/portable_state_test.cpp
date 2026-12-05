@@ -393,6 +393,21 @@ int main() {
         CHECK(g_logs.empty());
     }
 
+    g_logs.clear();
+    {
+        std::vector<uint8_t> image = nsmbu_image(1);
+        CHECK(nsmbu_savedata_ok(image));
+        CHECK(g_logs.empty());
+        image[0x20] ^= 0xFF;
+        CHECK(!nsmbu_savedata_ok(image));
+        CHECK(g_logs.empty());
+    }
+    {
+        std::vector<uint8_t> block = {1, 1, 1, 1};
+        CHECK(!nsmbu_savedata_ok(block));
+        CHECK(g_logs.empty());
+    }
+
     if (failures) {
         fprintf(stderr, "%d failure(s)\n", failures);
         return 1;

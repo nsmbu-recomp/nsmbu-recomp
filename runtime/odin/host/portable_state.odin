@@ -89,3 +89,54 @@ pstate_seal_nsmbu_savedata :: proc(block: [^]u8, n: c.size_t) {
 	nsmbu_seal_crc(block, 0xAE2C, 0x90)
 	nsmbu_seal_crc(block, 0xAEC0, 0x270)
 }
+
+@(private = "file")
+nsmbu_block_crc_ok :: proc(data: [^]u8, offset: int, payload: int) -> bool {
+	at := offset + payload
+	stored :=
+		u32(data[at]) << 24 |
+		u32(data[at + 1]) << 16 |
+		u32(data[at + 2]) << 8 |
+		u32(data[at + 3])
+	return stored == pstate_crc32(data[offset:], c.size_t(payload), 0)
+}
+
+@(export)
+pstate_nsmbu_savedata_ok :: proc(data: [^]u8, n: c.size_t) -> c.bool {
+	if data == nil || n != 0xB134 {
+		return false
+	}
+	if data[0] != 'R' || data[1] != 'P' || data[2] != 'S' || data[3] != 'D' {
+		return false
+	}
+	if data[4] != 1 || data[5] != 0 {
+		return false
+	}
+	if !nsmbu_block_crc_ok(data, 0, 0xC) {
+		return false
+	}
+	for i in 0 ..< 6 {
+		if !nsmbu_block_crc_ok(data, 0x10 + i * 0x204, 0x200) {
+			return false
+		}
+		if !nsmbu_block_crc_ok(data, 0xC28 + i * 0x204, 0x200) {
+			return false
+		}
+	}
+	if !nsmbu_block_crc_ok(data, 0x1840, 0x3608) {
+		return false
+	}
+	if !nsmbu_block_crc_ok(data, 0x4E4C, 0xA4) {
+		return false
+	}
+	if !nsmbu_block_crc_ok(data, 0x4EF4, 0x5F34) {
+		return false
+	}
+	if !nsmbu_block_crc_ok(data, 0xAE2C, 0x90) {
+		return false
+	}
+	if !nsmbu_block_crc_ok(data, 0xAEC0, 0x270) {
+		return false
+	}
+	return true
+}

@@ -12,6 +12,7 @@ void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 extern "C" uint32_t pstate_crc32(const uint8_t* data, size_t n, uint32_t crc);
 extern "C" void pstate_seal_savedata(uint8_t* block, size_t n);
 extern "C" void pstate_seal_nsmbu_savedata(uint8_t* block, size_t n);
+extern "C" bool pstate_nsmbu_savedata_ok(const uint8_t* data, size_t n);
 #endif
 
 void pstate::odin_compare_crc32(const void* data, size_t n, uint32_t crc, uint32_t cxx) {
@@ -132,5 +133,18 @@ void pstate::odin_compare_seal_nsmbu_savedata(const uint8_t* before, size_t befo
     (void)before_n;
     (void)after;
     (void)after_n;
+#endif
+}
+
+void pstate::odin_compare_nsmbu_savedata_ok(const uint8_t* data, size_t n, bool cxx) {
+#if NSMBU_HAS_ODIN
+    const bool odin = pstate_nsmbu_savedata_ok(data, n);
+    if (cxx != odin) {
+        log_msg("[odin] DIFFER nsmbu_savedata_ok n=%zu cpp=%d odin=%d", n, cxx ? 1 : 0, odin ? 1 : 0);
+    }
+#else
+    (void)data;
+    (void)n;
+    (void)cxx;
 #endif
 }

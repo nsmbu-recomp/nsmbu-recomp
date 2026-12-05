@@ -233,7 +233,7 @@ void seal_nsmbu_savedata(std::vector<uint8_t>& block) {
                                     block.empty() ? nullptr : block.data(), block.size());
 }
 
-bool nsmbu_savedata_ok(const std::vector<uint8_t>& block) {
+bool nsmbu_savedata_ok_cxx(const std::vector<uint8_t>& block) {
     if (block.size() != kNsmbuSaveDataSize) return false;
     const uint8_t* p = block.data();
     if (std::memcmp(p, "RPSD", 4) != 0) return false;
@@ -248,6 +248,13 @@ bool nsmbu_savedata_ok(const std::vector<uint8_t>& block) {
            block_crc_ok(p + kNsmbuCoinOff, kNsmbuCoinCrcAt) &&
            block_crc_ok(p + kNsmbuTelemetryOff, kNsmbuTelemetryCrcAt) &&
            block_crc_ok(p + kNsmbuMiiOff, kNsmbuMiiCrcAt);
+}
+
+bool nsmbu_savedata_ok(const std::vector<uint8_t>& block) {
+    const bool cxx = nsmbu_savedata_ok_cxx(block);
+    if (env::ODIN.enabled())
+        odin_compare_nsmbu_savedata_ok(block.empty() ? nullptr : block.data(), block.size(), cxx);
+    return cxx;
 }
 
 std::string write(const State& s, std::string& why) {
