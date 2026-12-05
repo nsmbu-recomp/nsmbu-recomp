@@ -319,11 +319,19 @@ target_include_directories(register_class_test PRIVATE ${CMAKE_SOURCE_DIR}/vendo
 target_link_libraries(register_class_test PRIVATE ZLIB::ZLIB)
 nsmbu_link_odin_unit(register_class_test "${CMAKE_SOURCE_DIR}/runtime/src/hooks/odin_register_class.cpp")
 target_sources(register_class_test PRIVATE "${CMAKE_SOURCE_DIR}/runtime/src/gfx/vulkan/odin_shader_disk_cache.cpp")
+target_include_directories(full_state_header_test PRIVATE ${CMAKE_SOURCE_DIR}/vendor/xxHash)
+target_link_libraries(full_state_header_test PRIVATE ZLIB::ZLIB)
+nsmbu_link_odin_unit(full_state_header_test "${CMAKE_SOURCE_DIR}/runtime/src/save/odin_full_state.cpp")
+target_sources(full_state_header_test PRIVATE "${CMAKE_SOURCE_DIR}/runtime/src/gfx/vulkan/odin_shader_disk_cache.cpp")
 
 add_executable(portable_state_test runtime/test/portable_state_test.cpp runtime/src/save/portable_state.cpp)
-target_include_directories(portable_state_test PRIVATE runtime/src)
+target_include_directories(portable_state_test PRIVATE runtime/src ${CMAKE_SOURCE_DIR}/vendor/xxHash)
+target_link_libraries(portable_state_test PRIVATE ZLIB::ZLIB)
 target_compile_options(portable_state_test PRIVATE -UNDEBUG)
 nsmbu_link_odin_unit(portable_state_test "${CMAKE_SOURCE_DIR}/runtime/src/save/odin_portable_state.cpp")
+target_sources(portable_state_test PRIVATE
+    "${CMAKE_SOURCE_DIR}/runtime/src/save/odin_full_state.cpp"
+    "${CMAKE_SOURCE_DIR}/runtime/src/gfx/vulkan/odin_shader_disk_cache.cpp")
 add_executable(input_map_test runtime/test/input_map_test.cpp runtime/src/input/input_map.cpp runtime/src/core/env.cpp)
 target_include_directories(input_map_test PRIVATE runtime/src)
 nsmbu_link_odin_unit(input_map_test "${CMAKE_SOURCE_DIR}/runtime/src/input/odin_input_map.cpp")

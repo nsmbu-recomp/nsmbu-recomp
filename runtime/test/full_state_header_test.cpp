@@ -1,7 +1,25 @@
 #include "save/full_state_header.h"
 #include <cassert>
+#include <cstdarg>
 #include <cstdio>
+#include <cstdlib>
+#include <string>
+#include <vector>
+
+static std::vector<std::string> logs;
+void log_msg(const char* fmt, ...) {
+    char buf[256];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(buf, sizeof buf, fmt, ap);
+    va_end(ap);
+    logs.push_back(buf);
+    fprintf(stderr, "%s\n", buf);
+}
+
 int main() {
+    unsetenv(env::ODIN.name());
+    unsetenv(env::ODIN_ONLY.name());
     for (bool legacy : {false, true}) for (unsigned mode : {0u, 1u, 2u, 3u}) {
         ss::FullStateHeader h{};
         memcpy(h.magic, "NSMBUSAV", 8);
@@ -36,5 +54,32 @@ int main() {
     std::string why;
     assert(!ss::read_full_state_header(file, h, why));
     fclose(file);
+    const int modes[] = {-1, 0, 1, 2, 3, 4};
+    bool saved[12];
+    int n = 0;
+    for (int mode : modes)
+        for (int current = 0; current < 2; current++)
+            saved[n++] = ss::restored_pro_controller(mode, current);
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    n = 0;
+    for (int mode : modes)
+        for (int current = 0; current < 2; current++)
+            assert(ss::restored_pro_controller(mode, current) == saved[n++]);
+    assert(logs.empty());
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    logs.clear();
+    assert(ss::restored_pro_controller(2, false));
+#if NSMBU_HAS_ODIN
+    assert(!logs.empty());
+    for (const std::string& line : logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(logs.empty());
+#endif
+    unsetenv(env::ODIN_ONLY.name());
     puts("legacy/new full-state headers, controller round trip and truncation pass");
 }

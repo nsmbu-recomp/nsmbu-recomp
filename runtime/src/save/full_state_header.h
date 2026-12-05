@@ -6,6 +6,8 @@
 #include <cstring>
 #include <string>
 
+#include "core/env.h"
+
 namespace ss {
 struct FullStateHeader {
     char magic[8];
@@ -42,7 +44,23 @@ inline const char* controller_label(int mode) {
     return mode == 3 ? "Wii Remote" : mode == 2 ? "Pro Controller" : mode == 1 ? "GamePad" : "";
 }
 
-inline bool restored_pro_controller(int mode, bool current) {
+bool odin_take_restored_pro(int mode, bool current, int* out);
+void odin_compare_restored_pro(int mode, bool current, int cxx);
+
+inline bool restored_pro_controller_cxx(int mode, bool current) {
     return mode == 0 ? current : mode == 2;
+}
+
+inline bool restored_pro_controller(int mode, bool current) {
+    if (env::ODIN_ONLY.enabled()) {
+        int odin = 0;
+        if (odin_take_restored_pro(mode, current, &odin))
+            return odin != 0;
+    }
+    env::odin_only_note_fallback();
+    const bool cxx = restored_pro_controller_cxx(mode, current);
+    if (env::ODIN.enabled())
+        odin_compare_restored_pro(mode, current, cxx ? 1 : 0);
+    return cxx;
 }
 }

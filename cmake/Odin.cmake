@@ -74,6 +74,7 @@ function(nsmbu_link_odin_host target)
     "${CMAKE_SOURCE_DIR}/runtime/src/test/odin_script_frame.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/platform/odin_phone_rumble.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/platform/odin_touch_buttons.cpp"
+    "${CMAKE_SOURCE_DIR}/runtime/src/save/odin_full_state.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/gfx/odin_res_presets.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/audio/odin_output.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/gfx/odin_aspect.cpp"
