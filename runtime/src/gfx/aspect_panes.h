@@ -84,13 +84,34 @@ inline bool edge_anchor(std::string_view name) {
     return false;
 }
 
-inline void clip(uint32_t w, uint32_t h, float kx, float ky,
-                 uint32_t& x, uint32_t& y, uint32_t& ex, uint32_t& ey) {
+bool odin_take_clip(uint32_t w, uint32_t h, float kx, float ky, uint32_t* x, uint32_t* y, uint32_t* ex, uint32_t* ey);
+void odin_compare_clip(uint32_t w, uint32_t h, float kx, float ky, uint32_t ix, uint32_t iy, uint32_t iex, uint32_t iey,
+                       uint32_t x, uint32_t y, uint32_t ex, uint32_t ey);
+
+inline void clip_cxx(uint32_t w, uint32_t h, float kx, float ky, uint32_t& x, uint32_t& y, uint32_t& ex, uint32_t& ey) {
     if (kx == 1 && ky == 1) return;
 
     uint32_t left = uint32_t(std::ceil((w - w / kx) * .5f - .01f));
     uint32_t top = uint32_t(std::ceil((h - h / ky) * .5f - .01f));
     x = std::max(x, left); y = std::max(y, top);
     ex = std::min(ex, w - left); ey = std::min(ey, h - top);
+}
+
+inline void clip(uint32_t w, uint32_t h, float kx, float ky, uint32_t& x, uint32_t& y, uint32_t& ex, uint32_t& ey) {
+    const uint32_t ix = x, iy = y, iex = ex, iey = ey;
+    if (env::ODIN_ONLY.enabled()) {
+        uint32_t ox = ix, oy = iy, oex = iex, oey = iey;
+        if (odin_take_clip(w, h, kx, ky, &ox, &oy, &oex, &oey)) {
+            x = ox;
+            y = oy;
+            ex = oex;
+            ey = oey;
+            return;
+        }
+    }
+    env::odin_only_note_fallback();
+    clip_cxx(w, h, kx, ky, x, y, ex, ey);
+    if (env::ODIN.enabled())
+        odin_compare_clip(w, h, kx, ky, ix, iy, iex, iey, x, y, ex, ey);
 }
 }

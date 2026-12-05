@@ -99,6 +99,19 @@ int main() {
     check(fill_role.sx == shadow_wide && fill_role.sy == 2);
     auto shadow_stay = transform(Role::Content, -600, 0, 1, 1, shadow_wide, 1);
     check(shadow_stay.x == -600 && shadow_stay.y == 0);
+    {
+        uint32_t cx = 0, cy = 0, cex = 1280, cey = 720;
+        clip(1280, 720, 1, 1, cx, cy, cex, cey);
+        check(cx == 0 && cy == 0 && cex == 1280 && cey == 720);
+        uint32_t cw = uint32_t(std::lround(1280 * shadow_wide));
+        uint32_t ch = 720;
+        cx = 0;
+        cy = 0;
+        cex = cw;
+        cey = ch;
+        clip(cw, ch, shadow_wide, 1, cx, cy, cex, cey);
+        check(cex - cx <= 1280 && cey - cy <= 720 && cex - cx >= 1279 && cey - cy == 720);
+    }
     check(g_logs.empty());
     clear_env(env::ODIN.name());
     put_env(env::ODIN_ONLY.name(), "1");
@@ -121,6 +134,25 @@ int main() {
         const float wide = (64.f / 27.f) / (16.f / 9.f);
         auto hud = transform(Role::Hud, -601, 338, 1, 1, wide, 1);
         check(hud.x == -601 - 640 * (wide - 1) && hud.y == 338);
+    }
+#if NSMBU_HAS_ODIN
+    check(!g_logs.empty());
+    for (const std::string& line : g_logs)
+        check(line.compare(0, 12, "[odin] ONLY ") == 0);
+    check(env::odin_only_fallback_count() == 0);
+#else
+    check(g_logs.empty());
+#endif
+    clear_env(env::ODIN_ONLY.name());
+    put_env(env::ODIN_ONLY.name(), "1");
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    {
+        const float wide = (64.f / 27.f) / (16.f / 9.f);
+        uint32_t cw = uint32_t(std::lround(1280 * wide));
+        uint32_t cx = 0, cy = 0, cex = cw, cey = 720;
+        clip(cw, 720, wide, 1, cx, cy, cex, cey);
+        check(cex - cx <= 1280 && cex - cx >= 1279);
     }
 #if NSMBU_HAS_ODIN
     check(!g_logs.empty());

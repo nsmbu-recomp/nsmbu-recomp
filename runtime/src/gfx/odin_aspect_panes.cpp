@@ -10,6 +10,8 @@ void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 extern "C" void aspect_pane_fill(const uint8_t* name, int n, bool leaf, float x, float y, float w, float h, bool* out);
 extern "C" void aspect_pane_transform(int role, float x, float y, float sx, float sy, float kx, float ky, float* ox,
                                       float* oy, float* osx, float* osy);
+extern "C" void aspect_pane_clip(uint32_t w, uint32_t h, float kx, float ky, uint32_t* x, uint32_t* y, uint32_t* ex,
+                                 uint32_t* ey);
 #endif
 
 namespace aspect::panes {
@@ -93,6 +95,49 @@ void odin_compare_transform(int role, float x, float y, float sx, float sy, floa
     (void)kx;
     (void)ky;
     (void)cxx;
+#endif
+}
+
+bool odin_take_clip(uint32_t w, uint32_t h, float kx, float ky, uint32_t* x, uint32_t* y, uint32_t* ex, uint32_t* ey) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("clip");
+    if (!x || !y || !ex || !ey)
+        return false;
+    aspect_pane_clip(w, h, kx, ky, x, y, ex, ey);
+    return true;
+#else
+    (void)w;
+    (void)h;
+    (void)kx;
+    (void)ky;
+    (void)x;
+    (void)y;
+    (void)ex;
+    (void)ey;
+    return false;
+#endif
+}
+
+void odin_compare_clip(uint32_t w, uint32_t h, float kx, float ky, uint32_t ix, uint32_t iy, uint32_t iex, uint32_t iey,
+                       uint32_t x, uint32_t y, uint32_t ex, uint32_t ey) {
+#if NSMBU_HAS_ODIN
+    uint32_t ox = ix, oy = iy, oex = iex, oey = iey;
+    aspect_pane_clip(w, h, kx, ky, &ox, &oy, &oex, &oey);
+    if (x != ox || y != oy || ex != oex || ey != oey)
+        log_msg("[odin] DIFFER clip field=rect cpp=%u,%u,%u,%u odin=%u,%u,%u,%u", x, y, ex, ey, ox, oy, oex, oey);
+#else
+    (void)w;
+    (void)h;
+    (void)kx;
+    (void)ky;
+    (void)ix;
+    (void)iy;
+    (void)iex;
+    (void)iey;
+    (void)x;
+    (void)y;
+    (void)ex;
+    (void)ey;
 #endif
 }
 

@@ -1,6 +1,7 @@
 package host
 
 import "core:c"
+import "core:math"
 
 known_fill :: proc(name: [^]u8, n: int) -> bool {
 	names := [?]string{
@@ -82,5 +83,31 @@ aspect_pane_transform :: proc(role: c.int, x, y, sx, sy, kx, ky: f32, ox, oy, os
 		if y >= 200 {
 			oy^ += 360 * (ky - 1)
 		}
+	}
+}
+
+@(export)
+aspect_pane_clip :: proc(w, h: c.uint32_t, kx, ky: f32, x, y, ex, ey: ^c.uint32_t) {
+	if x == nil || y == nil || ex == nil || ey == nil {
+		return
+	}
+	if kx == 1 && ky == 1 {
+		return
+	}
+	left := c.uint32_t(math.ceil(f64((f32(w) - f32(w) / kx) * 0.5 - 0.01)))
+	top := c.uint32_t(math.ceil(f64((f32(h) - f32(h) / ky) * 0.5 - 0.01)))
+	if x^ < left {
+		x^ = left
+	}
+	if y^ < top {
+		y^ = top
+	}
+	right := w - left
+	bottom := h - top
+	if ex^ > right {
+		ex^ = right
+	}
+	if ey^ > bottom {
+		ey^ = bottom
 	}
 }

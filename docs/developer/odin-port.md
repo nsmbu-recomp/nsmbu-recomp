@@ -206,6 +206,7 @@ These packages keep the C++ result until `NSMBU_ODIN_ONLY=1`. `NSMBU_ODIN=1` log
 | `tv_picture` | `tv_stretch_test` |
 | `fill` | `aspect_panes_test` |
 | `transform` | `aspect_panes_test` |
+| `clip` | `aspect_panes_test` |
 
 ## Move the next pure packages
 
