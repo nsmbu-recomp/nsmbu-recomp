@@ -123,15 +123,33 @@ struct TargetFacts {
 Verdict classify(Level level, const TargetFacts* colors, int colorCount, const TargetFacts* depth);
 
 // Per guest surface address: what the game did with it, by frame. Render thread only.
+bool odin_take_left_out(bool present, uint64_t left, uint64_t frame, int* out);
+void odin_compare_left_out(bool present, uint64_t left, uint64_t frame, int cxx);
+
 class Tracker {
 public:
     void drawn(uint32_t addr, uint64_t frame);
     // a copy from the target; true when a draw into it was left out in this frame (counted)
     bool copied(uint32_t addr, uint64_t frame);
     void left_out(uint32_t addr, uint64_t frame) { use_[addr].leftOut = frame; }
-    bool left_out_in(uint32_t addr, uint64_t frame) const {
+    bool left_out_in_cxx(uint32_t addr, uint64_t frame) const {
         auto it = use_.find(addr);
         return it != use_.end() && it->second.leftOut == frame;
+    }
+    bool left_out_in(uint32_t addr, uint64_t frame) const {
+        auto it = use_.find(addr);
+        const bool present = it != use_.end();
+        const uint64_t left = present ? it->second.leftOut : 0;
+        if (env::ODIN_ONLY.enabled()) {
+            int odin = 0;
+            if (odin_take_left_out(present, left, frame, &odin))
+                return odin != 0;
+        }
+        env::odin_only_note_fallback();
+        const bool cxx = left_out_in_cxx(addr, frame);
+        if (env::ODIN.enabled())
+            odin_compare_left_out(present, left, frame, cxx ? 1 : 0);
+        return cxx;
     }
     void read_back(uint32_t addr, uint64_t frame) { use_[addr].readBack = frame; }
     void peeked(uint32_t addr, uint64_t frame) { use_[addr].peeked = frame; }

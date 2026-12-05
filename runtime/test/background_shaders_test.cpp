@@ -186,6 +186,34 @@ static void test_tracker() {
     assert(logs.empty());
 #endif
     unsetenv(env::ODIN_ONLY.name());
+    const uint32_t left_addrs[] = {photo, linear, scene, 1u};
+    const uint64_t left_frames[] = {0, 302, 303};
+    bool saved_left[12];
+    int left_n = 0;
+    for (uint32_t addr : left_addrs)
+        for (uint64_t frame : left_frames)
+            saved_left[left_n++] = t.left_out_in(addr, frame);
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    left_n = 0;
+    for (uint32_t addr : left_addrs)
+        for (uint64_t frame : left_frames)
+            assert(t.left_out_in(addr, frame) == saved_left[left_n++]);
+    assert(logs.empty());
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    logs.clear();
+    assert(t.left_out_in(photo, 302) == t.left_out_in_cxx(photo, 302));
+#if NSMBU_HAS_ODIN
+    assert(!logs.empty());
+    for (const std::string& line : logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(logs.empty());
+#endif
+    unsetenv(env::ODIN_ONLY.name());
 }
 
 static void test_budget_and_counters() {

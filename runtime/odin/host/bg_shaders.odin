@@ -129,6 +129,14 @@ bg_must_wait :: proc(valid, first_frame: c.bool, last_frame, frame: c.uint64_t, 
 	out^ = 1 if on else 0
 }
 
+@(export)
+bg_left_out :: proc(present: c.bool, left, frame: c.uint64_t, out: ^c.int) {
+	if out == nil {
+		return
+	}
+	out^ = 1 if present == true && left == frame else 0
+}
+
 facts_within :: proc(at, frame, window: c.uint64_t) -> bool {
 	never := c.uint64_t(0xFFFFFFFFFFFFFFFF)
 	return at != never && at <= frame && frame - at <= window
