@@ -8,9 +8,11 @@
 namespace gfxvk::bc {
 bool odin_take_pixel(const uint8_t* block, unsigned type, bool sign, unsigned pixel, std::array<uint8_t,4>* out);
 void odin_compare_pixel(const uint8_t* block, unsigned type, bool sign, unsigned pixel, const std::array<uint8_t,4>& cxx);
+bool odin_take_channel(const uint8_t* p, unsigned pixel, bool sign, int* out);
+void odin_compare_channel(const uint8_t* p, unsigned pixel, bool sign, int cxx);
 inline unsigned block_bytes(unsigned type) { return type == 1 || type == 4 ? 8 : 16; }
 inline uint32_t word(const uint8_t* p, unsigned n) { return uint32_t(p[n]) | uint32_t(p[n+1]) << 8; }
-inline int channel(const uint8_t* p, unsigned pixel, bool sign) {
+inline int channel_cxx(const uint8_t* p, unsigned pixel, bool sign) {
     int a = sign ? std::max(-127, int(int8_t(p[0]))) : p[0];
     int b = sign ? std::max(-127, int(int8_t(p[1]))) : p[1];
     uint64_t bits = 0; for (unsigned n = 0; n < 6; ++n) bits |= uint64_t(p[2+n]) << (8*n);
@@ -21,11 +23,21 @@ inline int channel(const uint8_t* p, unsigned pixel, bool sign) {
     if (i < 6) return ((6-int(i))*a + (int(i)-1)*b)/5;
     return i == 6 ? (sign ? -127 : 0) : (sign ? 127 : 255);
 }
+inline int channel(const uint8_t* p, unsigned pixel, bool sign) {
+    int odin = 0;
+    if (env::ODIN_ONLY.enabled() && odin_take_channel(p, pixel, sign, &odin))
+        return odin;
+    env::odin_only_note_fallback();
+    int cxx = channel_cxx(p, pixel, sign);
+    if (env::ODIN.enabled())
+        odin_compare_channel(p, pixel, sign, cxx);
+    return cxx;
+}
 inline std::array<uint8_t,4> pixel_cxx(const uint8_t* block, unsigned type, bool sign, unsigned pixel) {
     std::array<uint8_t,4> out{0,0,0,uint8_t(sign ? 127 : 255)};
     if (type >= 4) {
-        out[0] = uint8_t(channel(block,pixel,sign));
-        if (type == 5) out[1] = uint8_t(channel(block+8,pixel,sign));
+        out[0] = uint8_t(channel_cxx(block,pixel,sign));
+        if (type == 5) out[1] = uint8_t(channel_cxx(block+8,pixel,sign));
         return out;
     }
     const uint8_t* color = block + (type == 1 ? 0 : 8);
@@ -42,7 +54,7 @@ inline std::array<uint8_t,4> pixel_cxx(const uint8_t* block, unsigned type, bool
             (i == 2 ? (2*a[n]+b[n])/3 : (a[n]+2*b[n])/3) : i == 2 ? (a[n]+b[n])/2 : 0;
     if (type == 1 && c0 <= c1 && i == 3) out[3] = 0;
     if (type == 2) out[3] = ((block[pixel/2] >> (4*(pixel%2))) & 15)*17;
-    if (type == 3) out[3] = uint8_t(channel(block,pixel,false));
+    if (type == 3) out[3] = uint8_t(channel_cxx(block,pixel,false));
     return out;
 }
 inline std::array<uint8_t,4> pixel(const uint8_t* block, unsigned type, bool sign, unsigned pixel) {

@@ -158,6 +158,66 @@ bc_pixel_impl :: proc(
 	}
 }
 
+@(private = "file")
+bc_channel_int :: proc(block: [^]u8, pixel_index: u32, sign: bool) -> i32 {
+	a, b: i32
+	if sign {
+		a = bc_signed_endpoint(block[0])
+		b = bc_signed_endpoint(block[1])
+	} else {
+		a = i32(block[0])
+		b = i32(block[1])
+	}
+	bits: u64 = 0
+	for n in 0 ..< 6 {
+		shift := u64(8 * u64(n))
+		bits |= u64(block[2 + n]) << shift
+	}
+	i := u32((bits >> u64(3 * u64(pixel_index))) & 7)
+	if i == 0 {
+		return a
+	}
+	if i == 1 {
+		return b
+	}
+	if a > b {
+		return ((8 - i32(i)) * a + (i32(i) - 1) * b) / 7
+	}
+	if i < 6 {
+		return ((6 - i32(i)) * a + (i32(i) - 1) * b) / 5
+	}
+	if i == 6 {
+		if sign {
+			return -127
+		}
+		return 0
+	}
+	if sign {
+		return 127
+	}
+	return 255
+}
+
+@(export)
+gfx_bc_channel :: proc(
+	block: [^]u8,
+	block_len: c.int,
+	pixel_index: c.uint,
+	sign: c.bool,
+	out: ^c.int,
+) {
+	if out == nil {
+		return
+	}
+	if block == nil {
+		return
+	}
+	if block_len < 8 {
+		return
+	}
+	out^ = bc_channel_int(block, u32(pixel_index), bool(sign))
+}
+
 @(export)
 gfx_bc_pixel :: proc(
 	block: [^]u8,
