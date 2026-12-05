@@ -127,3 +127,26 @@ aspect_pane_parked :: proc(x, y: f32, out: ^c.bool) {
 	}
 	out^ = c.bool(ax > 672 || ay > 392)
 }
+
+name_eq :: proc(name: [^]u8, n: int, s: string) -> bool {
+	if name == nil || n != len(s) {
+		return false
+	}
+	bytes := ([^]u8)(raw_data(s))
+	for i in 0 ..< n {
+		if bytes[i] != name[i] {
+			return false
+		}
+	}
+	return true
+}
+
+@(export)
+aspect_pane_projected :: proc(name: [^]u8, n: c.int, out: ^c.bool) {
+	if out == nil {
+		return
+	}
+	count := int(n)
+	out^ = c.bool(name_eq(name, count, "N_EnemyHP_00") || name_eq(name, count, "T_CommandA_00") ||
+		name_eq(name, count, "P_SetSeatASpecial_00"))
+}

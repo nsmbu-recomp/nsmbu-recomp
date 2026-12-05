@@ -13,6 +13,7 @@ extern "C" void aspect_pane_transform(int role, float x, float y, float sx, floa
 extern "C" void aspect_pane_clip(uint32_t w, uint32_t h, float kx, float ky, uint32_t* x, uint32_t* y, uint32_t* ex,
                                  uint32_t* ey);
 extern "C" void aspect_pane_parked(float x, float y, bool* out);
+extern "C" void aspect_pane_projected(const uint8_t* name, int n, bool* out);
 #endif
 
 namespace aspect::panes {
@@ -166,6 +167,34 @@ void odin_compare_parked_hud(float x, float y, bool cxx) {
 #else
     (void)x;
     (void)y;
+    (void)cxx;
+#endif
+}
+
+bool odin_take_projected_root(std::string_view name, bool* out) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("projected_root_name");
+    if (!out)
+        return false;
+    const auto* bytes = reinterpret_cast<const uint8_t*>(name.data());
+    aspect_pane_projected(name.empty() ? nullptr : bytes, int(name.size()), out);
+    return true;
+#else
+    (void)name;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_projected_root(std::string_view name, bool cxx) {
+#if NSMBU_HAS_ODIN
+    bool odin = false;
+    const auto* bytes = reinterpret_cast<const uint8_t*>(name.data());
+    aspect_pane_projected(name.empty() ? nullptr : bytes, int(name.size()), &odin);
+    if (cxx != odin)
+        log_msg("[odin] DIFFER projected_root_name field=root cpp=%d odin=%d", int(cxx), int(odin));
+#else
+    (void)name;
     (void)cxx;
 #endif
 }

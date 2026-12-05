@@ -86,9 +86,24 @@ inline bool parked_hud(float x, float y) {
         odin_compare_parked_hud(x, y, cxx);
     return cxx;
 }
-inline bool projected_root_name(std::string_view name) {
+bool odin_take_projected_root(std::string_view name, bool* out);
+void odin_compare_projected_root(std::string_view name, bool cxx);
 
+inline bool projected_root_name_cxx(std::string_view name) {
     return name == "N_EnemyHP_00" || name == "T_CommandA_00" || name == "P_SetSeatASpecial_00";
+}
+
+inline bool projected_root_name(std::string_view name) {
+    if (env::ODIN_ONLY.enabled()) {
+        bool odin = false;
+        if (odin_take_projected_root(name, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const bool cxx = projected_root_name_cxx(name);
+    if (env::ODIN.enabled())
+        odin_compare_projected_root(name, cxx);
+    return cxx;
 }
 inline bool edge_anchor(std::string_view name) {
     constexpr std::string_view names[] = {
