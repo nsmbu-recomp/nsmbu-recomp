@@ -46,6 +46,16 @@ extern "C" void gfx_range_reset(
     int new_cap,
     int* new_count);
 extern "C" void gfx_buf_key_hash(uint32_t addr, uint32_t kind, uint64_t params, uint32_t extra, uint64_t* out);
+extern "C" void gfx_buf_key_eq(
+    uint32_t addr,
+    uint32_t kind,
+    uint64_t params,
+    uint32_t extra,
+    uint32_t other_addr,
+    uint32_t other_kind,
+    uint64_t other_params,
+    uint32_t other_extra,
+    bool* out);
 extern "C" void gfx_buf_round(uint64_t n, uint64_t* out);
 extern "C" void gfx_buf_verify(
     const uint8_t* expected,
@@ -450,6 +460,86 @@ void odin_compare_key_hash(uint32_t addr, uint32_t kind, uint64_t params, uint32
     (void)kind;
     (void)params;
     (void)extra;
+    (void)cxx;
+#endif
+}
+
+bool odin_take_key_eq(
+    uint32_t addr,
+    uint32_t kind,
+    uint64_t params,
+    uint32_t extra,
+    uint32_t other_addr,
+    uint32_t other_kind,
+    uint64_t other_params,
+    uint32_t other_extra,
+    bool* out) {
+#if NSMBU_HAS_ODIN
+    if (!out)
+        return false;
+    odin_only_log("key_eq");
+    gfx_buf_key_eq(
+        addr,
+        kind,
+        params,
+        extra,
+        other_addr,
+        other_kind,
+        other_params,
+        other_extra,
+        out);
+    return true;
+#else
+    (void)addr;
+    (void)kind;
+    (void)params;
+    (void)extra;
+    (void)other_addr;
+    (void)other_kind;
+    (void)other_params;
+    (void)other_extra;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_key_eq(
+    uint32_t addr,
+    uint32_t kind,
+    uint64_t params,
+    uint32_t extra,
+    uint32_t other_addr,
+    uint32_t other_kind,
+    uint64_t other_params,
+    uint32_t other_extra,
+    bool cxx) {
+#if NSMBU_HAS_ODIN
+    bool odin = false;
+    gfx_buf_key_eq(
+        addr,
+        kind,
+        params,
+        extra,
+        other_addr,
+        other_kind,
+        other_params,
+        other_extra,
+        &odin);
+    if (cxx != odin) {
+        log_msg(
+            "[odin] DIFFER key_eq field=eq cpp=%llu odin=%llu",
+            (unsigned long long)(cxx ? 1u : 0u),
+            (unsigned long long)(odin ? 1u : 0u));
+    }
+#else
+    (void)addr;
+    (void)kind;
+    (void)params;
+    (void)extra;
+    (void)other_addr;
+    (void)other_kind;
+    (void)other_params;
+    (void)other_extra;
     (void)cxx;
 #endif
 }

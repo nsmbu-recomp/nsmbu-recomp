@@ -310,6 +310,26 @@ gfx_buf_key_hash :: proc(addr, kind: u32, params: u64, extra: u32, out: ^u64) {
 }
 
 @(export)
+gfx_buf_key_eq :: proc(
+	addr, kind: u32,
+	params: u64,
+	extra: u32,
+	other_addr, other_kind: u32,
+	other_params: u64,
+	other_extra: u32,
+	out: ^c.bool,
+) {
+	if out == nil {
+		return
+	}
+	out^ =
+		addr == other_addr &&
+		kind == other_kind &&
+		params == other_params &&
+		extra == other_extra
+}
+
+@(export)
 gfx_buf_round :: proc(n: u64, out: ^u64) {
 	if out == nil {
 		return

@@ -84,6 +84,26 @@ void odin_compare_range_reset(
     int cxx_count);
 bool odin_take_key_hash(uint32_t addr, uint32_t kind, uint64_t params, uint32_t extra, uint64_t* out);
 void odin_compare_key_hash(uint32_t addr, uint32_t kind, uint64_t params, uint32_t extra, uint64_t cxx);
+bool odin_take_key_eq(
+    uint32_t addr,
+    uint32_t kind,
+    uint64_t params,
+    uint32_t extra,
+    uint32_t other_addr,
+    uint32_t other_kind,
+    uint64_t other_params,
+    uint32_t other_extra,
+    bool* out);
+void odin_compare_key_eq(
+    uint32_t addr,
+    uint32_t kind,
+    uint64_t params,
+    uint32_t extra,
+    uint32_t other_addr,
+    uint32_t other_kind,
+    uint64_t other_params,
+    uint32_t other_extra,
+    bool cxx);
 bool odin_take_round(uint64_t n, uint64_t* out);
 void odin_compare_round(uint64_t n, uint64_t cxx);
 bool odin_take_verify(
@@ -355,15 +375,30 @@ struct Backing {
 
 enum Kind : uint32_t { kRaw = 0, kIndexNative = 1, kIndexConverted = 2 };
 
+struct Key;
+inline bool key_eq_cxx(const Key& a, const Key& b);
+
 struct Key {
   uint32_t addr = 0;
   uint32_t kind = kRaw;
   uint64_t params = 0;
   uint32_t extra = 0;
   bool operator==(const Key& o) const {
-    return addr == o.addr && kind == o.kind && params == o.params && extra == o.extra;
+    if (env::ODIN_ONLY.enabled()) {
+      bool odin = false;
+      if (odin_take_key_eq(addr, kind, params, extra, o.addr, o.kind, o.params, o.extra, &odin))
+        return odin;
+    }
+    env::odin_only_note_fallback();
+    const bool cxx = key_eq_cxx(*this, o);
+    if (env::ODIN.enabled())
+      odin_compare_key_eq(addr, kind, params, extra, o.addr, o.kind, o.params, o.extra, cxx);
+    return cxx;
   }
 };
+inline bool key_eq_cxx(const Key& a, const Key& b) {
+  return a.addr == b.addr && a.kind == b.kind && a.params == b.params && a.extra == b.extra;
+}
 inline uint64_t key_hash_cxx(const Key& k) {
   uint64_t h = (uint64_t(k.kind) << 32 | k.addr) * 0x9E3779B97F4A7C15ull;
   h ^= (k.params + (uint64_t(k.extra) << 17)) * 0xC2B2AE3D27D4EB4Full;
