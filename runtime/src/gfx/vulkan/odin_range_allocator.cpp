@@ -81,6 +81,7 @@ extern "C" void gfx_buf_current(
     bool* out_ok,
     uint64_t* out_checked);
 extern "C" void gfx_buf_idle(uint64_t last_use, uint64_t frame, uint64_t until, bool* out);
+extern "C" void gfx_buf_resident_target(uint64_t budget, uint64_t* out);
 #endif
 
 namespace gfxvk::bufcache {
@@ -575,6 +576,36 @@ void odin_compare_idle(uint64_t lastUse, uint64_t frame, uint64_t until, bool cx
     (void)lastUse;
     (void)frame;
     (void)until;
+    (void)cxx;
+#endif
+}
+
+bool odin_take_resident_target(uint64_t budget, uint64_t* out) {
+#if NSMBU_HAS_ODIN
+    if (!out)
+        return false;
+    odin_only_log("resident_target");
+    gfx_buf_resident_target(budget, out);
+    return true;
+#else
+    (void)budget;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_resident_target(uint64_t budget, uint64_t cxx) {
+#if NSMBU_HAS_ODIN
+    uint64_t odin = 0;
+    gfx_buf_resident_target(budget, &odin);
+    if (cxx != odin) {
+        log_msg(
+            "[odin] DIFFER resident_target field=bytes cpp=%llu odin=%llu",
+            (unsigned long long)cxx,
+            (unsigned long long)odin);
+    }
+#else
+    (void)budget;
     (void)cxx;
 #endif
 }

@@ -106,6 +106,8 @@ void odin_compare_key_eq(
     bool cxx);
 bool odin_take_idle(uint64_t lastUse, uint64_t frame, uint64_t until, bool* out);
 void odin_compare_idle(uint64_t lastUse, uint64_t frame, uint64_t until, bool cxx);
+bool odin_take_resident_target(uint64_t budget, uint64_t* out);
+void odin_compare_resident_target(uint64_t budget, uint64_t cxx);
 bool odin_take_round(uint64_t n, uint64_t* out);
 void odin_compare_round(uint64_t n, uint64_t cxx);
 bool odin_take_verify(
@@ -484,6 +486,19 @@ class Cache {
     return cxx;
   }
 
+  static uint64_t resident_target(uint64_t budget) {
+    if (env::ODIN_ONLY.enabled()) {
+      uint64_t odin = 0;
+      if (odin_take_resident_target(budget, &odin))
+        return odin;
+    }
+    env::odin_only_note_fallback();
+    const uint64_t cxx = resident_target_cxx(budget);
+    if (env::ODIN.enabled())
+      odin_compare_resident_target(budget, cxx);
+    return cxx;
+  }
+
   explicit Cache(Backing& backing) : backing_(backing) {}
   ~Cache() { clear(); }
 
@@ -618,7 +633,7 @@ class Cache {
         it = map_.erase(it);
       } else ++it;
     }
-    const uint64_t target = budgetBytes / 4 * 3;
+    const uint64_t target = resident_target_cxx(budgetBytes);
     if (resident_ <= target && !over) return;
     std::vector<std::pair<uint64_t, Entry*>> lru;
     for (auto& [k, x] : map_)
@@ -652,6 +667,7 @@ class Cache {
   static bool idle_cxx(uint64_t lastUse, uint64_t frame, uint64_t dynamicUntil) {
     return lastUse + kIdleFrames < frame && frame >= dynamicUntil;
   }
+  static uint64_t resident_target_cxx(uint64_t budget) { return budget / 4 * 3; }
   bool verify_cxx(Entry& e, const void* expected, uint32_t n, uint32_t* firstDiff) {
     ++stats.verifyChecks;
     n = std::min(n, e.outSize);

@@ -434,6 +434,14 @@ gfx_buf_note_write :: proc(
 }
 
 @(export)
+gfx_buf_resident_target :: proc(budget: u64, out: ^u64) {
+	if out == nil {
+		return
+	}
+	out^ = budget / 4 * 3
+}
+
+@(export)
 gfx_buf_idle :: proc(last_use, frame, until: u64, out: ^c.bool) {
 	if out == nil {
 		return
