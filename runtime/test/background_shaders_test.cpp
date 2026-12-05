@@ -243,6 +243,29 @@ int main(int argc, char** argv) {
     assert(level() == kLevelFast && requested() == kLevelFast);
     start(kLevelOff);
     test_classify();
+    const char* texts[] = {nullptr, "", "0", "1", "safe", "fast", "FAST"};
+    Level saved_level[7];
+    for (int i = 0; i < 7; i++)
+        saved_level[i] = parse_level(texts[i]);
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    for (int i = 0; i < 7; i++)
+        assert(parse_level(texts[i]) == saved_level[i]);
+    assert(logs.empty());
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    logs.clear();
+    assert(parse_level("fast") == kLevelFast);
+#if NSMBU_HAS_ODIN
+    assert(!logs.empty());
+    for (const std::string& line : logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(logs.empty());
+#endif
+    unsetenv(env::ODIN_ONLY.name());
     test_tracker();
     test_budget_and_counters();
     assert(has(report_line(), "Shader compile: off (setting)"));

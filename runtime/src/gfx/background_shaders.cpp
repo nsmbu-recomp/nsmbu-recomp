@@ -25,7 +25,23 @@ uint64_t g_reportFrame = ~uint64_t{0};
 
 const char* level_name(Level l) { return l == kLevelFast ? "fast" : "off"; }
 const char* level_value(Level l) { return l == kLevelFast ? "fast" : "0"; }
-Level parse_level(const char* v) { return v && !strcmp(v, "fast") ? kLevelFast : kLevelOff; }
+bool odin_take_parse_level(const char* v, uint8_t* out);
+void odin_compare_parse_level(const char* v, uint8_t cxx);
+
+Level parse_level_cxx(const char* v) { return v && !strcmp(v, "fast") ? kLevelFast : kLevelOff; }
+
+Level parse_level(const char* v) {
+    if (env::ODIN_ONLY.enabled()) {
+        uint8_t odin = 0;
+        if (odin_take_parse_level(v, &odin))
+            return Level(odin);
+    }
+    env::odin_only_note_fallback();
+    const Level cxx = parse_level_cxx(v);
+    if (env::ODIN.enabled())
+        odin_compare_parse_level(v, uint8_t(cxx));
+    return cxx;
+}
 const char* env_override() {
     static const char* const e = env::BG_SHADERS();
     return e && *e ? e : nullptr;

@@ -50,3 +50,18 @@ bg_classify :: proc(level: c.uint8_t, colors: [^]Fact, color_count: c.int, depth
 	}
 	out^ = 0
 }
+
+@(export)
+bg_parse_level :: proc(text: cstring, out: ^c.uint8_t) {
+	if out == nil {
+		return
+	}
+	if text != nil {
+		bytes := ([^]u8)(cast(uintptr)cast(rawptr)text)
+		if bytes[0] == 'f' && bytes[1] == 'a' && bytes[2] == 's' && bytes[3] == 't' && bytes[4] == 0 {
+			out^ = 1
+			return
+		}
+	}
+	out^ = 0
+}
