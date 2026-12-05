@@ -130,6 +130,14 @@ bg_must_wait :: proc(valid, first_frame: c.bool, last_frame, frame: c.uint64_t, 
 }
 
 @(export)
+bg_skipped_frame :: proc(skip_frame, frame: c.uint64_t, out: ^c.int) {
+	if out == nil {
+		return
+	}
+	out^ = 1 if skip_frame == frame else 0
+}
+
+@(export)
 bg_left_out :: proc(present: c.bool, left, frame: c.uint64_t, out: ^c.int) {
 	if out == nil {
 		return

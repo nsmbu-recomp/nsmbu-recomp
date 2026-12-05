@@ -232,6 +232,29 @@ static void test_budget_and_counters() {
     skipped(8);
     skipped(9);
     assert(skipped_in_frame(9) && !skipped_in_frame(8));
+    const uint64_t skip_frames[] = {0, 7, 8, 9};
+    bool saved_skip[4];
+    for (int i = 0; i < 4; i++)
+        saved_skip[i] = skipped_in_frame(skip_frames[i]);
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    for (int i = 0; i < 4; i++)
+        assert(skipped_in_frame(skip_frames[i]) == saved_skip[i]);
+    assert(logs.empty());
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    logs.clear();
+    assert(skipped_in_frame(9));
+#if NSMBU_HAS_ODIN
+    assert(!logs.empty());
+    for (const std::string& line : logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(logs.empty());
+#endif
+    unsetenv(env::ODIN_ONLY.name());
     peek_withheld();
     exact(kFirstFrame);
     exact(kReadBack);

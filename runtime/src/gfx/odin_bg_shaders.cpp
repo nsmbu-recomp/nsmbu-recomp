@@ -15,6 +15,7 @@ extern "C" void bg_level_name(uint8_t level, const char** out);
 extern "C" void bg_level_value(uint8_t level, const char** out);
 extern "C" void bg_must_wait(bool valid, bool first_frame, uint64_t last_frame, uint64_t frame, int* out);
 extern "C" void bg_left_out(bool present, uint64_t left, uint64_t frame, int* out);
+extern "C" void bg_skipped_frame(uint64_t skip_frame, uint64_t frame, int* out);
 extern "C" void bg_facts(bool present, bool valid, bool first, uint64_t last, bool regular, uint64_t read_back,
                          uint64_t peeked, uint64_t copied, uint64_t copy_run, uint64_t frame,
                          bgshaders::TargetFacts* out);
@@ -204,6 +205,35 @@ void odin_compare_must_wait(bool valid, bool first_frame, uint64_t last_frame, u
 }  // namespace gfx
 
 namespace bgshaders {
+
+bool odin_take_skipped_frame(uint64_t skip_frame, uint64_t frame, int* out) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("skipped_in_frame");
+    if (!out)
+        return false;
+    bg_skipped_frame(skip_frame, frame, out);
+    return true;
+#else
+    (void)skip_frame;
+    (void)frame;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_skipped_frame(uint64_t skip_frame, uint64_t frame, int cxx) {
+#if NSMBU_HAS_ODIN
+    int odin = 0;
+    bg_skipped_frame(skip_frame, frame, &odin);
+    if (cxx != odin)
+        log_msg("[odin] DIFFER skipped_in_frame skip=%llu frame=%llu cpp=%d odin=%d",
+                static_cast<unsigned long long>(skip_frame), static_cast<unsigned long long>(frame), cxx, odin);
+#else
+    (void)skip_frame;
+    (void)frame;
+    (void)cxx;
+#endif
+}
 
 bool odin_take_left_out(bool present, uint64_t left, uint64_t frame, int* out) {
 #if NSMBU_HAS_ODIN

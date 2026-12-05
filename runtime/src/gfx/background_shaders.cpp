@@ -266,7 +266,23 @@ void note_omitted(uint64_t frame) {
     LOG("[shaders] frame %llu: left out a draw while its shader compiles (%llu)",
         (unsigned long long)frame, (unsigned long long)n);
 }
-bool skipped_in_frame(uint64_t frame) { return g_skipFrame == frame; }
+bool odin_take_skipped_frame(uint64_t skip_frame, uint64_t frame, int* out);
+void odin_compare_skipped_frame(uint64_t skip_frame, uint64_t frame, int cxx);
+
+bool skipped_in_frame_cxx(uint64_t frame) { return g_skipFrame == frame; }
+
+bool skipped_in_frame(uint64_t frame) {
+    if (env::ODIN_ONLY.enabled()) {
+        int odin = 0;
+        if (odin_take_skipped_frame(g_skipFrame, frame, &odin))
+            return odin != 0;
+    }
+    env::odin_only_note_fallback();
+    const bool cxx = skipped_in_frame_cxx(frame);
+    if (env::ODIN.enabled())
+        odin_compare_skipped_frame(g_skipFrame, frame, cxx ? 1 : 0);
+    return cxx;
+}
 void log_frame_omissions(uint64_t frame) {
     if (!skipped_in_frame(frame) || g_reportFrame == frame) return;
     g_reportFrame = frame;
