@@ -650,6 +650,15 @@ int main() {
     (void)pace_fps(240, false, true);
     CHECK(g_logs.empty());
 
+    g_logs.clear();
+    (void)wants_holds(false, false, true, false, true, 120);
+    (void)wants_holds(false, false, false, false, true, 30);
+    (void)wants_holds(false, false, false, false, true, 60);
+    (void)wants_holds(false, false, false, true, true, 60);
+    (void)wants_holds(false, false, true, true, true, 60);
+    (void)wants_holds(true, false, true, false, true, 120);
+    CHECK(g_logs.empty());
+
     if (g_failed) {
         std::fprintf(stderr, "interp_pacing_test: %d check(s) failed\n", g_failed);
         return 1;

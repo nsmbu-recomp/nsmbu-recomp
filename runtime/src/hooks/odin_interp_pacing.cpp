@@ -6,6 +6,7 @@ void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 extern "C" bool interp_even_pacing_enabled(bool android, const char* env_value);
 extern "C" int64_t interp_present_period_ns(int present_cap);
 extern "C" int interp_pace_fps(int output, bool blend, bool fast_forward);
+extern "C" bool interp_wants_holds(bool uncapped, bool shed, bool blend, bool unlocked, bool rate_on, int paced_fps);
 #endif
 
 void interp::pacing::odin_compare_even_pacing_enabled(bool android, const char* env_value, bool cxx) {
@@ -43,6 +44,24 @@ void interp::pacing::odin_compare_pace_fps(int output, bool blend, bool fast_for
     (void)output;
     (void)blend;
     (void)fast_forward;
+    (void)cxx;
+#endif
+}
+
+void interp::pacing::odin_compare_wants_holds(bool uncapped, bool shed, bool blend, bool unlocked, bool rate_on,
+                                              int paced_fps, bool cxx) {
+#if NSMBU_HAS_ODIN
+    const bool odin = interp_wants_holds(uncapped, shed, blend, unlocked, rate_on, paced_fps);
+    if (odin != cxx)
+        log_msg("[odin] DIFFER wants_holds uncapped=%d shed=%d blend=%d unlocked=%d rate_on=%d paced_fps=%d cpp=%d odin=%d",
+                (int)uncapped, (int)shed, (int)blend, (int)unlocked, (int)rate_on, paced_fps, (int)cxx, (int)odin);
+#else
+    (void)uncapped;
+    (void)shed;
+    (void)blend;
+    (void)unlocked;
+    (void)rate_on;
+    (void)paced_fps;
     (void)cxx;
 #endif
 }

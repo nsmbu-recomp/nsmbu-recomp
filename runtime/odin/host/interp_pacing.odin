@@ -24,3 +24,10 @@ interp_pace_fps :: proc(output: c.int, blend, fast_forward: c.bool) -> c.int {
 	if !blend && !fast_forward && output > 60 { return 60 }
 	return output
 }
+
+@(export)
+interp_wants_holds :: proc(uncapped, shed, blend, unlocked, rate_on: c.bool, paced_fps: c.int) -> c.bool {
+	if uncapped || shed { return false }
+	if unlocked { return c.bool(blend) }
+	return c.bool(rate_on && paced_fps != 60)
+}

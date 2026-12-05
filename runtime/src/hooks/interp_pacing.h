@@ -96,10 +96,20 @@ inline int pace_fps(int output, bool blend, bool fast_forward) {
     return cxx;
 }
 
-inline bool wants_holds(bool uncapped, bool shed, bool blend, bool unlocked, bool rate_on, int paced_fps) {
+inline bool wants_holds_cxx(bool uncapped, bool shed, bool blend, bool unlocked, bool rate_on, int paced_fps) {
     if (uncapped || shed) return false;
     if (unlocked) return blend;
     return rate_on && paced_fps != 60;
+}
+
+void odin_compare_wants_holds(bool uncapped, bool shed, bool blend, bool unlocked, bool rate_on, int paced_fps,
+                              bool cxx);
+
+inline bool wants_holds(bool uncapped, bool shed, bool blend, bool unlocked, bool rate_on, int paced_fps) {
+    const bool cxx = wants_holds_cxx(uncapped, shed, blend, unlocked, rate_on, paced_fps);
+    if (env::ODIN.enabled())
+        odin_compare_wants_holds(uncapped, shed, blend, unlocked, rate_on, paced_fps, cxx);
+    return cxx;
 }
 
 constexpr int64_t kLogicStepNs = 1'000'000'000LL / 60;
