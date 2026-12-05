@@ -241,6 +241,7 @@ These packages keep the C++ result until `NSMBU_ODIN_ONLY=1`. `NSMBU_ODIN=1` log
 | `classify` | `background_shaders_test` |
 | `parse_level` | `background_shaders_test` |
 | `verdict_name` | `background_shaders_test` |
+| `level_name` | `background_shaders_test` |
 | `parse_bffnt` | `game_font_test` |
 | `summary` | `save_preview_test` |
 | `inspect_bytes` | `save_preview_test` |

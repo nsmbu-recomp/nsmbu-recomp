@@ -288,6 +288,29 @@ int main(int argc, char** argv) {
     assert(logs.empty());
 #endif
     unsetenv(env::ODIN_ONLY.name());
+    const Level named[] = {kLevelOff, kLevelFast, Level(2), Level(255)};
+    const char* saved_level_name[4];
+    for (int i = 0; i < 4; i++)
+        saved_level_name[i] = level_name(named[i]);
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    for (int i = 0; i < 4; i++)
+        assert(!strcmp(level_name(named[i]), saved_level_name[i]));
+    assert(logs.empty());
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    logs.clear();
+    assert(!strcmp(level_name(kLevelFast), "fast"));
+#if NSMBU_HAS_ODIN
+    assert(!logs.empty());
+    for (const std::string& line : logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(logs.empty());
+#endif
+    unsetenv(env::ODIN_ONLY.name());
     test_tracker();
     test_budget_and_counters();
     assert(has(report_line(), "Shader compile: off (setting)"));

@@ -84,3 +84,17 @@ bg_verdict_name :: proc(verdict: c.uint8_t, out: ^cstring) {
 	}
 	out^ = cast(cstring)raw_data(names[int(verdict)])
 }
+
+@(export)
+bg_level_name :: proc(level: c.uint8_t, out: ^cstring) {
+	if out == nil {
+		return
+	}
+	if level == 1 {
+		text := "fast"
+		out^ = cast(cstring)raw_data(text)
+		return
+	}
+	text := "off"
+	out^ = cast(cstring)raw_data(text)
+}
