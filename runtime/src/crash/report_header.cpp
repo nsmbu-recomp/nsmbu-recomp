@@ -75,7 +75,10 @@ std::string windows_name(uint32_t major, uint32_t minor, uint32_t build, const s
     return s + ")";
 }
 
-std::string os_release_pretty_name(const std::string& text) {
+bool odin_take_pretty_name(const char* text, size_t n, char* out, size_t cap);
+void odin_compare_pretty_name(const char* text, size_t n, const char* cxx);
+
+std::string os_release_pretty_name_cxx(const std::string& text) {
     size_t pos = 0;
     while (pos < text.size()) {
         size_t end = text.find('\n', pos);
@@ -98,6 +101,19 @@ std::string os_release_pretty_name(const std::string& text) {
         return v;
     }
     return "";
+}
+
+std::string os_release_pretty_name(const std::string& text) {
+    if (env::ODIN_ONLY.enabled()) {
+        char buf[4096];
+        if (odin_take_pretty_name(text.data(), text.size(), buf, sizeof buf))
+            return buf;
+    }
+    env::odin_only_note_fallback();
+    const std::string cxx = os_release_pretty_name_cxx(text);
+    if (env::ODIN.enabled())
+        odin_compare_pretty_name(text.data(), text.size(), cxx.c_str());
+    return cxx;
 }
 
 #if defined(_WIN32)

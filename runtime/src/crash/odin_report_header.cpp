@@ -8,6 +8,7 @@ void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 
 #if NSMBU_HAS_ODIN
 extern "C" void report_driver_version(uint32_t vendor, uint32_t v, int windows, char* out, size_t cap, int* mode);
+extern "C" void report_pretty_name(const uint8_t* text, size_t n, char* out, size_t cap, int* mode);
 #endif
 
 namespace reporthdr {
@@ -42,6 +43,37 @@ void odin_compare_driver_version(uint32_t vendor, uint32_t v, bool windows, cons
     (void)vendor;
     (void)v;
     (void)windows;
+    (void)cxx;
+#endif
+}
+
+bool odin_take_pretty_name(const char* text, size_t n, char* out, size_t cap) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("os_release_pretty_name");
+    int mode = 2;
+    report_pretty_name(reinterpret_cast<const uint8_t*>(text), n, out, cap, &mode);
+    return mode == 1;
+#else
+    (void)text;
+    (void)n;
+    (void)out;
+    (void)cap;
+    return false;
+#endif
+}
+
+void odin_compare_pretty_name(const char* text, size_t n, const char* cxx) {
+#if NSMBU_HAS_ODIN
+    char buf[4096];
+    int mode = 2;
+    report_pretty_name(reinterpret_cast<const uint8_t*>(text), n, buf, sizeof buf, &mode);
+    if (mode != 1)
+        return;
+    if (!cxx || std::strcmp(cxx, buf) != 0)
+        log_msg("[odin] DIFFER os_release_pretty_name cpp=%s odin=%s", cxx ? cxx : "", buf);
+#else
+    (void)text;
+    (void)n;
     (void)cxx;
 #endif
 }

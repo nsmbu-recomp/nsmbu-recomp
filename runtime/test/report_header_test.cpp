@@ -193,6 +193,39 @@ int main() {
 #endif
     unsetenv(env::ODIN_ONLY.name());
 
+    const char* pretty[] = {
+        "NAME=\"Ubuntu\"\nPRETTY_NAME=\"Ubuntu 24.04.1 LTS\"\nID=ubuntu\n",
+        "ID=arch\nPRETTY_NAME='Arch Linux'\n",
+        "PRETTY_NAME=Gentoo\r\n",
+        "PRETTY_NAME=\"say \\\"hi\\\"\"\n",
+        "NAME=Foo\n",
+    };
+    std::string pretty_saved[5];
+    for (int i = 0; i < 5; i++)
+        pretty_saved[i] = os_release_pretty_name(pretty[i]);
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    for (int i = 0; i < 5; i++)
+        expect(os_release_pretty_name(pretty[i]), pretty_saved[i], "odin pretty name");
+    if (!logs.empty())
+        failures++;
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    logs.clear();
+    expect(os_release_pretty_name(pretty[0]), "Ubuntu 24.04.1 LTS", "odin only pretty name");
+#if NSMBU_HAS_ODIN
+    if (logs.empty() || env::odin_only_fallback_count() != 0)
+        failures++;
+    for (const std::string& line : logs)
+        if (line.compare(0, 12, "[odin] ONLY ") != 0)
+            failures++;
+#else
+    if (!logs.empty())
+        failures++;
+#endif
+    unsetenv(env::ODIN_ONLY.name());
+
     if (failures) {
         fprintf(stderr, "%d failure(s)\n", failures);
         return 1;
