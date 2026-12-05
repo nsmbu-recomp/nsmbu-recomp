@@ -2,6 +2,7 @@
 // the plain picture shader, no clear when opaque quads cover the window, and skipping a
 // quad a later opaque quad covers. Pixel centres follow the same boxes the draw loop uses.
 #pragma once
+#include "core/env.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -41,7 +42,9 @@ inline Rect outer_pixels(float x, float y, float w, float h, const Rect& scissor
     if (r.x1 <= r.x0 || r.y1 <= r.y0) return {0, 0, 0, 0};
     return r;
 }
-inline bool covers(const std::vector<Rect>& opaque, const Rect& region) {
+bool odin_take_covers(const std::vector<Rect>& opaque, const Rect& region, bool* out);
+void odin_compare_covers(const std::vector<Rect>& opaque, const Rect& region, bool cxx);
+inline bool covers_cxx(const std::vector<Rect>& opaque, const Rect& region) {
     if (region.x1 <= region.x0 || region.y1 <= region.y0) return true;
     if (opaque.empty()) return false;
     std::vector<int> xs{region.x0, region.x1}, ys{region.y0, region.y1};
@@ -65,6 +68,16 @@ inline bool covers(const std::vector<Rect>& opaque, const Rect& region) {
             if (!in) return false;
         }
     return true;
+}
+inline bool covers(const std::vector<Rect>& opaque, const Rect& region) {
+    if (env::ODIN_ONLY.enabled()) {
+        bool odin = false;
+        if (odin_take_covers(opaque, region, &odin)) return odin;
+    }
+    env::odin_only_note_fallback();
+    const bool cxx = covers_cxx(opaque, region);
+    if (env::ODIN.enabled()) odin_compare_covers(opaque, region, cxx);
+    return cxx;
 }
 inline bool covers(const std::vector<Rect>& opaque, uint32_t width, uint32_t height) {
     if (!width || !height) return false;

@@ -138,6 +138,7 @@ These packages keep the C++ result until `NSMBU_ODIN_ONLY=1`. `NSMBU_ODIN=1` log
 | `format_info` | `cpu_copy_format_test` |
 | `subset_candidates` | `wwhd_ports_test` |
 | `subset_absent` | `wwhd_ports_test` |
+| `covers` | `wwhd_ports_test` |
 
 ## Move the next pure packages
 
