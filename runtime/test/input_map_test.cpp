@@ -588,6 +588,20 @@ int main() {
     CHECK(g_logs.empty());
     CHECK(position_pad(kA) == kPadB);
 
+    g_logs.clear();
+    {
+        Mapping position = Mapping::defaults();
+        (void)face_layout(position);
+        Mapping labels = Mapping::defaults();
+        apply_face_layout(labels, FaceLayout::kLabels);
+        (void)face_layout(labels);
+        Mapping custom = Mapping::defaults();
+        custom.pad[kA] = kPadLB;
+        (void)face_layout(custom);
+    }
+    CHECK(g_logs.empty());
+    CHECK(face_layout(Mapping::defaults()) == FaceLayout::kPosition);
+
     printf("input_map_test: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }

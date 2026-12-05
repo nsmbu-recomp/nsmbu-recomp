@@ -75,6 +75,7 @@ struct Config {
 enum class FaceLayout { kPosition, kLabels, kCustom };
 FaceLayout face_layout(const Mapping& m);
 void apply_face_layout(Mapping& m, FaceLayout layout);
+void odin_compare_face_layout(int a, int b, int x, int y, int cxx);
 void odin_compare_face_layout_label(int layout, const char* cxx);
 const char* face_layout_label(FaceLayout l);
 int face_input(int action);

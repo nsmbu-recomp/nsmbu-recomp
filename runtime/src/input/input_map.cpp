@@ -267,15 +267,22 @@ Mapping Mapping::defaults() {
 namespace {
 const int kFaceByPosition[4] = {kPadB, kPadA, kPadY, kPadX};
 const int kFaceByLabel[4] = {kPadA, kPadB, kPadX, kPadY};
-}
 
-FaceLayout face_layout(const Mapping& m) {
+FaceLayout face_layout_cxx(const Mapping& m) {
     bool pos = true, lab = true;
     for (int i = 0; i < 4; i++) {
         pos &= m.pad[kA + i] == kFaceByPosition[i];
         lab &= m.pad[kA + i] == kFaceByLabel[i];
     }
     return pos ? FaceLayout::kPosition : lab ? FaceLayout::kLabels : FaceLayout::kCustom;
+}
+}
+
+FaceLayout face_layout(const Mapping& m) {
+    const FaceLayout result = face_layout_cxx(m);
+    if (env::ODIN.enabled())
+        odin_compare_face_layout(m.pad[kA], m.pad[kB], m.pad[kX], m.pad[kY], static_cast<int>(result));
+    return result;
 }
 
 void apply_face_layout(Mapping& m, FaceLayout layout) {

@@ -402,6 +402,30 @@ input_map_face_layout_label :: proc(layout: c.int) -> cstring {
 	}
 }
 
+// Pad: kPadB=2, kPadA=1, kPadY=4, kPadX=3 vs kPadA=1, kPadB=2, kPadX=3, kPadY=4
+@(private="file")
+FACE_BY_POSITION: [4]c.int = {2, 1, 4, 3}
+@(private="file")
+FACE_BY_LABEL: [4]c.int = {1, 2, 3, 4}
+
+@(export)
+input_map_face_layout :: proc(a, b, x, y: c.int) -> c.int {
+	pads := [4]c.int{a, b, x, y}
+	pos := true
+	lab := true
+	for i in 0 ..< 4 {
+		pos = pos && pads[i] == FACE_BY_POSITION[i]
+		lab = lab && pads[i] == FACE_BY_LABEL[i]
+	}
+	if pos {
+		return 0
+	}
+	if lab {
+		return 1
+	}
+	return 2
+}
+
 // position_pad: face-by-position for actions 0..3, else Mapping::defaults().pad[action].
 @(private="file")
 POSITION_PAD: [26]c.int = {
