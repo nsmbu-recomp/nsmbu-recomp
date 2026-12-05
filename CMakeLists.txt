@@ -383,7 +383,9 @@ add_executable(touch_controls_test runtime/test/touch_controls_test.cpp)
 target_include_directories(touch_controls_test PRIVATE runtime/src ${CMAKE_SOURCE_DIR}/vendor/xxHash)
 target_link_libraries(touch_controls_test PRIVATE ZLIB::ZLIB)
 nsmbu_link_odin_unit(touch_controls_test "${CMAKE_SOURCE_DIR}/runtime/src/platform/odin_phone_rumble.cpp")
-target_sources(touch_controls_test PRIVATE "${CMAKE_SOURCE_DIR}/runtime/src/gfx/vulkan/odin_shader_disk_cache.cpp")
+target_sources(touch_controls_test PRIVATE
+    "${CMAKE_SOURCE_DIR}/runtime/src/platform/odin_touch_buttons.cpp"
+    "${CMAKE_SOURCE_DIR}/runtime/src/gfx/vulkan/odin_shader_disk_cache.cpp")
 target_compile_options(touch_controls_test PRIVATE -UNDEBUG)
 
 add_executable(interp_pacing_test runtime/test/interp_pacing_test.cpp)

@@ -3,10 +3,28 @@
 #include <chrono>
 #include <cstdint>
 
+#include "core/env.h"
+
 namespace touch_buttons {
 enum Mode { Automatic, AlwaysShow, Hide };
-inline bool visible(int mode, bool controller, bool revealed) {
+bool odin_take_touch_visible(int mode, bool controller, bool revealed, int* out);
+void odin_compare_touch_visible(int mode, bool controller, bool revealed, int cxx);
+
+inline bool visible_cxx(int mode, bool controller, bool revealed) {
     return revealed || mode == AlwaysShow || (mode == Automatic && !controller);
+}
+
+inline bool visible(int mode, bool controller, bool revealed) {
+    if (env::ODIN_ONLY.enabled()) {
+        int odin = 0;
+        if (odin_take_touch_visible(mode, controller, revealed, &odin))
+            return odin != 0;
+    }
+    env::odin_only_note_fallback();
+    const bool cxx = visible_cxx(mode, controller, revealed);
+    if (env::ODIN.enabled())
+        odin_compare_touch_visible(mode, controller, revealed, cxx ? 1 : 0);
+    return cxx;
 }
 
 inline std::atomic<int> mode{Automatic};
