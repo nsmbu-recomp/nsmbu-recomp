@@ -81,7 +81,10 @@ struct Ortho {
     float top, bottom, left, right;
 };
 
-inline Ortho expand_ortho(float top, float bottom, float left, float right, float aspect) {
+bool odin_take_expand_ortho(float top, float bottom, float left, float right, float aspect, Ortho* out);
+void odin_compare_expand_ortho(float top, float bottom, float left, float right, float aspect, const Ortho& cxx);
+
+inline Ortho expand_ortho_cxx(float top, float bottom, float left, float right, float aspect) {
     Ortho o{top, bottom, left, right};
     float w = right - left, h = top - bottom;
     float aw = std::fabs(w), ah = std::fabs(h);
@@ -90,7 +93,7 @@ inline Ortho expand_ortho(float top, float bottom, float left, float right, floa
     if (std::fabs(aw / ah - kBase) > 0.01f * kBase) return o;
     if (std::min(aw, ah) < kMinScreen) return o;
     float kx, ky;
-    factors(aspect, kx, ky);
+    factors_cxx(aspect, kx, ky);
     if (kx == 1.0f && ky == 1.0f) return o;
     float cx = (left + right) * 0.5f, cy = (top + bottom) * 0.5f;
     o.left = cx + (left - cx) * kx;
@@ -98,6 +101,17 @@ inline Ortho expand_ortho(float top, float bottom, float left, float right, floa
     o.top = cy + (top - cy) * ky;
     o.bottom = cy + (bottom - cy) * ky;
     return o;
+}
+
+inline Ortho expand_ortho(float top, float bottom, float left, float right, float aspect) {
+    Ortho odin{};
+    if (env::ODIN_ONLY.enabled() && odin_take_expand_ortho(top, bottom, left, right, aspect, &odin))
+        return odin;
+    env::odin_only_note_fallback();
+    const Ortho cxx = expand_ortho_cxx(top, bottom, left, right, aspect);
+    if (env::ODIN.enabled())
+        odin_compare_expand_ortho(top, bottom, left, right, aspect, cxx);
+    return cxx;
 }
 
 struct Persp {

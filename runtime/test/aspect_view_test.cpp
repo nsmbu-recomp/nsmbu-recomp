@@ -176,6 +176,20 @@ int main() {
     factors(kBase, kx, ky);
     factors(wide, kx, ky);
     factors(tall, kx, ky);
+    {
+        Ortho o = expand_ortho(360, -360, -640, 640, kBase);
+        check(o.top == 360 && o.bottom == -360 && o.left == -640 && o.right == 640);
+        Ortho coin = expand_ortho(512, 0, 0, 2048, wide);
+        check(coin.top == 512 && coin.bottom == 0 && coin.left == 0 && coin.right == 2048);
+        Ortho small = expand_ortho(18, -18, -32, 32, wide);
+        check(small.top == 18 && small.bottom == -18 && small.left == -32 && small.right == 32);
+        Ortho wider = expand_ortho(3780, -3780, -6720, 6720, wide);
+        check(same(wider.top, 3780) && same(wider.bottom, -3780));
+        check(same(wider.left, -6720.0f * (wide / kBase)) && same(wider.right, 6720.0f * (wide / kBase)));
+        Ortho higher = expand_ortho(3780, -3780, -6720, 6720, tall);
+        check(same(higher.left, -6720) && same(higher.right, 6720));
+        check(same(higher.top, 3780.0f * (kBase / tall)) && same(higher.bottom, -3780.0f * (kBase / tall)));
+    }
     check(g_logs.empty());
 
     clear_env(env::ODIN.name());
@@ -198,6 +212,22 @@ int main() {
 #else
     check(g_logs.empty());
 #endif
+
+    g_logs.clear();
+    {
+        Ortho wider = expand_ortho(3780, -3780, -6720, 6720, wide);
+        check(same(wider.top, 3780) && same(wider.bottom, -3780));
+        check(same(wider.left, -6720.0f * (wide / kBase)) && same(wider.right, 6720.0f * (wide / kBase)));
+    }
+#if NSMBU_HAS_ODIN
+    check(!g_logs.empty());
+    for (const std::string& line : g_logs)
+        check(line.compare(0, 12, "[odin] ONLY ") == 0);
+    check(env::odin_only_fallback_count() == 0);
+#else
+    check(g_logs.empty());
+#endif
+    clear_env(env::ODIN_ONLY.name());
 
     std::puts("aspect view: ortho and perspective passed");
 }

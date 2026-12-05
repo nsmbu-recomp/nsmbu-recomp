@@ -10,6 +10,8 @@ void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 extern "C" bool aspect_near_base(float aspect);
 extern "C" bool aspect_gamepad_target(uint32_t width, uint32_t height);
 extern "C" void aspect_factors(float aspect, float* kx, float* ky);
+extern "C" void aspect_expand_ortho(float top, float bottom, float left, float right, float aspect, float* ot,
+                                    float* ob, float* ol, float* orr);
 #endif
 
 static bool aspect_float_match(float cxx, float odin) { return std::fabs(cxx - odin) <= 1e-5f; }
@@ -88,5 +90,54 @@ void aspect::view::odin_compare_factors(float aspect, float cxx_kx, float cxx_ky
     (void)aspect;
     (void)cxx_kx;
     (void)cxx_ky;
+#endif
+}
+
+bool aspect::view::odin_take_expand_ortho(float top, float bottom, float left, float right, float aspect, Ortho* out) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("expand_ortho");
+    if (!out)
+        return false;
+    aspect_expand_ortho(top, bottom, left, right, aspect, &out->top, &out->bottom, &out->left, &out->right);
+    return true;
+#else
+    (void)top;
+    (void)bottom;
+    (void)left;
+    (void)right;
+    (void)aspect;
+    (void)out;
+    return false;
+#endif
+}
+
+void aspect::view::odin_compare_expand_ortho(float top, float bottom, float left, float right, float aspect,
+                                              const Ortho& cxx) {
+#if NSMBU_HAS_ODIN
+    float ot = 0.0f, ob = 0.0f, ol = 0.0f, orr = 0.0f;
+    aspect_expand_ortho(top, bottom, left, right, aspect, &ot, &ob, &ol, &orr);
+    if (!aspect_float_match(cxx.top, ot)) {
+        log_msg("[odin] DIFFER expand_ortho field=top cpp=%g odin=%g", cxx.top, ot);
+        return;
+    }
+    if (!aspect_float_match(cxx.bottom, ob)) {
+        log_msg("[odin] DIFFER expand_ortho field=bottom cpp=%g odin=%g", cxx.bottom, ob);
+        return;
+    }
+    if (!aspect_float_match(cxx.left, ol)) {
+        log_msg("[odin] DIFFER expand_ortho field=left cpp=%g odin=%g", cxx.left, ol);
+        return;
+    }
+    if (!aspect_float_match(cxx.right, orr)) {
+        log_msg("[odin] DIFFER expand_ortho field=right cpp=%g odin=%g", cxx.right, orr);
+        return;
+    }
+#else
+    (void)top;
+    (void)bottom;
+    (void)left;
+    (void)right;
+    (void)aspect;
+    (void)cxx;
 #endif
 }

@@ -755,8 +755,10 @@ target_include_directories(aspect_panes_test PRIVATE runtime/src)
 add_test(NAME aspect_panes COMMAND aspect_panes_test)
 
 add_executable(aspect_view_test runtime/test/aspect_view_test.cpp)
-target_include_directories(aspect_view_test PRIVATE runtime/src)
+target_include_directories(aspect_view_test PRIVATE runtime/src ${CMAKE_SOURCE_DIR}/vendor/xxHash)
+target_link_libraries(aspect_view_test PRIVATE ZLIB::ZLIB)
 nsmbu_link_odin_unit(aspect_view_test "${CMAKE_SOURCE_DIR}/runtime/src/gfx/odin_aspect.cpp")
+target_sources(aspect_view_test PRIVATE "${CMAKE_SOURCE_DIR}/runtime/src/gfx/vulkan/odin_shader_disk_cache.cpp")
 add_test(NAME aspect_view COMMAND aspect_view_test)
 
 add_executable(script_frame_test runtime/test/script_frame_test.cpp runtime/src/test/script_frame.cpp runtime/src/core/env.cpp)
