@@ -92,6 +92,7 @@ bool menu_navigation();
 
 void odin_compare_key_users(const int* keys, int code, int except, const int* cxx, int n);
 std::vector<int> key_users(const Mapping& m, int code, int except = -1);
+void odin_compare_pad_users(const int* pads, int pad, int except, const int* cxx, int n);
 std::vector<int> pad_users(const Mapping& m, int pad, int except = -1);
 
 bool has_conflict(const Mapping& m, int a);

@@ -634,6 +634,17 @@ int main() {
         CHECK(key_users(m, kNoKey).empty());
     }
 
+    g_logs.clear();
+    {
+        Mapping m = Mapping::defaults();
+        (void)pad_users(m, kPadA);
+        (void)pad_users(m, kPadNone);
+        (void)pad_users(m, kPadLB);
+        (void)pad_users(m, kPadLB, kL);
+        CHECK(g_logs.empty());
+        CHECK(pad_users(m, kPadNone).empty());
+    }
+
     printf("input_map_test: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }

@@ -379,12 +379,20 @@ std::vector<int> key_users(const Mapping& m, int code, int except) {
                                (int)result.size());
     return result;
 }
-std::vector<int> pad_users(const Mapping& m, int pad, int except) {
+std::vector<int> pad_users_cxx(const Mapping& m, int pad, int except) {
     std::vector<int> v;
     if (pad == kPadNone) return v;
     for (int a = 0; a < kActionCount; a++)
         if (a != except && m.pad[a] == pad) v.push_back(a);
     return v;
+}
+
+std::vector<int> pad_users(const Mapping& m, int pad, int except) {
+    const std::vector<int> result = pad_users_cxx(m, pad, except);
+    if (env::ODIN.enabled())
+        odin_compare_pad_users(m.pad.data(), pad, except, result.empty() ? nullptr : result.data(),
+                               (int)result.size());
+    return result;
 }
 
 bool has_conflict(const Mapping& m, int a) {

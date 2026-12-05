@@ -603,3 +603,26 @@ input_map_key_users :: proc(keys: [^]c.int, code, except: c.int, out: [^]c.int, 
 	}
 	return c.int(n)
 }
+
+@(export)
+input_map_pad_users :: proc(pads: [^]c.int, pad, except: c.int, out: [^]c.int, cap: c.int) -> c.int {
+	if pads == nil {
+		return 0
+	}
+	if pad == 0 {
+		return 0
+	}
+	n := 0
+	for a in 0 ..< K_ACTION_COUNT {
+		if a == int(except) {
+			continue
+		}
+		if pads[a] == pad {
+			if out != nil && n < int(cap) {
+				out[n] = c.int(a)
+			}
+			n += 1
+		}
+	}
+	return c.int(n)
+}
