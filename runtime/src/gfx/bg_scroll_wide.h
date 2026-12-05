@@ -1,4 +1,5 @@
 #pragma once
+#include "core/env.h"
 
 #include <cmath>
 
@@ -8,7 +9,10 @@ struct Edges {
     float left, right, width;
 };
 
-inline Edges widen(float left, float right, float center, float kx) {
+bool odin_take_widen(float left, float right, float center, float kx, Edges* out);
+void odin_compare_widen(float left, float right, float center, float kx, const Edges& cxx);
+
+inline Edges widen_cxx(float left, float right, float center, float kx) {
     Edges e{left, right, right - left};
     if (kx <= 1.0f)
         return e;
@@ -16,6 +20,19 @@ inline Edges widen(float left, float right, float center, float kx) {
     e.right = center + (right - center) * kx;
     e.width = e.right - e.left;
     return e;
+}
+
+inline Edges widen(float left, float right, float center, float kx) {
+    if (env::ODIN_ONLY.enabled()) {
+        Edges odin{};
+        if (odin_take_widen(left, right, center, kx, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const Edges cxx = widen_cxx(left, right, center, kx);
+    if (env::ODIN.enabled())
+        odin_compare_widen(left, right, center, kx, cxx);
+    return cxx;
 }
 
 inline bool should_widen(float width, float height, float kx) {

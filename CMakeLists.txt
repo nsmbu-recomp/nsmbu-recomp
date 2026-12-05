@@ -780,7 +780,10 @@ add_test(NAME user_folder_isolation COMMAND ${CMAKE_COMMAND} -DPROBE=$<TARGET_FI
          -DWORK=${CMAKE_BINARY_DIR}/user_folder_isolation_work -P ${CMAKE_SOURCE_DIR}/runtime/test/user_folder_isolation_test.cmake)
 
 add_executable(bg_scroll_wide_test runtime/test/bg_scroll_wide_test.cpp)
-target_include_directories(bg_scroll_wide_test PRIVATE runtime/src)
+target_include_directories(bg_scroll_wide_test PRIVATE runtime/src ${CMAKE_SOURCE_DIR}/vendor/xxHash)
+target_link_libraries(bg_scroll_wide_test PRIVATE ZLIB::ZLIB)
+nsmbu_link_odin_unit(bg_scroll_wide_test "${CMAKE_SOURCE_DIR}/runtime/src/gfx/odin_bg_scroll.cpp")
+target_sources(bg_scroll_wide_test PRIVATE "${CMAKE_SOURCE_DIR}/runtime/src/gfx/vulkan/odin_shader_disk_cache.cpp")
 add_test(NAME bg_scroll_wide COMMAND bg_scroll_wide_test)
 
 add_executable(aspect_ui_test runtime/test/aspect_ui_test.cpp)
