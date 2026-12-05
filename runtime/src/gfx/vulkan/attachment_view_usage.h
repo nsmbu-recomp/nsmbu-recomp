@@ -3,13 +3,31 @@
 #include <cstdint>
 #include <cstring>
 
+#include "core/env.h"
+
 namespace gfxvk {
 constexpr uint32_t kVendorIntel = 0x8086;
 
-inline bool attachment_view_usage_wanted(uint32_t vendorID, const char* env) {
+inline bool attachment_view_usage_wanted_cxx(uint32_t vendorID, const char* env) {
     if (env && !std::strcmp(env, "1")) return true;
     if (env && !std::strcmp(env, "0")) return false;
     return vendorID == kVendorIntel;
+}
+
+bool odin_take_attachment_view_usage_wanted(uint32_t vendorID, const char* env, bool* out);
+void odin_compare_attachment_view_usage_wanted(uint32_t vendorID, const char* env, bool cxx);
+
+inline bool attachment_view_usage_wanted(uint32_t vendorID, const char* env) {
+    if (env::ODIN_ONLY.enabled()) {
+        bool odin = false;
+        if (odin_take_attachment_view_usage_wanted(vendorID, env, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const bool cxx = attachment_view_usage_wanted_cxx(vendorID, env);
+    if (env::ODIN.enabled())
+        odin_compare_attachment_view_usage_wanted(vendorID, env, cxx);
+    return cxx;
 }
 
 inline VkImageUsageFlags attachment_view_usage(VkImageUsageFlags imageUsage, bool depth) {

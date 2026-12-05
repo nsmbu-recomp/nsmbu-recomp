@@ -131,6 +131,7 @@ These packages keep the C++ result until `NSMBU_ODIN_ONLY=1`. `NSMBU_ODIN=1` log
 | `overlap` | `map_menu_settings_test` |
 | `contains` | `map_menu_settings_test` |
 | `window_to_screen` | `map_menu_settings_test` |
+| `attachment_view_usage_wanted` | `attachment_view_usage_test` |
 
 ## Move the next pure packages
 
