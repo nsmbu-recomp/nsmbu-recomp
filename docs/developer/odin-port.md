@@ -227,6 +227,7 @@ These packages keep the C++ result until `NSMBU_ODIN_ONLY=1`. `NSMBU_ODIN=1` log
 | `joining_type` | `rtl_text_test` |
 | `presentation_form` | `rtl_text_test` |
 | `lam_alef` | `rtl_text_test` |
+| `bidi_class` | `rtl_text_test` |
 
 ## Move the next pure packages
 

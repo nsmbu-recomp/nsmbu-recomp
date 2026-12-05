@@ -91,6 +91,8 @@ bool odin_take_presentation_form(uint32_t cp, uint8_t form, uint32_t* out);
 void odin_compare_presentation_form(uint32_t cp, uint8_t form, uint32_t cxx);
 bool odin_take_lam_alef(uint32_t alef, bool final_form, uint32_t* out);
 void odin_compare_lam_alef(uint32_t alef, bool final_form, uint32_t cxx);
+bool odin_take_bidi_class(uint32_t cp, uint8_t* out);
+void odin_compare_bidi_class(uint32_t cp, uint8_t cxx);
 
 Joining joining_type_cxx(uint32_t cp) {
     if (cp >= 0x0621 && cp <= 0x064A) return kLetters[cp - 0x0621].join;
@@ -185,7 +187,7 @@ bool is_rtl_letter(uint32_t cp) {
     return (cp >= 0xFB50 && cp <= 0xFDFF) || (cp >= 0xFE70 && cp <= 0xFEFC);
 }
 
-Bidi bidi_class(uint32_t cp) {
+Bidi bidi_class_cxx(uint32_t cp) {
     if (cp == 0x0A || cp == 0x0D || cp == 0x1C || cp == 0x1D || cp == 0x1E || cp == 0x85 || cp == 0x2029) return Bidi::B;
     if (cp == 0x09 || cp == 0x0B || cp == 0x1F) return Bidi::S;
     if (cp == 0x0C || cp == 0x20 || cp == 0x3000 || cp == 0x2028 || (cp >= 0x2000 && cp <= 0x200A)) return Bidi::WS;
@@ -216,6 +218,19 @@ Bidi bidi_class(uint32_t cp) {
         (cp >= 0xFF5B && cp <= 0xFF65) || cp == 0xFFFD)
         return Bidi::ON;
     return Bidi::L;
+}
+
+Bidi bidi_class(uint32_t cp) {
+    if (env::ODIN_ONLY.enabled()) {
+        uint8_t odin = 0;
+        if (odin_take_bidi_class(cp, &odin))
+            return (Bidi)odin;
+    }
+    env::odin_only_note_fallback();
+    const Bidi cxx = bidi_class_cxx(cp);
+    if (env::ODIN.enabled())
+        odin_compare_bidi_class(cp, (uint8_t)cxx);
+    return cxx;
 }
 
 uint32_t mirror(uint32_t cp) {

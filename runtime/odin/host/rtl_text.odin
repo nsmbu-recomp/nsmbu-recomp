@@ -128,3 +128,79 @@ rtl_lam_alef :: proc(alef: c.uint32_t, final_form: c.bool, out: ^c.uint32_t) {
 	}
 	out^ = base
 }
+
+hebrew_letter :: proc(cp: c.uint32_t) -> bool {
+	return (cp >= 0x05D0 && cp <= 0x05EA) || (cp >= 0x05EF && cp <= 0x05F2)
+}
+
+@(export)
+rtl_bidi_class :: proc(cp: c.uint32_t, out: ^c.uint8_t) {
+	if out == nil {
+		return
+	}
+	if cp == 0x0A || cp == 0x0D || cp == 0x1C || cp == 0x1D || cp == 0x1E || cp == 0x85 || cp == 0x2029 {
+		out^ = 10
+		return
+	}
+	if cp == 0x09 || cp == 0x0B || cp == 0x1F {
+		out^ = 11
+		return
+	}
+	if cp == 0x0C || cp == 0x20 || cp == 0x3000 || cp == 0x2028 || (cp >= 0x2000 && cp <= 0x200A) {
+		out^ = 12
+		return
+	}
+	if cp < 0x20 || cp == 0x7F || (cp >= 0x80 && cp < 0xA0) || cp == 0x200B || cp == 0x200C || cp == 0x200D || cp == 0xFEFF {
+		out^ = 9
+		return
+	}
+	if cp >= '0' && cp <= '9' {
+		out^ = 3
+		return
+	}
+	if (cp >= 0xFF10 && cp <= 0xFF19) || (cp >= 0x06F0 && cp <= 0x06F9) || cp == 0xB2 || cp == 0xB3 || cp == 0xB9 {
+		out^ = 3
+		return
+	}
+	if (cp >= 0x0660 && cp <= 0x0669) || cp == 0x066B || cp == 0x066C {
+		out^ = 6
+		return
+	}
+	if cp == '+' || cp == '-' || cp == 0xFF0B || cp == 0xFF0D {
+		out^ = 4
+		return
+	}
+	if cp == '#' || cp == '$' || cp == '%' || cp == 0xA2 || cp == 0xA3 || cp == 0xA4 || cp == 0xA5 || cp == 0xB0 || cp == 0xB1 || cp == 0x066A || cp == 0x20AC || cp == 0x2030 || cp == 0xFF03 || cp == 0xFF04 || cp == 0xFF05 {
+		out^ = 5
+		return
+	}
+	if cp == ',' || cp == '.' || cp == '/' || cp == ':' || cp == 0xA0 || cp == 0x060C || cp == 0xFF0C || cp == 0xFF0E || cp == 0xFF0F || cp == 0xFF1A {
+		out^ = 7
+		return
+	}
+	if rtl_mark(cp) {
+		out^ = 8
+		return
+	}
+	if hebrew_letter(cp) || (cp >= 0xFB1D && cp <= 0xFB4F) || (cp >= 0x0590 && cp <= 0x05FF) {
+		out^ = 1
+		return
+	}
+	if (cp >= 0x0600 && cp <= 0x07BF) || (cp >= 0xFB50 && cp <= 0xFDFF) || (cp >= 0xFE70 && cp <= 0xFEFE) {
+		out^ = 2
+		return
+	}
+	if cp < 0x80 && !((cp >= 'A' && cp <= 'Z') || (cp >= 'a' && cp <= 'z')) {
+		out^ = 13
+		return
+	}
+	if (cp >= 0xA1 && cp <= 0xBF) || cp == 0xD7 || cp == 0xF7 {
+		out^ = 13
+		return
+	}
+	if (cp >= 0x2010 && cp <= 0x2027) || (cp >= 0x2030 && cp <= 0x2BFF) || (cp >= 0x3001 && cp <= 0x3003) || (cp >= 0x3008 && cp <= 0x3011) || (cp >= 0xE000 && cp <= 0xF8FF) || (cp >= 0xFE50 && cp <= 0xFE6B) || (cp >= 0xFF01 && cp <= 0xFF0F) || (cp >= 0xFF1A && cp <= 0xFF20) || (cp >= 0xFF3B && cp <= 0xFF40) || (cp >= 0xFF5B && cp <= 0xFF65) || cp == 0xFFFD {
+		out^ = 13
+		return
+	}
+	out^ = 0
+}

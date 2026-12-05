@@ -10,6 +10,7 @@ void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 extern "C" void rtl_joining_type(uint32_t cp, uint8_t* out);
 extern "C" void rtl_presentation_form(uint32_t cp, uint8_t form, uint32_t* out);
 extern "C" void rtl_lam_alef(uint32_t alef, bool final_form, uint32_t* out);
+extern "C" void rtl_bidi_class(uint32_t cp, uint8_t* out);
 #endif
 
 namespace rtl {
@@ -92,6 +93,32 @@ void odin_compare_lam_alef(uint32_t alef, bool final_form, uint32_t cxx) {
 #else
     (void)alef;
     (void)final_form;
+    (void)cxx;
+#endif
+}
+
+bool odin_take_bidi_class(uint32_t cp, uint8_t* out) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("bidi_class");
+    if (!out)
+        return false;
+    rtl_bidi_class(cp, out);
+    return true;
+#else
+    (void)cp;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_bidi_class(uint32_t cp, uint8_t cxx) {
+#if NSMBU_HAS_ODIN
+    uint8_t odin = 0xFF;
+    rtl_bidi_class(cp, &odin);
+    if (cxx != odin)
+        log_msg("[odin] DIFFER bidi_class field=class cpp=%u odin=%u", cxx, odin);
+#else
+    (void)cp;
     (void)cxx;
 #endif
 }

@@ -254,6 +254,32 @@ void bidi() {
         assert((rtl::resolve_levels({Bidi::AL, Bidi::EN, Bidi::CS, Bidi::EN}, 1) == std::vector<uint8_t>{1, 2, 2, 2}));
         assert((rtl::resolve_levels({Bidi::L, Bidi::WS, Bidi::R}, 0) == std::vector<uint8_t>{0, 0, 1}));
         assert(rtl::bidi_class(0xE081) == Bidi::ON && rtl::bidi_class(0x0627) == Bidi::AL && rtl::bidi_class(0x05D0) == Bidi::R);
+        setenv(env::ODIN.name(), "1", 1);
+        g_logs.clear();
+        assert(rtl::bidi_class(0xE081) == Bidi::ON);
+        assert(rtl::bidi_class(0x0627) == Bidi::AL);
+        assert(rtl::bidi_class(0x05D0) == Bidi::R);
+        assert(rtl::bidi_class('A') == Bidi::L);
+        assert(rtl::bidi_class('5') == Bidi::EN);
+        assert(rtl::bidi_class('\n') == Bidi::B);
+        assert(rtl::bidi_class(' ') == Bidi::WS);
+        assert(rtl::bidi_class('+') == Bidi::ES);
+        assert(rtl::bidi_class(0x064E) == Bidi::NSM);
+        assert(g_logs.empty());
+        unsetenv(env::ODIN.name());
+        setenv(env::ODIN_ONLY.name(), "1", 1);
+        env::odin_only_fallback_count() = 0;
+        g_logs.clear();
+        assert(rtl::bidi_class(0x0627) == Bidi::AL);
+#if NSMBU_HAS_ODIN
+        assert(!g_logs.empty());
+        for (const std::string& line : g_logs)
+            assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+        assert(env::odin_only_fallback_count() == 0);
+#else
+        assert(g_logs.empty());
+#endif
+        unsetenv(env::ODIN_ONLY.name());
     }
 }
 
