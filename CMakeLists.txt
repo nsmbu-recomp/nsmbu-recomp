@@ -808,7 +808,12 @@ target_sources(aspect_view_test PRIVATE "${CMAKE_SOURCE_DIR}/runtime/src/gfx/vul
 add_test(NAME aspect_view COMMAND aspect_view_test)
 
 add_executable(script_frame_test runtime/test/script_frame_test.cpp runtime/src/test/script_frame.cpp runtime/src/core/env.cpp)
-target_include_directories(script_frame_test PRIVATE runtime/src)
+target_include_directories(script_frame_test PRIVATE runtime/src ${CMAKE_SOURCE_DIR}/vendor/xxHash)
+target_link_libraries(script_frame_test PRIVATE ZLIB::ZLIB)
+nsmbu_link_odin_unit(script_frame_test "${CMAKE_SOURCE_DIR}/runtime/src/test/odin_script_frame.cpp")
+target_sources(script_frame_test PRIVATE
+    "${CMAKE_SOURCE_DIR}/runtime/src/gfx/vulkan/odin_shader_disk_cache.cpp"
+    "${CMAKE_SOURCE_DIR}/runtime/src/core/odin_env.cpp")
 target_compile_options(script_frame_test PRIVATE -UNDEBUG)
 add_test(NAME script_frame COMMAND script_frame_test)
 add_test(NAME script_frame_fixed_seed COMMAND script_frame_test)

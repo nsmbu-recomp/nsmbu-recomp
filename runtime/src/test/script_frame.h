@@ -1,4 +1,5 @@
 #pragma once
+#include "core/env.h"
 #include <cstdint>
 
 namespace script_frame {
@@ -7,9 +8,25 @@ constexpr uint64_t kAlignFrame = 1800;
 
 inline bool enabled_value(const char* v) { return v && *v && !(v[0] == '0' && v[1] == 0); }
 
-inline uint64_t rebase(uint64_t tv, int64_t align_tv) {
+bool odin_take_rebase(uint64_t tv, int64_t align_tv, uint64_t* out);
+void odin_compare_rebase(uint64_t tv, int64_t align_tv, uint64_t cxx);
+
+inline uint64_t rebase_cxx(uint64_t tv, int64_t align_tv) {
     if (align_tv < 0 || tv < uint64_t(align_tv)) return tv;
     return tv - uint64_t(align_tv) + kAlignFrame;
+}
+
+inline uint64_t rebase(uint64_t tv, int64_t align_tv) {
+    if (env::ODIN_ONLY.enabled()) {
+        uint64_t odin = 0;
+        if (odin_take_rebase(tv, align_tv, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const uint64_t cxx = rebase_cxx(tv, align_tv);
+    if (env::ODIN.enabled())
+        odin_compare_rebase(tv, align_tv, cxx);
+    return cxx;
 }
 
 bool enabled();
