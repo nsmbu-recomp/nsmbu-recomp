@@ -22,6 +22,13 @@ disk_checksum_body :: proc(p: [^]u8, n: c.int) -> u64 {
 }
 
 @(export)
+gfx_shader_source_id :: proc(data: rawptr, len: c.size_t, low: ^u64, high: ^u64, length: ^u32) {
+	if low == nil || high == nil || length == nil do return
+	gfx_shader_xxh3_128(data, len, low, high)
+	length^ = u32(len)
+}
+
+@(export)
 gfx_disk_checksum :: proc(p: [^]u8, n: c.int, out: ^u64) {
 	if out == nil do return
 	if n < 0 do return
@@ -151,6 +158,7 @@ MAGIC_RECORDS: [8]u8 : {'W', 'W', 'V', 'K', 'S', 'C', '0', '3'}
 MAGIC_LEGACY:  [8]u8 : {'W', 'W', 'V', 'K', 'S', 'C', '0', '2'}
 
 foreign {
+	gfx_shader_xxh3_128 :: proc "c" (data: rawptr, len: c.size_t, low: ^u64, high: ^u64) ---
 	gfx_disk_zlib_unpack :: proc "c" (
 		packed: [^]u8,
 		packed_len: c.int,

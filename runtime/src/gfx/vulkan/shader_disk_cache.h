@@ -15,9 +15,26 @@
 #endif
 #include "xxhash.h"
 namespace gfxvk::vk {
-inline ShaderSourceId shader_source_id(std::string_view text) {
+namespace diskcache {
+bool odin_take_shader_source_id(const void* data, size_t len, uint64_t* low, uint64_t* high, uint32_t* length);
+void odin_compare_shader_source_id(const void* data, size_t len, uint64_t cxx_low, uint64_t cxx_high, uint32_t cxx_length);
+}
+inline ShaderSourceId shader_source_id_cxx(std::string_view text) {
     const XXH128_hash_t hash = XXH3_128bits(text.data(), text.size());
     return {hash.low64, hash.high64, uint32_t(text.size())};
+}
+inline ShaderSourceId shader_source_id(std::string_view text) {
+    if (env::ODIN_ONLY.enabled()) {
+        uint64_t low = 0, high = 0;
+        uint32_t length = 0;
+        if (diskcache::odin_take_shader_source_id(text.data(), text.size(), &low, &high, &length))
+            return {low, high, length};
+    }
+    env::odin_only_note_fallback();
+    const ShaderSourceId cxx = shader_source_id_cxx(text);
+    if (env::ODIN.enabled())
+        diskcache::odin_compare_shader_source_id(text.data(), text.size(), cxx.low, cxx.high, cxx.length);
+    return cxx;
 }
 namespace diskcache {
 // WWVKSC04 stores each distinct SPIR-V module once (zlib) and names it by index from every record: translator
@@ -247,7 +264,7 @@ inline DecodeResult decode_cxx(const std::vector<uint8_t>& file, uint64_t finger
             if (!take_cxx(file, pos, wordCount, 4) || wordCount < 5 || wordCount > kMaxSpirvWords) return out;
             if (legacy) {
                 if (sourceLength > file.size() - pos) return out;
-                entry.source = shader_source_id(std::string_view(
+                entry.source = shader_source_id_cxx(std::string_view(
                     reinterpret_cast<const char*>(file.data() + pos), size_t(sourceLength)));
                 pos += sourceLength;
             } else entry.source = {low, high, uint32_t(sourceLength)};

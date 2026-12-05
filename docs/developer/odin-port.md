@@ -158,6 +158,7 @@ These packages keep the C++ result until `NSMBU_ODIN_ONLY=1`. `NSMBU_ODIN=1` log
 | `record_bytes` | `shader_disk_cache_test` |
 | `decode` | `shader_disk_cache_test` |
 | `encode` | `shader_disk_cache_test` |
+| `shader_source_id` | `shader_disk_cache_test` |
 
 ## Move the next pure packages
 

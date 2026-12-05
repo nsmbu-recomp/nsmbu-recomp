@@ -9,7 +9,16 @@
 
 void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 
+extern "C" void gfx_shader_xxh3_128(const void* data, size_t len, uint64_t* low, uint64_t* high) {
+    if (!low || !high)
+        return;
+    const XXH128_hash_t hash = XXH3_128bits(data, len);
+    *low = hash.low64;
+    *high = hash.high64;
+}
+
 #if NSMBU_HAS_ODIN
+extern "C" void gfx_shader_source_id(const void* data, size_t len, uint64_t* low, uint64_t* high, uint32_t* length);
 extern "C" void gfx_disk_checksum(const uint8_t* p, int n, uint64_t* out);
 extern "C" void gfx_disk_put(uint64_t value, int bytes, uint8_t* dst, int dst_cap, int* n);
 extern "C" void gfx_disk_spirv_valid(const uint32_t* words, int count, bool* out);
@@ -55,6 +64,52 @@ extern "C" int gfx_disk_zlib_compress(const uint32_t* words, int word_count, uin
 }
 
 namespace gfxvk::vk::diskcache {
+
+bool odin_take_shader_source_id(const void* data, size_t len, uint64_t* low, uint64_t* high, uint32_t* length) {
+#if NSMBU_HAS_ODIN
+    if (!low || !high || !length)
+        return false;
+    odin_only_log("shader_source_id");
+    gfx_shader_source_id(data, len, low, high, length);
+    return true;
+#else
+    (void)data;
+    (void)len;
+    (void)low;
+    (void)high;
+    (void)length;
+    return false;
+#endif
+}
+
+void odin_compare_shader_source_id(const void* data, size_t len, uint64_t cxx_low, uint64_t cxx_high,
+                                   uint32_t cxx_length) {
+#if NSMBU_HAS_ODIN
+    uint64_t odin_low = 0;
+    uint64_t odin_high = 0;
+    uint32_t odin_length = 0;
+    gfx_shader_source_id(data, len, &odin_low, &odin_high, &odin_length);
+    if (cxx_low != odin_low) {
+        log_msg("[odin] DIFFER shader_source_id field=low cpp=%llu odin=%llu", (unsigned long long)cxx_low,
+                (unsigned long long)odin_low);
+        return;
+    }
+    if (cxx_high != odin_high) {
+        log_msg("[odin] DIFFER shader_source_id field=high cpp=%llu odin=%llu", (unsigned long long)cxx_high,
+                (unsigned long long)odin_high);
+        return;
+    }
+    if (cxx_length != odin_length)
+        log_msg("[odin] DIFFER shader_source_id field=length cpp=%llu odin=%llu", (unsigned long long)cxx_length,
+                (unsigned long long)odin_length);
+#else
+    (void)data;
+    (void)len;
+    (void)cxx_low;
+    (void)cxx_high;
+    (void)cxx_length;
+#endif
+}
 
 bool odin_take_checksum(const uint8_t* p, size_t n, uint64_t* out) {
 #if NSMBU_HAS_ODIN
