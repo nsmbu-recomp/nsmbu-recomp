@@ -79,10 +79,26 @@ double wait_budget_ms() {
     return ms;
 }
 
-const char* verdict_name(Verdict v) {
+bool odin_take_verdict_name(uint8_t v, const char** out);
+void odin_compare_verdict_name(uint8_t v, const char* cxx);
+
+const char* verdict_name_cxx(Verdict v) {
     static const char* const names[kVerdicts] = {"left out", "option off", "new or one-off target", "read back",
                                                  "copied"};
     return v < kVerdicts ? names[v] : "?";
+}
+
+const char* verdict_name(Verdict v) {
+    if (env::ODIN_ONLY.enabled()) {
+        const char* odin = nullptr;
+        if (odin_take_verdict_name(uint8_t(v), &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const char* cxx = verdict_name_cxx(v);
+    if (env::ODIN.enabled())
+        odin_compare_verdict_name(uint8_t(v), cxx);
+    return cxx;
 }
 
 bool odin_take_classify(uint8_t level, const TargetFacts* colors, int color_count, const TargetFacts* depth,

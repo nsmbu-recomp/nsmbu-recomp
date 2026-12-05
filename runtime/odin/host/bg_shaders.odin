@@ -65,3 +65,22 @@ bg_parse_level :: proc(text: cstring, out: ^c.uint8_t) {
 	}
 	out^ = 0
 }
+
+@(export)
+bg_verdict_name :: proc(verdict: c.uint8_t, out: ^cstring) {
+	if out == nil {
+		return
+	}
+	names := [?]string{
+		"left out",
+		"option off",
+		"new or one-off target",
+		"read back",
+		"copied",
+	}
+	if int(verdict) >= len(names) {
+		out^ = "?"
+		return
+	}
+	out^ = cast(cstring)raw_data(names[int(verdict)])
+}

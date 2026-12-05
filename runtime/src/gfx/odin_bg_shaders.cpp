@@ -2,12 +2,15 @@
 
 #include "core/odin_log.h"
 
+#include <cstring>
+
 void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 
 #if NSMBU_HAS_ODIN
 extern "C" void bg_classify(uint8_t level, const bgshaders::TargetFacts* colors, int color_count,
                             const bgshaders::TargetFacts* depth, uint8_t* out);
 extern "C" void bg_parse_level(const char* text, uint8_t* out);
+extern "C" void bg_verdict_name(uint8_t verdict, const char** out);
 #endif
 
 namespace bgshaders {
@@ -66,6 +69,33 @@ void odin_compare_parse_level(const char* v, uint8_t cxx) {
     bg_parse_level(v, &odin);
     if (cxx != odin)
         log_msg("[odin] DIFFER parse_level text=%s cpp=%u odin=%u", v ? v : "(nil)", cxx, odin);
+#else
+    (void)v;
+    (void)cxx;
+#endif
+}
+
+bool odin_take_verdict_name(uint8_t v, const char** out) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("verdict_name");
+    if (!out)
+        return false;
+    bg_verdict_name(v, out);
+    return true;
+#else
+    (void)v;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_verdict_name(uint8_t v, const char* cxx) {
+#if NSMBU_HAS_ODIN
+    const char* odin = nullptr;
+    bg_verdict_name(v, &odin);
+    if (!cxx || !odin || std::strcmp(cxx, odin) != 0)
+        log_msg("[odin] DIFFER verdict_name verdict=%u cpp=%s odin=%s", v, cxx ? cxx : "(nil)",
+                odin ? odin : "(nil)");
 #else
     (void)v;
     (void)cxx;

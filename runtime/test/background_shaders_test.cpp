@@ -266,6 +266,28 @@ int main(int argc, char** argv) {
     assert(logs.empty());
 #endif
     unsetenv(env::ODIN_ONLY.name());
+    const char* saved_name[kVerdicts + 1];
+    for (int v = 0; v <= kVerdicts; v++)
+        saved_name[v] = verdict_name(Verdict(v));
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    for (int v = 0; v <= kVerdicts; v++)
+        assert(!strcmp(verdict_name(Verdict(v)), saved_name[v]));
+    assert(logs.empty());
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    logs.clear();
+    assert(!strcmp(verdict_name(kCopied), "copied"));
+#if NSMBU_HAS_ODIN
+    assert(!logs.empty());
+    for (const std::string& line : logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(logs.empty());
+#endif
+    unsetenv(env::ODIN_ONLY.name());
     test_tracker();
     test_budget_and_counters();
     assert(has(report_line(), "Shader compile: off (setting)"));
