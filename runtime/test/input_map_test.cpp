@@ -530,6 +530,12 @@ int main() {
     CHECK(pad_from_id("A") == kPadA);
     CHECK(pad_from_id("") == kPadNone);
 
+    g_logs.clear();
+    for (int code = -1; code <= 256; code++) (void)key_id(code);
+    CHECK(g_logs.empty());
+    CHECK(key_id(kVK_ANSI_A) == "A");
+    CHECK(key_id(93) == "Key93");
+
     printf("input_map_test: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }
