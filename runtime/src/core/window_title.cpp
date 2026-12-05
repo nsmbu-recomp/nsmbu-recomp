@@ -2,12 +2,17 @@
 
 #include "app_title.h"
 #include "core/build_info.h"
+#include "core/env.h"
+#include "core/odin_log.h"
 #include "guest_addr.h"
 
 #include <cstdio>
 #include <cstring>
 
 namespace window_title {
+
+bool odin_take_game_label(const char* name, int version, char* out, size_t cap);
+void odin_compare_game_label(const char* name, int version, const char* cxx, size_t cap);
 
 static void release_label(char* out, size_t cap) {
     const char* v = build::version();
@@ -34,7 +39,7 @@ static void release_label(char* out, size_t cap) {
     std::snprintf(out, cap, "%s", v);
 }
 
-void format_game_label(char* out, size_t cap) {
+void format_game_label_cxx(char* out, size_t cap) {
     const char* name = g_guest_build_name;
     if (!out || cap <= 1 || !name || !*name) {
         if (out && cap)
@@ -53,13 +58,24 @@ void format_game_label(char* out, size_t cap) {
     std::snprintf(out, cap, "%s v%d", name, g_guest_build_title_version);
 }
 
+void format_game_label(char* out, size_t cap) {
+    if (env::ODIN_ONLY.enabled()) {
+        if (odin_take_game_label(g_guest_build_name, g_guest_build_title_version, out, cap))
+            return;
+    }
+    env::odin_only_note_fallback();
+    format_game_label_cxx(out, cap);
+    if (env::ODIN.enabled())
+        odin_compare_game_label(g_guest_build_name, g_guest_build_title_version, out, cap);
+}
+
 void format_base(char* out, size_t cap) {
     if (!out || !cap)
         return;
     char release[48];
     char game[48];
     release_label(release, sizeof release);
-    format_game_label(game, sizeof game);
+    format_game_label_cxx(game, sizeof game);
     std::snprintf(out, cap, "%s - %s - %s", app_title::kName, release, game);
 }
 

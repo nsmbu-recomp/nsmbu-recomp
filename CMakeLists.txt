@@ -420,8 +420,11 @@ target_include_directories(android_controller_test PRIVATE runtime/src)
 target_compile_options(android_controller_test PRIVATE -UNDEBUG)
 
 add_executable(window_title_test runtime/test/window_title_test.cpp runtime/src/core/window_title.cpp runtime/src/core/guest_addr_identity.c ${NSMBU_BUILD_INFO})
-target_include_directories(window_title_test PRIVATE runtime/src runtime/include)
+target_include_directories(window_title_test PRIVATE runtime/src runtime/include ${CMAKE_SOURCE_DIR}/vendor/xxHash)
+target_link_libraries(window_title_test PRIVATE ZLIB::ZLIB)
 target_compile_options(window_title_test PRIVATE -UNDEBUG)
+nsmbu_link_odin_unit(window_title_test "${CMAKE_SOURCE_DIR}/runtime/src/core/odin_window_title.cpp")
+target_sources(window_title_test PRIVATE "${CMAKE_SOURCE_DIR}/runtime/src/gfx/vulkan/odin_shader_disk_cache.cpp")
 add_dependencies(window_title_test nsmbu_build_info)
 
 add_executable(write_watch_test runtime/test/write_watch_test.cpp runtime/src/core/write_watch.cpp)
