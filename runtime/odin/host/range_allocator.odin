@@ -138,3 +138,132 @@ gfx_range_allocate :: proc(
 	out_offset^ = chosen_off
 	out_used^ = used + size
 }
+
+@(private = "file")
+range_release_copy_pass :: proc(
+	count: c.int,
+	off, len, seq: [^]u64,
+	used: u64,
+	out_used: ^u64,
+	new_off, new_len, new_seq: [^]u64,
+	new_count: ^c.int,
+) {
+	if count != 0 {
+		range_allocate_copy_in(count, off, len, seq, new_off, new_len, new_seq)
+	}
+	new_count^ = count
+	out_used^ = used
+}
+
+@(export)
+gfx_range_release :: proc(
+	count: c.int,
+	off, len, seq: [^]u64,
+	rel_off: u64,
+	rel_size: u64,
+	used: u64,
+	out_used: ^u64,
+	new_off, new_len, new_seq: [^]u64,
+	new_cap: c.int,
+	new_count: ^c.int,
+) {
+	if out_used == nil || new_count == nil {
+		return
+	}
+	if rel_size == 0 {
+		range_release_copy_pass(
+			count,
+			off,
+			len,
+			seq,
+			used,
+			out_used,
+			new_off,
+			new_len,
+			new_seq,
+			new_count,
+		)
+		return
+	}
+
+	co_off := rel_off
+	co_size := rel_size
+	drop_next := false
+	drop_prev := false
+	next_i: c.int = -1
+	prev_i: c.int = -1
+
+	for i in 0 ..< count {
+		o := off[i]
+		if o >= rel_off {
+			if next_i < 0 || o < off[next_i] {
+				next_i = i
+			}
+		}
+	}
+	if next_i >= 0 && off[next_i] == rel_off + rel_size {
+		co_size += len[next_i]
+		drop_next = true
+	}
+
+	for i in 0 ..< count {
+		if drop_next && i == next_i {
+			continue
+		}
+		o := off[i]
+		if o < co_off {
+			if prev_i < 0 || o > off[prev_i] {
+				prev_i = i
+			}
+		}
+	}
+	if prev_i >= 0 && off[prev_i] + len[prev_i] == co_off {
+		co_off = off[prev_i]
+		co_size += len[prev_i]
+		drop_prev = true
+	}
+
+	max_seq: u64 = 0
+	for i in 0 ..< count {
+		if seq[i] > max_seq {
+			max_seq = seq[i]
+		}
+	}
+
+	new_n: c.int = count + 1
+	if drop_next {
+		new_n -= 1
+	}
+	if drop_prev {
+		new_n -= 1
+	}
+	if new_cap < new_n {
+		return
+	}
+
+	w: c.int = 0
+	for i in 0 ..< count {
+		if drop_next && i == next_i {
+			continue
+		}
+		if drop_prev && i == prev_i {
+			continue
+		}
+		new_off[w] = off[i]
+		new_len[w] = len[i]
+		new_seq[w] = seq[i]
+		w += 1
+	}
+
+	co_seq: u64 = 0
+	if count != 0 {
+		co_seq = max_seq + 1
+	}
+	new_off[w] = co_off
+	new_len[w] = co_size
+	new_seq[w] = co_seq
+	w += 1
+
+	new_count^ = w
+	out_used^ = used - rel_size
+}

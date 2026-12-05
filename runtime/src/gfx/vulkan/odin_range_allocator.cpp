@@ -22,6 +22,20 @@ extern "C" void gfx_range_allocate(
     uint64_t* new_seq,
     int new_cap,
     int* new_count);
+extern "C" void gfx_range_release(
+    int count,
+    const uint64_t* off,
+    const uint64_t* len,
+    const uint64_t* seq,
+    uint64_t rel_off,
+    uint64_t rel_size,
+    uint64_t used,
+    uint64_t* out_used,
+    uint64_t* new_off,
+    uint64_t* new_len,
+    uint64_t* new_seq,
+    int new_cap,
+    int* new_count);
 #endif
 
 namespace gfxvk::bufcache {
@@ -145,6 +159,138 @@ void odin_compare_range_allocate(
     (void)size;
     (void)used;
     (void)cxx_offset;
+    (void)cxx_used;
+    (void)cxx_off;
+    (void)cxx_len;
+    (void)cxx_count;
+#endif
+}
+
+bool odin_take_range_release(
+    int count,
+    const uint64_t* off,
+    const uint64_t* len,
+    const uint64_t* seq,
+    uint64_t rel_off,
+    uint64_t rel_size,
+    uint64_t used,
+    uint64_t* out_used,
+    uint64_t* new_off,
+    uint64_t* new_len,
+    uint64_t* new_seq,
+    int new_cap,
+    int* new_count) {
+#if NSMBU_HAS_ODIN
+    if (!out_used || !new_count)
+        return false;
+    odin_only_log("release");
+    gfx_range_release(
+        count,
+        off,
+        len,
+        seq,
+        rel_off,
+        rel_size,
+        used,
+        out_used,
+        new_off,
+        new_len,
+        new_seq,
+        new_cap,
+        new_count);
+    return true;
+#else
+    (void)count;
+    (void)off;
+    (void)len;
+    (void)seq;
+    (void)rel_off;
+    (void)rel_size;
+    (void)used;
+    (void)out_used;
+    (void)new_off;
+    (void)new_len;
+    (void)new_seq;
+    (void)new_cap;
+    (void)new_count;
+    return false;
+#endif
+}
+
+void odin_compare_range_release(
+    const uint64_t* off,
+    const uint64_t* len,
+    const uint64_t* seq,
+    int count,
+    uint64_t rel_off,
+    uint64_t rel_size,
+    uint64_t used,
+    uint64_t cxx_used,
+    const uint64_t* cxx_off,
+    const uint64_t* cxx_len,
+    int cxx_count) {
+#if NSMBU_HAS_ODIN
+    const int cap = count + 1;
+    uint64_t odin_used = 0;
+    std::vector<uint64_t> odin_off(cap), odin_len(cap), odin_seq(cap);
+    int odin_count = 0;
+    gfx_range_release(
+        count,
+        off,
+        len,
+        seq,
+        rel_off,
+        rel_size,
+        used,
+        &odin_used,
+        odin_off.data(),
+        odin_len.data(),
+        odin_seq.data(),
+        cap,
+        &odin_count);
+    if (cxx_used != odin_used) {
+        log_msg(
+            "[odin] DIFFER release field=used cpp=%llu odin=%llu",
+            (unsigned long long)cxx_used,
+            (unsigned long long)odin_used);
+        return;
+    }
+    if (cxx_count != odin_count) {
+        log_msg(
+            "[odin] DIFFER release field=count cpp=%llu odin=%llu",
+            (unsigned long long)cxx_count,
+            (unsigned long long)odin_count);
+        return;
+    }
+    struct Pair {
+        uint64_t offset;
+        uint64_t length;
+    };
+    std::vector<Pair> cxx_pairs(cxx_count), odin_pairs(odin_count);
+    for (int i = 0; i < cxx_count; ++i) {
+        cxx_pairs[i] = {cxx_off[i], cxx_len[i]};
+        odin_pairs[i] = {odin_off[i], odin_len[i]};
+    }
+    auto by_offset = [](const Pair& a, const Pair& b) { return a.offset < b.offset; };
+    std::sort(cxx_pairs.begin(), cxx_pairs.end(), by_offset);
+    std::sort(odin_pairs.begin(), odin_pairs.end(), by_offset);
+    for (int i = 0; i < cxx_count; ++i) {
+        if (cxx_pairs[i].offset != odin_pairs[i].offset || cxx_pairs[i].length != odin_pairs[i].length) {
+            log_msg(
+                "[odin] DIFFER release field=range cpp=%llu odin=%llu",
+                (unsigned long long)i,
+                (unsigned long long)i);
+            return;
+        }
+    }
+#else
+    (void)off;
+    (void)len;
+    (void)seq;
+    (void)count;
+    (void)rel_off;
+    (void)rel_size;
+    (void)used;
     (void)cxx_used;
     (void)cxx_off;
     (void)cxx_len;

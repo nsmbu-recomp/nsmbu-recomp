@@ -176,6 +176,26 @@ int main() {
 #endif
     clear_env(env::ODIN_ONLY.name());
 
+    put_env(env::ODIN_ONLY.name(), "1");
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    {
+        RangeAllocator only(1024);
+        assert(only.allocate(256) == 0);
+        assert(only.allocate(256) == 256);
+        only.release(0, 256);
+        assert(only.used() == 256 && only.free_ranges() == 2);
+    }
+#if NSMBU_HAS_ODIN
+    assert(!g_logs.empty());
+    for (const std::string& line : g_logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(g_logs.empty());
+#endif
+    clear_env(env::ODIN_ONLY.name());
+
     TestBacking backing;
     Cache cache(backing);
     uint64_t frame = 1;

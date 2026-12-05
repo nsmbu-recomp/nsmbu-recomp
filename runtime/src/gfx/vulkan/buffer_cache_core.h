@@ -40,6 +40,32 @@ void odin_compare_range_allocate(
     const uint64_t* cxx_off,
     const uint64_t* cxx_len,
     int cxx_count);
+bool odin_take_range_release(
+    int count,
+    const uint64_t* off,
+    const uint64_t* len,
+    const uint64_t* seq,
+    uint64_t rel_off,
+    uint64_t rel_size,
+    uint64_t used,
+    uint64_t* out_used,
+    uint64_t* new_off,
+    uint64_t* new_len,
+    uint64_t* new_seq,
+    int new_cap,
+    int* new_count);
+void odin_compare_range_release(
+    const uint64_t* off,
+    const uint64_t* len,
+    const uint64_t* seq,
+    int count,
+    uint64_t rel_off,
+    uint64_t rel_size,
+    uint64_t used,
+    uint64_t cxx_used,
+    const uint64_t* cxx_off,
+    const uint64_t* cxx_len,
+    int cxx_count);
 
 class RangeAllocator {
  public:
@@ -115,6 +141,74 @@ class RangeAllocator {
     return cxx_offset;
   }
   void release(uint64_t offset, uint64_t size) {
+    std::vector<uint64_t> off, len, seq;
+    uint64_t next_seq = 0;
+    for (auto it = bySize_.begin(); it != bySize_.end(); ++it, ++next_seq) {
+      off.push_back(it->second);
+      len.push_back(it->first);
+      seq.push_back(next_seq);
+    }
+    const int count = (int)off.size();
+    const uint64_t used_before = used_;
+    if (env::ODIN_ONLY.enabled()) {
+      uint64_t odin_used = 0;
+      std::vector<uint64_t> new_off(count + 1), new_len(count + 1), new_seq(count + 1);
+      int new_count = 0;
+      if (odin_take_range_release(
+              count,
+              off.data(),
+              len.data(),
+              seq.data(),
+              offset,
+              size,
+              used_before,
+              &odin_used,
+              new_off.data(),
+              new_len.data(),
+              new_seq.data(),
+              count + 1,
+              &new_count)) {
+        byOffset_.clear();
+        bySize_.clear();
+        used_ = odin_used;
+        std::vector<int> order(new_count);
+        for (int i = 0; i < new_count; ++i)
+          order[i] = i;
+        std::sort(order.begin(), order.end(), [&](int a, int b) { return new_seq[a] < new_seq[b]; });
+        for (int i : order)
+          insert(new_off[i], new_len[i]);
+        return;
+      }
+    }
+    env::odin_only_note_fallback();
+    release_cxx(offset, size);
+    if (env::ODIN.enabled()) {
+      std::vector<uint64_t> after_off, after_len;
+      uint64_t after_seq = 0;
+      for (auto it = bySize_.begin(); it != bySize_.end(); ++it, ++after_seq) {
+        after_off.push_back(it->second);
+        after_len.push_back(it->first);
+      }
+      odin_compare_range_release(
+          off.data(),
+          len.data(),
+          seq.data(),
+          count,
+          offset,
+          size,
+          used_before,
+          used_,
+          after_off.data(),
+          after_len.data(),
+          (int)after_off.size());
+    }
+  }
+  uint64_t used() const { return used_; }
+  uint64_t capacity() const { return capacity_; }
+  size_t free_ranges() const { return byOffset_.size(); }
+
+ private:
+  void release_cxx(uint64_t offset, uint64_t size) {
     if (!size) return;
     used_ -= size;
     auto next = byOffset_.lower_bound(offset);
@@ -134,11 +228,6 @@ class RangeAllocator {
     }
     insert(offset, size);
   }
-  uint64_t used() const { return used_; }
-  uint64_t capacity() const { return capacity_; }
-  size_t free_ranges() const { return byOffset_.size(); }
-
- private:
   uint64_t allocate_cxx(uint64_t size) {
     if (!size) return kFail;
     auto it = bySize_.lower_bound(size);
