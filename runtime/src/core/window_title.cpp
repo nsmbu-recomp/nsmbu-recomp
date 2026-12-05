@@ -13,6 +13,10 @@ namespace window_title {
 
 bool odin_take_game_label(const char* name, int version, char* out, size_t cap);
 void odin_compare_game_label(const char* name, int version, const char* cxx, size_t cap);
+bool odin_take_base(const char* version, const char* app, const char* game_name, int game_version, char* out,
+                    size_t cap);
+void odin_compare_base(const char* version, const char* app, const char* game_name, int game_version, const char* cxx,
+                       size_t cap);
 
 static void release_label(char* out, size_t cap) {
     const char* v = build::version();
@@ -69,7 +73,12 @@ void format_game_label(char* out, size_t cap) {
         odin_compare_game_label(g_guest_build_name, g_guest_build_title_version, out, cap);
 }
 
-void format_base(char* out, size_t cap) {
+bool odin_take_base(const char* version, const char* app, const char* game_name, int game_version, char* out,
+                    size_t cap);
+void odin_compare_base(const char* version, const char* app, const char* game_name, int game_version, const char* cxx,
+                       size_t cap);
+
+void format_base_cxx(char* out, size_t cap) {
     if (!out || !cap)
         return;
     char release[48];
@@ -77,6 +86,19 @@ void format_base(char* out, size_t cap) {
     release_label(release, sizeof release);
     format_game_label_cxx(game, sizeof game);
     std::snprintf(out, cap, "%s - %s - %s", app_title::kName, release, game);
+}
+
+void format_base(char* out, size_t cap) {
+    if (env::ODIN_ONLY.enabled()) {
+        if (odin_take_base(build::version(), app_title::kName, g_guest_build_name, g_guest_build_title_version, out,
+                           cap))
+            return;
+    }
+    env::odin_only_note_fallback();
+    format_base_cxx(out, cap);
+    if (env::ODIN.enabled())
+        odin_compare_base(build::version(), app_title::kName, g_guest_build_name, g_guest_build_title_version, out,
+                          cap);
 }
 
 }

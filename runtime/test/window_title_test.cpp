@@ -56,7 +56,9 @@ int main() {
     } else
         check(std::strstr(buf, build::version()) != nullptr, "release version");
 
+    char saved_base[window_title::kCap];
     char saved[window_title::kCap];
+    std::snprintf(saved_base, sizeof saved_base, "%s", buf);
     std::snprintf(saved, sizeof saved, "%s", game);
     put_env(env::ODIN.name(), "1");
     g_logs.clear();
@@ -76,6 +78,27 @@ int main() {
     check(env::odin_only_fallback_count() == 0, "odin only no fallback");
 #else
     check(g_logs.empty(), "odin absent");
+#endif
+    clear_env(env::ODIN_ONLY.name());
+
+    put_env(env::ODIN.name(), "1");
+    g_logs.clear();
+    window_title::format_base(buf, sizeof buf);
+    check(std::strcmp(buf, saved_base) == 0, "odin shadow base");
+    check(g_logs.empty(), "odin shadow base logs");
+    clear_env(env::ODIN.name());
+    put_env(env::ODIN_ONLY.name(), "1");
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    window_title::format_base(buf, sizeof buf);
+    check(std::strcmp(buf, saved_base) == 0, "odin only base");
+#if NSMBU_HAS_ODIN
+    check(!g_logs.empty(), "odin only base log");
+    for (const std::string& line : g_logs)
+        check(line.compare(0, 12, "[odin] ONLY ") == 0, "odin only base prefix");
+    check(env::odin_only_fallback_count() == 0, "odin only base no fallback");
+#else
+    check(g_logs.empty(), "odin base absent");
 #endif
     clear_env(env::ODIN_ONLY.name());
 
