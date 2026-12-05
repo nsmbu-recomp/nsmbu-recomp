@@ -50,6 +50,7 @@ constexpr int kPlayers = input::kMaxPlayers;
 void odin_compare_key_id(int code, const char* cxx);
 void odin_compare_key_from_id(const char* id, int cxx);
 void odin_compare_key_label(int code, const char* cxx);
+void odin_compare_key_short_label(int code, const char* cxx);
 std::string key_id(int code);
 std::string key_label(int code);
 int key_from_id(const std::string& id);

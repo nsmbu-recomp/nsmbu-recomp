@@ -179,6 +179,27 @@ const char* pad_short_label_cxx(int p) {
     };
     return p > 0 && p < kPadCount ? kShort[p] : "";
 }
+
+std::string key_short_label_cxx(int code) {
+    switch (code) {
+    case kVK_Shift: return "L ⇧";
+    case kVK_RightShift: return "R ⇧";
+    case kVK_Control: return "L ⌃";
+    case kVK_RightControl: return "R ⌃";
+    case kVK_Option: return "L ⌥";
+    case kVK_RightOption: return "R ⌥";
+    case kVK_CapsLock: return "⇪";
+    case kVK_Delete: return "⌫";
+    case kVK_ForwardDelete: return "⌦";
+    case kVK_PageUp: return "PgUp";
+    case kVK_PageDown: return "PgDn";
+    case kVK_ANSI_KeypadEnter: return "Num ⏎";
+    default: break;
+    }
+    std::string l = key_label(code);
+    if (l.compare(0, 7, "Keypad ") == 0) return "Num " + l.substr(7);
+    return l;
+}
 }
 
 const char* action_id(int a) {
@@ -375,24 +396,9 @@ int conflict_count(const Mapping& m) {
 }
 
 std::string key_short_label(int code) {
-    switch (code) {
-    case kVK_Shift: return "L ⇧";
-    case kVK_RightShift: return "R ⇧";
-    case kVK_Control: return "L ⌃";
-    case kVK_RightControl: return "R ⌃";
-    case kVK_Option: return "L ⌥";
-    case kVK_RightOption: return "R ⌥";
-    case kVK_CapsLock: return "⇪";
-    case kVK_Delete: return "⌫";
-    case kVK_ForwardDelete: return "⌦";
-    case kVK_PageUp: return "PgUp";
-    case kVK_PageDown: return "PgDn";
-    case kVK_ANSI_KeypadEnter: return "Num ⏎";
-    default: break;
-    }
-    std::string l = key_label(code);
-    if (l.compare(0, 7, "Keypad ") == 0) return "Num " + l.substr(7);
-    return l;
+    const std::string result = key_short_label_cxx(code);
+    if (env::ODIN.enabled()) odin_compare_key_short_label(code, result.c_str());
+    return result;
 }
 
 const char* pad_short_label(int p) {

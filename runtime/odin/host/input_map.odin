@@ -291,6 +291,90 @@ input_map_key_label :: proc(code: c.int, out: [^]u8, cap: c.int) {
 }
 
 @(private="file")
+KEYPAD_PREFIX :: "Keypad "
+
+@(private="file")
+write_num_keypad_short :: proc(suffix: string, out: [^]u8, cap: c.int) {
+	if out == nil || cap < 1 {
+		return
+	}
+	prefix := "Num "
+	limit := int(cap - 1)
+	pos := 0
+	for i in 0 ..< len(prefix) {
+		if pos >= limit {
+			out[pos] = 0
+			return
+		}
+		out[pos] = prefix[i]
+		pos += 1
+	}
+	for i in 0 ..< len(suffix) {
+		if pos >= limit {
+			out[pos] = 0
+			return
+		}
+		out[pos] = suffix[i]
+		pos += 1
+	}
+	out[pos] = 0
+}
+
+@(export)
+input_map_key_short_label :: proc(code: c.int, out: [^]u8, cap: c.int) {
+	if out == nil || cap < 1 {
+		return
+	}
+	c := i32(code)
+	switch c {
+	case 0x38:
+		write_cstring("L ⇧", out, cap)
+		return
+	case 0x3C:
+		write_cstring("R ⇧", out, cap)
+		return
+	case 0x3B:
+		write_cstring("L ⌃", out, cap)
+		return
+	case 0x3E:
+		write_cstring("R ⌃", out, cap)
+		return
+	case 0x3A:
+		write_cstring("L ⌥", out, cap)
+		return
+	case 0x3D:
+		write_cstring("R ⌥", out, cap)
+		return
+	case 0x39:
+		write_cstring("⇪", out, cap)
+		return
+	case 0x33:
+		write_cstring("⌫", out, cap)
+		return
+	case 0x75:
+		write_cstring("⌦", out, cap)
+		return
+	case 0x74:
+		write_cstring("PgUp", out, cap)
+		return
+	case 0x79:
+		write_cstring("PgDn", out, cap)
+		return
+	case 0x4C:
+		write_cstring("Num ⏎", out, cap)
+		return
+	}
+	label_buf: [64]u8
+	input_map_key_label(code, &label_buf[0], 64)
+	label := string(cstring(&label_buf[0]))
+	if len(label) >= len(KEYPAD_PREFIX) && label[:len(KEYPAD_PREFIX)] == KEYPAD_PREFIX {
+		write_num_keypad_short(label[len(KEYPAD_PREFIX):], out, cap)
+		return
+	}
+	write_cstring(label, out, cap)
+}
+
+@(private="file")
 parse_key_numeric_suffix :: proc(s: string) -> (value: int, ok: bool) {
 	i := 0
 	for i < len(s) && (s[i] == ' ' || s[i] == '\t' || s[i] == '\n' || s[i] == '\r' || s[i] == '\v' || s[i] == '\f') {

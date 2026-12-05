@@ -617,6 +617,12 @@ int main() {
     CHECK(g_logs.empty());
     CHECK(std::strcmp(pad_short_label(kPadLT), "LT") == 0);
 
+    g_logs.clear();
+    for (int code = -1; code <= 256; code++) (void)key_short_label(code);
+    CHECK(g_logs.empty());
+    CHECK(key_short_label(kVK_Shift) == "L ⇧");
+    CHECK(key_short_label(kVK_ANSI_Keypad5) == "Num 5");
+
     printf("input_map_test: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }
