@@ -247,6 +247,38 @@ int main() {
 #endif
         clear_env(env::ODIN_ONLY.name());
     }
+    {
+        const char* src =
+            "#version 450\n"
+            "#define gl_InstanceID gl_InstanceIndex\n"
+            "layout(set = 0, binding = 0) uniform uniformBlockVS0 { vec4 uf_blockVS0[4]; };\n"
+            "void main() { gl_Position = uf_blockVS0[0]; }\n";
+        gfxvk::vk::batch::Variant v;
+        v.blocks = 1;
+        std::string out, why;
+        put_env(env::ODIN.name(), "1");
+        g_logs.clear();
+        check(gfxvk::vk::batch::rewrite(src, v, 65536, out, &why), why.c_str());
+        check(v.vec4s[0] == 4, "odin shadow rewrite vec4s");
+        check(v.pieces >= 2, "odin shadow rewrite pieces");
+        assert(g_logs.empty());
+        clear_env(env::ODIN.name());
+        put_env(env::ODIN_ONLY.name(), "1");
+        env::odin_only_fallback_count() = 0;
+        g_logs.clear();
+        v.blocks = 1;
+        v.pieces = 0;
+        check(gfxvk::vk::batch::rewrite(src, v, 65536, out, &why), why.c_str());
+#if NSMBU_HAS_ODIN
+        assert(!g_logs.empty());
+        for (const std::string& line : g_logs)
+            assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+        assert(env::odin_only_fallback_count() == 0);
+#else
+        assert(g_logs.empty());
+#endif
+        clear_env(env::ODIN_ONLY.name());
+    }
     test_cover();
     test_depth();
     if (fails) {

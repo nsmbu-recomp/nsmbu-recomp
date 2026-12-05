@@ -30,4 +30,9 @@ struct Variant {
 // binding). Returns false, with a reason in *why when given, if the source does not have the expected layout.
 bool rewrite(const std::string& glsl, Variant& variant, uint32_t maxRange, std::string& out, std::string* why = nullptr);
 
+bool odin_take_rewrite(const std::string& glsl, const Variant& in, uint32_t maxRange, Variant* variant,
+                       std::string* out, std::string* why, bool* ok);
+void odin_compare_rewrite(const std::string& glsl, const Variant& in, uint32_t maxRange, bool cxx_ok,
+                          const std::string& cxx_out, const std::string& cxx_why, const Variant& cxx_variant);
+
 }  // namespace gfxvk::vk::batch

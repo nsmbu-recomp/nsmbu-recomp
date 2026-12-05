@@ -5,6 +5,7 @@
 // Changes for ZeldaWWHDRecomp: none.
 // A vertex shader's batched variant: batch_glsl.h.
 #include "batch_glsl.h"
+#include "core/env.h"
 #include "gfx/draw_batch.h"
 
 #include <algorithm>
@@ -112,7 +113,7 @@ bool rewrite_support_block(std::string& s, uint32_t pieces, std::string* why) {
 
 }  // namespace
 
-bool rewrite(const std::string& glsl, Variant& v, uint32_t maxRange, std::string& out, std::string* why) {
+bool rewrite_cxx(const std::string& glsl, Variant& v, uint32_t maxRange, std::string& out, std::string* why) {
     out = glsl;
     // the guest's instance ID: 0 in every draw of the run
     const std::string instanceDefine = "#define gl_InstanceID gl_InstanceIndex";
@@ -145,6 +146,22 @@ bool rewrite(const std::string& glsl, Variant& v, uint32_t maxRange, std::string
         if ((v.blocks >> i & 1) && !rewrite_block(out, i, v.pieces, v.vec4s[i], why)) return false;
     if (v.support && !rewrite_support_block(out, v.pieces, why)) return false;
     return true;
+}
+
+bool rewrite(const std::string& glsl, Variant& variant, uint32_t maxRange, std::string& out, std::string* why) {
+    const Variant in = variant;
+    bool odin_ok = false;
+    if (env::ODIN_ONLY.enabled()) {
+        if (odin_take_rewrite(glsl, in, maxRange, &variant, &out, why, &odin_ok))
+            return odin_ok;
+        env::odin_only_note_fallback();
+    }
+    const bool cxx_ok = rewrite_cxx(glsl, variant, maxRange, out, why);
+    if (env::ODIN.enabled()) {
+        const std::string cxx_why = why ? *why : std::string();
+        odin_compare_rewrite(glsl, in, maxRange, cxx_ok, out, cxx_why, variant);
+    }
+    return cxx_ok;
 }
 
 }  // namespace gfxvk::vk::batch

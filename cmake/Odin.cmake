@@ -70,6 +70,7 @@ function(nsmbu_link_odin_host target)
     "${CMAKE_SOURCE_DIR}/runtime/src/gfx/vulkan/odin_formats.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/gfx/vulkan/odin_pass_reuse.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/gfx/vulkan/odin_present_trim.cpp"
+    "${CMAKE_SOURCE_DIR}/runtime/src/gfx/vulkan/odin_batch_glsl.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/save/odin_portable_state.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/input/motion/odin_fusion.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/input/odin_input_map.cpp")
