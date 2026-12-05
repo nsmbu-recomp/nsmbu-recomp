@@ -1,6 +1,8 @@
 
 
 #pragma once
+#include "core/env.h"
+
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -68,7 +70,13 @@ struct State {
     std::vector<uint8_t> savedata, hd_player, hd_status, hd_event, hd_map;
 };
 
-uint32_t crc32(const void* data, size_t n, uint32_t crc = 0);
+uint32_t crc32_cxx(const void* data, size_t n, uint32_t crc);
+void odin_compare_crc32(const void* data, size_t n, uint32_t crc, uint32_t cxx);
+inline uint32_t crc32(const void* data, size_t n, uint32_t crc = 0) {
+    const uint32_t result = crc32_cxx(data, n, crc);
+    if (env::ODIN.enabled()) odin_compare_crc32(data, n, crc, result);
+    return result;
+}
 
 void save_checksum(const uint8_t* block, uint32_t& sum, uint32_t& complement);
 

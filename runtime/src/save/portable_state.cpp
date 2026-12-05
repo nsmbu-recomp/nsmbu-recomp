@@ -150,7 +150,7 @@ bool lines_of(const std::string& text, std::vector<std::pair<std::string, std::s
 
 }
 
-uint32_t crc32(const void* data, size_t n, uint32_t crc) {
+uint32_t crc32_cxx(const void* data, size_t n, uint32_t crc) {
     static uint32_t table[256];
     static bool init = [] {
         for (uint32_t i = 0; i < 256; i++) {

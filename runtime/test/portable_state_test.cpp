@@ -1,9 +1,14 @@
 
 
 #include <cassert>
+#include <cstdarg>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
+#include <vector>
+
+#include "core/env.h"
 
 #include "save/portable_state.h"
 #include "save/full_state_header.h"
@@ -11,6 +16,33 @@
 using namespace pstate;
 
 static int failures = 0;
+static std::vector<std::string> g_logs;
+
+void log_msg(const char* fmt, ...) {
+    char buf[512];
+    va_list ap;
+    va_start(ap, fmt);
+    std::vsnprintf(buf, sizeof buf, fmt, ap);
+    va_end(ap);
+    g_logs.emplace_back(buf);
+    std::fprintf(stderr, "%s\n", buf);
+}
+
+static void clear_env_odin() {
+#ifdef _WIN32
+    _putenv_s(env::ODIN.name(), "");
+#else
+    unsetenv(env::ODIN.name());
+#endif
+}
+
+static void put_env_odin() {
+#ifdef _WIN32
+    _putenv_s(env::ODIN.name(), "1");
+#else
+    setenv(env::ODIN.name(), "1", 1);
+#endif
+}
 #define CHECK(cond)                                                     \
     do {                                                                \
         if (!(cond)) {                                                  \
@@ -73,6 +105,7 @@ static std::string reseal(std::string text) {
 }
 
 int main() {
+    clear_env_odin();
     std::string why;
 
     State s = sample();
@@ -325,6 +358,15 @@ int main() {
     }
 
     CHECK(crc32("123456789", 9) == 0xCBF43926u);
+
+    put_env_odin();
+    g_logs.clear();
+    CHECK(crc32("123456789", 9) == 0xCBF43926u);
+    CHECK(g_logs.empty());
+    (void)crc32(nullptr, 0);
+    CHECK(g_logs.empty());
+    (void)crc32("123456789", 9, 0xCBF43926u);
+    CHECK(g_logs.empty());
     if (failures) {
         fprintf(stderr, "%d failure(s)\n", failures);
         return 1;
