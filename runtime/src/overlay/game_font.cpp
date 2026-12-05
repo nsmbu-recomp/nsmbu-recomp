@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "core/env.h"
 #include "core/runtime.h"
 
 namespace game_font {
@@ -80,7 +81,10 @@ bool sarc_find(const uint8_t* h, size_t n, const char* name, size_t* off, size_t
 
 }
 
-bool parse_bffnt(const uint8_t* d, size_t n, Glyphs& out) {
+bool odin_take_parse_bffnt(const uint8_t* d, size_t n, uint32_t* cps, int cap, int* out_n, int* out_ok);
+void odin_compare_parse_bffnt(const uint8_t* d, size_t n, const Glyphs& before, const Glyphs& after, bool cxx_ok);
+
+bool parse_bffnt_cxx(const uint8_t* d, size_t n, Glyphs& out) {
     if (n < 0x14 || (memcmp(d, "FFNT", 4) && memcmp(d, "CFNT", 4))) return false;
     Reader r{d, n, d[4] == 0xFE};
     const size_t finf = r.u16(6);
@@ -104,6 +108,24 @@ bool parse_bffnt(const uint8_t* d, size_t n, Glyphs& out) {
         cmap = r.u32(b + 16);
     }
     return true;
+}
+
+bool parse_bffnt(const uint8_t* d, size_t n, Glyphs& out) {
+    if (env::ODIN_ONLY.enabled()) {
+        std::vector<uint32_t> cps(16384);
+        int count = 0, ok = 0;
+        if (odin_take_parse_bffnt(d, n, cps.data(), (int)cps.size(), &count, &ok)) {
+            for (int i = 0; i < count; i++)
+                out.insert(cps[i]);
+            return ok != 0;
+        }
+    }
+    env::odin_only_note_fallback();
+    const Glyphs before = out;
+    const bool cxx = parse_bffnt_cxx(d, n, out);
+    if (env::ODIN.enabled())
+        odin_compare_parse_bffnt(d, n, before, out, cxx);
+    return cxx;
 }
 
 std::shared_ptr<const Glyphs> pack_font(const std::string& pack_path, std::string* why) {

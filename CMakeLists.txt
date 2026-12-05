@@ -347,9 +347,14 @@ target_compile_options(rtl_text_test PRIVATE -UNDEBUG)
 nsmbu_link_odin_unit(rtl_text_test "${CMAKE_SOURCE_DIR}/runtime/src/text/odin_rtl_text.cpp")
 target_sources(rtl_text_test PRIVATE "${CMAKE_SOURCE_DIR}/runtime/src/gfx/vulkan/odin_shader_disk_cache.cpp")
 add_executable(game_font_test runtime/test/game_font_test.cpp runtime/src/overlay/game_font.cpp runtime/src/text/game_languages.cpp runtime/src/core/env.cpp)
-target_include_directories(game_font_test PRIVATE runtime/src runtime/include)
+target_include_directories(game_font_test PRIVATE runtime/src runtime/include ${CMAKE_SOURCE_DIR}/vendor/xxHash)
 target_compile_options(game_font_test PRIVATE -UNDEBUG)
-target_link_libraries(game_font_test PRIVATE Threads::Threads)
+target_link_libraries(game_font_test PRIVATE Threads::Threads ZLIB::ZLIB)
+nsmbu_link_odin_unit(game_font_test "${CMAKE_SOURCE_DIR}/runtime/src/overlay/odin_game_font.cpp")
+target_sources(game_font_test PRIVATE
+    "${CMAKE_SOURCE_DIR}/runtime/src/gfx/vulkan/odin_shader_disk_cache.cpp"
+    "${CMAKE_SOURCE_DIR}/runtime/src/text/odin_game_languages.cpp"
+    "${CMAKE_SOURCE_DIR}/runtime/src/core/odin_env.cpp")
 
 add_executable(game_languages_test runtime/test/game_languages_test.cpp runtime/src/text/game_languages.cpp runtime/src/core/env.cpp)
 target_include_directories(game_languages_test PRIVATE runtime/src runtime/include ${CMAKE_SOURCE_DIR}/vendor/xxHash)
