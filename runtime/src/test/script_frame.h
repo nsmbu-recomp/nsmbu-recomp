@@ -6,7 +6,23 @@ namespace script_frame {
 
 constexpr uint64_t kAlignFrame = 1800;
 
-inline bool enabled_value(const char* v) { return v && *v && !(v[0] == '0' && v[1] == 0); }
+bool odin_take_enabled_value(const char* v, int* out);
+void odin_compare_enabled_value(const char* v, int cxx);
+
+inline bool enabled_value_cxx(const char* v) { return v && *v && !(v[0] == '0' && v[1] == 0); }
+
+inline bool enabled_value(const char* v) {
+    if (env::ODIN_ONLY.enabled()) {
+        int odin = 0;
+        if (odin_take_enabled_value(v, &odin))
+            return odin != 0;
+    }
+    env::odin_only_note_fallback();
+    const bool cxx = enabled_value_cxx(v);
+    if (env::ODIN.enabled())
+        odin_compare_enabled_value(v, cxx ? 1 : 0);
+    return cxx;
+}
 
 bool odin_take_rebase(uint64_t tv, int64_t align_tv, uint64_t* out);
 void odin_compare_rebase(uint64_t tv, int64_t align_tv, uint64_t cxx);

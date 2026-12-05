@@ -86,6 +86,33 @@ int main() {
 #endif
     unsetenv(env::ODIN_ONLY.name());
 
+    const char* flags[] = {nullptr, "", "0", "1", "yes", "00", "0x"};
+    bool flag_saved[7];
+    for (int i = 0; i < 7; i++)
+        flag_saved[i] = enabled_value(flags[i]);
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    for (int i = 0; i < 7; i++)
+        check(enabled_value(flags[i]) == flag_saved[i], "odin enabled_value");
+    if (!logs.empty())
+        failures++;
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    logs.clear();
+    check(enabled_value("yes"), "odin only enabled_value");
+#if NSMBU_HAS_ODIN
+    if (logs.empty() || env::odin_only_fallback_count() != 0)
+        failures++;
+    for (const std::string& line : logs)
+        if (line.compare(0, 12, "[odin] ONLY ") != 0)
+            failures++;
+#else
+    if (!logs.empty())
+        failures++;
+#endif
+    unsetenv(env::ODIN_ONLY.name());
+
     if (failures) return 1;
     std::printf("script_frame_test: all checks passed\n");
     return 0;
