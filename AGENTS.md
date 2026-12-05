@@ -8,6 +8,16 @@
 - For automated testing, run headless with `just scripted <name>` after setting `NSMBU_EXIT_AT_FRAME` (see `docs/developer/automation.md`).
 - Before a live check or a decompile, read the debug skill.
 
+## Versions
+
+The port supports every version the README marks Supported or Partially Supported.
+USA 1.3.0 is the canonical build, and addresses in the repo are for that build.
+The other builds use the maps in `docs/developer/builds.md`.
+
+When a change touches guest addresses, hook bodies, title ids, title versions, region-specific files, or combo-pack data, check that change on each supported version it can affect before you finish.
+A change that stays in host code and does not read those is the same on every version.
+If a dump is not on this machine, say which versions you could not run.
+
 ## Changelog
 
 Record every user-facing change only in the changelog (Skip developer-facing changes).
