@@ -1,5 +1,6 @@
 #include "save/save_preview.h"
 
+#include "core/env.h"
 #include "save/portable_state.h"
 
 #include <cstdio>
@@ -91,7 +92,10 @@ Info inspect_dir(const std::string& save_dir) {
     return inspect_file(save_dir + "/common/rp_savedata.dat");
 }
 
-std::string summary(const Info& info) {
+bool odin_take_summary(const Info& info, char* out, size_t cap);
+void odin_compare_summary(const Info& info, const char* cxx);
+
+std::string summary_cxx(const Info& info) {
     if (!info.present) return "No game save yet.";
     if (!info.readable) return "Game save could not be read.";
     char head[96];
@@ -104,6 +108,19 @@ std::string summary(const Info& info) {
     snprintf(body, sizeof body, " · World %u · %u lives · %u coins · %d courses · %s", (unsigned)f.world + 1,
              (unsigned)f.lives, (unsigned)f.coins, f.courses, play_time(f.play_seconds).c_str());
     return std::string(head) + body;
+}
+
+std::string summary(const Info& info) {
+    if (env::ODIN_ONLY.enabled()) {
+        char buf[512];
+        if (odin_take_summary(info, buf, sizeof buf))
+            return buf;
+    }
+    env::odin_only_note_fallback();
+    const std::string cxx = summary_cxx(info);
+    if (env::ODIN.enabled())
+        odin_compare_summary(info, cxx.c_str());
+    return cxx;
 }
 
 }

@@ -1,10 +1,25 @@
+#include "core/env.h"
 #include "save/save_preview.h"
 #include "save/portable_state.h"
 
 #include <cassert>
+#include <cstdarg>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <vector>
+
+static std::vector<std::string> logs;
+void log_msg(const char* fmt, ...) {
+    char buf[1024];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(buf, sizeof buf, fmt, ap);
+    va_end(ap);
+    logs.push_back(buf);
+    fprintf(stderr, "%s\n", buf);
+}
 
 static void put_be32(uint8_t* p, uint32_t v) {
     p[0] = (uint8_t)(v >> 24);
@@ -34,7 +49,27 @@ static uint8_t* quick_rec(std::vector<uint8_t>& image, size_t file) {
     return image.data() + pstate::kNsmbuQuickOff + file * pstate::kNsmbuSlotSize;
 }
 
+static save_preview::Info file_info(int files, uint8_t last, bool used, uint32_t seconds) {
+    save_preview::Info info;
+    info.present = true;
+    info.readable = true;
+    info.version[0] = 1;
+    info.version[1] = 2;
+    info.version[2] = 3;
+    info.used_files = files;
+    info.last_file = last;
+    info.current.used = used;
+    info.current.lives = 8;
+    info.current.coins = 42;
+    info.current.world = 2;
+    info.current.courses = 2;
+    info.current.play_seconds = seconds;
+    return info;
+}
+
 int main() {
+    unsetenv(env::ODIN.name());
+    unsetenv(env::ODIN_ONLY.name());
     {
         auto info = save_preview::inspect_bytes(nullptr, 0);
         assert(!info.present && !info.readable);
@@ -109,5 +144,33 @@ int main() {
     }
     assert(save_preview::inspect_dir("").present == false);
     assert(save_preview::inspect_file("/no/such/rp_savedata.dat").present == false);
+    save_preview::Info none;
+    save_preview::Info unread;
+    unread.present = true;
+    const save_preview::Info cases[] = {none, unread, file_info(0, 0, false, 0), file_info(1, 1, true, 3661),
+                                        file_info(2, 0, true, 90), file_info(3, 0, true, 15)};
+    std::string saved[6];
+    for (int i = 0; i < 6; i++)
+        saved[i] = save_preview::summary(cases[i]);
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    for (int i = 0; i < 6; i++)
+        assert(save_preview::summary(cases[i]) == saved[i]);
+    assert(logs.empty());
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    logs.clear();
+    assert(save_preview::summary(cases[3]) == saved[3]);
+#if NSMBU_HAS_ODIN
+    assert(!logs.empty());
+    for (const std::string& line : logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(logs.empty());
+#endif
+    unsetenv(env::ODIN_ONLY.name());
+    puts("save_preview_test: summary passed");
     return 0;
 }

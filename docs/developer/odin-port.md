@@ -240,6 +240,7 @@ These packages keep the C++ result until `NSMBU_ODIN_ONLY=1`. `NSMBU_ODIN=1` log
 | `expand_path` | `env_test` |
 | `classify` | `background_shaders_test` |
 | `parse_bffnt` | `game_font_test` |
+| `summary` | `save_preview_test` |
 
 ## Move the next pure packages
 
