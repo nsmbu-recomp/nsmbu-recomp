@@ -62,6 +62,17 @@ int main() {
     check(std::fabs(fitted_pad.w / fitted_pad.h - 854.0f / 480.0f) < 0.02f, "odin shadow gamepad shape");
     gfx::Box integer = gfx::fit_picture(1920, 1080, 854, 480, gfx::kInteger, &scale);
     check(near(integer.w, 1708) && near(integer.h, 960), "odin shadow integer fit");
+    const float wide_aspect = 64.0f / 27.0f;
+    gfx::Box wide_box = gfx::tv_picture(1920, 1080, 1280, 720, true, false, wide_aspect, 0, &scale);
+    check(near(wide_box.w, 1920) && near(wide_box.h, 810), "odin shadow wide tv");
+    gfx::Box base_box = gfx::tv_picture(2560, 1080, 1280, 720, true, false, 16.0f / 9.0f, 0, &scale);
+    check(near(base_box.w, 1920) && near(base_box.h, 1080), "odin shadow 16:9");
+    gfx::Box filled = gfx::tv_picture(2560, 1080, 1280, 720, true, true, 16.0f / 9.0f, 0, &scale);
+    check(near(filled.w, 2560) && near(filled.h, 1080), "odin shadow match window");
+    gfx::Box stretch_off = gfx::tv_picture(1920, 1080, 1707, 720, false, false, wide_aspect, 0, &scale);
+    check(near(stretch_off.w, 1920) && near(stretch_off.h, 810), "odin shadow stretch off");
+    gfx::Box tall_box = gfx::tv_picture(1920, 1080, 1280, 720, true, false, 16.0f / 10.0f, 0, &scale);
+    check(near(tall_box.w, 1728) && near(tall_box.h, 1080), "odin shadow 16:10");
     check(failures == 0 && g_logs.empty(), "odin shadow fit logs");
     clear_env(env::ODIN.name());
     put_env(env::ODIN_ONLY.name(), "1");
@@ -76,6 +87,20 @@ int main() {
     check(env::odin_only_fallback_count() == 0, "odin only no fallback");
 #else
     check(g_logs.empty(), "odin absent");
+#endif
+    clear_env(env::ODIN_ONLY.name());
+    put_env(env::ODIN_ONLY.name(), "1");
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    wide_box = gfx::tv_picture(1920, 1080, 1280, 720, true, false, 64.0f / 27.0f, 0, &scale);
+    check(near(wide_box.w, 1920) && near(wide_box.h, 810), "odin only wide tv");
+#if NSMBU_HAS_ODIN
+    check(!g_logs.empty(), "odin only tv log");
+    for (const std::string& line : g_logs)
+        check(line.compare(0, 12, "[odin] ONLY ") == 0, "odin only tv prefix");
+    check(env::odin_only_fallback_count() == 0, "odin only tv no fallback");
+#else
+    check(g_logs.empty(), "odin tv absent");
 #endif
     clear_env(env::ODIN_ONLY.name());
 

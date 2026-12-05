@@ -9,6 +9,10 @@ namespace gfx {
 
 bool odin_take_fit_picture(float dw, float dh, float tw, float th, int filter, float* scale, Box* out);
 void odin_compare_fit_picture(float dw, float dh, float tw, float th, int filter, float scale, const Box& cxx);
+bool odin_take_tv_picture(float dw, float dh, float tw, float th, bool stretch, bool match_window, float chosen,
+                          int filter, float* scale, Box* out);
+void odin_compare_tv_picture(float dw, float dh, float tw, float th, bool stretch, bool match_window, float chosen,
+                             int filter, float scale, const Box& cxx);
 
 inline Box fit_picture_cxx(float dw, float dh, float tw, float th, int filter, float* scale) {
     float s = std::min(dw / tw, dh / th);
@@ -31,7 +35,8 @@ inline Box fit_picture(float dw, float dh, float tw, float th, int filter, float
     return cxx;
 }
 
-inline Box tv_picture(float dw, float dh, float tw, float th, bool stretch, bool match_window, float chosen, int filter, float* scale) {
+inline Box tv_picture_cxx(float dw, float dh, float tw, float th, bool stretch, bool match_window, float chosen, int filter,
+                          float* scale) {
     if (!stretch) return fit_picture_cxx(dw, dh, tw, th, filter, scale);
     float a = match_window && dw > 0.0f && dh > 0.0f ? dw / dh : chosen;
     if (!(a > 0.1f) || !(th > 0.0f)) return fit_picture_cxx(dw, dh, tw, th, filter, scale);
@@ -40,6 +45,20 @@ inline Box tv_picture(float dw, float dh, float tw, float th, bool stretch, bool
         return {0, 0, dw, dh};
     }
     return fit_picture_cxx(dw, dh, a * th, th, filter, scale);
+}
+
+inline Box tv_picture(float dw, float dh, float tw, float th, bool stretch, bool match_window, float chosen, int filter,
+                      float* scale) {
+    if (env::ODIN_ONLY.enabled()) {
+        Box odin{};
+        if (odin_take_tv_picture(dw, dh, tw, th, stretch, match_window, chosen, filter, scale, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const Box cxx = tv_picture_cxx(dw, dh, tw, th, stretch, match_window, chosen, filter, scale);
+    if (env::ODIN.enabled())
+        odin_compare_tv_picture(dw, dh, tw, th, stretch, match_window, chosen, filter, *scale, cxx);
+    return cxx;
 }
 
 }
