@@ -1,6 +1,7 @@
 package host
 
 import "core:c"
+import "core:strings"
 
 @(private = "file")
 crc32_table: [256]u32
