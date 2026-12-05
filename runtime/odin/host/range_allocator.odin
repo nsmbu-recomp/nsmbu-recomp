@@ -1,5 +1,6 @@
 package host
 
+import "base:intrinsics"
 import "core:c"
 
 @(private = "file")
@@ -292,4 +293,18 @@ gfx_range_reset :: proc(
 	new_len[0] = capacity
 	new_seq[0] = 0
 	new_count^ = 1
+}
+
+@(export)
+gfx_buf_key_hash :: proc(addr, kind: u32, params: u64, extra: u32, out: ^u64) {
+	if out == nil {
+		return
+	}
+	base := (u64(kind) << 32) | u64(addr)
+	h, _ := intrinsics.overflow_mul(base, 0x9E3779B97F4A7C15)
+	shifted := u64(extra) << 17
+	sum, _ := intrinsics.overflow_add(params, shifted)
+	term, _ := intrinsics.overflow_mul(sum, 0xC2B2AE3D27D4EB4F)
+	h ~= term
+	out^ = h ~ (h >> 29)
 }

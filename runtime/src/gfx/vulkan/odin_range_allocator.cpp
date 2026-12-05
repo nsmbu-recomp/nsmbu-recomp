@@ -45,6 +45,7 @@ extern "C" void gfx_range_reset(
     uint64_t* new_seq,
     int new_cap,
     int* new_count);
+extern "C" void gfx_buf_key_hash(uint32_t addr, uint32_t kind, uint64_t params, uint32_t extra, uint64_t* out);
 #endif
 
 namespace gfxvk::bufcache {
@@ -390,6 +391,42 @@ void odin_compare_range_reset(
     (void)cxx_off;
     (void)cxx_len;
     (void)cxx_count;
+#endif
+}
+
+bool odin_take_key_hash(uint32_t addr, uint32_t kind, uint64_t params, uint32_t extra, uint64_t* out) {
+#if NSMBU_HAS_ODIN
+    if (!out)
+        return false;
+    odin_only_log("key_hash");
+    gfx_buf_key_hash(addr, kind, params, extra, out);
+    return true;
+#else
+    (void)addr;
+    (void)kind;
+    (void)params;
+    (void)extra;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_key_hash(uint32_t addr, uint32_t kind, uint64_t params, uint32_t extra, uint64_t cxx) {
+#if NSMBU_HAS_ODIN
+    uint64_t odin = 0;
+    gfx_buf_key_hash(addr, kind, params, extra, &odin);
+    if (cxx != odin) {
+        log_msg(
+            "[odin] DIFFER key_hash field=hash cpp=%llu odin=%llu",
+            (unsigned long long)cxx,
+            (unsigned long long)odin);
+    }
+#else
+    (void)addr;
+    (void)kind;
+    (void)params;
+    (void)extra;
+    (void)cxx;
 #endif
 }
 

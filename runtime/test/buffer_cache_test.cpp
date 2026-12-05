@@ -225,6 +225,38 @@ int main() {
 #endif
     clear_env(env::ODIN_ONLY.name());
 
+    put_env(env::ODIN.name(), "1");
+    g_logs.clear();
+    {
+        KeyHash hasher;
+        Key raw{0x100000, kRaw, 0, 0};
+        Key conv{0x100000, kIndexConverted, 4, 0};
+        Key extra{0x100000, kIndexConverted, 4, 0xFFFF};
+        assert(hasher(raw) == key_hash_cxx(raw));
+        assert(hasher(raw) != hasher(conv));
+        assert(hasher(conv) != hasher(extra));
+    }
+    assert(g_logs.empty());
+
+    clear_env(env::ODIN.name());
+    put_env(env::ODIN_ONLY.name(), "1");
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    {
+        KeyHash hasher;
+        Key raw{0x100000, kRaw, 0, 0};
+        (void)hasher(raw);
+    }
+#if NSMBU_HAS_ODIN
+    assert(!g_logs.empty());
+    for (const std::string& line : g_logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(g_logs.empty());
+#endif
+    clear_env(env::ODIN_ONLY.name());
+
     TestBacking backing;
     Cache cache(backing);
     uint64_t frame = 1;

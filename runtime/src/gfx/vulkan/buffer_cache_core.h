@@ -82,6 +82,8 @@ void odin_compare_range_reset(
     const uint64_t* cxx_off,
     const uint64_t* cxx_len,
     int cxx_count);
+bool odin_take_key_hash(uint32_t addr, uint32_t kind, uint64_t params, uint32_t extra, uint64_t* out);
+void odin_compare_key_hash(uint32_t addr, uint32_t kind, uint64_t params, uint32_t extra, uint64_t cxx);
 
 class RangeAllocator {
  public:
@@ -324,11 +326,23 @@ struct Key {
     return addr == o.addr && kind == o.kind && params == o.params && extra == o.extra;
   }
 };
+inline uint64_t key_hash_cxx(const Key& k) {
+  uint64_t h = (uint64_t(k.kind) << 32 | k.addr) * 0x9E3779B97F4A7C15ull;
+  h ^= (k.params + (uint64_t(k.extra) << 17)) * 0xC2B2AE3D27D4EB4Full;
+  return h ^ (h >> 29);
+}
 struct KeyHash {
   size_t operator()(const Key& k) const {
-    uint64_t h = (uint64_t(k.kind) << 32 | k.addr) * 0x9E3779B97F4A7C15ull;
-    h ^= (k.params + (uint64_t(k.extra) << 17)) * 0xC2B2AE3D27D4EB4Full;
-    return size_t(h ^ (h >> 29));
+    if (env::ODIN_ONLY.enabled()) {
+      uint64_t odin = 0;
+      if (odin_take_key_hash(k.addr, k.kind, k.params, k.extra, &odin))
+        return size_t(odin);
+    }
+    env::odin_only_note_fallback();
+    const uint64_t cxx = key_hash_cxx(k);
+    if (env::ODIN.enabled())
+      odin_compare_key_hash(k.addr, k.kind, k.params, k.extra, cxx);
+    return size_t(cxx);
   }
 };
 
