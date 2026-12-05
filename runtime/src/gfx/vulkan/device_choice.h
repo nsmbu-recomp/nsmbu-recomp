@@ -4,6 +4,8 @@
 #include <string>
 #include <vector>
 
+#include "core/env.h"
+
 namespace gfxvk {
 
 enum GpuClass {
@@ -55,7 +57,12 @@ inline int first_ranked(const std::vector<GpuCandidate>& devices, int kind) {
     return -1;
 }
 
-inline GpuChoice choose_gpu(const std::vector<GpuCandidate>& devices, const std::string& saved, const std::string& env) {
+bool odin_take_choose_gpu(const std::vector<GpuCandidate>& devices, const std::string& saved, const std::string& env,
+                          GpuChoice* out);
+void odin_compare_choose_gpu(const std::vector<GpuCandidate>& devices, const std::string& saved, const std::string& env,
+                             const GpuChoice& cxx);
+
+inline GpuChoice choose_gpu_cxx(const std::vector<GpuCandidate>& devices, const std::string& saved, const std::string& env) {
     const std::string mode = !env.empty() ? env : (saved.empty() ? "dedicated" : saved);
     GpuChoice result;
     auto take = [&](int index, const char* why) {
@@ -89,6 +96,19 @@ inline GpuChoice choose_gpu(const std::vector<GpuCandidate>& devices, const std:
         }
     }
     return result;
+}
+
+inline GpuChoice choose_gpu(const std::vector<GpuCandidate>& devices, const std::string& saved, const std::string& env) {
+    if (env::ODIN_ONLY.enabled()) {
+        GpuChoice odin{};
+        if (odin_take_choose_gpu(devices, saved, env, &odin))
+            return odin;
+    }
+    env::odin_only_note_fallback();
+    const GpuChoice cxx = choose_gpu_cxx(devices, saved, env);
+    if (env::ODIN.enabled())
+        odin_compare_choose_gpu(devices, saved, env, cxx);
+    return cxx;
 }
 
 inline bool gpu_restart_pending(const std::string& saved, const std::string& active_identity, int active_kind,
