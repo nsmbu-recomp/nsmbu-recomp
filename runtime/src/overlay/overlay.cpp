@@ -1411,13 +1411,31 @@ struct ControlGroup {
     int count;
 };
 
+bool pad_row_conflict(const input_map::Mapping& m, int a) {
+    if (m.pad[a] == input_map::kPadNone) return false;
+    for (int b : input_map::pad_users(m, m.pad[a], a))
+        if (input_map::actions_clash(a, b)) return true;
+    return false;
+}
+
+int pad_conflict_count(const input_map::Mapping& m) {
+    int n = 0;
+    for (int q = 1; q < input_map::kPadCount; q++) {
+        const std::vector<int> users = input_map::pad_users(m, q);
+        bool clash = false;
+        for (size_t i = 0; i < users.size() && !clash; i++)
+            for (size_t j = i + 1; j < users.size(); j++)
+                if (input_map::actions_clash(users[i], users[j])) clash = true;
+        if (clash) n++;
+    }
+    return n;
+}
+
 bool row_conflict(const input_map::Mapping& m, const ControlRow& row, bool keys) {
     for (int i = 0; i < row.count; i++) {
         const int a = row.actions[i];
         if (a < 0 || a >= input_map::kActionCount) continue;
-        if (keys ? input_map::has_conflict(m, a)
-                 : m.pad[a] != input_map::kPadNone && !input_map::pad_users(m, m.pad[a], a).empty())
-            return true;
+        if (keys ? input_map::has_conflict(m, a) : pad_row_conflict(m, a)) return true;
     }
     return false;
 }
@@ -1611,6 +1629,7 @@ void controls_list(input_map::Mapping& m, bool keys) {
     using input_map::kRLeft;
     using input_map::kRRight;
     using input_map::kScreenshot;
+    // The actions in these rows are control_listed() in input_map.cpp.
     const ControlGroup groups[] = {
         {"Movement",
          {          {"Climb", {kLUp}, 1},
@@ -1821,8 +1840,7 @@ void tab_controls() {
         if (p == 0) {
             conflicts = input_map::conflict_count(m);
         } else {
-            for (int q = 1; q < input_map::kPadCount; q++)
-                if (input_map::pad_users(m, q).size() > 1) conflicts++;
+            conflicts = pad_conflict_count(m);
         }
         if (conflicts) {
             sc = ImVec4(1.0f, 0.62f, 0.20f, 1.0f);

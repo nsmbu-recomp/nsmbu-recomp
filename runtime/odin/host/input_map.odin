@@ -629,6 +629,55 @@ input_map_pad_users :: proc(pads: [^]c.int, pad, except: c.int, out: [^]c.int, c
 	return c.int(n)
 }
 
+@(private="file")
+control_listed :: proc(a: int) -> bool {
+	switch a {
+	case 0, 2, 4, 8, 10, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25:
+		return true
+	case:
+		return false
+	}
+}
+
+@(private="file")
+labels_clash :: proc(a, b: int) -> bool {
+	if a < 0 || b < 0 || a >= K_ACTION_COUNT || b >= K_ACTION_COUNT || a == b {
+		return false
+	}
+	if ACTION_LABELS[a] != ACTION_LABELS[b] {
+		return true
+	}
+	return control_listed(a) && control_listed(b)
+}
+
+@(private="file")
+key_clashes :: proc(keys: [^]c.int, action, code: int) -> bool {
+	for b in 0 ..< K_ACTION_COUNT {
+		if b == action {
+			continue
+		}
+		for k in 0 ..< K_KEYS_PER_ACTION {
+			if keys[b * K_KEYS_PER_ACTION + k] == c.int(code) {
+				if labels_clash(action, b) {
+					return true
+				}
+				break
+			}
+		}
+	}
+	return false
+}
+
+@(private="file")
+pad_clashes :: proc(pads: [^]c.int, action, pad: int) -> bool {
+	for b in 0 ..< K_ACTION_COUNT {
+		if b != action && pads[b] == c.int(pad) && labels_clash(action, b) {
+			return true
+		}
+	}
+	return false
+}
+
 @(export)
 input_map_has_conflict :: proc(keys, pads: [^]c.int, action: c.int) -> c.int {
 	if keys == nil || pads == nil {
@@ -640,23 +689,62 @@ input_map_has_conflict :: proc(keys, pads: [^]c.int, action: c.int) -> c.int {
 	a := int(action)
 	for k in 0 ..< K_KEYS_PER_ACTION {
 		code := keys[a * K_KEYS_PER_ACTION + k]
-		if code != K_NO_KEY {
-			if input_map_key_users(keys, code, action, nil, 0) > 0 {
-				return 1
-			}
+		if code != K_NO_KEY && key_clashes(keys, a, int(code)) {
+			return 1
 		}
 	}
 	pad := pads[a]
-	if pad != 0 {
-		if input_map_pad_users(pads, pad, action, nil, 0) > 0 {
-			return 1
-		}
+	if pad != 0 && pad_clashes(pads, a, int(pad)) {
+		return 1
 	}
 	return 0
 }
 
 @(private="file")
 K_PAD_COUNT :: 26
+
+@(private="file")
+users_clash :: proc(users: []int) -> bool {
+	for i in 0 ..< len(users) {
+		for j in i + 1 ..< len(users) {
+			if labels_clash(users[i], users[j]) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+@(private="file")
+key_user_list :: proc(keys: [^]c.int, code: int) -> (users: [K_ACTION_COUNT]int, n: int) {
+	if keys == nil || code == int(K_NO_KEY) {
+		return
+	}
+	for a in 0 ..< K_ACTION_COUNT {
+		for k in 0 ..< K_KEYS_PER_ACTION {
+			if keys[a * K_KEYS_PER_ACTION + k] == c.int(code) {
+				users[n] = a
+				n += 1
+				break
+			}
+		}
+	}
+	return
+}
+
+@(private="file")
+pad_user_list :: proc(pads: [^]c.int, pad: int) -> (users: [K_ACTION_COUNT]int, n: int) {
+	if pads == nil || pad == 0 {
+		return
+	}
+	for a in 0 ..< K_ACTION_COUNT {
+		if pads[a] == c.int(pad) {
+			users[n] = a
+			n += 1
+		}
+	}
+	return
+}
 
 @(export)
 input_map_conflict_count :: proc(keys, pads: [^]c.int) -> c.int {
@@ -665,12 +753,14 @@ input_map_conflict_count :: proc(keys, pads: [^]c.int) -> c.int {
 	}
 	n: c.int = 0
 	for code in 0 ..< 256 {
-		if input_map_key_users(keys, c.int(code), K_NO_KEY, nil, 0) > 1 {
+		users, count := key_user_list(keys, code)
+		if users_clash(users[:count]) {
 			n += 1
 		}
 	}
 	for p in 1 ..< K_PAD_COUNT {
-		if input_map_pad_users(pads, c.int(p), K_NO_KEY, nil, 0) > 1 {
+		users, count := pad_user_list(pads, p)
+		if users_clash(users[:count]) {
 			n += 1
 		}
 	}

@@ -395,14 +395,21 @@ static void test_conflict_helpers() {
     Mapping m = Mapping::defaults();
     CHECK(conflict_count(m) == 0);
     for (int a = 0; a < kActionCount; a++) CHECK(!has_conflict(m, a));
-    m.keys[kZR][1] = kVK_ANSI_K;  // K is also A's key
+    m.keys[kZR][1] = kVK_ANSI_K;  // K is also Jump
     CHECK(has_conflict(m, kZR) && has_conflict(m, kA) && !has_conflict(m, kB));
     CHECK(conflict_count(m) == 1);
-    m.pad[kX] = m.pad[kY];        // two actions on one controller button
-    CHECK(has_conflict(m, kX) && has_conflict(m, kY));
+    m.keys[kX][1] = kVK_Shift;  // the other Run button already uses Left Shift
+    CHECK(!has_conflict(m, kX) && !has_conflict(m, kY) && conflict_count(m) == 1);
+    m.pad[kX] = m.pad[kY];  // both Run buttons on one controller button
+    CHECK(!has_conflict(m, kX) && !has_conflict(m, kY));
+    CHECK(conflict_count(m) == 1);
+    m.pad[kHome] = m.pad[kStickRClick];  // two Settings rows share a button
+    CHECK(has_conflict(m, kHome) && has_conflict(m, kStickRClick));
     CHECK(conflict_count(m) == 2);
     m.pad[kX] = kPadNone;
-    CHECK(!has_conflict(m, kX) && !has_conflict(m, kY) && conflict_count(m) == 1);
+    m.pad[kHome] = Mapping::defaults().pad[kHome];
+    CHECK(!has_conflict(m, kX) && !has_conflict(m, kY) && !has_conflict(m, kHome));
+    CHECK(conflict_count(m) == 1);
     CHECK(key_short_label(kVK_Shift) == "L ⇧");
     CHECK(key_short_label(kVK_ANSI_Keypad5) == "Num 5");
     CHECK(key_short_label(kVK_ANSI_K) == "K");
