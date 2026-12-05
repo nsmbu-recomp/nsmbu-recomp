@@ -8,6 +8,7 @@ extern "C" int64_t interp_present_period_ns(int present_cap);
 extern "C" int interp_pace_fps(int output, bool blend, bool fast_forward);
 extern "C" bool interp_wants_holds(bool uncapped, bool shed, bool blend, bool unlocked, bool rate_on, int paced_fps);
 extern "C" int64_t interp_keep_window(int64_t step, int64_t frame, bool one_frame);
+extern "C" bool interp_wait_after_drop(bool one_frame);
 #endif
 
 void interp::pacing::odin_compare_even_pacing_enabled(bool android, const char* env_value, bool cxx) {
@@ -76,6 +77,17 @@ void interp::pacing::odin_compare_keep_window(int64_t step, int64_t frame, bool 
 #else
     (void)step;
     (void)frame;
+    (void)one_frame;
+    (void)cxx;
+#endif
+}
+
+void interp::pacing::odin_compare_wait_after_drop(bool one_frame, bool cxx) {
+#if NSMBU_HAS_ODIN
+    const bool odin = interp_wait_after_drop(one_frame);
+    if (odin != cxx)
+        log_msg("[odin] DIFFER wait_after_drop one_frame=%d cpp=%d odin=%d", (int)one_frame, (int)cxx, (int)odin);
+#else
     (void)one_frame;
     (void)cxx;
 #endif

@@ -351,7 +351,16 @@ inline int64_t logic_pass_elapsed(int64_t now, int64_t pass_start, int64_t step_
 inline int64_t one_frame_budget(int64_t step, int64_t frame) { return step + frame; }
 
 // After a dropped in-between frame at 60 fps (one_frame), the next logic pass starts at once.
-inline bool wait_after_drop(bool one_frame) { return !one_frame; }
+inline bool wait_after_drop_cxx(bool one_frame) { return !one_frame; }
+
+void odin_compare_wait_after_drop(bool one_frame, bool cxx);
+
+inline bool wait_after_drop(bool one_frame) {
+    const bool cxx = wait_after_drop_cxx(one_frame);
+    if (env::ODIN.enabled())
+        odin_compare_wait_after_drop(one_frame, cxx);
+    return cxx;
+}
 
 // Skip as few blended passes as make the rest fit. At least the record pass is left.
 inline int skip_to(int phase, int n, int64_t elapsed, int64_t pass, int64_t budget) {

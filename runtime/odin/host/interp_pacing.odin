@@ -38,3 +38,8 @@ interp_keep_window :: proc(step, frame: i64, one_frame: c.bool) -> i64 {
 	if one_frame { return 2 * step }
 	return step
 }
+
+@(export)
+interp_wait_after_drop :: proc(one_frame: c.bool) -> c.bool {
+	return c.bool(!one_frame)
+}

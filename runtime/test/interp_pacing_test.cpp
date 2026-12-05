@@ -664,6 +664,11 @@ int main() {
     (void)keep_window(33366666, 16683333, false);
     CHECK(g_logs.empty());
 
+    g_logs.clear();
+    (void)wait_after_drop(true);
+    (void)wait_after_drop(false);
+    CHECK(g_logs.empty());
+
     if (g_failed) {
         std::fprintf(stderr, "interp_pacing_test: %d check(s) failed\n", g_failed);
         return 1;
