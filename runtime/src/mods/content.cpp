@@ -42,10 +42,7 @@ bool is_semver_cxx(const std::string& s){
     }
     return false;
 }
-struct Definition {
-    std::string name,description,version_raw,titleids;
-};
-Definition parse_definition(const std::string& text){
+Definition parse_definition_cxx(const std::string& text){
     Definition out;std::istringstream lines(text);std::string line;bool in_definition=false;bool saw_section=false;
     while(std::getline(lines,line)){
         auto start=line.find_first_not_of(" \t\r");
@@ -63,7 +60,7 @@ Definition parse_definition(const std::string& text){
         auto key=lower(trim(line.substr(0,eq)));auto value=unquote(trim(line.substr(eq+1)));
         if(key=="name")out.name=value;
         else if(key=="description")out.description=value;
-        else if(key=="version")out.version_raw=value;
+        else if(key=="version")out.version=value;
         else if(key=="titleids")out.titleids=value;
     }
     require(saw_section,"Only Definition metadata is supported in file-only Cemu packs");
@@ -92,10 +89,10 @@ json::Value content_manifest_value(const fs::path& stage,const std::string& fold
     }
     std::string version="1.0.0";
     std::string description=def.description;
-    if(!def.version_raw.empty()&&is_semver(def.version_raw))version=def.version_raw;
-    else if(!def.version_raw.empty()){
+    if(!def.version.empty()&&is_semver(def.version))version=def.version;
+    else if(!def.version.empty()){
         if(!description.empty())description+=" ";
-        description+="Cemu pack version "+def.version_raw+".";
+        description+="Cemu pack version "+def.version+".";
     }
     if(description.empty())description="Imported local content replacement. Requires restart. Model and archive compatibility must be checked in game.";
     if(!mapped.empty())description+=" Loose files placed at: "+mapped+".";
@@ -137,6 +134,7 @@ extern "C" void content_known_pack(const char* text, int n, int* out, int* fail)
 extern "C" void content_pack_language(const char* text, int n, char* out, int out_cap, int* out_n, int* fail);
 extern "C" void content_slug(const char* text, int n, char* out, int out_cap, int* out_n, int* fail);
 extern "C" void content_is_semver(const char* text, int n, int* out, int* fail);
+extern "C" void content_parse_definition(const char* text, int n, const char* title_id, int title_n, const char* title_name, int name_n, char* name, int name_cap, int* name_out, char* desc, int desc_cap, int* desc_out, char* ver, int ver_cap, int* ver_out, char* ids, int ids_cap, int* ids_out, char* err, int err_cap, int* err_out, int* fail);
 #endif
 
 bool odin_take_known_pack(const char* text, size_t n, int* out) {
@@ -282,6 +280,76 @@ std::string pack_language_cxx(const std::string& filename){
 }
 bool odin_take_pack_language(const char* text, size_t n, std::string& out);
 void odin_compare_pack_language(const char* text, size_t n, const std::string& cxx);
+static bool parse_definition_decode(const std::string& text, Definition& out, std::string& err) {
+#if NSMBU_HAS_ODIN
+    if (text.size() > 16384) return false;
+    char name[1024], desc[1024], ver[1024], ids[1024], why[512];
+    int name_n = 0, desc_n = 0, ver_n = 0, ids_n = 0, why_n = 0, fail = 0;
+    const std::string title = g_guest_build_title_id;
+    const std::string game = g_guest_build_name;
+    content_parse_definition(text.empty() ? "" : text.data(), (int)text.size(), title.data(), (int)title.size(), game.data(), (int)game.size(), name, (int)sizeof name, &name_n, desc, (int)sizeof desc, &desc_n, ver, (int)sizeof ver, &ver_n, ids, (int)sizeof ids, &ids_n, why, (int)sizeof why, &why_n, &fail);
+    if (fail || name_n < 0 || desc_n < 0 || ver_n < 0 || ids_n < 0 || why_n < 0) return false;
+    if (name_n >= (int)sizeof name || desc_n >= (int)sizeof desc || ver_n >= (int)sizeof ver || ids_n >= (int)sizeof ids || why_n >= (int)sizeof why) return false;
+    err.assign(why, (size_t)why_n);
+    out.name.assign(name, (size_t)name_n);
+    out.description.assign(desc, (size_t)desc_n);
+    out.version.assign(ver, (size_t)ver_n);
+    out.titleids.assign(ids, (size_t)ids_n);
+    return true;
+#else
+    (void)text; (void)out; (void)err;
+    return false;
+#endif
+}
+
+bool odin_take_parse_definition(const std::string& text, Definition& out, std::string& err) {
+#if NSMBU_HAS_ODIN
+    if (!parse_definition_decode(text, out, err)) return false;
+    odin_only_log("parse_definition");
+    return true;
+#else
+    (void)text; (void)out; (void)err;
+    return false;
+#endif
+}
+
+void odin_compare_parse_definition(const std::string& text, const Definition& cxx, const std::string& cxx_err, bool threw) {
+#if NSMBU_HAS_ODIN
+    Definition odin;
+    std::string err;
+    if (!parse_definition_decode(text, odin, err)) return;
+    const bool odin_threw = !err.empty();
+    if (odin_threw != threw || (threw && err != cxx_err) || (!threw && (odin.name != cxx.name || odin.description != cxx.description || odin.version != cxx.version || odin.titleids != cxx.titleids)))
+        log_msg("[odin] DIFFER parse_definition");
+#else
+    (void)text; (void)cxx; (void)cxx_err; (void)threw;
+#endif
+}
+
+Definition parse_definition(const std::string& text) {
+    if (env::ODIN_ONLY.enabled() && text.size() <= 16384) {
+        Definition out;
+        std::string err;
+        if (odin_take_parse_definition(text, out, err)) {
+            if (!err.empty()) throw std::runtime_error(err);
+            return out;
+        }
+    }
+    bool threw = false;
+    std::string cxx_err;
+    Definition cxx;
+    try {
+        cxx = parse_definition_cxx(text);
+    } catch (const std::runtime_error& e) {
+        threw = true;
+        cxx_err = e.what();
+    }
+    env::odin_only_note_fallback();
+    if (text.size() <= 16384 && env::ODIN.enabled()) odin_compare_parse_definition(text, cxx, cxx_err, threw);
+    if (threw) throw std::runtime_error(cxx_err);
+    return cxx;
+}
+
 bool is_semver(const std::string& text){
     if(env::ODIN_ONLY.enabled()&&text.size()<=4096){
         int out=0;

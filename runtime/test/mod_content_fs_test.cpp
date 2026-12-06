@@ -3,7 +3,9 @@
 #include "core/runtime.h"
 #include "save/savestate.h"
 #include "mods/content.h"
+#include "guest_addr.h"
 #include <cassert>
+#include <stdexcept>
 #include <cstdarg>
 #include <chrono>
 #include <filesystem>
@@ -47,6 +49,7 @@ uint32_t open(const std::string& path,const std::string& mode="rb"){
 std::string read(uint32_t handle,uint32_t count){auto n=call("coreinit:FSReadFile",{0,0,base+8192,1,count,handle,0});assert(n>=0);return {reinterpret_cast<char*>(mem::ptr(base+8192)),size_t(n)};}
 void close(uint32_t handle){assert(call("coreinit:FSCloseFile",{0,0,handle})==0);}
 std::string text(const fs::path& p){std::ifstream in(p);return {std::istreambuf_iterator<char>(in),{}};}
+std::string rules_error(const char* text){try{mods::content::parse_definition(text);}catch(const std::runtime_error& e){return e.what();}return {};}
 int main(int argc,char** argv){
  assert(argc==2);bool on=std::string(argv[1])=="on";assert(on||std::string(argv[1])=="off");
  setenv(env::ODIN.name(),"1",1);unsetenv(env::ODIN_ONLY.name());g_logs.clear();
@@ -69,6 +72,18 @@ int main(int argc,char** argv){
  assert(!mods::content::is_semver("1.0"));
  assert(!mods::content::is_semver("1.2.3.4"));
  assert(!mods::content::is_semver(""));
+ {
+  auto rules=mods::content::parse_definition(std::string("# comment\n\n[Definition]\nname = \"Hello\"\ndescription = World\nversion = 1.2.3\ntitleids = ")+g_guest_build_title_id+"\n");
+  assert(rules.name=="Hello");
+  assert(rules.description=="World");
+  assert(rules.version=="1.2.3");
+  assert(rules.titleids==g_guest_build_title_id);
+  assert(rules_error("")=="Only Definition metadata is supported in file-only Cemu packs");
+  assert(rules_error("[Definition]\nname=A\n[Definition]\n")=="Multiple Cemu definitions");
+  assert(rules_error("[Definition\nname=A\n")=="Malformed Cemu section");
+  assert(rules_error("[Definition]\nname\n")=="Malformed Cemu rules assignment");
+  assert(rules_error("[Definition]\ntitleids=0005000099999999\n")==std::string("Cemu pack does not target this version of the game (")+g_guest_build_name+", title "+g_guest_build_title_id+")");
+ }
  assert(g_logs.empty());
  unsetenv(env::ODIN.name());setenv(env::ODIN_ONLY.name(),"1",1);env::odin_only_fallback_count()=0;g_logs.clear();
  assert(mods::content::known_pack("First_SZS_Permanent.pack"));
@@ -79,6 +94,11 @@ int main(int argc,char** argv){
  assert(mods::content::slug("---")=="");
  assert(mods::content::is_semver("10.20.30"));
  assert(!mods::content::is_semver("1.2."));
+ {
+  auto rules=mods::content::parse_definition("[Definition]\nname=\" Hello \"\n");
+  assert(rules.name==" Hello ");
+  assert(rules_error("name=A\n[Definition]\n")=="Only Definition metadata is supported in file-only Cemu packs");
+ }
 #if NSMBU_HAS_ODIN
  assert(!g_logs.empty());
  for(const auto& line:g_logs)assert(line.compare(0,12,"[odin] ONLY ")==0);

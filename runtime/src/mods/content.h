@@ -12,6 +12,12 @@ std::string slug(std::string name);
 
 bool is_semver(const std::string& text);
 
+struct Definition {
+    std::string name, description, version, titleids;
+};
+
+Definition parse_definition(const std::string& text);
+
 std::string pack_language(const std::string& filename);
 
 void set_game_root(const std::filesystem::path& game);
