@@ -255,19 +255,51 @@ std::vector<int> pad_users(const Mapping& m, int pad, int except) {
     return v;
 }
 
+namespace {
+// Actions drawn as their own row in the controls list. Keep this in step with controls_list.
+bool control_listed(int a) {
+    switch (a) {
+    case kA: case kX: case kL: case kPlus: case kHome: case kStickRClick: case kScreenshot:
+    case kLUp: case kLDown: case kLLeft: case kLRight:
+    case kRUp: case kRDown: case kRLeft: case kRRight:
+        return true;
+    default:
+        return false;
+    }
+}
+
+bool users_clash(const std::vector<int>& users) {
+    for (size_t i = 0; i < users.size(); i++)
+        for (size_t j = i + 1; j < users.size(); j++)
+            if (actions_clash(users[i], users[j])) return true;
+    return false;
+}
+}
+
+bool actions_clash(int a, int b) {
+    if (a < 0 || b < 0 || a >= kActionCount || b >= kActionCount || a == b) return false;
+    if (std::strcmp(action_label(a), action_label(b)) != 0) return true;
+    return control_listed(a) && control_listed(b);
+}
+
 bool has_conflict(const Mapping& m, int a) {
     if (a < 0 || a >= kActionCount) return false;
     for (int k : m.keys[a])
-        if (k != kNoKey && !key_users(m, k, a).empty()) return true;
-    return m.pad[a] != kPadNone && !pad_users(m, m.pad[a], a).empty();
+        if (k != kNoKey)
+            for (int b : key_users(m, k, a))
+                if (actions_clash(a, b)) return true;
+    if (m.pad[a] == kPadNone) return false;
+    for (int b : pad_users(m, m.pad[a], a))
+        if (actions_clash(a, b)) return true;
+    return false;
 }
 
 int conflict_count(const Mapping& m) {
     int n = 0;
     for (int code = 0; code < 256; code++)
-        if (key_users(m, code).size() > 1) n++;
+        if (users_clash(key_users(m, code))) n++;
     for (int p = 1; p < kPadCount; p++)
-        if (pad_users(m, p).size() > 1) n++;
+        if (users_clash(pad_users(m, p))) n++;
     return n;
 }
 

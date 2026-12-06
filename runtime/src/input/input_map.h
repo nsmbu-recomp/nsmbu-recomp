@@ -75,6 +75,11 @@ bool menu_navigation();
 std::vector<int> key_users(const Mapping& m, int code, int except = -1);
 std::vector<int> pad_users(const Mapping& m, int pad, int except = -1);
 
+// Two actions clash when one input would do two different things.
+// The other button for the same action (the second Run, Jump, or Spin button, or the D-pad
+// direction matching a stick) is not a clash. Two rows the controls list shows still clash.
+bool actions_clash(int a, int b);
+
 bool has_conflict(const Mapping& m, int a);
 
 int conflict_count(const Mapping& m);

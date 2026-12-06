@@ -31,6 +31,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- Sharing a key with the other button for the same action no longer turns that row orange.
+  Orange still means the key is also used for a different action.
 - The second player uses the controller SDL already knows, instead of a second Windows entry with a guessed button map (#98).
   Closing Settings returns that controller to the game menus.
 - Back in Settings closes an open list. Settings stays open.
