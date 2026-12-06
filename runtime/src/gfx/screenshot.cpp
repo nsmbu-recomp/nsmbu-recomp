@@ -409,7 +409,7 @@ void write_async(const std::string& path, uint32_t width, uint32_t height, size_
     g_cv.notify_one();
 }
 
-bool write_png(const std::string& path, uint32_t width, uint32_t height, size_t stride, const uint8_t* rgba, bool bgra) {
+bool write_png_cxx(const std::string& path, uint32_t width, uint32_t height, size_t stride, const uint8_t* rgba, bool bgra) {
     if (!width || !height || !rgba) return false;
 
     const size_t rowBytes = size_t(width) * 3;
@@ -476,6 +476,107 @@ bool write_png(const std::string& path, uint32_t width, uint32_t height, size_t 
     chunk(f, "IEND", nullptr, 0, ok);
     ok = fclose(f) == 0 && ok;
     return ok;
+}
+
+#if NSMBU_HAS_ODIN
+extern "C" void screenshot_png_bytes(int width, int height, int stride, const uint8_t* rgba, int bgra, void** out_ptr, int* out_n, int* overflow);
+#endif
+
+bool png_bytes_fit(uint32_t width, uint32_t height, size_t stride, const uint8_t* rgba) {
+    if (!width || !height || !rgba || width > 4096 || height > 4096 || stride > (1u << 20) || stride < size_t(width) * 4)
+        return false;
+    const uint64_t row = uint64_t(width) * 3;
+    if (row + 1 > 262144 || (row + 1) * height > 262144)
+        return false;
+    return true;
+}
+
+bool odin_take_png(uint32_t width, uint32_t height, size_t stride, const uint8_t* rgba, bool bgra, void** out_ptr, int* out_n) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("write_png");
+    if (!out_ptr || !out_n)
+        return false;
+    int overflow = 0;
+    screenshot_png_bytes((int)width, (int)height, (int)stride, rgba, bgra ? 1 : 0, out_ptr, out_n, &overflow);
+    return overflow == 0;
+#else
+    (void)width;
+    (void)height;
+    (void)stride;
+    (void)rgba;
+    (void)bgra;
+    (void)out_ptr;
+    (void)out_n;
+    return false;
+#endif
+}
+
+bool write_odin_png(const std::string& path, void* bytes, int n) {
+    if (!bytes || n <= 0)
+        return false;
+    FILE* f = fopen(path.c_str(), "wb");
+    if (!f) {
+        free(bytes);
+        return false;
+    }
+    const bool wrote = fwrite(bytes, 1, (size_t)n, f) == (size_t)n;
+    const bool closed = fclose(f) == 0;
+    free(bytes);
+    return wrote && closed;
+}
+
+void odin_compare_png(const std::string& path, uint32_t width, uint32_t height, size_t stride, const uint8_t* rgba, bool bgra, bool cxx) {
+#if NSMBU_HAS_ODIN
+    void* bytes = nullptr;
+    int n = 0;
+    int overflow = 0;
+    screenshot_png_bytes((int)width, (int)height, (int)stride, rgba, bgra ? 1 : 0, &bytes, &n, &overflow);
+    if (overflow)
+        return;
+    if (!cxx) {
+        if (bytes)
+            log_msg("[odin] DIFFER write_png cpp=0 odin_bytes=%d", n);
+        free(bytes);
+        return;
+    }
+    FILE* f = fopen(path.c_str(), "rb");
+    if (!f || n <= 0 || !bytes) {
+        if (f)
+            fclose(f);
+        free(bytes);
+        log_msg("[odin] DIFFER write_png missing file odin_bytes=%d", n);
+        return;
+    }
+    std::vector<uint8_t> got((size_t)n + 1);
+    const size_t read = fread(got.data(), 1, got.size(), f);
+    fclose(f);
+    if (read != (size_t)n || memcmp(got.data(), bytes, (size_t)n) != 0)
+        log_msg("[odin] DIFFER write_png cpp_file=%zu odin_bytes=%d", read, n);
+    free(bytes);
+#else
+    (void)path;
+    (void)width;
+    (void)height;
+    (void)stride;
+    (void)rgba;
+    (void)bgra;
+    (void)cxx;
+#endif
+}
+
+bool write_png(const std::string& path, uint32_t width, uint32_t height, size_t stride, const uint8_t* rgba, bool bgra) {
+    const bool fits = png_bytes_fit(width, height, stride, rgba) && path.size() <= 4096;
+    if (env::ODIN_ONLY.enabled() && fits) {
+        void* bytes = nullptr;
+        int n = 0;
+        if (odin_take_png(width, height, stride, rgba, bgra, &bytes, &n))
+            return write_odin_png(path, bytes, n);
+    }
+    const bool cxx = write_png_cxx(path, width, height, stride, rgba, bgra);
+    env::odin_only_note_fallback();
+    if (fits && env::ODIN.enabled())
+        odin_compare_png(path, width, height, stride, rgba, bgra, cxx);
+    return cxx;
 }
 
 }

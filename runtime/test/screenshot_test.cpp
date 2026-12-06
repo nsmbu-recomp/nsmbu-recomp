@@ -168,6 +168,44 @@ int main() {
             }
     }
     CHECK(!screenshot::write_png((dir / "missing" / "x.png").string(), W, H, stride, px.data()));
+    setenv(env::ODIN.name(), "1", 1);
+    g_logs.clear();
+    CHECK(screenshot::write_png((dir / "odin-rgba.png").string(), W, H, stride, px.data(), false));
+    {
+        uint32_t w = 0, h = 0;
+        std::vector<uint8_t> rgb;
+        bool srgb = false;
+        CHECK(read_png((dir / "odin-rgba.png").string(), w, h, rgb, srgb));
+        CHECK(w == W && h == H && srgb);
+    }
+    CHECK(g_logs.empty());
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    CHECK(screenshot::write_png((dir / "odin-only.png").string(), W, H, stride, px.data(), true));
+    {
+        uint32_t w = 0, h = 0;
+        std::vector<uint8_t> rgb;
+        bool srgb = false;
+        CHECK(read_png((dir / "odin-only.png").string(), w, h, rgb, srgb));
+        CHECK(w == W && h == H && srgb);
+        for (uint32_t y = 0; y < H; y++)
+            for (uint32_t x = 0; x < W; x++) {
+                const uint8_t* s = &px[y * stride + x * 4];
+                const uint8_t* d = &rgb[(size_t(y) * W + x) * 3];
+                CHECK(d[0] == s[2] && d[1] == s[1] && d[2] == s[0]);
+            }
+    }
+#if NSMBU_HAS_ODIN
+    CHECK(!g_logs.empty());
+    for (const std::string& line : g_logs)
+        CHECK(line.compare(0, 12, "[odin] ONLY ") == 0);
+    CHECK(env::odin_only_fallback_count() == 0);
+#else
+    CHECK(g_logs.empty());
+#endif
+    unsetenv(env::ODIN_ONLY.name());
 
     input_map::set_current(input_map::Mapping::defaults(), false);
     CHECK(screenshot::key_down(kVK_F10));
