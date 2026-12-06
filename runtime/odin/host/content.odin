@@ -881,3 +881,35 @@ content_under_ignored :: proc(root: [^]u8, root_n: c.int, path: [^]u8, path_n: c
 	}
 	out^ = 0
 }
+
+@(export)
+content_trim :: proc(text: [^]u8, n: c.int, out: [^]u8, out_cap: c.int, out_n, fail: ^c.int) {
+	if fail != nil {
+		fail^ = 0
+	}
+	if out_n != nil {
+		out_n^ = 0
+	}
+	if fail == nil || out_n == nil || out == nil || n < 0 || int(n) > 4096 || int(n) >= int(out_cap) || (n > 0 && text == nil) {
+		if fail != nil {
+			fail^ = 1
+		}
+		return
+	}
+	a := 0
+	b := int(n)
+	for a < b && (text[a] == ' ' || text[a] == '\t' || text[a] == '\r' || text[a] == '\n') {
+		a += 1
+	}
+	if a == b {
+		out_n^ = 0
+		return
+	}
+	for b > a && (text[b - 1] == ' ' || text[b - 1] == '\t' || text[b - 1] == '\r' || text[b - 1] == '\n') {
+		b -= 1
+	}
+	for i in 0 ..< b - a {
+		out[i] = text[a + i]
+	}
+	out_n^ = c.int(b - a)
+}

@@ -24,6 +24,8 @@ json::Value content_manifest_value(const std::filesystem::path& stage, const std
 
 bool under_ignored(const std::filesystem::path& root, const std::filesystem::path& path);
 
+std::string trim(std::string text);
+
 std::string pack_language(const std::string& filename);
 
 void set_game_root(const std::filesystem::path& game);
