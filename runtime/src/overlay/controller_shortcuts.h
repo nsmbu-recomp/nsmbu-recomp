@@ -34,8 +34,29 @@ inline bool action_down(const input_map::Mapping& m, int action, const bool keys
     return false;
 }
 
-inline bool keyboard_start_select(const input_map::Mapping& m, const bool keys[256]) {
+inline bool keyboard_start_select_cxx(const input_map::Mapping& m, const bool keys[256]) {
     return action_down(m, input_map::kPlus, keys) && action_down(m, input_map::kMinus, keys);
+}
+
+bool odin_take_keyboard_start_select(const int* table, int actions, int per, int plus, int minus, const bool keys[256],
+                                     int* out);
+void odin_compare_keyboard_start_select(const int* table, int actions, int per, int plus, int minus,
+                                        const bool keys[256], int cxx);
+
+inline bool keyboard_start_select(const input_map::Mapping& m, const bool keys[256]) {
+    const int* table = &m.keys[0][0];
+    if (env::ODIN_ONLY.enabled()) {
+        int odin = 0;
+        if (odin_take_keyboard_start_select(table, input_map::kActionCount, input_map::kKeysPerAction, input_map::kPlus,
+                                            input_map::kMinus, keys, &odin))
+            return odin != 0;
+    }
+    env::odin_only_note_fallback();
+    const bool cxx = keyboard_start_select_cxx(m, keys);
+    if (env::ODIN.enabled())
+        odin_compare_keyboard_start_select(table, input_map::kActionCount, input_map::kKeysPerAction, input_map::kPlus,
+                                           input_map::kMinus, keys, cxx ? 1 : 0);
+    return cxx;
 }
 
 inline bool settings_controller_press(bool home_edge, bool r3_edge) { return home_edge || r3_edge; }

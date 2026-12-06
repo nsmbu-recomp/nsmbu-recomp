@@ -86,5 +86,35 @@ int main() {
 #else
     assert(logs.empty());
 #endif
+    unsetenv(env::ODIN_ONLY.name());
+
+    input_map::Mapping both = m;
+    both.keys[input_map::kMinus][0] = kVK_Tab;
+    bool down[256] = {};
+    down[kVK_Return] = true;
+    down[kVK_Tab] = true;
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    assert(!overlay_shortcuts::keyboard_start_select(m, keys));
+    assert(!overlay_shortcuts::keyboard_start_select(m, down));
+    assert(overlay_shortcuts::keyboard_start_select(both, down));
+    down[kVK_Return] = false;
+    assert(!overlay_shortcuts::keyboard_start_select(both, down));
+    assert(logs.empty());
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    logs.clear();
+    down[kVK_Return] = true;
+    assert(overlay_shortcuts::keyboard_start_select(both, down));
+#if NSMBU_HAS_ODIN
+    assert(!logs.empty());
+    for (const std::string& line : logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(logs.empty());
+#endif
     return 0;
 }
