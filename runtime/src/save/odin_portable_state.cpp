@@ -19,6 +19,7 @@ extern "C" bool pstate_blob_check(const char* text, char* why, size_t why_cap);
 extern "C" void pstate_savedata_ok(const uint8_t* block, size_t n, int* out);
 extern "C" void pstate_lines(const char* text, int n, int* body_n, char* why, int why_cap, char* ck, int ck_cap, int* pair_n, uint8_t* blob, int blob_cap, int* ok, int* fail);
 extern "C" void pstate_unhex(const char* text, int n, uint8_t* out, int out_cap, int* out_n, int* mode, int* fail);
+extern "C" void pstate_parse_floats(const char* text, int n, int count, float* out, int* ok, int* fail);
 #endif
 
 static bool lines_span(const uint8_t*& p, const uint8_t* end, std::string& out) {
@@ -111,6 +112,45 @@ static bool unhex_decode(const char* text, size_t n, std::vector<uint8_t>& bytes
 #else
     (void)text; (void)n; (void)bytes; (void)mode;
     return false;
+#endif
+}
+
+static bool parse_floats_decode(const char* text, size_t n, float* out, int count, bool* ok) {
+#if NSMBU_HAS_ODIN
+    if (!ok || n > 4096 || count < 0 || count > 8) return false;
+    int got = 0, fail = 0;
+    float tmp[8] = {};
+    pstate_parse_floats(n ? text : "", (int)n, count, tmp, &got, &fail);
+    if (fail) return false;
+    if (got && count > 0 && out) std::memcpy(out, tmp, (size_t)count * sizeof(float));
+    *ok = got != 0;
+    return true;
+#else
+    (void)text; (void)n; (void)out; (void)count; (void)ok;
+    return false;
+#endif
+}
+
+bool pstate::odin_take_parse_floats(const char* text, size_t n, float* out, int count, bool* ok) {
+#if NSMBU_HAS_ODIN
+    if (!parse_floats_decode(text, n, out, count, ok)) return false;
+    odin_only_log("parse_floats");
+    return true;
+#else
+    (void)text; (void)n; (void)out; (void)count; (void)ok;
+    return false;
+#endif
+}
+
+void pstate::odin_compare_parse_floats(const char* text, size_t n, const float* cxx_out, int count, bool cxx) {
+#if NSMBU_HAS_ODIN
+    float odin[8] = {};
+    bool ok = false;
+    if (!parse_floats_decode(text, n, odin, count, &ok)) return;
+    const bool same = ok == cxx && (!ok || count <= 0 || std::memcmp(odin, cxx_out, (size_t)count * sizeof(float)) == 0);
+    if (!same) log_msg("[odin] DIFFER parse_floats cpp=%d odin=%d", cxx ? 1 : 0, ok ? 1 : 0);
+#else
+    (void)text; (void)n; (void)cxx_out; (void)count; (void)cxx;
 #endif
 }
 

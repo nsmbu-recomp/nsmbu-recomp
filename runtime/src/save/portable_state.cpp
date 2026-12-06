@@ -105,13 +105,28 @@ std::string fnum(float v) {
     o << v;
     return o.str();
 }
-bool parse_floats(const std::string& s, float* out, int n) {
+bool parse_floats_cxx(const std::string& s, float* out, int n) {
     std::istringstream i(s);
     i.imbue(std::locale::classic());
     for (int k = 0; k < n; k++)
         if (!(i >> out[k])) return false;
     i >> std::ws;
     return i.eof();
+}
+bool parse_floats(const std::string& s, float* out, int n) {
+    if (env::ODIN_ONLY.enabled() && s.size() <= 4096 && n >= 0 && n <= 8) {
+        float tmp[8];
+        bool ok = false;
+        if (odin_take_parse_floats(s.data(), s.size(), tmp, n, &ok)) {
+            if (ok && n > 0) std::memcpy(out, tmp, (size_t)n * sizeof(float));
+            return ok;
+        }
+    }
+    const bool cxx = parse_floats_cxx(s, out, n);
+    env::odin_only_note_fallback();
+    if (s.size() <= 4096 && n >= 0 && n <= 8 && env::ODIN.enabled())
+        odin_compare_parse_floats(s.data(), s.size(), out, n, cxx);
+    return cxx;
 }
 bool parse_int(const std::string& s, long long& out) {
     std::istringstream i(s);

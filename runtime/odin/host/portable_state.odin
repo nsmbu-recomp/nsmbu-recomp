@@ -2,6 +2,7 @@ package host
 
 import "base:runtime"
 import "core:c"
+import "core:c/libc"
 import "core:strings"
 
 @(private = "file")
@@ -139,6 +140,45 @@ pstate_unhex :: proc(text: [^]u8, n: c.int, out: [^]u8, out_cap: c.int, out_n, m
 	}
 	out_n^ = c.int(bytes)
 	mode^ = 0
+}
+
+parse_space :: proc(c: u8) -> bool {
+	return c == ' ' || c == '\t' || c == '\n' || c == '\v' || c == '\f' || c == '\r'
+}
+
+@(export)
+pstate_parse_floats :: proc(text: [^]u8, n: c.int, count: c.int, out: [^]f32, ok, fail: ^c.int) {
+	if fail != nil {
+		fail^ = 0
+	}
+	if ok != nil {
+		ok^ = 0
+	}
+	if fail == nil || ok == nil || n < 0 || count < 0 || count > 8 || int(n) > 4096 || (count > 0 && out == nil) || (n > 0 && text == nil) {
+		if fail != nil {
+			fail^ = 1
+		}
+		return
+	}
+	at := 0
+	for i in 0 ..< int(count) {
+		end: [^]u8
+		start := cast(cstring)cast(rawptr)(uintptr(text) + uintptr(at))
+		v := libc.strtof(start, &end)
+		next := int(uintptr(cast(rawptr)end) - uintptr(text))
+		if next == at {
+			return
+		}
+		out[i] = f32(v)
+		at = next
+	}
+	for at < int(n) {
+		if !parse_space(text[at]) {
+			return
+		}
+		at += 1
+	}
+	ok^ = 1
 }
 
 line_put :: proc(dst: [^]u8, cap: int, text: string) -> bool {

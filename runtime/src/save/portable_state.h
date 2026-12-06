@@ -93,6 +93,8 @@ void odin_compare_seal_savedata(const uint8_t* before, size_t before_n, const ui
 void seal_savedata(std::vector<uint8_t>& block);
 bool odin_take_savedata_ok(const uint8_t* data, size_t n, int* out);
 void odin_compare_savedata_ok(const uint8_t* data, size_t n, int cxx);
+bool odin_take_parse_floats(const char* text, size_t n, float* out, int count, bool* ok);
+void odin_compare_parse_floats(const char* text, size_t n, const float* cxx_out, int count, bool cxx);
 bool odin_take_unhex(const char* text, size_t n, std::vector<uint8_t>& bytes, int* mode);
 void odin_compare_unhex(const char* text, size_t n, const std::vector<uint8_t>& before, bool cxx, const std::vector<uint8_t>& after);
 bool odin_take_lines(const char* text, size_t n, std::string& why, std::string& body, std::string& checksum,
