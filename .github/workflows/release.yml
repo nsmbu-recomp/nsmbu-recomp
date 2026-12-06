@@ -153,13 +153,13 @@ jobs:
       CCACHE_COMPILERCHECK: content
       CCACHE_SLOPPINESS: time_macros
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Vendored libraries
         run: git submodule update --init vendor/fmt vendor/imgui vendor/xxHash vendor/metal-cpp
 
       - name: Cache ccache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .ccache
           key: release-macos-${{ github.sha }}
@@ -255,7 +255,7 @@ jobs:
       CCACHE_SLOPPINESS: time_macros
       ZIG_GLOBAL_CACHE_DIR: ${{ github.workspace }}/.zig-cache
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Vendored libraries
         run: git submodule update --init vendor/fmt vendor/imgui vendor/xxHash vendor/metal-cpp
@@ -275,7 +275,7 @@ jobs:
             mesa-vulkan-drivers xvfb
 
       - name: Cache the zig compiler and ccache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             .ccache
@@ -477,13 +477,13 @@ jobs:
       CCACHE_COMPILERCHECK: content
       CCACHE_SLOPPINESS: time_macros
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Vendored libraries
         run: git submodule update --init vendor/fmt vendor/imgui vendor/xxHash vendor/metal-cpp
 
       - name: Cache ccache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .ccache
           key: release-windows-${{ matrix.arch }}-${{ matrix.toolchain }}-${{ github.sha }}
@@ -755,7 +755,7 @@ jobs:
       CMAKE_C_COMPILER_LAUNCHER: ccache
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Vendored libraries
         run: git submodule update --init vendor/fmt vendor/imgui vendor/xxHash vendor/metal-cpp
@@ -777,7 +777,7 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" "platforms;android-36" "build-tools;35.0.0"
 
       - name: Cache ccache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .ccache
           key: release-android-${{ matrix.name }}-${{ env.NDK_VERSION }}-${{ github.sha }}
@@ -806,7 +806,7 @@ jobs:
           ls -la "runtime/android/app/libs/$ABI"
 
       - name: Cache the official CPython Android build (checksum-pinned in prepare_python.py)
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: build/embedded-python/python.tar.gz
           key: android-cpython-${{ matrix.abi }}-${{ hashFiles('tools/android/prepare_python.py') }}
@@ -891,7 +891,7 @@ jobs:
       TEST_TAG: ${{ needs.version.outputs.test_tag }}
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/download-artifact@v4
         with:
