@@ -807,7 +807,10 @@ target_sources(save_preview_test PRIVATE "${CMAKE_SOURCE_DIR}/runtime/src/gfx/vu
 target_compile_options(save_preview_test PRIVATE -UNDEBUG)
 add_test(NAME save_preview COMMAND save_preview_test)
 add_executable(crash_redact_test runtime/test/crash_redact_test.cpp)
-target_include_directories(crash_redact_test PRIVATE runtime/src)
+target_include_directories(crash_redact_test PRIVATE runtime/src ${CMAKE_SOURCE_DIR}/vendor/xxHash)
+target_link_libraries(crash_redact_test PRIVATE ZLIB::ZLIB)
+nsmbu_link_odin_unit(crash_redact_test "${CMAKE_SOURCE_DIR}/runtime/src/crash/odin_crash_redact.cpp")
+target_sources(crash_redact_test PRIVATE "${CMAKE_SOURCE_DIR}/runtime/src/gfx/vulkan/odin_shader_disk_cache.cpp")
 target_compile_options(crash_redact_test PRIVATE -UNDEBUG)
 add_test(NAME crash_redact COMMAND crash_redact_test)
 

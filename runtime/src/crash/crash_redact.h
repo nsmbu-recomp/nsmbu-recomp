@@ -1,8 +1,13 @@
 #pragma once
+#include "core/env.h"
+
 #include <cstddef>
 #include <cstring>
 #include <string_view>
 namespace crash_context {
+struct Redactor;
+bool odin_take_redact(const char* home, const char* user, const char* text, int text_n, char* out, int cap, int* out_n);
+void odin_compare_redact(const Redactor& redactor, std::string_view text);
 struct Redactor {
     char home[1024] = {}, user[256] = {};
     static bool separator(char c) { return c == '/' || c == '\\'; }
@@ -20,7 +25,7 @@ struct Redactor {
         if (h && std::strlen(h) > 1 && std::strlen(h) < sizeof home) std::memcpy(home, h, std::strlen(h) + 1);
         if (u && *u && std::strlen(u) < sizeof user) std::memcpy(user, u, std::strlen(u) + 1);
     }
-    void write(int fd, std::string_view text, void (*out)(int, const char*, size_t)) const {
+    void write_cxx(int fd, std::string_view text, void (*out)(int, const char*, size_t)) const {
         char buffer[1024]; size_t n = 0;
         const std::string_view own_home(home), own_user(user);
         const bool windows = own_home.size() >= 3 && own_home[1] == ':' && separator(own_home[2]);
@@ -60,6 +65,26 @@ struct Redactor {
             } else { if (n == sizeof buffer) flush(); buffer[n++] = text[i++]; }
         }
         flush();
+    }
+    void write(int fd, std::string_view text, void (*out)(int, const char*, size_t)) const {
+        if (env::ODIN_ONLY.enabled()) {
+            char buf[16384];
+            int n = -1;
+            if (text.size() <= 16384 &&
+                odin_take_redact(home, user, text.data(), (int)text.size(), buf, (int)sizeof buf, &n)) {
+                int off = 0;
+                while (off < n) {
+                    const int chunk = n - off > 1024 ? 1024 : n - off;
+                    out(fd, buf + off, (size_t)chunk);
+                    off += chunk;
+                }
+                return;
+            }
+        }
+        write_cxx(fd, text, out);
+        env::odin_only_note_fallback();
+        if (env::ODIN.enabled())
+            odin_compare_redact(*this, text);
     }
 };
 }

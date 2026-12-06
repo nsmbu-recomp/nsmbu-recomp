@@ -76,6 +76,7 @@ function(nsmbu_link_odin_host target)
     "${CMAKE_SOURCE_DIR}/runtime/src/platform/odin_android_controller.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/overlay/odin_controller_shortcuts.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/overlay/odin_gamepad_nav.cpp"
+    "${CMAKE_SOURCE_DIR}/runtime/src/crash/odin_crash_redact.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/platform/odin_touch_buttons.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/save/odin_full_state.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/core/odin_guest_addr.cpp"
