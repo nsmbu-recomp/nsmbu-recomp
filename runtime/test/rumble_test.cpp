@@ -157,6 +157,31 @@ int main() {
 #else
     assert(logs.empty());
 #endif
+    unsetenv(env::ODIN_ONLY.name());
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    assert(shadow.active(t0));
+    assert(!shadow.active(t0 + Motor::kProStaleUs));
+    shadow.reset();
+    const uint8_t on[2] = {0xFF, 0xFF};
+    shadow.gamepad_pattern(on, 16, t0);
+    assert(shadow.active(t0));
+    assert(shadow.active(t0 + 15 * Motor::kBitUs));
+    assert(!shadow.active(t0 + 16 * Motor::kBitUs));
+    assert(logs.empty());
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    logs.clear();
+    assert(shadow.active(t0));
+#if NSMBU_HAS_ODIN
+    assert(!logs.empty());
+    for (const std::string& line : logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(logs.empty());
+#endif
     printf("rumble: all tests passed\n");
     return 0;
 }

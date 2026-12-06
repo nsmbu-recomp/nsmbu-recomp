@@ -9,6 +9,22 @@ rumble_bit :: proc(pattern: [^]u8, i: u64) -> int {
 }
 
 @(export)
+rumble_active :: proc(pro_on: c.int, pro_time: c.uint64_t, nbits: c.uint32_t, start, now: c.uint64_t, out: ^c.int) {
+	if out == nil {
+		return
+	}
+	now_u := u64(now)
+	pro := pro_on != 0 && now_u - u64(pro_time) < 500000
+	bits := u64(nbits)
+	span := false
+	if bits != 0 {
+		span = now_u - u64(start) < bits * 8333
+	}
+	on := pro || span
+	out^ = 1 if on else 0
+}
+
+@(export)
 rumble_level :: proc(pro_on: c.int, pro_time: c.uint64_t, nbits: c.uint32_t, start: c.uint64_t, pattern: [^]u8, now, window: c.uint64_t, out: ^f32) {
 	if out == nil {
 		return

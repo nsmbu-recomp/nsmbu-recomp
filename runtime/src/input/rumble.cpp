@@ -59,8 +59,23 @@ float Motor::level(uint64_t now, uint64_t window) const {
     return cxx;
 }
 
+bool odin_take_active(bool pro_on, uint64_t pro_time, uint32_t nbits, uint64_t start, uint64_t now, int* out);
+void odin_compare_active(bool pro_on, uint64_t pro_time, uint32_t nbits, uint64_t start, uint64_t now, int cxx);
+
 bool Motor::active(uint64_t now) const {
-    return (pro_on_ && now - pro_time_ < kProStaleUs) || (nbits_ && now - start_ < uint64_t(nbits_) * kBitUs);
+    auto cxx_active = [&]() -> bool {
+        return (pro_on_ && now - pro_time_ < kProStaleUs) || (nbits_ && now - start_ < uint64_t(nbits_) * kBitUs);
+    };
+    if (env::ODIN_ONLY.enabled()) {
+        int odin = 0;
+        if (odin_take_active(pro_on_, pro_time_, nbits_, start_, now, &odin))
+            return odin != 0;
+    }
+    const bool cxx = cxx_active();
+    env::odin_only_note_fallback();
+    if (env::ODIN.enabled())
+        odin_compare_active(pro_on_, pro_time_, nbits_, start_, now, cxx ? 1 : 0);
+    return cxx;
 }
 
 namespace {
