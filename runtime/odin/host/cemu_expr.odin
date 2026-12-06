@@ -423,3 +423,42 @@ cemu_extent :: proc(present, vulkan: c.int, width, height, format, depth, tile: 
 		return
 	}
 }
+
+@(export)
+cemu_shader_text :: proc(enabled: c.int, base, aux: u64, vertex, n: c.int, bases, auxs: [^]u64, verts, offs, lens: [^]c.int, blob: [^]u8, blob_n: c.int, out_n: ^c.int, out: [^]u8, out_cap: c.int, fail: ^c.int) {
+	if fail != nil {
+		fail^ = 0
+	}
+	if out_n != nil {
+		out_n^ = 0
+	}
+	if fail == nil || out_n == nil || out == nil || out_cap < 0 || n < 0 || n > 32 || blob_n < 0 {
+		if fail != nil {
+			fail^ = 1
+		}
+		return
+	}
+	if n > 0 && (bases == nil || auxs == nil || verts == nil || offs == nil || lens == nil || blob == nil) {
+		fail^ = 1
+		return
+	}
+	if enabled == 0 {
+		return
+	}
+	for i in 0 ..< int(n) {
+		if bases[i] != base || auxs[i] != aux || verts[i] != vertex {
+			continue
+		}
+		off := int(offs[i])
+		len := int(lens[i])
+		if off < 0 || len < 0 || off + len > int(blob_n) || len > int(out_cap) {
+			fail^ = 1
+			return
+		}
+		for b in 0 ..< len {
+			out[b] = blob[off + b]
+		}
+		out_n^ = c.int(len)
+		return
+	}
+}

@@ -191,6 +191,31 @@ int main(int argc,char** argv) {
     }
     auto expanded=cemu::shader_source(1,2,false);assert(expanded.find("#define VULKAN 1")!=std::string::npos&&expanded.find("float x=(2.0)")!=std::string::npos);
     assert(cemu::shader_source(1,3,false).empty());
+    {
+        setenv(env::ODIN.name(), "1", 1);
+        logs.clear();
+        cemu::set_vulkan(false);
+        assert(cemu::shader_source(1, 2, false).empty());
+        cemu::set_vulkan(true);
+        assert(cemu::shader_source(1, 2, false) == expanded);
+        assert(cemu::shader_source(1, 3, false).empty());
+        assert(cemu::shader_source(1, 2, true).empty());
+        assert(logs.empty());
+        unsetenv(env::ODIN.name());
+        setenv(env::ODIN_ONLY.name(), "1", 1);
+        env::odin_only_fallback_count() = 0;
+        logs.clear();
+        assert(cemu::shader_source(1, 2, false) == expanded);
+#if NSMBU_HAS_ODIN
+        assert(!logs.empty());
+        for (const std::string& line : logs)
+            assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+        assert(env::odin_only_fallback_count() == 0);
+#else
+        assert(logs.empty());
+#endif
+        unsetenv(env::ODIN_ONLY.name());
+    }
     rejects([&]{cemu::activate({});});
 
     std::vector<uint32_t> spirv={0x07230203,0x10000,0,10,0,

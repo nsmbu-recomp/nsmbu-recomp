@@ -408,5 +408,77 @@ void report_shader(uint64_t base,uint64_t aux,bool vertex,bool accepted,const st
     std::lock_guard lock(diagnostics_mutex);auto& d=diagnostics[it->second.owner];if(accepted)++d.applied;else{++d.rejected;d.reason=reason.substr(0,256);}
 }
 std::string runtime_status(const std::string& id){std::lock_guard lock(diagnostics_mutex);auto it=diagnostics.find(id);if(it==diagnostics.end())return {};const auto& d=it->second;return "Shader overrides: "+std::to_string(d.applied)+" applied, "+std::to_string(d.rejected)+" rejected"+(d.reason.empty()?"":". "+d.reason);}
-std::string shader_source(uint64_t base,uint64_t aux,bool vertex){if(!has_shaders())return {};auto it=active.shaders.find({base,aux,vertex});return it==active.shaders.end()?std::string{}:it->second.source;}
+std::string shader_source_cxx(uint64_t base,uint64_t aux,bool vertex){if(!has_shaders())return {};auto it=active.shaders.find({base,aux,vertex});return it==active.shaders.end()?std::string{}:it->second.source;}
+#if NSMBU_HAS_ODIN
+extern "C" void cemu_shader_text(int enabled, uint64_t base, uint64_t aux, int vertex, int n, const uint64_t* bases, const uint64_t* auxs, const int* verts, const int* offs, const int* lens, const char* blob, int blob_n, int* out_n, char* out, int out_cap, int* fail);
+#endif
+static bool shader_fit(int* bytes) {
+    if (active.shaders.size() > 32) return false;
+    int total = 0;
+    for (const auto& [key, shader] : active.shaders) {
+        (void)key;
+        if (shader.source.size() > 16384 || total > 16384 - (int)shader.source.size()) return false;
+        total += (int)shader.source.size();
+    }
+    if (bytes) *bytes = total;
+    return true;
+}
+static bool odin_call_shader(uint64_t base, uint64_t aux, bool vertex, std::string* out) {
+#if NSMBU_HAS_ODIN
+    if (!out || !shader_fit(nullptr)) return false;
+    uint64_t bases[32] = {}, auxs[32] = {};
+    int verts[32] = {}, offs[32] = {}, lens[32] = {}, n = 0, at = 0;
+    char blob[16384];
+    for (const auto& [key, shader] : active.shaders) {
+        bases[n] = std::get<0>(key);
+        auxs[n] = std::get<1>(key);
+        verts[n] = std::get<2>(key) ? 1 : 0;
+        offs[n] = at;
+        lens[n] = (int)shader.source.size();
+        if (!shader.source.empty())
+            std::memcpy(blob + at, shader.source.data(), shader.source.size());
+        at += lens[n];
+        ++n;
+    }
+    char text[16384];
+    int out_n = 0, fail = 0;
+    cemu_shader_text(has_shaders() ? 1 : 0, base, aux, vertex ? 1 : 0, n, bases, auxs, verts, offs, lens, blob, at, &out_n, text, 16384, &fail);
+    if (fail || out_n < 0 || out_n > 16384) return false;
+    out->assign(text, text + out_n);
+    return true;
+#else
+    (void)base; (void)aux; (void)vertex; (void)out;
+    return false;
+#endif
+}
+static bool odin_take_shader(uint64_t base, uint64_t aux, bool vertex, std::string* out) {
+#if NSMBU_HAS_ODIN
+    if (!odin_call_shader(base, aux, vertex, out)) return false;
+    odin_only_log("shader_source");
+    return true;
+#else
+    (void)base; (void)aux; (void)vertex; (void)out;
+    return false;
+#endif
+}
+static void odin_compare_shader(uint64_t base, uint64_t aux, bool vertex, const std::string& cxx) {
+#if NSMBU_HAS_ODIN
+    std::string odin;
+    if (!odin_call_shader(base, aux, vertex, &odin)) return;
+    if (odin != cxx)
+        log_msg("[odin] DIFFER shader_source base=%llu aux=%llu vertex=%d cpp=%zu odin=%zu", (unsigned long long)base, (unsigned long long)aux, vertex ? 1 : 0, cxx.size(), odin.size());
+#else
+    (void)base; (void)aux; (void)vertex; (void)cxx;
+#endif
+}
+std::string shader_source(uint64_t base,uint64_t aux,bool vertex){
+    if (env::ODIN_ONLY.enabled() && shader_fit(nullptr)) {
+        std::string odin;
+        if (odin_take_shader(base, aux, vertex, &odin)) return odin;
+    }
+    const std::string cxx = shader_source_cxx(base, aux, vertex);
+    env::odin_only_note_fallback();
+    if (shader_fit(nullptr) && env::ODIN.enabled()) odin_compare_shader(base, aux, vertex, cxx);
+    return cxx;
+}
 }
