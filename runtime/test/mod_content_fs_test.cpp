@@ -51,6 +51,7 @@ void close(uint32_t handle){assert(call("coreinit:FSCloseFile",{0,0,handle})==0)
 std::string text(const fs::path& p){std::ifstream in(p);return {std::istreambuf_iterator<char>(in),{}};}
 std::string rules_error(const char* text){try{mods::content::parse_definition(text);}catch(const std::runtime_error& e){return e.what();}return {};}
 std::string rules_error_manifest(const mods::content::Definition& def){try{mods::content::content_manifest_value("/mods/stage","!!","/mods/stage/x",def,"","");}catch(const std::runtime_error& e){return e.what();}return {};}
+std::string rules_error_json(const char* text){try{mods::json::parse(text);}catch(const std::runtime_error& e){return e.what();}return {};}
 int main(int argc,char** argv){
  assert(argc==2);bool on=std::string(argv[1])=="on";assert(on||std::string(argv[1])=="off");
  setenv(env::ODIN.name(),"1",1);unsetenv(env::ODIN_ONLY.name());g_logs.clear();
@@ -93,6 +94,10 @@ int main(int argc,char** argv){
  assert(mods::content::lower("Hello")=="hello");
  assert(mods::content::lower("A_Z")=="a_z");
  assert(mods::content::lower("").empty());
+ assert(mods::json::dump(mods::json::parse("{\"b\":1,\"a\":true}"))=="{\"a\":true,\"b\":1}");
+ assert(mods::json::dump(mods::json::parse("[1,\"x\",null]"))=="[1,\"x\",null]");
+ assert(mods::json::parse("\"\\n\"").string()=="\n");
+ assert(rules_error_json("{\"a\":1,\"a\":2}")=="Duplicate key at byte 11");
  assert(mods::content::lower("already")=="already");
  assert(mods::content::under_ignored("/pack","/other/meta"));
  {
@@ -126,6 +131,7 @@ int main(int argc,char** argv){
   assert(rules_error("[Definition]\nname\n")=="Malformed Cemu rules assignment");
   assert(rules_error("[Definition]\ntitleids=0005000099999999\n")==std::string("Cemu pack does not target this version of the game (")+g_guest_build_name+", title "+g_guest_build_title_id+")");
  }
+ if(!g_logs.empty())for(const auto& line:g_logs)std::fprintf(stderr,"%s\n",line.c_str());
  assert(g_logs.empty());
  unsetenv(env::ODIN.name());setenv(env::ODIN_ONLY.name(),"1",1);env::odin_only_fallback_count()=0;g_logs.clear();
  assert(mods::content::known_pack("First_SZS_Permanent.pack"));
@@ -144,6 +150,8 @@ int main(int argc,char** argv){
  assert(mods::content::unquote("\"ab\"")=="ab");
  assert(mods::content::unquote("\"Hello")=="\"Hello");
  assert(mods::content::lower("META")=="meta");
+ assert(mods::json::parse("{\"z\":1}").get("z").number==1);
+ assert(rules_error_json("")=="Unexpected end at byte 0");
  {
   mods::content::Definition def;def.name="Dir Name";
   auto manifest=mods::content::content_manifest_value("/mods/stage","dir/file.txt","/mods/stage",def,"","");

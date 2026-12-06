@@ -1,5 +1,6 @@
 
 #pragma once
+#include "core/env.h"
 #include <cmath>
 #include <cstdlib>
 #include <iomanip>
@@ -96,5 +97,27 @@ public:
     explicit Reader(const std::string& input):s(input){}
     Value read(){if(s.size()>1024*1024)fail("JSON size limit");auto v=value(0);ws();if(p!=s.size())fail("Trailing JSON input");return v;}
 };
-inline Value parse(const std::string& s){return Reader(s).read();}
+bool odin_take_json_parse(const char* text, size_t n, std::string& dumped, std::string& err);
+void odin_compare_json_parse(const char* text, size_t n, const std::string& cxx_text, bool threw);
+inline Value parse(const std::string& s){
+#if NSMBU_HAS_ODIN
+    if(s.size()<=65536&&(env::ODIN_ONLY.enabled()||env::ODIN.enabled())){
+        std::string dumped,err;
+        if(env::ODIN_ONLY.enabled()){
+            if(odin_take_json_parse(s.data(),s.size(),dumped,err)){
+                if(!err.empty())throw std::runtime_error(err);
+                return Reader(dumped).read();
+            }
+            env::odin_only_note_fallback();
+            return Reader(s).read();
+        }
+        Value cxx;std::string cxx_err;bool threw=false;
+        try{cxx=Reader(s).read();}catch(const std::runtime_error& e){threw=true;cxx_err=e.what();}
+        odin_compare_json_parse(s.data(),s.size(),threw?cxx_err:dump(cxx),threw);
+        if(threw)throw std::runtime_error(cxx_err);
+        return cxx;
+    }
+#endif
+    return Reader(s).read();
+}
 }

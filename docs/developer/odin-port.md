@@ -314,6 +314,7 @@ These packages keep the C++ result until `NSMBU_ODIN_ONLY=1`. `NSMBU_ODIN=1` log
 | `trim` | `mod_content_fs_test` |
 | `unquote` | `mod_content_fs_test` |
 | `lower` | `mod_content_fs_test` |
+| `json::parse` | `mod_content_fs_test` |
 | `inspect_bytes` | `save_preview_test` |
 | `driver_version` | `report_header_test` |
 | `os_release_pretty_name` | `report_header_test` |

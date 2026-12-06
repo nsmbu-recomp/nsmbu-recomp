@@ -13,6 +13,47 @@
 #include <sstream>
 #include <stdexcept>
 #include <vector>
+#if NSMBU_HAS_ODIN
+extern "C" void content_json_parse(const char* text, int n, char* out, int out_cap, int* out_n, char* err, int err_cap, int* err_n, int* fail);
+#endif
+namespace mods::json {
+static bool json_parse_decode(const char* text, size_t n, std::string& dumped, std::string& err) {
+#if NSMBU_HAS_ODIN
+    if (n > 65536) return false;
+    char out[65536], why[160];
+    int out_n = 0, why_n = 0, fail = 0;
+    content_json_parse(n ? text : "", (int)n, out, (int)sizeof out, &out_n, why, (int)sizeof why, &why_n, &fail);
+    if (fail || out_n < 0 || why_n < 0 || out_n >= (int)sizeof out || why_n >= (int)sizeof why) return false;
+    dumped.assign(out, (size_t)out_n);
+    err.assign(why, (size_t)why_n);
+    return true;
+#else
+    (void)text; (void)n; (void)dumped; (void)err;
+    return false;
+#endif
+}
+bool odin_take_json_parse(const char* text, size_t n, std::string& dumped, std::string& err) {
+#if NSMBU_HAS_ODIN
+    if (!json_parse_decode(text, n, dumped, err)) return false;
+    odin_only_log("json_parse");
+    return true;
+#else
+    (void)text; (void)n; (void)dumped; (void)err;
+    return false;
+#endif
+}
+void odin_compare_json_parse(const char* text, size_t n, const std::string& cxx_text, bool threw) {
+#if NSMBU_HAS_ODIN
+    std::string dumped, err;
+    if (!json_parse_decode(text, n, dumped, err)) return;
+    const bool odin_threw = !err.empty();
+    const std::string& odin_text = odin_threw ? err : dumped;
+    if (odin_threw != threw || odin_text != cxx_text) log_msg("[odin] DIFFER json_parse");
+#else
+    (void)text; (void)n; (void)cxx_text; (void)threw;
+#endif
+}
+}
 namespace mods::content {
 namespace fs=std::filesystem;
 namespace {
