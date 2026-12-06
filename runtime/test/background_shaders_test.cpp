@@ -323,8 +323,28 @@ static void test_budget_and_counters() {
 int main(int argc, char** argv) {
     const std::string mode = argc > 1 ? argv[1] : "";
     if (mode == "budget") {
+        unsetenv(env::ODIN.name());
+        unsetenv(env::ODIN_ONLY.name());
         set_env("NSMBU_BG_SHADER_WAIT_MS", "2.5");
         assert(wait_budget_ms() == 2.5);
+        setenv(env::ODIN.name(), "1", 1);
+        logs.clear();
+        assert(wait_budget_ms() == 2.5);
+        assert(logs.empty());
+        unsetenv(env::ODIN.name());
+        setenv(env::ODIN_ONLY.name(), "1", 1);
+        env::odin_only_fallback_count() = 0;
+        logs.clear();
+        assert(wait_budget_ms() == 2.5);
+#if NSMBU_HAS_ODIN
+        assert(!logs.empty());
+        for (const std::string& line : logs)
+            assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+        assert(env::odin_only_fallback_count() == 0);
+#else
+        assert(logs.empty());
+#endif
+        unsetenv(env::ODIN_ONLY.name());
         reset_counters();
         assert(budget_left_ns(1) == 2500000);
         return 0;
@@ -356,6 +376,24 @@ int main(int argc, char** argv) {
     start(parse_level(nullptr));
     assert(level() == kLevelOff && logged("shader compile off (setting)"));
     assert(wait_budget_ms() == kDefaultWaitMs);
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    assert(wait_budget_ms() == kDefaultWaitMs);
+    assert(logs.empty());
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    logs.clear();
+    assert(wait_budget_ms() == kDefaultWaitMs);
+#if NSMBU_HAS_ODIN
+    assert(!logs.empty());
+    for (const std::string& line : logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(logs.empty());
+#endif
+    unsetenv(env::ODIN_ONLY.name());
     logs.clear();
     set_level(kLevelFast);
     assert(level() == kLevelFast && enabled() && logged("shader compile fast (setting)"));

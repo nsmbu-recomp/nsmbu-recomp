@@ -197,6 +197,27 @@ report_add :: proc(out: [^]u8, cap, at: int, text: cstring) -> int {
 }
 
 @(export)
+bg_wait_budget :: proc(text: cstring, out: ^f64) {
+	if out == nil {
+		return
+	}
+	v := 4.0
+	if text != nil {
+		bytes := ([^]u8)(cast(uintptr)cast(rawptr)text)
+		if bytes[0] != 0 {
+			v = f64(libc.atof(text))
+		}
+	}
+	if v < 0 {
+		v = 0
+	}
+	if v > 1000 {
+		v = 1000
+	}
+	out^ = v
+}
+
+@(export)
 bg_budget_left :: proc(spent, budget: c.uint64_t, out: ^c.uint64_t) {
 	if out == nil {
 		return

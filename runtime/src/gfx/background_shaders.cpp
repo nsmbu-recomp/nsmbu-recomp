@@ -102,12 +102,24 @@ void ensure_started() {
     static const bool once = (start(kLevelOff), true);
     (void)once;
 }
+bool odin_take_wait_budget(const char* text, double* out);
+void odin_compare_wait_budget(const char* text, double cxx);
+
+double wait_budget_ms_cxx(const char* e) {
+    const double v = e && *e ? atof(e) : kDefaultWaitMs;
+    return v < 0 ? 0.0 : v > 1000 ? 1000.0 : v;
+}
+
 double wait_budget_ms() {
-    static const double ms = [] {
-        const char* e = env::BG_SHADER_WAIT_MS();
-        const double v = e && *e ? atof(e) : kDefaultWaitMs;
-        return v < 0 ? 0.0 : v > 1000 ? 1000.0 : v;
-    }();
+    if (env::ODIN_ONLY.enabled()) {
+        double odin = 0;
+        if (odin_take_wait_budget(env::BG_SHADER_WAIT_MS(), &odin))
+            return odin;
+    }
+    static const double ms = wait_budget_ms_cxx(env::BG_SHADER_WAIT_MS());
+    env::odin_only_note_fallback();
+    if (env::ODIN.enabled())
+        odin_compare_wait_budget(env::BG_SHADER_WAIT_MS(), ms);
     return ms;
 }
 
