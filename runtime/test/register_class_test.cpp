@@ -129,6 +129,7 @@ int main() {
     setenv(env::ODIN_ONLY.name(), "1", 1);
     env::odin_only_fallback_count() = 0;
     logs.clear();
+    table.build(false, [](uint32_t) { return false; }, mask_reg5);
     if (!table.changed(5, 0, 1))
         fail("odin only changed", 5);
 #if NSMBU_HAS_ODIN

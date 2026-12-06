@@ -20,7 +20,7 @@ extern "C" inline int gx2_block_relevant(uint32_t index, uint32_t reg, uint32_t 
     return fn && fn(index, reg, shadow, gx2::block_detail::user) ? 1 : 0;
 }
 #if NSMBU_HAS_ODIN
-extern "C" void gx2_restore(uint32_t* regs, const uint32_t* shadow, const uint32_t* blocks, int nblocks, int block_words, int total_words, int* changed, int* fail);
+extern "C" void gx2_restore(uint32_t* regs, const uint32_t* shadow, const uint32_t* blocks, int nblocks, int block_words, int total_words, int (*relevant)(uint32_t, uint32_t, uint32_t), int* changed, int* fail);
 extern "C" void gx2_touch(const uint8_t* touched, int nblocks, int first, int count, int block_words, int total, uint32_t* out_ids, int* out_n, int* fail);
 extern "C" void gx2_include(const uint32_t* words, int nwords, const uint8_t* touched, int nblocks, int block_words, uint32_t* out_ids, int* out_n, int* fail);
 #endif
@@ -165,7 +165,7 @@ public:
         block_detail::pred = thunk;
         block_detail::user = relevant;
         int fail = 0;
-        gx2_restore(regs, shadow, blocks.empty() ? nullptr : blocks.data(), (int)blocks.size(), (int)BlockWords, (int)Words, changed, &fail);
+        gx2_restore(regs, shadow, blocks.empty() ? nullptr : blocks.data(), (int)blocks.size(), (int)BlockWords, (int)Words, gx2_block_relevant, changed, &fail);
         block_detail::pred = nullptr;
         block_detail::user = nullptr;
         (void)gx2_block_relevant;

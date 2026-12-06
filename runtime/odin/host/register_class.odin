@@ -58,3 +58,41 @@ gx2_reg_changed :: proc(empty: c.int, mask, old, value: c.uint32_t, out: ^c.int)
 	}
 	out^ = 0
 }
+
+ProfFast :: proc "c" (reg: u32) -> c.int
+KeyMask :: proc "c" (reg: u32, mask: ^u32) -> c.int
+
+@(export)
+gx2_reg_build :: proc(memo, has_mask: c.int, irr, fast_bits: [^]u8, bits: [^]u32, bits_n, fail: ^c.int, fast: ProfFast, mask: KeyMask) {
+	if fail != nil {
+		fail^ = 0
+	}
+	if bits_n != nil {
+		bits_n^ = 0
+	}
+	if fail == nil || bits_n == nil || irr == nil || fast_bits == nil || fast == nil || (has_mask != 0 && (bits == nil || mask == nil)) {
+		if fail != nil {
+			fail^ = 1
+		}
+		return
+	}
+	n := 0x10000
+	for r in 0 ..< n {
+		flag: c.int = 0
+		gx2_shader_irrelevant(c.uint32_t(r), memo, &flag)
+		on := flag != 0
+		irr[r] = 1 if on else 0
+		quick := fast(u32(r)) != 0
+		fast_bits[r] = 1 if quick else 0
+		if has_mask != 0 {
+			m: u32 = 0xFFFFFFFF
+			if mask(u32(r), &m) == 0 {
+				m = 0xFFFFFFFF
+			}
+			bits[r] = m
+		}
+	}
+	if has_mask != 0 {
+		bits_n^ = c.int(n)
+	}
+}

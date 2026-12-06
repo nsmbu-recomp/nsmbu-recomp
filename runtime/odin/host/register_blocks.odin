@@ -2,13 +2,10 @@ package host
 
 import "core:c"
 
-@(default_calling_convention = "c")
-foreign {
-	gx2_block_relevant :: proc(index, reg, shadow: u32) -> c.int ---
-}
+Relevant :: proc "c" (index, reg, shadow: u32) -> c.int
 
 @(export)
-gx2_restore :: proc(regs, shadow: [^]u32, blocks: [^]u32, nblocks, block_words, total_words: c.int, changed, fail: ^c.int) {
+gx2_restore :: proc(regs, shadow: [^]u32, blocks: [^]u32, nblocks, block_words, total_words: c.int, relevant: Relevant, changed, fail: ^c.int) {
 	if fail != nil {
 		fail^ = 0
 	}
@@ -46,7 +43,7 @@ gx2_restore :: proc(regs, shadow: [^]u32, blocks: [^]u32, nblocks, block_words, 
 		if !shader {
 			for i in 0 ..< n {
 				at := first + i
-				if regs[at] != shadow[at] && gx2_block_relevant(u32(at), regs[at], shadow[at]) != 0 {
+				if regs[at] != shadow[at] && relevant != nil && relevant(u32(at), regs[at], shadow[at]) != 0 {
 					shader = true
 					break
 				}
