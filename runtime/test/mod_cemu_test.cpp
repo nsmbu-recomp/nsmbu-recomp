@@ -150,6 +150,35 @@ int main(int argc,char** argv) {
     std::string error;assert(cemu::compatible_shader_interface(spirv,spirv,error));
     auto changed=spirv;changed.back()=7;assert(!cemu::compatible_shader_interface(spirv,changed,error));
     changed=spirv;changed[18]=16;assert(!cemu::compatible_shader_interface(spirv,changed,error));
+    {
+        auto binding = spirv;
+        binding.back() = 7;
+        auto middle = spirv;
+        middle[18] = 16;
+        std::string ignored;
+        unsetenv(env::ODIN.name());
+        unsetenv(env::ODIN_ONLY.name());
+        setenv(env::ODIN.name(), "1", 1);
+        logs.clear();
+        assert(cemu::compatible_shader_interface(spirv, spirv, ignored));
+        assert(!cemu::compatible_shader_interface(spirv, binding, ignored));
+        assert(!cemu::compatible_shader_interface(spirv, middle, ignored));
+        assert(logs.empty());
+        unsetenv(env::ODIN.name());
+        setenv(env::ODIN_ONLY.name(), "1", 1);
+        env::odin_only_fallback_count() = 0;
+        logs.clear();
+        assert(cemu::compatible_shader_interface(spirv, spirv, ignored));
+#if NSMBU_HAS_ODIN
+        assert(!logs.empty());
+        for (const std::string& line : logs)
+            assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+        assert(env::odin_only_fallback_count() == 0);
+#else
+        assert(logs.empty());
+#endif
+        unsetenv(env::ODIN_ONLY.name());
+    }
 
     const char* unfed[32]={};unfed[1]="vec4(0.0, 0.0, 0.0, 1.0)";unfed[12]="vec4(1.0, 1.0, 1.0, 1.0)";
     auto pixel=cemu::const_pixel_inputs("layout(location = 0) in vec4 passParameterSem0;\nlayout(location=1) noperspective in vec4 passParameterSem3;\n"

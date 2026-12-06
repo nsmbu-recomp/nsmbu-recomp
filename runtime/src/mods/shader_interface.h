@@ -111,12 +111,29 @@ inline std::string const_pixel_inputs(std::string source,const char* const (&val
         odin_compare_pixel_inputs(source.c_str(), values, cxx);
     return cxx;
 }
-inline bool compatible_shader_interface(const std::vector<uint32_t>& original,const std::vector<uint32_t>& replacement,std::string& error) {
+inline bool compatible_shader_interface_cxx(const std::vector<uint32_t>& original,const std::vector<uint32_t>& replacement,std::string& error) {
     try {
         auto expected=shader_interface(original),actual=shader_interface(replacement);
         for(const auto& [binding,signature]:actual)
             if(!expected.count(binding)||expected.at(binding)!=signature)throw std::runtime_error("Incompatible shader layout at "+binding);
         return true;
     }catch(const std::exception& e){error=e.what();return false;}
+}
+bool odin_take_shader_compatible(const uint32_t* left, int left_n, const uint32_t* right, int right_n, int* out);
+void odin_compare_shader_compatible(const uint32_t* left, int left_n, const uint32_t* right, int right_n, int cxx);
+inline bool compatible_shader_interface(const std::vector<uint32_t>& original,const std::vector<uint32_t>& replacement,std::string& error) {
+    const bool fits = original.size() <= 4096 && replacement.size() <= 4096;
+    if (env::ODIN_ONLY.enabled() && fits) {
+        int odin = 0;
+        if (odin_take_shader_compatible(original.data(), (int)original.size(), replacement.data(), (int)replacement.size(), &odin)) {
+            if (!odin) error = "Incompatible shader layout";
+            return odin != 0;
+        }
+    }
+    const bool cxx = compatible_shader_interface_cxx(original, replacement, error);
+    env::odin_only_note_fallback();
+    if (fits && env::ODIN.enabled())
+        odin_compare_shader_compatible(original.data(), (int)original.size(), replacement.data(), (int)replacement.size(), cxx ? 1 : 0);
+    return cxx;
 }
 }

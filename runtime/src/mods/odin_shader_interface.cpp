@@ -8,12 +8,47 @@ void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 
 #if NSMBU_HAS_ODIN
 extern "C" void cemu_targets_title(const char* titleids, const char* title, int* out);
+extern "C" void cemu_shader_compatible(const uint32_t* left, int left_n, const uint32_t* right, int right_n, int* out, int* overflow);
 extern "C" void cemu_expression(const char* text, int text_n, const char* const* names, const double* vals, int nvars,
                                double* out, int* ok);
 extern "C" void cemu_pixel_inputs(const char* source, const char* const* values, char* out, int cap, int* out_n);
 #endif
 
 namespace mods::cemu {
+
+bool odin_take_shader_compatible(const uint32_t* left, int left_n, const uint32_t* right, int right_n, int* out) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("compatible_shader_interface");
+    if (!out)
+        return false;
+    int overflow = 0;
+    cemu_shader_compatible(left, left_n, right, right_n, out, &overflow);
+    return overflow == 0;
+#else
+    (void)left;
+    (void)left_n;
+    (void)right;
+    (void)right_n;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_shader_compatible(const uint32_t* left, int left_n, const uint32_t* right, int right_n, int cxx) {
+#if NSMBU_HAS_ODIN
+    int odin = 0;
+    int overflow = 0;
+    cemu_shader_compatible(left, left_n, right, right_n, &odin, &overflow);
+    if (!overflow && cxx != odin)
+        log_msg("[odin] DIFFER compatible_shader_interface cpp=%d odin=%d", cxx, odin);
+#else
+    (void)left;
+    (void)left_n;
+    (void)right;
+    (void)right_n;
+    (void)cxx;
+#endif
+}
 
 bool odin_take_expression(const char* text, int text_n, const char* const* names, const double* vals, int nvars, double* out,
                           int* ok) {
