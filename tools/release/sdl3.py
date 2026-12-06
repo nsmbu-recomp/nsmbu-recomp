@@ -21,8 +21,8 @@ import tempfile
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 TOOLCHAINS = os.path.join(ROOT, "installer", "toolchains.json")
 
-VERSION = "3.4.18"
-UPSTREAM_SHA256 = "9c75cf16330322c217dedd2e0609f1124f1b54b8633e763467b4684d0f4334a3"
+VERSION = "3.4.22"
+UPSTREAM_SHA256 = "60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427"
 ASSETS_REPO = "nsmbu-recomp/ci-assets"
 RELEASE = "sdl3"
 PLATFORMS = ("linux-x86_64", "linux-aarch64", "windows-x86_64", "windows-arm64")

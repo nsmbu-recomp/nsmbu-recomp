@@ -12,7 +12,7 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     env:
-      SDL3_VERSION: release-3.4.18
+      SDL3_VERSION: release-3.4.22
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_BASEDIR: ${{ github.workspace }}
       CCACHE_COMPRESS: "1"
@@ -20,21 +20,21 @@ jobs:
       CCACHE_COMPILERCHECK: content
       CCACHE_SLOPPINESS: time_macros
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Vendored libraries
         run: git submodule update --init vendor/fmt vendor/imgui vendor/xxHash vendor/metal-cpp
 
       # The Ubuntu mirror sent 75 MB at about 200 KB/s (6 minutes) on the 2026-11-25 run.
       - name: Cache apt packages
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .apt
           key: linux-apt-${{ hashFiles('.github/workflows/linux.yml') }}
           restore-keys: linux-apt-
 
       - name: Cache ccache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .ccache
           key: linux-ccache-${{ github.sha }}
@@ -52,7 +52,7 @@ jobs:
 
       - name: Cache SDL3
         id: sdl3
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/sdl3
           key: sdl3-${{ env.SDL3_VERSION }}-ubuntu-24.04

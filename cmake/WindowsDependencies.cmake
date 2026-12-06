@@ -17,8 +17,8 @@ if(NSMBU_HAS_VULKAN)
     set(ENABLE_OPT OFF CACHE BOOL "" FORCE)
     set(GLSLANG_TESTS OFF CACHE BOOL "" FORCE)
     FetchContent_Declare(glslang
-      URL https://github.com/KhronosGroup/glslang/archive/refs/tags/16.0.0.tar.gz
-      URL_HASH SHA256=172385478520335147d3b03a1587424af0935398184095f24beab128a254ecc7)
+      URL https://github.com/KhronosGroup/glslang/archive/refs/tags/16.7.0.tar.gz
+      URL_HASH SHA256=68b6beb0d4575fdac61b0530a46a427993543124f751fd08954048b4bf6ec04e)
     FetchContent_MakeAvailable(glslang)
 
 
@@ -42,8 +42,8 @@ if(NSMBU_SDL_HOST)
       set(SDL_STATIC OFF CACHE BOOL "" FORCE)
     endif()
     FetchContent_Declare(SDL3
-      URL https://github.com/libsdl-org/SDL/releases/download/release-3.4.18/SDL3-3.4.18.tar.gz
-      URL_HASH SHA256=9c75cf16330322c217dedd2e0609f1124f1b54b8633e763467b4684d0f4334a3)
+      URL https://github.com/libsdl-org/SDL/releases/download/release-3.4.22/SDL3-3.4.22.tar.gz
+      URL_HASH SHA256=60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427)
     FetchContent_MakeAvailable(SDL3)
   endif()
 endif()
@@ -53,13 +53,16 @@ if(NOT NSMBU_BUNDLED_DEPS)
   find_package(ZLIB QUIET)
 endif()
 if(NOT TARGET ZLIB::ZLIB)
-  set(ZLIB_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+  set(ZLIB_BUILD_TESTING OFF CACHE BOOL "" FORCE)
+  set(ZLIB_BUILD_SHARED OFF CACHE BOOL "" FORCE)
+  set(ZLIB_BUILD_STATIC ON CACHE BOOL "" FORCE)
   FetchContent_Declare(zlib
-    URL https://github.com/madler/zlib/archive/refs/tags/v1.3.1.tar.gz
-    URL_HASH SHA256=17e88863f3600672ab49182f217281b6fc4d3c762bde361935e436a95214d05c)
+    URL https://github.com/madler/zlib/archive/refs/tags/v1.4.tar.gz
+    URL_HASH SHA256=4331355048e286908260fdbeaa0b8cf75ceaf2907c75855a093a6487c7032aaa)
   FetchContent_MakeAvailable(zlib)
-  add_library(ZLIB::ZLIB ALIAS zlibstatic)
-  target_include_directories(zlibstatic PUBLIC "${zlib_SOURCE_DIR}" "${zlib_BINARY_DIR}")
+  if(NOT TARGET ZLIB::ZLIB)
+    add_library(ZLIB::ZLIB ALIAS zlibstatic)
+  endif()
 endif()
 
 if(NSMBU_SDL_HOST)
@@ -72,8 +75,8 @@ if(NSMBU_SDL_HOST)
     set(LZ4_BUILD_LEGACY_LZ4C OFF CACHE BOOL "" FORCE)
     set(LZ4_BUNDLED_MODE ON)
     FetchContent_Declare(lz4
-      URL https://github.com/lz4/lz4/archive/refs/tags/v1.10.0.tar.gz
-      URL_HASH SHA256=537512904744b35e232912055ccf8ec66d768639ff3abe5788d90d792ec5f48b
+      URL https://github.com/lz4/lz4/archive/refs/tags/v1.11.1.tar.gz
+      URL_HASH SHA256=683fed08a844ad012196381e40badf80c0bbe4962959761416d41c9e67d77ec7
       SOURCE_SUBDIR build/cmake)
     FetchContent_MakeAvailable(lz4)
   endif()
