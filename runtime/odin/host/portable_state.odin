@@ -181,6 +181,40 @@ pstate_parse_floats :: proc(text: [^]u8, n: c.int, count: c.int, out: [^]f32, ok
 	ok^ = 1
 }
 
+@(export)
+pstate_parse_int :: proc(text: [^]u8, n: c.int, out: ^c.longlong, ok, fail: ^c.int) {
+	if fail != nil {
+		fail^ = 0
+	}
+	if ok != nil {
+		ok^ = 0
+	}
+	if fail == nil || ok == nil || out == nil || n < 0 || int(n) > 4096 || (n > 0 && text == nil) {
+		if fail != nil {
+			fail^ = 1
+		}
+		return
+	}
+	end: [^]u8
+	libc.errno()^ = 0
+	v := libc.strtoll(cast(cstring)text, &end, 10)
+	if libc.errno()^ == libc.ERANGE {
+		return
+	}
+	next := int(uintptr(cast(rawptr)end) - uintptr(text))
+	if next == 0 {
+		return
+	}
+	for next < int(n) {
+		if !parse_space(text[next]) {
+			return
+		}
+		next += 1
+	}
+	out^ = v
+	ok^ = 1
+}
+
 line_put :: proc(dst: [^]u8, cap: int, text: string) -> bool {
 	if dst == nil || len(text) + 1 > cap {
 		return false

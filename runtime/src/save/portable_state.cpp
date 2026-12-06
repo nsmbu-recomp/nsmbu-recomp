@@ -128,12 +128,27 @@ bool parse_floats(const std::string& s, float* out, int n) {
         odin_compare_parse_floats(s.data(), s.size(), out, n, cxx);
     return cxx;
 }
-bool parse_int(const std::string& s, long long& out) {
+bool parse_int_cxx(const std::string& s, long long& out) {
     std::istringstream i(s);
     i.imbue(std::locale::classic());
     if (!(i >> out)) return false;
     i >> std::ws;
     return i.eof();
+}
+bool parse_int(const std::string& s, long long& out) {
+    if (env::ODIN_ONLY.enabled() && s.size() <= 4096) {
+        long long value = 0;
+        bool ok = false;
+        if (odin_take_parse_int(s.data(), s.size(), &value, &ok)) {
+            if (ok) out = value;
+            return ok;
+        }
+    }
+    const bool cxx = parse_int_cxx(s, out);
+    env::odin_only_note_fallback();
+    if (s.size() <= 4096 && env::ODIN.enabled())
+        odin_compare_parse_int(s.data(), s.size(), out, cxx);
+    return cxx;
 }
 
 void be32(uint8_t* p, uint32_t v) {

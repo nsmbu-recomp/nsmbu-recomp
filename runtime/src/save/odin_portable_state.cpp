@@ -20,6 +20,7 @@ extern "C" void pstate_savedata_ok(const uint8_t* block, size_t n, int* out);
 extern "C" void pstate_lines(const char* text, int n, int* body_n, char* why, int why_cap, char* ck, int ck_cap, int* pair_n, uint8_t* blob, int blob_cap, int* ok, int* fail);
 extern "C" void pstate_unhex(const char* text, int n, uint8_t* out, int out_cap, int* out_n, int* mode, int* fail);
 extern "C" void pstate_parse_floats(const char* text, int n, int count, float* out, int* ok, int* fail);
+extern "C" void pstate_parse_int(const char* text, int n, long long* out, int* ok, int* fail);
 #endif
 
 static bool lines_span(const uint8_t*& p, const uint8_t* end, std::string& out) {
@@ -128,6 +129,45 @@ static bool parse_floats_decode(const char* text, size_t n, float* out, int coun
 #else
     (void)text; (void)n; (void)out; (void)count; (void)ok;
     return false;
+#endif
+}
+
+static bool parse_int_decode(const char* text, size_t n, long long* out, bool* ok) {
+#if NSMBU_HAS_ODIN
+    if (!ok || !out || n > 4096) return false;
+    int got = 0, fail = 0;
+    long long value = 0;
+    pstate_parse_int(n ? text : "", (int)n, &value, &got, &fail);
+    if (fail) return false;
+    if (got) *out = value;
+    *ok = got != 0;
+    return true;
+#else
+    (void)text; (void)n; (void)out; (void)ok;
+    return false;
+#endif
+}
+
+bool pstate::odin_take_parse_int(const char* text, size_t n, long long* out, bool* ok) {
+#if NSMBU_HAS_ODIN
+    if (!parse_int_decode(text, n, out, ok)) return false;
+    odin_only_log("parse_int");
+    return true;
+#else
+    (void)text; (void)n; (void)out; (void)ok;
+    return false;
+#endif
+}
+
+void pstate::odin_compare_parse_int(const char* text, size_t n, long long cxx_value, bool cxx) {
+#if NSMBU_HAS_ODIN
+    long long value = 0;
+    bool ok = false;
+    if (!parse_int_decode(text, n, &value, &ok)) return;
+    if (ok != cxx || (ok && value != cxx_value))
+        log_msg("[odin] DIFFER parse_int cpp=%d odin=%d", cxx ? 1 : 0, ok ? 1 : 0);
+#else
+    (void)text; (void)n; (void)cxx_value; (void)cxx;
 #endif
 }
 
