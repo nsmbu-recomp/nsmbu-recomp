@@ -58,6 +58,15 @@ screenshot_key_down :: proc(code, first, second: c.int, out: ^c.int) {
 	out^ = 1 if hit else 0
 }
 
+@(export)
+screenshot_poll :: proc(have: c.int, sample: f32, now: ^c.int) {
+	if now == nil {
+		return
+	}
+	down := have != 0 && sample > 0.5
+	now^ = 1 if down else 0
+}
+
 png_abs :: proc(v: int) -> int {
 	if v < 0 {
 		return -v

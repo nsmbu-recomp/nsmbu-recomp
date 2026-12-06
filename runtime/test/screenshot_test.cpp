@@ -280,6 +280,32 @@ int main() {
     }
     std::error_code ec;
     fs::remove_all(dir, ec);
+    {
+        float again[input_map::kPadCount] = {};
+        again[input_map::kPadR3] = 1;
+        setenv(env::ODIN.name(), "1", 1);
+        g_logs.clear();
+        screenshot::poll_controller(again);
+        again[input_map::kPadR3] = 0.5f;
+        screenshot::poll_controller(again);
+        screenshot::poll_controller(nullptr);
+        CHECK(g_logs.empty());
+        unsetenv(env::ODIN.name());
+        setenv(env::ODIN_ONLY.name(), "1", 1);
+        env::odin_only_fallback_count() = 0;
+        g_logs.clear();
+        again[input_map::kPadR3] = 1;
+        screenshot::poll_controller(again);
+#if NSMBU_HAS_ODIN
+        CHECK(!g_logs.empty());
+        for (const std::string& line : g_logs)
+            CHECK(line.compare(0, 12, "[odin] ONLY ") == 0);
+        CHECK(env::odin_only_fallback_count() == 0);
+#else
+        CHECK(g_logs.empty());
+#endif
+        unsetenv(env::ODIN_ONLY.name());
+    }
     puts("screenshot_test: PNG writer, binding, requests, names, worker passed");
     return 0;
 }

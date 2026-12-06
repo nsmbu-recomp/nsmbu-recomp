@@ -242,12 +242,59 @@ bool key_down(int code) {
     return cxx;
 }
 
+#if NSMBU_HAS_ODIN
+extern "C" void screenshot_poll(int have, float sample, int* now);
+#endif
+
+bool odin_take_poll(int have, float sample, int* now) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("poll_controller");
+    if (!now)
+        return false;
+    screenshot_poll(have, sample, now);
+    return true;
+#else
+    (void)have;
+    (void)sample;
+    (void)now;
+    return false;
+#endif
+}
+
+void odin_compare_poll(int have, float sample, int cxx) {
+#if NSMBU_HAS_ODIN
+    int odin = 0;
+    screenshot_poll(have, sample, &odin);
+    if (cxx != odin)
+        log_msg("[odin] DIFFER poll_controller have=%d sample=%.3f cpp=%d odin=%d", have, sample, cxx, odin);
+#else
+    (void)have;
+    (void)sample;
+    (void)cxx;
+#endif
+}
+
 void poll_controller(const float* values) {
     static bool prev = false;
     const int p = bound_pad();
-    const bool now = p > input_map::kPadNone && p < input_map::kPadCount && values && values[p] > 0.5f;
-    if (now && !prev) request();
+    const bool have = p > input_map::kPadNone && p < input_map::kPadCount && values != nullptr;
+    const float sample = have ? values[p] : 0;
+    if (env::ODIN_ONLY.enabled()) {
+        int now = 0;
+        if (odin_take_poll(have ? 1 : 0, sample, &now)) {
+            if (now && !prev)
+                request();
+            prev = now != 0;
+            return;
+        }
+    }
+    const bool now = have && sample > 0.5f;
+    if (now && !prev)
+        request();
     prev = now;
+    env::odin_only_note_fallback();
+    if (env::ODIN.enabled())
+        odin_compare_poll(have ? 1 : 0, sample, now ? 1 : 0);
 }
 
 bool gamepad_too() {
