@@ -11,6 +11,7 @@ extern "C" void perf_graph_ms(const double* times, const float* ms, int start, i
 extern "C" void perf_line_ms(const float* line, int line_i, int point, float* out);
 extern "C" void perf_history_compute(const double* times, const float* ms, const uint32_t* logic, int start, int count, double now, float* avg, float* worst, float* fps, float* low1, double* logic_rate);
 extern "C" void perf_sample(int started, double since, double fps, double logic, uint64_t first_frames, uint64_t first_steps, uint64_t last_frames, uint64_t last_steps, int renderer, int mode, int target, float scale, double now, uint64_t frames, uint64_t steps, int api, int rate_mode, int rate, float resolution, int* out_started, double* out_since, double* out_fps, double* out_logic, uint64_t* out_first_frames, uint64_t* out_first_steps, uint64_t* out_last_frames, uint64_t* out_last_steps, int* out_renderer, int* out_mode, int* out_target, float* out_scale);
+extern "C" void perf_percentile_ms(const float* ms, int n, float p, float* out);
 #endif
 
 namespace overlay {
@@ -206,6 +207,39 @@ void PerfAverage::odin_compare_sample(bool started0, double since0, double fps0,
     (void)rate_mode;
     (void)rate;
     (void)resolution;
+#endif
+}
+
+bool FrameHistory::odin_take_percentile(const float* ms, int n, float p, float* out) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("percentile_ms");
+    if (!out || n < 0 || n > kCap || (n > 0 && !ms))
+        return false;
+    perf_percentile_ms(ms, n, p, out);
+    return true;
+#else
+    (void)ms;
+    (void)n;
+    (void)p;
+    (void)out;
+    return false;
+#endif
+}
+
+void FrameHistory::odin_compare_percentile(const float* ms, int n, float p, float cxx) {
+#if NSMBU_HAS_ODIN
+    if (n < 0 || n > kCap || (n > 0 && !ms))
+        return;
+    float odin = 0;
+    perf_percentile_ms(ms, n, p, &odin);
+    const bool same = (std::isnan(cxx) && std::isnan(odin)) || std::fabs(cxx - odin) <= 1e-5f;
+    if (!same)
+        log_msg("[odin] DIFFER percentile_ms n=%d p=%.6f cpp=%.6f odin=%.6f", n, p, cxx, odin);
+#else
+    (void)ms;
+    (void)n;
+    (void)p;
+    (void)cxx;
 #endif
 }
 

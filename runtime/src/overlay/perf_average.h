@@ -118,7 +118,7 @@ struct FrameHistory {
         return cxx;
     }
 
-    static float percentile_ms(const float* ms, int n, float p) {
+    static float percentile_ms_cxx(const float* ms, int n, float p) {
         if (!n) return 0;
         float sorted[kCap];
         int m = 0;
@@ -128,6 +128,22 @@ struct FrameHistory {
         std::sort(sorted, sorted + m);
         const int idx = std::max(0, (int)std::ceil(m * p) - 1);
         return sorted[idx];
+    }
+
+    static bool odin_take_percentile(const float* ms, int n, float p, float* out);
+    static void odin_compare_percentile(const float* ms, int n, float p, float cxx);
+
+    static float percentile_ms(const float* ms, int n, float p) {
+        if (env::ODIN_ONLY.enabled() && n >= 0 && n <= kCap) {
+            float odin = 0;
+            if (odin_take_percentile(ms, n, p, &odin))
+                return odin;
+        }
+        const float cxx = percentile_ms_cxx(ms, n, p);
+        env::odin_only_note_fallback();
+        if (n >= 0 && n <= kCap && env::ODIN.enabled())
+            odin_compare_percentile(ms, n, p, cxx);
+        return cxx;
     }
 
     void compute_cxx(double now, float& avg_ms, float& worst_ms, float& fps, double& logic_rate, float& low1_fps) const {
@@ -164,7 +180,7 @@ struct FrameHistory {
             fps = (float)((frames - 1) / span);
             logic_rate = double(logic_sum - first_logic) / span;
         }
-        const float p99 = percentile_ms(scratch, scratch_n, 0.99f);
+        const float p99 = percentile_ms_cxx(scratch, scratch_n, 0.99f);
         if (p99 > 0) low1_fps = 1000.0f / p99;
     }
 

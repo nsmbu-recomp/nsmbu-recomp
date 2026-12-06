@@ -71,6 +71,30 @@ int main() {
 #endif
         unsetenv(env::ODIN_ONLY.name());
     }
+    {
+        const float samples[] = {50.f, 0.f, 10.f, 20.f, 30.f};
+        const float idle[] = {0.f, -1.f};
+        setenv(env::ODIN.name(), "1", 1);
+        logs.clear();
+        assert(overlay::FrameHistory::percentile_ms(samples, 5, 0.99f) == 50.f);
+        assert(overlay::FrameHistory::percentile_ms(nullptr, 0, 0.99f) == 0.f);
+        assert(overlay::FrameHistory::percentile_ms(idle, 2, 0.99f) == 0.f);
+        assert(logs.empty());
+        unsetenv(env::ODIN.name());
+        setenv(env::ODIN_ONLY.name(), "1", 1);
+        env::odin_only_fallback_count() = 0;
+        logs.clear();
+        assert(overlay::FrameHistory::percentile_ms(samples, 5, 0.99f) == 50.f);
+#if NSMBU_HAS_ODIN
+        assert(!logs.empty());
+        for (const std::string& line : logs)
+            assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+        assert(env::odin_only_fallback_count() == 0);
+#else
+        assert(logs.empty());
+#endif
+        unsetenv(env::ODIN_ONLY.name());
+    }
     overlay::FrameHistory h;
     for (int i = 0; i < 120; ++i) h.push(1.0 + i * (overlay::FrameHistory::kWindowSec / 120.0), 1000.0f / 60.0f, 1);
     float avg_ms = 0, worst = 0, fps = 0, low1 = 0;

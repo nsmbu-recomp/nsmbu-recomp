@@ -195,3 +195,38 @@ perf_sample :: proc(started: c.int, since, fps, logic: f64, first_frames, first_
 		out_scale^ = next_scale
 	}
 }
+
+@(export)
+perf_percentile_ms :: proc(ms: [^]f32, n: c.int, p: f32, out: ^f32) {
+	if out != nil {
+		out^ = 0
+	}
+	if out == nil || n < 0 || n > 512 || (n > 0 && ms == nil) {
+		return
+	}
+	sorted: [512]f32
+	m := 0
+	for i in 0 ..< int(n) {
+		if ms[i] > 0 {
+			sorted[m] = ms[i]
+			m += 1
+		}
+	}
+	if m == 0 {
+		return
+	}
+	for i in 1 ..< m {
+		value := sorted[i]
+		j := i
+		for j > 0 && sorted[j - 1] > value {
+			sorted[j] = sorted[j - 1]
+			j -= 1
+		}
+		sorted[j] = value
+	}
+	idx := int(libc.ceilf(f32(m) * p)) - 1
+	if idx < 0 {
+		idx = 0
+	}
+	out^ = sorted[idx]
+}
