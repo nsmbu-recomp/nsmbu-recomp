@@ -68,9 +68,25 @@ struct FrameHistory {
         undo_ready = false;
     }
 
-    float line_ms(int point) const {
+    float line_ms_cxx(int point) const {
         if (point < 0 || point >= kGraphPoints) return 0;
         return line[(line_i + point) % kGraphPoints];
+    }
+
+    bool odin_take_line_ms(int point, float* out) const;
+    void odin_compare_line_ms(int point, float cxx) const;
+
+    float line_ms(int point) const {
+        if (env::ODIN_ONLY.enabled()) {
+            float odin = 0;
+            if (odin_take_line_ms(point, &odin))
+                return odin;
+        }
+        const float cxx = line_ms_cxx(point);
+        env::odin_only_note_fallback();
+        if (env::ODIN.enabled())
+            odin_compare_line_ms(point, cxx);
+        return cxx;
     }
 
     float graph_ms_cxx(int point, double now) const {

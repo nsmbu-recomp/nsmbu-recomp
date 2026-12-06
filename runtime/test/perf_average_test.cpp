@@ -82,6 +82,26 @@ int main() {
     assert(h.line_ms(119) > 49.0f);
     h.push(2.001, 16.0f, 1);
     assert(h.line_ms(118) > 49.0f && h.line_ms(119) < 20.0f);
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    assert(h.line_ms(118) > 49.0f && h.line_ms(119) < 20.0f);
+    assert(empty.line_ms(0) == 0);
+    assert(h.line_ms(-1) == 0);
+    assert(logs.empty());
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    logs.clear();
+    assert(h.line_ms(119) < 20.0f);
+#if NSMBU_HAS_ODIN
+    assert(!logs.empty());
+    for (const std::string& line : logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(logs.empty());
+#endif
+    unsetenv(env::ODIN_ONLY.name());
     a.reset();
     assert(!a.started);
     auto root = std::filesystem::temp_directory_path() / "nsmbu-telemetry-test";

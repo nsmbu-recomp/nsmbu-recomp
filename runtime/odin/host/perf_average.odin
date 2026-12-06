@@ -25,3 +25,17 @@ perf_graph_ms :: proc(times: [^]f64, ms: [^]f32, start, count, point: c.int, now
 	}
 	out^ = peak
 }
+
+@(export)
+perf_line_ms :: proc(line: [^]f32, line_i, point: c.int, out: ^f32) {
+	if out != nil {
+		out^ = 0
+	}
+	if out == nil || line == nil || line_i < 0 || line_i >= 120 {
+		return
+	}
+	if point < 0 || point >= 120 {
+		return
+	}
+	out^ = line[(int(line_i) + int(point)) % 120]
+}
