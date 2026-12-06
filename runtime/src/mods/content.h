@@ -8,6 +8,8 @@ using Files=std::map<std::string,std::string>;
 
 bool known_pack(const std::string& filename);
 
+std::string slug(std::string name);
+
 std::string pack_language(const std::string& filename);
 
 void set_game_root(const std::filesystem::path& game);

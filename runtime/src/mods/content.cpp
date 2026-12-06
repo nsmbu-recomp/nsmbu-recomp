@@ -24,7 +24,7 @@ void require(bool ok,const std::string& reason){if(!ok)throw std::runtime_error(
 std::string trim(std::string s){auto a=s.find_first_not_of(" \t\r\n");if(a==std::string::npos)return {};return s.substr(a,s.find_last_not_of(" \t\r\n")-a+1);}
 std::string unquote(std::string s){s=trim(s);if(s.size()>=2&&s.front()=='"'&&s.back()=='"')s=s.substr(1,s.size()-2);return s;}
 bool id_ok(const std::string& s){return !s.empty()&&s.size()<=64&&s[0]!='.'&&std::all_of(s.begin(),s.end(),[](unsigned char c){return (c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='_'||c=='-'||c=='.';});}
-std::string slug(std::string name){
+std::string slug_cxx(std::string name){
     name=lower(name);for(char& c:name)if(!((c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='-'||c=='_'))c='-';
     while(!name.empty()&&name.front()=='-')name.erase(name.begin());
     while(!name.empty()&&name.back()=='-')name.pop_back();
@@ -135,6 +135,7 @@ bool known_pack(const std::string& filename){
 #if NSMBU_HAS_ODIN
 extern "C" void content_known_pack(const char* text, int n, int* out, int* fail);
 extern "C" void content_pack_language(const char* text, int n, char* out, int out_cap, int* out_n, int* fail);
+extern "C" void content_slug(const char* text, int n, char* out, int out_cap, int* out_n, int* fail);
 #endif
 
 bool odin_take_known_pack(const char* text, size_t n, int* out) {
@@ -157,6 +158,45 @@ void odin_compare_known_pack(const char* text, size_t n, bool cxx) {
     content_known_pack(n ? text : "", (int)n, &out, &fail);
     if (fail) return;
     if ((out != 0) != cxx) log_msg("[odin] DIFFER known_pack cpp=%d odin=%d", cxx ? 1 : 0, out);
+#else
+    (void)text; (void)n; (void)cxx;
+#endif
+}
+
+bool odin_take_slug(const char* text, size_t n, std::string& out);
+void odin_compare_slug(const char* text, size_t n, const std::string& cxx);
+
+static bool slug_decode(const char* text, size_t n, std::string& out) {
+#if NSMBU_HAS_ODIN
+    if (n > 4096) return false;
+    char buf[56];
+    int got = 0, fail = 0;
+    content_slug(n ? text : "", (int)n, buf, (int)sizeof buf, &got, &fail);
+    if (fail || got < 0 || got > 55) return false;
+    out.assign(buf, (size_t)got);
+    return true;
+#else
+    (void)text; (void)n; (void)out;
+    return false;
+#endif
+}
+
+bool odin_take_slug(const char* text, size_t n, std::string& out) {
+#if NSMBU_HAS_ODIN
+    if (!slug_decode(text, n, out)) return false;
+    odin_only_log("slug");
+    return true;
+#else
+    (void)text; (void)n; (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_slug(const char* text, size_t n, const std::string& cxx) {
+#if NSMBU_HAS_ODIN
+    std::string odin;
+    if (!slug_decode(text, n, odin)) return;
+    if (odin != cxx) log_msg("[odin] DIFFER slug cpp=%s odin=%s", cxx.c_str(), odin.c_str());
 #else
     (void)text; (void)n; (void)cxx;
 #endif
@@ -205,6 +245,16 @@ std::string pack_language_cxx(const std::string& filename){
 }
 bool odin_take_pack_language(const char* text, size_t n, std::string& out);
 void odin_compare_pack_language(const char* text, size_t n, const std::string& cxx);
+std::string slug(std::string name){
+    if(env::ODIN_ONLY.enabled()&&name.size()<=4096){
+        std::string out;
+        if(odin_take_slug(name.data(),name.size(),out))return out;
+    }
+    const std::string cxx=slug_cxx(name);
+    env::odin_only_note_fallback();
+    if(name.size()<=4096&&env::ODIN.enabled())odin_compare_slug(name.data(),name.size(),cxx);
+    return cxx;
+}
 std::string pack_language(const std::string& filename){
     if(env::ODIN_ONLY.enabled()&&filename.size()<=4096){
         std::string out;

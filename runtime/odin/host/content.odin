@@ -117,3 +117,47 @@ content_pack_language :: proc(text: [^]u8, n: c.int, out: [^]u8, out_cap: c.int,
 		return
 	}
 }
+
+@(export)
+content_slug :: proc(text: [^]u8, n: c.int, out: [^]u8, out_cap: c.int, out_n, fail: ^c.int) {
+	if fail != nil {
+		fail^ = 0
+	}
+	if out_n != nil {
+		out_n^ = 0
+	}
+	if fail == nil || out_n == nil || out == nil || out_cap < 56 || n < 0 || int(n) > 4096 || (n > 0 && text == nil) {
+		if fail != nil {
+			fail^ = 1
+		}
+		return
+	}
+	buf: [4096]u8
+	for i in 0 ..< int(n) {
+		c := text[i]
+		if c >= 'A' && c <= 'Z' {
+			c += 'a' - 'A'
+		}
+		ok := (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_'
+		if !ok {
+			c = '-'
+		}
+		buf[i] = c
+	}
+	lo := 0
+	hi := int(n)
+	for lo < hi && buf[lo] == '-' {
+		lo += 1
+	}
+	for hi > lo && buf[hi - 1] == '-' {
+		hi -= 1
+	}
+	length := hi - lo
+	if length > 55 {
+		length = 55
+	}
+	for i in 0 ..< length {
+		out[i] = buf[lo + i]
+	}
+	out_n^ = c.int(length)
+}
