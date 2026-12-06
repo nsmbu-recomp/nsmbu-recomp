@@ -40,3 +40,12 @@ screenshot_scripted :: proc(text: cstring, out: [^]u64, count, overflow: ^c.int)
 		}
 	}
 }
+
+@(export)
+screenshot_key_down :: proc(code, first, second: c.int, out: ^c.int) {
+	if out == nil {
+		return
+	}
+	hit := code >= 0 && code <= 255 && (code == first || code == second)
+	out^ = 1 if hit else 0
+}

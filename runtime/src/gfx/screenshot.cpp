@@ -181,7 +181,7 @@ void request() {
     g_requests.fetch_add(1);
 }
 
-bool key_down(int code) {
+bool key_down_cxx(int code) {
     if (code < 0 || code > 255) return false;
     for (int k : input_map::current().keys[input_map::kScreenshot])
         if (k == code) {
@@ -189,6 +189,57 @@ bool key_down(int code) {
             return true;
         }
     return false;
+}
+
+#if NSMBU_HAS_ODIN
+extern "C" void screenshot_key_down(int code, int first, int second, int* out);
+#endif
+
+bool odin_take_key_down(int code, int first, int second, int* out) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("key_down");
+    if (!out)
+        return false;
+    screenshot_key_down(code, first, second, out);
+    return true;
+#else
+    (void)code;
+    (void)first;
+    (void)second;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_key_down(int code, int first, int second, int cxx) {
+#if NSMBU_HAS_ODIN
+    int odin = 0;
+    screenshot_key_down(code, first, second, &odin);
+    if (cxx != odin)
+        log_msg("[odin] DIFFER key_down code=%d first=%d second=%d cpp=%d odin=%d", code, first, second, cxx, odin);
+#else
+    (void)code;
+    (void)first;
+    (void)second;
+    (void)cxx;
+#endif
+}
+
+bool key_down(int code) {
+    const auto& keys = input_map::current().keys[input_map::kScreenshot];
+    if (env::ODIN_ONLY.enabled()) {
+        int odin = 0;
+        if (odin_take_key_down(code, keys[0], keys[1], &odin)) {
+            if (odin)
+                request();
+            return odin != 0;
+        }
+    }
+    const bool cxx = key_down_cxx(code);
+    env::odin_only_note_fallback();
+    if (env::ODIN.enabled())
+        odin_compare_key_down(code, keys[0], keys[1], cxx ? 1 : 0);
+    return cxx;
 }
 
 void poll_controller(const float* values) {

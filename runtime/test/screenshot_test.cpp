@@ -179,6 +179,24 @@ int main() {
         input_map::set_current(m, false);
     }
     CHECK(!screenshot::key_down(kVK_F10) && screenshot::key_down(kVK_F9));
+    setenv(env::ODIN.name(), "1", 1);
+    g_logs.clear();
+    CHECK(!screenshot::key_down(kVK_F10) && screenshot::key_down(kVK_F9) && !screenshot::key_down(-1));
+    CHECK(g_logs.empty());
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    CHECK(screenshot::key_down(kVK_F9));
+#if NSMBU_HAS_ODIN
+    CHECK(!g_logs.empty());
+    for (const std::string& line : g_logs)
+        CHECK(line.compare(0, 12, "[odin] ONLY ") == 0);
+    CHECK(env::odin_only_fallback_count() == 0);
+#else
+    CHECK(g_logs.empty());
+#endif
+    unsetenv(env::ODIN_ONLY.name());
 
     std::string tv, gp, tv2, gp2;
     CHECK(screenshot::take(1, tv, gp));
