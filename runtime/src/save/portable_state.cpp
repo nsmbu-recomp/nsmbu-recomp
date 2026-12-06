@@ -120,12 +120,22 @@ std::string trim(const std::string& s) {
     return a == std::string::npos ? "" : s.substr(a, b - a + 1);
 }
 
-std::string fnum(float v) {
+std::string fnum_cxx(float v) {
     std::ostringstream o;
     o.imbue(std::locale::classic());
     o.precision(9);
     o << v;
     return o.str();
+}
+std::string fnum(float v) {
+    if (env::ODIN_ONLY.enabled()) {
+        std::string out;
+        if (odin_take_fnum(v, out)) return out;
+    }
+    const std::string cxx = fnum_cxx(v);
+    env::odin_only_note_fallback();
+    if (env::ODIN.enabled()) odin_compare_fnum(v, cxx);
+    return cxx;
 }
 bool parse_floats_cxx(const std::string& s, float* out, int n) {
     std::istringstream i(s);

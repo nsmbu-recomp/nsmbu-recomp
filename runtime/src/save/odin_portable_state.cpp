@@ -23,6 +23,7 @@ extern "C" void pstate_parse_floats(const char* text, int n, int count, float* o
 extern "C" void pstate_parse_int(const char* text, int n, long long* out, int* ok, int* fail);
 extern "C" void pstate_hex(const uint8_t* data, int n, uint8_t* out, int out_cap, int* out_n, int* fail);
 extern "C" void pstate_clean(const char* text, int n, char* out, int out_cap, int* out_n, int* fail);
+extern "C" void pstate_fnum(float value, char* out, int out_cap, int* out_n, int* fail);
 #endif
 
 static bool lines_span(const uint8_t*& p, const uint8_t* end, std::string& out) {
@@ -131,6 +132,41 @@ static bool parse_floats_decode(const char* text, size_t n, float* out, int coun
 #else
     (void)text; (void)n; (void)out; (void)count; (void)ok;
     return false;
+#endif
+}
+
+static bool fnum_decode(float value, std::string& out) {
+#if NSMBU_HAS_ODIN
+    char buf[64];
+    int got = 0, fail = 0;
+    pstate_fnum(value, buf, (int)sizeof buf, &got, &fail);
+    if (fail || got < 0 || got >= (int)sizeof buf) return false;
+    out.assign(buf, (size_t)got);
+    return true;
+#else
+    (void)value; (void)out;
+    return false;
+#endif
+}
+
+bool pstate::odin_take_fnum(float value, std::string& out) {
+#if NSMBU_HAS_ODIN
+    if (!fnum_decode(value, out)) return false;
+    odin_only_log("fnum");
+    return true;
+#else
+    (void)value; (void)out;
+    return false;
+#endif
+}
+
+void pstate::odin_compare_fnum(float value, const std::string& cxx) {
+#if NSMBU_HAS_ODIN
+    std::string odin;
+    if (!fnum_decode(value, odin)) return;
+    if (odin != cxx) log_msg("[odin] DIFFER fnum cpp=%s odin=%s", cxx.c_str(), odin.c_str());
+#else
+    (void)value; (void)cxx;
 #endif
 }
 

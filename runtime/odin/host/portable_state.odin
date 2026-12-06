@@ -264,6 +264,28 @@ pstate_clean :: proc(text: [^]u8, n: c.int, out: [^]u8, out_cap: c.int, out_n, f
 	out_n^ = c.int(count)
 }
 
+@(export)
+pstate_fnum :: proc(value: f32, out: [^]u8, out_cap: c.int, out_n, fail: ^c.int) {
+	if fail != nil {
+		fail^ = 0
+	}
+	if out_n != nil {
+		out_n^ = 0
+	}
+	if fail == nil || out_n == nil || out == nil || out_cap < 64 {
+		if fail != nil {
+			fail^ = 1
+		}
+		return
+	}
+	wrote := libc.snprintf(out, uint(out_cap), "%.9g", c.double(value))
+	if wrote < 0 || int(wrote) >= int(out_cap) {
+		fail^ = 1
+		return
+	}
+	out_n^ = c.int(wrote)
+}
+
 line_put :: proc(dst: [^]u8, cap: int, text: string) -> bool {
 	if dst == nil || len(text) + 1 > cap {
 		return false
