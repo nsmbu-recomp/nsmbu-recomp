@@ -35,6 +35,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Fixed
 
 - The world map no longer closes when course zoom data points into the null page (#102).
+- File select no longer closes when a content mod leaves out a layout part (#101).
 - Spin works from a shoulder button when the controller acts as a Wii Remote.
 - Run keys dash when the game uses a Wii Remote.
   The original disc has no Pro Controller, so that setting uses a Wii Remote.

@@ -28,6 +28,12 @@
 @029ACB5C  # zoom update caller: same flag at arg+0x10
 @029B03C4  # zoom update: same flag on the pointer passed into the update
 @029B03C8  # zoom update: a null-page ZoomHioData reads as zoom type 0
+@0267236C  # Multi2D::getPartsLayoutObj_: a missing part returns null
+@02672514  # Multi2D::PaRootPaneRegister: a missing part stores null
+@02672568  # Multi2D::PaTPaneRegister: a missing part skips the pane list
+@026725DC  # Multi2D::PaBPaneRegister: a missing part skips the pane list
+@02672650  # Multi2D::PaPPaneRegister: a missing part skips the pane list
+@026726C4  # Multi2D::PaNPaneRegister: a missing part skips the pane list
 024EFE58  # ModelFFL::drawOpa: skip while the Mii shader program is null
 024F009C  # ModelFFL::drawXlu: skip while the Mii shader program is null
 029C52CC  # ApplicationFramework::procCalc_: start a frame; an in-between pass skips the task-tree logic
