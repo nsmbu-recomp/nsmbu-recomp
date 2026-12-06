@@ -382,6 +382,31 @@ int main() {
     std::string cleaned = write(named, why);
     CHECK(cleaned.find("player_name = " + std::string(128, 'B') + "\n") != std::string::npos);
 
+    State course_state;
+    header(course_state);
+    course_state.place = "course";
+    course_state.file_slot = 2;
+    course_state.world = 0;
+    course_state.course = 1;
+    course_state.stage = "1-2";
+    course_state.pos[0] = 1.5f;
+    course_state.pos[1] = 2.25f;
+    course_state.pos[2] = -3.5f;
+    course_state.savedata = nsmbu_image(2);
+    std::string course_text = write(course_state, why);
+
+    State map_state;
+    header(map_state);
+    map_state.place = "map";
+    map_state.file_slot = 0;
+    map_state.world = 0;
+    map_state.section = 1;
+    map_state.node = 1;
+    map_state.course = 0;
+    map_state.stage = "W1 n1";
+    map_state.savedata = nsmbu_image(0);
+    std::string map_text = write(map_state, why);
+
     for (int odin_pass = 0; odin_pass < 2; ++odin_pass) {
     if (odin_pass == 0) {
         put_env_odin();
@@ -465,6 +490,13 @@ int main() {
         std::string w;
         CHECK(write(s, w) == text);
         CHECK(write(named, w) == cleaned);
+        CHECK(write(course_state, w) == course_text);
+        CHECK(write(map_state, w) == map_text);
+        State bad = s;
+        bad.controller = 4;
+        std::string bad_why;
+        CHECK(write(bad, bad_why).empty());
+        CHECK(bad_why == "invalid controller");
         check_odin_logs(odin_pass);
     }
     g_logs.clear();

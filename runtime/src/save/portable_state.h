@@ -118,6 +118,8 @@ bool odin_take_nsmbu_savedata_ok(const uint8_t* data, size_t n, bool* out);
 void odin_compare_nsmbu_savedata_ok(const uint8_t* data, size_t n, bool cxx);
 bool nsmbu_savedata_ok(const std::vector<uint8_t>& block);
 
+bool odin_take_write(const State& s, std::string& file, std::string& why, bool* ok);
+void odin_compare_write(const State& s, const std::string& cxx_file, const std::string& cxx_why);
 std::string write(const State& s, std::string& why);
 
 bool read(const std::string& text, State& out, std::string& why);

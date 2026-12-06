@@ -24,6 +24,15 @@ extern "C" void pstate_parse_int(const char* text, int n, long long* out, int* o
 extern "C" void pstate_hex(const uint8_t* data, int n, uint8_t* out, int out_cap, int* out_n, int* fail);
 extern "C" void pstate_clean(const char* text, int n, char* out, int out_cap, int* out_n, int* fail);
 extern "C" void pstate_fnum(float value, char* out, int out_cap, int* out_n, int* fail);
+extern "C" void pstate_write(
+    int format, uint32_t title_version, const char* title_id, int title_id_n, const char* game_hash, int game_hash_n,
+    const char* runtime_text, int runtime_n, const char* created, int created_n, const char* player_name, int player_name_n,
+    const char* place, int place_n, const char* stage, int stage_n, int controller, int file_slot, int world, int course,
+    int section, int node, int start_point, int start_room, int layer, int room, int angle_y, int player_proc, int on_ship,
+    int has_ship, int ship_angle_y, int date, float pos0, float pos1, float pos2, float ship0, float ship1, float ship2,
+    float time_of_day, const uint8_t* savedata, int savedata_n, const uint8_t* hd_player, int hd_player_n,
+    const uint8_t* hd_status, int hd_status_n, const uint8_t* hd_event, int hd_event_n, const uint8_t* hd_map, int hd_map_n,
+    char* out, int out_cap, char* why, int why_cap, int* out_n, int* ok, int* fail);
 #endif
 
 static bool lines_span(const uint8_t*& p, const uint8_t* end, std::string& out) {
@@ -132,6 +141,61 @@ static bool parse_floats_decode(const char* text, size_t n, float* out, int coun
 #else
     (void)text; (void)n; (void)out; (void)count; (void)ok;
     return false;
+#endif
+}
+
+static const char* bytes_of(const std::string& v) { return v.empty() ? "" : v.data(); }
+static const uint8_t* blob_of(const std::vector<uint8_t>& v) { return v.empty() ? nullptr : v.data(); }
+
+static bool write_decode(const pstate::State& s, std::string& file, std::string& why, bool* ok) {
+#if NSMBU_HAS_ODIN
+    if (!ok) return false;
+    std::vector<char> out(256 * 1024);
+    std::vector<char> detail(512);
+    detail[0] = 0;
+    int got_n = 0, got = 0, fail = 0;
+    pstate_write(
+        s.format, s.title_version, bytes_of(s.title_id), (int)s.title_id.size(), bytes_of(s.game_hash), (int)s.game_hash.size(),
+        bytes_of(s.runtime), (int)s.runtime.size(), bytes_of(s.created), (int)s.created.size(), bytes_of(s.player_name),
+        (int)s.player_name.size(), bytes_of(s.place), (int)s.place.size(), bytes_of(s.stage), (int)s.stage.size(), s.controller,
+        s.file_slot, s.world, s.course, s.section, s.node, s.start_point, s.start_room, s.layer, s.room, s.angle_y, s.player_proc,
+        s.on_ship ? 1 : 0, s.has_ship ? 1 : 0, s.ship_angle_y, s.date, s.pos[0], s.pos[1], s.pos[2], s.ship_pos[0], s.ship_pos[1],
+        s.ship_pos[2], s.time_of_day, blob_of(s.savedata), (int)s.savedata.size(), blob_of(s.hd_player), (int)s.hd_player.size(),
+        blob_of(s.hd_status), (int)s.hd_status.size(), blob_of(s.hd_event), (int)s.hd_event.size(), blob_of(s.hd_map),
+        (int)s.hd_map.size(), out.data(), (int)out.size(), detail.data(), (int)detail.size(), &got_n, &got, &fail);
+    if (fail || got_n < 0 || got_n >= (int)out.size()) return false;
+    if (got) file.assign(out.data(), (size_t)got_n);
+    else file.clear();
+    why.assign(detail.data());
+    *ok = got != 0;
+    return true;
+#else
+    (void)s; (void)file; (void)why; (void)ok;
+    return false;
+#endif
+}
+
+bool pstate::odin_take_write(const State& s, std::string& file, std::string& why, bool* ok) {
+#if NSMBU_HAS_ODIN
+    if (!write_decode(s, file, why, ok)) return false;
+    odin_only_log("write");
+    return true;
+#else
+    (void)s; (void)file; (void)why; (void)ok;
+    return false;
+#endif
+}
+
+void pstate::odin_compare_write(const State& s, const std::string& cxx_file, const std::string& cxx_why) {
+#if NSMBU_HAS_ODIN
+    std::string file, why;
+    bool ok = false;
+    if (!write_decode(s, file, why, &ok)) return;
+    const bool cxx_ok = !cxx_file.empty();
+    if (ok != cxx_ok || file != cxx_file || (!cxx_ok && why != cxx_why))
+        log_msg("[odin] DIFFER write cpp=%d odin=%d", cxx_ok ? 1 : 0, ok ? 1 : 0);
+#else
+    (void)s; (void)cxx_file; (void)cxx_why;
 #endif
 }
 

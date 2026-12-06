@@ -286,6 +286,276 @@ pstate_fnum :: proc(value: f32, out: [^]u8, out_cap: c.int, out_n, fail: ^c.int)
 	out_n^ = c.int(wrote)
 }
 
+pstate_put_bytes :: proc(out: [^]u8, cap: int, at: ^int, src: [^]u8, n: int) -> bool {
+	if n == 0 {
+		return true
+	}
+	if src == nil || n < 0 || at^ + n > cap {
+		return false
+	}
+	for i in 0 ..< n {
+		out[at^ + i] = src[i]
+	}
+	at^ += n
+	return true
+}
+
+pstate_put_text :: proc(out: [^]u8, cap: int, at: ^int, text: string) -> bool {
+	if len(text) == 0 {
+		return true
+	}
+	raw := ([^]u8)(cast(uintptr)cast(rawptr)raw_data(text))
+	return pstate_put_bytes(out, cap, at, raw, len(text))
+}
+
+pstate_text_eq :: proc(text: [^]u8, n: int, want: string) -> bool {
+	if n != len(want) {
+		return false
+	}
+	if n == 0 {
+		return true
+	}
+	if text == nil {
+		return false
+	}
+	raw := ([^]u8)(cast(uintptr)cast(rawptr)raw_data(want))
+	for i in 0 ..< n {
+		if text[i] != raw[i] {
+			return false
+		}
+	}
+	return true
+}
+
+pstate_put_clean :: proc(out: [^]u8, cap: int, at: ^int, text: [^]u8, n: c.int) -> bool {
+	buf: [128]u8
+	got, bad: c.int
+	pstate_clean(text, n, &buf[0], 128, &got, &bad)
+	if bad != 0 || got < 0 {
+		return false
+	}
+	return pstate_put_bytes(out, cap, at, &buf[0], int(got))
+}
+
+pstate_put_fnum :: proc(out: [^]u8, cap: int, at: ^int, value: f32) -> bool {
+	buf: [64]u8
+	got, bad: c.int
+	pstate_fnum(value, &buf[0], 64, &got, &bad)
+	if bad != 0 || got < 0 {
+		return false
+	}
+	return pstate_put_bytes(out, cap, at, &buf[0], int(got))
+}
+
+pstate_put_hex :: proc(out: [^]u8, cap: int, at: ^int, data: [^]u8, n: c.int) -> bool {
+	remain := cap - at^
+	if remain < 0 {
+		return false
+	}
+	got, bad: c.int
+	dest := cast([^]u8)cast(rawptr)(uintptr(out) + uintptr(at^))
+	pstate_hex(data, n, dest, c.int(remain), &got, &bad)
+	if bad != 0 || got < 0 {
+		return false
+	}
+	at^ += int(got)
+	return true
+}
+
+pstate_put_i32 :: proc(out: [^]u8, cap: int, at: ^int, value: c.int) -> bool {
+	buf: [32]u8
+	wrote := libc.snprintf(&buf[0], 32, "%d", value)
+	if wrote < 0 || int(wrote) >= 32 {
+		return false
+	}
+	return pstate_put_bytes(out, cap, at, &buf[0], int(wrote))
+}
+
+pstate_put_u32 :: proc(out: [^]u8, cap: int, at: ^int, value: c.uint) -> bool {
+	buf: [32]u8
+	wrote := libc.snprintf(&buf[0], 32, "%u", value)
+	if wrote < 0 || int(wrote) >= 32 {
+		return false
+	}
+	return pstate_put_bytes(out, cap, at, &buf[0], int(wrote))
+}
+
+@(export)
+pstate_write :: proc(
+	format: c.int, title_version: c.uint,
+	title_id: [^]u8, title_id_n: c.int,
+	game_hash: [^]u8, game_hash_n: c.int,
+	runtime_text: [^]u8, runtime_n: c.int,
+	created: [^]u8, created_n: c.int,
+	player_name: [^]u8, player_name_n: c.int,
+	place: [^]u8, place_n: c.int,
+	stage: [^]u8, stage_n: c.int,
+	controller, file_slot, world, course, section, node: c.int,
+	start_point, start_room, layer, room, angle_y, player_proc: c.int,
+	on_ship, has_ship, ship_angle_y, date: c.int,
+	pos0, pos1, pos2, ship0, ship1, ship2, time_of_day: f32,
+	savedata: [^]u8, savedata_n: c.int,
+	hd_player: [^]u8, hd_player_n: c.int,
+	hd_status: [^]u8, hd_status_n: c.int,
+	hd_event: [^]u8, hd_event_n: c.int,
+	hd_map: [^]u8, hd_map_n: c.int,
+	out: [^]u8, out_cap: c.int, why: [^]u8, why_cap: c.int,
+	out_n, ok, fail: ^c.int,
+) {
+	if fail != nil {
+		fail^ = 0
+	}
+	if ok != nil {
+		ok^ = 0
+	}
+	if out_n != nil {
+		out_n^ = 0
+	}
+	if fail == nil || ok == nil || out_n == nil || out == nil || why == nil || out_cap < 64 || why_cap < 64 {
+		if fail != nil {
+			fail^ = 1
+		}
+		return
+	}
+	why[0] = 0
+	course_place := pstate_text_eq(place, int(place_n), "course")
+	map_place := pstate_text_eq(place, int(place_n), "map")
+	nsmbu := course_place || map_place
+	if int(place_n) > 0 && !nsmbu {
+		libc.snprintf(why, uint(why_cap), "invalid place")
+		return
+	}
+	if controller < 0 || controller > 3 {
+		libc.snprintf(why, uint(why_cap), "invalid controller")
+		return
+	}
+	if nsmbu {
+		if int(savedata_n) != 0xB134 {
+			libc.snprintf(why, uint(why_cap), "field savedata has %d bytes, expected %d", savedata_n, c.int(0xB134))
+			return
+		}
+		if world < 0 || world > 8 || course < -1 || course > 255 {
+			libc.snprintf(why, uint(why_cap), "invalid course")
+			return
+		}
+		if map_place && (section < 0 || section > 1 || node < 0 || node > 255) {
+			libc.snprintf(why, uint(why_cap), "invalid map")
+			return
+		}
+		if file_slot < 0 || file_slot > 2 {
+			libc.snprintf(why, uint(why_cap), "invalid file_slot")
+			return
+		}
+	} else if int(savedata_n) != 0xA94 || int(hd_player_n) != 16 || int(hd_status_n) != 4 || int(hd_event_n) != 20 || int(hd_map_n) != 220 {
+		key := "savedata"
+		got := int(savedata_n)
+		want := 0xA94
+		if int(savedata_n) == 0xA94 && int(hd_player_n) != 16 {
+			key = "hd_player"
+			got = int(hd_player_n)
+			want = 16
+		} else if int(savedata_n) == 0xA94 && int(hd_player_n) == 16 && int(hd_status_n) != 4 {
+			key = "hd_status"
+			got = int(hd_status_n)
+			want = 4
+		} else if int(savedata_n) == 0xA94 && int(hd_player_n) == 16 && int(hd_status_n) == 4 && int(hd_event_n) != 20 {
+			key = "hd_event"
+			got = int(hd_event_n)
+			want = 20
+		} else if int(savedata_n) == 0xA94 && int(hd_player_n) == 16 && int(hd_status_n) == 4 && int(hd_event_n) == 20 {
+			key = "hd_map"
+			got = int(hd_map_n)
+			want = 220
+		}
+		libc.snprintf(why, uint(why_cap), "field %s has %d bytes, expected %d", cast(cstring)cast(rawptr)raw_data(key), c.int(got), c.int(want))
+		return
+	}
+	at := 0
+	cap := int(out_cap) - 1
+	built := pstate_put_text(out, cap, &at, "# NSMBU portable save state: the save file and the place (no game code).\n")
+	built = built && pstate_put_text(out, cap, &at, "# Attach it to a bug report together with your save file (rp_personal_savedata.dat). Load: copy it\n")
+	built = built && pstate_put_text(out, cap, &at, "# into the states folder as slotN.nsstate and load slot N, or start with NSMBU_PORTABLE_LOAD=<this file>.\n")
+	built = built && pstate_put_text(out, cap, &at, "format = ") && pstate_put_i32(out, cap, &at, format) && pstate_put_text(out, cap, &at, "\n")
+	built = built && pstate_put_text(out, cap, &at, "title_id = ") && pstate_put_clean(out, cap, &at, title_id, title_id_n) && pstate_put_text(out, cap, &at, "\n")
+	built = built && pstate_put_text(out, cap, &at, "title_version = ") && pstate_put_u32(out, cap, &at, title_version) && pstate_put_text(out, cap, &at, "\n")
+	built = built && pstate_put_text(out, cap, &at, "game_hash = ") && pstate_put_clean(out, cap, &at, game_hash, game_hash_n) && pstate_put_text(out, cap, &at, "\n")
+	built = built && pstate_put_text(out, cap, &at, "runtime = ") && pstate_put_clean(out, cap, &at, runtime_text, runtime_n) && pstate_put_text(out, cap, &at, "\n")
+	built = built && pstate_put_text(out, cap, &at, "created = ") && pstate_put_clean(out, cap, &at, created, created_n) && pstate_put_text(out, cap, &at, "\n")
+	if controller != 0 {
+		built = built && pstate_put_text(out, cap, &at, "controller = ") && pstate_put_i32(out, cap, &at, controller) && pstate_put_text(out, cap, &at, "\n")
+	}
+	built = built && pstate_put_text(out, cap, &at, "file_slot = ") && pstate_put_i32(out, cap, &at, file_slot) && pstate_put_text(out, cap, &at, "\n")
+	built = built && pstate_put_text(out, cap, &at, "player_name = ") && pstate_put_clean(out, cap, &at, player_name, player_name_n) && pstate_put_text(out, cap, &at, "\n")
+	if nsmbu {
+		built = built && pstate_put_text(out, cap, &at, "place = ") && pstate_put_bytes(out, cap, &at, place, int(place_n)) && pstate_put_text(out, cap, &at, "\n")
+		built = built && pstate_put_text(out, cap, &at, "stage = ") && pstate_put_clean(out, cap, &at, stage, stage_n) && pstate_put_text(out, cap, &at, "\n")
+		built = built && pstate_put_text(out, cap, &at, "world = ") && pstate_put_i32(out, cap, &at, world) && pstate_put_text(out, cap, &at, "\n")
+		built = built && pstate_put_text(out, cap, &at, "course = ") && pstate_put_i32(out, cap, &at, course) && pstate_put_text(out, cap, &at, "\n")
+		if course_place {
+			built = built && pstate_put_text(out, cap, &at, "player_pos = ")
+			built = built && pstate_put_fnum(out, cap, &at, pos0) && pstate_put_text(out, cap, &at, " ")
+			built = built && pstate_put_fnum(out, cap, &at, pos1) && pstate_put_text(out, cap, &at, " ")
+			built = built && pstate_put_fnum(out, cap, &at, pos2) && pstate_put_text(out, cap, &at, "\n")
+		}
+		if map_place {
+			built = built && pstate_put_text(out, cap, &at, "section = ") && pstate_put_i32(out, cap, &at, section) && pstate_put_text(out, cap, &at, "\n")
+			built = built && pstate_put_text(out, cap, &at, "node = ") && pstate_put_i32(out, cap, &at, node) && pstate_put_text(out, cap, &at, "\n")
+		}
+		built = built && pstate_put_text(out, cap, &at, "savedata = ") && pstate_put_hex(out, cap, &at, savedata, savedata_n) && pstate_put_text(out, cap, &at, "\n")
+	} else {
+		built = built && pstate_put_text(out, cap, &at, "stage = ") && pstate_put_clean(out, cap, &at, stage, stage_n) && pstate_put_text(out, cap, &at, "\n")
+		built = built && pstate_put_text(out, cap, &at, "start_point = ") && pstate_put_i32(out, cap, &at, start_point) && pstate_put_text(out, cap, &at, "\n")
+		built = built && pstate_put_text(out, cap, &at, "start_room = ") && pstate_put_i32(out, cap, &at, start_room) && pstate_put_text(out, cap, &at, "\n")
+		built = built && pstate_put_text(out, cap, &at, "layer = ") && pstate_put_i32(out, cap, &at, layer) && pstate_put_text(out, cap, &at, "\n")
+		built = built && pstate_put_text(out, cap, &at, "room = ") && pstate_put_i32(out, cap, &at, room) && pstate_put_text(out, cap, &at, "\n")
+		built = built && pstate_put_text(out, cap, &at, "player_pos = ")
+		built = built && pstate_put_fnum(out, cap, &at, pos0) && pstate_put_text(out, cap, &at, " ")
+		built = built && pstate_put_fnum(out, cap, &at, pos1) && pstate_put_text(out, cap, &at, " ")
+		built = built && pstate_put_fnum(out, cap, &at, pos2) && pstate_put_text(out, cap, &at, "\n")
+		built = built && pstate_put_text(out, cap, &at, "player_angle_y = ") && pstate_put_i32(out, cap, &at, angle_y) && pstate_put_text(out, cap, &at, "\n")
+		built = built && pstate_put_text(out, cap, &at, "player_proc = ") && pstate_put_i32(out, cap, &at, player_proc) && pstate_put_text(out, cap, &at, "\n")
+		built = built && pstate_put_text(out, cap, &at, "on_ship = ") && pstate_put_text(out, cap, &at, "1" if on_ship != 0 else "0") && pstate_put_text(out, cap, &at, "\n")
+		built = built && pstate_put_text(out, cap, &at, "has_ship = ") && pstate_put_text(out, cap, &at, "1" if has_ship != 0 else "0") && pstate_put_text(out, cap, &at, "\n")
+		built = built && pstate_put_text(out, cap, &at, "ship_pos = ")
+		built = built && pstate_put_fnum(out, cap, &at, ship0) && pstate_put_text(out, cap, &at, " ")
+		built = built && pstate_put_fnum(out, cap, &at, ship1) && pstate_put_text(out, cap, &at, " ")
+		built = built && pstate_put_fnum(out, cap, &at, ship2) && pstate_put_text(out, cap, &at, "\n")
+		built = built && pstate_put_text(out, cap, &at, "ship_angle_y = ") && pstate_put_i32(out, cap, &at, ship_angle_y) && pstate_put_text(out, cap, &at, "\n")
+		built = built && pstate_put_text(out, cap, &at, "time_of_day = ") && pstate_put_fnum(out, cap, &at, time_of_day) && pstate_put_text(out, cap, &at, "\n")
+		built = built && pstate_put_text(out, cap, &at, "date = ") && pstate_put_i32(out, cap, &at, date) && pstate_put_text(out, cap, &at, "\n")
+		built = built && pstate_put_text(out, cap, &at, "savedata = ") && pstate_put_hex(out, cap, &at, savedata, savedata_n) && pstate_put_text(out, cap, &at, "\n")
+		built = built && pstate_put_text(out, cap, &at, "hd_player = ") && pstate_put_hex(out, cap, &at, hd_player, hd_player_n) && pstate_put_text(out, cap, &at, "\n")
+		built = built && pstate_put_text(out, cap, &at, "hd_status = ") && pstate_put_hex(out, cap, &at, hd_status, hd_status_n) && pstate_put_text(out, cap, &at, "\n")
+		built = built && pstate_put_text(out, cap, &at, "hd_event = ") && pstate_put_hex(out, cap, &at, hd_event, hd_event_n) && pstate_put_text(out, cap, &at, "\n")
+		built = built && pstate_put_text(out, cap, &at, "hd_map = ") && pstate_put_hex(out, cap, &at, hd_map, hd_map_n) && pstate_put_text(out, cap, &at, "\n")
+	}
+	if !built {
+		fail^ = 1
+		return
+	}
+	ck: [32]u8
+	sum := pstate_crc32(out, c.size_t(at), 0)
+	wrote := libc.snprintf(&ck[0], 32, "crc32:%08X", c.uint(sum))
+	if wrote < 0 || int(wrote) >= 32 {
+		fail^ = 1
+		return
+	}
+	built = pstate_put_text(out, cap, &at, "checksum = ") && pstate_put_bytes(out, cap, &at, &ck[0], int(wrote)) && pstate_put_text(out, cap, &at, "\n")
+	if !built || at >= int(out_cap) {
+		fail^ = 1
+		return
+	}
+	out[at] = 0
+	blob_why: [256]u8
+	checked := pstate_blob_check(cast(cstring)cast(rawptr)out, &blob_why[0], 256)
+	if checked == false {
+		libc.snprintf(why, uint(why_cap), "refused to write: %s", cast(cstring)cast(rawptr)&blob_why[0])
+		return
+	}
+	out_n^ = c.int(at)
+	ok^ = 1
+}
+
 line_put :: proc(dst: [^]u8, cap: int, text: string) -> bool {
 	if dst == nil || len(text) + 1 > cap {
 		return false

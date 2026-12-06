@@ -375,7 +375,7 @@ bool nsmbu_savedata_ok(const std::vector<uint8_t>& block) {
     return cxx;
 }
 
-std::string write(const State& s, std::string& why) {
+std::string write_cxx(const State& s, std::string& why) {
     const bool nsmbu = s.place == "course" || s.place == "map";
     if (!nsmbu && !s.place.empty()) { why = "invalid place"; return ""; }
     if (s.controller < 0 || s.controller > 3) { why = "invalid controller"; return ""; }
@@ -450,6 +450,21 @@ std::string write(const State& s, std::string& why) {
         return "";
     }
     return o;
+}
+
+std::string write(const State& s, std::string& why) {
+    if (env::ODIN_ONLY.enabled()) {
+        std::string file, detail;
+        bool ok = false;
+        if (odin_take_write(s, file, detail, &ok)) {
+            if (!ok) why = detail;
+            return file;
+        }
+    }
+    const std::string cxx = write_cxx(s, why);
+    env::odin_only_note_fallback();
+    if (env::ODIN.enabled()) odin_compare_write(s, cxx, why);
+    return cxx;
 }
 
 bool blob_check_cxx(const std::string& text, std::string& why) {
