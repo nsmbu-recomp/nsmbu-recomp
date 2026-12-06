@@ -951,3 +951,27 @@ content_unquote :: proc(text: [^]u8, n: c.int, out: [^]u8, out_cap: c.int, out_n
 	}
 	out_n^ = c.int(b - a)
 }
+
+@(export)
+content_lower :: proc(text: [^]u8, n: c.int, out: [^]u8, out_cap: c.int, out_n, fail: ^c.int) {
+	if fail != nil {
+		fail^ = 0
+	}
+	if out_n != nil {
+		out_n^ = 0
+	}
+	if fail == nil || out_n == nil || out == nil || n < 0 || int(n) > 4096 || int(n) >= int(out_cap) || (n > 0 && text == nil) {
+		if fail != nil {
+			fail^ = 1
+		}
+		return
+	}
+	for i in 0 ..< int(n) {
+		c := text[i]
+		if c >= 'A' && c <= 'Z' {
+			c += 'a' - 'A'
+		}
+		out[i] = c
+	}
+	out_n^ = n
+}
