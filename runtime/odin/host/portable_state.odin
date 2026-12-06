@@ -969,3 +969,655 @@ pstate_blob_check :: proc "c" (text: cstring, why: [^]u8, why_cap: c.size_t) -> 
 	pstate_why_clear(why, why_cap)
 	return true
 }
+
+read_u32 :: proc(blob: [^]u8, at: int) -> u32 {
+	return u32(blob[at]) | u32(blob[at + 1]) << 8 | u32(blob[at + 2]) << 16 | u32(blob[at + 3]) << 24
+}
+
+read_store_u32 :: proc(out: [^]u8, cap: int, at: ^int, v: u32) -> bool {
+	if at^ + 4 > cap {
+		return false
+	}
+	out[at^] = u8(v)
+	out[at^ + 1] = u8(v >> 8)
+	out[at^ + 2] = u8(v >> 16)
+	out[at^ + 3] = u8(v >> 24)
+	at^ += 4
+	return true
+}
+
+read_store_i32 :: proc(out: [^]u8, cap: int, at: ^int, v: i32) -> bool {
+	return read_store_u32(out, cap, at, transmute(u32)v)
+}
+
+read_store_f32 :: proc(out: [^]u8, cap: int, at: ^int, v: f32) -> bool {
+	return read_store_u32(out, cap, at, transmute(u32)v)
+}
+
+read_store_span :: proc(out: [^]u8, cap: int, at: ^int, src: [^]u8, n: int) -> bool {
+	if n < 0 || !read_store_u32(out, cap, at, u32(n)) {
+		return false
+	}
+	if n == 0 {
+		return true
+	}
+	if src == nil || at^ + n > cap {
+		return false
+	}
+	for i in 0 ..< n {
+		out[at^ + i] = src[i]
+	}
+	at^ += n
+	return true
+}
+
+read_soft :: proc(out: [^]u8, cap: int, out_n: ^c.int, msg: [^]u8) -> bool {
+	n := 0
+	if msg != nil {
+		for n < 512 && msg[n] != 0 {
+			n += 1
+		}
+	}
+	at := 0
+	if !read_store_u32(out, cap, &at, u32(n)) {
+		return false
+	}
+	if n > 0 && !read_store_span_raw(out, cap, &at, msg, n) {
+		return false
+	}
+	out_n^ = c.int(at)
+	return true
+}
+
+read_store_span_raw :: proc(out: [^]u8, cap: int, at: ^int, src: [^]u8, n: int) -> bool {
+	if n == 0 {
+		return true
+	}
+	if src == nil || at^ + n > cap {
+		return false
+	}
+	for i in 0 ..< n {
+		out[at^ + i] = src[i]
+	}
+	at^ += n
+	return true
+}
+
+read_find :: proc(blob: [^]u8, key_at, key_n: []int, pairs: int, want: string) -> int {
+	raw := ([^]u8)(cast(uintptr)cast(rawptr)raw_data(want))
+	for i in 0 ..< pairs {
+		if key_n[i] != len(want) {
+			continue
+		}
+		match := true
+		for k in 0 ..< len(want) {
+			if blob[key_at[i] + k] != raw[k] {
+				match = false
+			}
+		}
+		if match {
+			return i
+		}
+	}
+	return -1
+}
+
+read_span :: proc(blob: [^]u8, val_at, val_n: []int, idx: int) -> ([^]u8, int) {
+	if idx < 0 {
+		return nil, 0
+	}
+	return cast([^]u8)cast(rawptr)(uintptr(blob) + uintptr(val_at[idx])), val_n[idx]
+}
+
+read_req_int :: proc(blob: [^]u8, val_at, val_n: []int, idx: int, lo, hi: i64, dst: ^i32, why: [^]u8, why_cap: int, key: string) -> int {
+	if idx < 0 || val_n[idx] < 0 {
+		libc.snprintf(why, uint(why_cap), "missing or invalid %s", cast(cstring)cast(rawptr)raw_data(key))
+		return 0
+	}
+	if val_n[idx] >= 512 {
+		return -1
+	}
+	tmp: [512]u8
+	n := val_n[idx]
+	src, _ := read_span(blob, val_at, val_n, idx)
+	for i in 0 ..< n {
+		tmp[i] = src[i]
+	}
+	tmp[n] = 0
+	value: c.longlong
+	pok, bad: c.int
+	pstate_parse_int(&tmp[0], c.int(n), &value, &pok, &bad)
+	if bad != 0 {
+		return -1
+	}
+	if pok == 0 || i64(value) < lo || i64(value) > hi {
+		libc.snprintf(why, uint(why_cap), "missing or invalid %s", cast(cstring)cast(rawptr)raw_data(key))
+		return 0
+	}
+	dst^ = i32(value)
+	return 1
+}
+
+@(export)
+pstate_read :: proc(text: [^]u8, n: c.int, out: [^]u8, out_cap: c.int, out_n, ok, fail: ^c.int) {
+	if fail != nil {
+		fail^ = 0
+	}
+	if ok != nil {
+		ok^ = 0
+	}
+	if out_n != nil {
+		out_n^ = 0
+	}
+	if fail == nil || ok == nil || out_n == nil || out == nil || out_cap < 256 || n < 0 || (n > 0 && text == nil) {
+		if fail != nil {
+			fail^ = 1
+		}
+		return
+	}
+	why: [256]u8
+	ck: [64]u8
+	body_n, pair_count, lines_ok, lines_fail: c.int
+	block: [256 * 1024]u8
+	blob := cast([^]u8)&block[0]
+	pstate_lines(text, n, &body_n, &why[0], 256, &ck[0], 64, &pair_count, blob, 256 * 1024, &lines_ok, &lines_fail)
+	if lines_fail != 0 {
+		fail^ = 1
+		return
+	}
+	if lines_ok == 0 {
+		if !read_soft(out, int(out_cap), out_n, &why[0]) {
+			fail^ = 1
+		}
+		return
+	}
+	sum := pstate_crc32(text, c.size_t(body_n), 0)
+	want: [32]u8
+	wrote := libc.snprintf(&want[0], 32, "crc32:%08X", c.uint(sum))
+	same := wrote > 0
+	if same {
+		for i in 0 ..< int(wrote) {
+			if ck[i] != want[i] {
+				same = false
+			}
+		}
+		if ck[wrote] != 0 {
+			same = false
+		}
+	}
+	if !same {
+		libc.snprintf(&why[0], 256, "checksum mismatch (file was changed or damaged)")
+		if !read_soft(out, int(out_cap), out_n, &why[0]) {
+			fail^ = 1
+		}
+		return
+	}
+	blob_why: [256]u8
+	if pstate_blob_check(cast(cstring)cast(rawptr)text, &blob_why[0], 256) == false {
+		if !read_soft(out, int(out_cap), out_n, &blob_why[0]) {
+			fail^ = 1
+		}
+		return
+	}
+	if pair_count < 0 || pair_count > 256 {
+		fail^ = 1
+		return
+	}
+	key_at, key_n, val_at, val_n: [256]int
+	cursor := 0
+	limit := 256 * 1024
+	for i in 0 ..< int(pair_count) {
+		if cursor + 4 > limit {
+			fail^ = 1
+			return
+		}
+		kn := int(read_u32(blob, cursor))
+		cursor += 4
+		if kn < 0 || cursor + kn + 4 > limit {
+			fail^ = 1
+			return
+		}
+		key_at[i] = cursor
+		key_n[i] = kn
+		cursor += kn
+		vn := int(read_u32(blob, cursor))
+		cursor += 4
+		if vn < 0 || cursor + vn > limit {
+			fail^ = 1
+			return
+		}
+		val_at[i] = cursor
+		val_n[i] = vn
+		cursor += vn
+	}
+	for i in 0 ..< int(pair_count) {
+		for j in 0 ..< i {
+			if key_n[i] != key_n[j] {
+				continue
+			}
+			dup := true
+			for k in 0 ..< key_n[i] {
+				if blob[key_at[i] + k] != blob[key_at[j] + k] {
+					dup = false
+				}
+			}
+			if dup {
+				src := cast(cstring)cast(rawptr)(uintptr(blob) + uintptr(key_at[i]))
+				libc.snprintf(&why[0], 256, "field %.*s appears twice", c.int(key_n[i]), src)
+				if !read_soft(out, int(out_cap), out_n, &why[0]) {
+					fail^ = 1
+				}
+				return
+			}
+		}
+	}
+	keys := key_at[:]
+	kns := key_n[:]
+	format_i := read_find(blob, keys, kns, int(pair_count), "format")
+	if format_i < 0 || val_n[format_i] < 0 || val_n[format_i] >= 512 {
+		msg := "not a portable save state"
+		libc.snprintf(&why[0], 256, "%s", cast(cstring)cast(rawptr)raw_data(msg))
+		if format_i >= 0 && val_n[format_i] >= 512 {
+			fail^ = 1
+			return
+		}
+		if !read_soft(out, int(out_cap), out_n, &why[0]) {
+			fail^ = 1
+		}
+		return
+	}
+	fmt_tmp: [512]u8
+	fmt_src, fmt_n := read_span(blob, val_at[:], val_n[:], format_i)
+	for i in 0 ..< fmt_n {
+		fmt_tmp[i] = fmt_src[i]
+	}
+	fmt_tmp[fmt_n] = 0
+	fmt_value: c.longlong
+	fmt_ok, fmt_bad: c.int
+	pstate_parse_int(&fmt_tmp[0], c.int(fmt_n), &fmt_value, &fmt_ok, &fmt_bad)
+	if fmt_bad != 0 {
+		fail^ = 1
+		return
+	}
+	if fmt_ok == 0 {
+		libc.snprintf(&why[0], 256, "not a portable save state")
+		if !read_soft(out, int(out_cap), out_n, &why[0]) {
+			fail^ = 1
+		}
+		return
+	}
+	if i64(fmt_value) != 1 {
+		libc.snprintf(&why[0], 256, "format version %lld (this build reads version %d)", fmt_value, c.int(1))
+		if !read_soft(out, int(out_cap), out_n, &why[0]) {
+			fail^ = 1
+		}
+		return
+	}
+	format := i32(fmt_value)
+	title_version: i32 = 0
+	controller: i32 = 0
+	file_slot: i32 = 0
+	world: i32 = 0
+	course: i32 = 0
+	section: i32 = 0
+	node: i32 = -1
+	start_point: i32 = 0
+	start_room: i32 = 0
+	layer: i32 = -1
+	room: i32 = 0
+	angle_y: i32 = 0
+	player_proc: i32 = -1
+	ship_angle_y: i32 = 0
+	date: i32 = 0
+	on_ship: i32 = 0
+	has_ship: i32 = 0
+	pos: [3]f32
+	ship: [3]f32
+	time: f32 = 0
+	vats := val_at[:]
+	vns := val_n[:]
+	ctrl_i := read_find(blob, keys, kns, int(pair_count), "controller")
+	if ctrl_i >= 0 {
+		step := read_req_int(blob, vats, vns, ctrl_i, 0, 3, &controller, &why[0], 256, "controller")
+		if step < 0 {
+			fail^ = 1
+			return
+		}
+		if step == 0 {
+			if !read_soft(out, int(out_cap), out_n, &why[0]) {
+				fail^ = 1
+			}
+			return
+		}
+	}
+	place_i := read_find(blob, keys, kns, int(pair_count), "place")
+	title_i := read_find(blob, keys, kns, int(pair_count), "title_id")
+	hash_i := read_find(blob, keys, kns, int(pair_count), "game_hash")
+	runtime_i := read_find(blob, keys, kns, int(pair_count), "runtime")
+	created_i := read_find(blob, keys, kns, int(pair_count), "created")
+	name_i := read_find(blob, keys, kns, int(pair_count), "player_name")
+	stage_i := read_find(blob, keys, kns, int(pair_count), "stage")
+	savedata_n := 0
+	savedata_raw: [0xB134]u8
+	hd_player: [16]u8
+	hd_status: [4]u8
+	hd_event: [20]u8
+	hd_map: [220]u8
+	hd_player_n, hd_status_n, hd_event_n, hd_map_n := 0, 0, 0, 0
+	if place_i >= 0 {
+		place_src, place_n := read_span(blob, vats, vns, place_i)
+		if !pstate_text_eq(place_src, place_n, "course") && !pstate_text_eq(place_src, place_n, "map") {
+			libc.snprintf(&why[0], 256, "invalid place")
+			if !read_soft(out, int(out_cap), out_n, &why[0]) {
+				fail^ = 1
+			}
+			return
+		}
+		step := read_req_int(blob, vats, vns, read_find(blob, keys, kns, int(pair_count), "title_version"), 0, 0xFFFF, &title_version, &why[0], 256, "title_version")
+		if step > 0 {
+			step = read_req_int(blob, vats, vns, read_find(blob, keys, kns, int(pair_count), "file_slot"), 0, 2, &file_slot, &why[0], 256, "file_slot")
+		}
+		if step > 0 {
+			step = read_req_int(blob, vats, vns, read_find(blob, keys, kns, int(pair_count), "world"), 0, 8, &world, &why[0], 256, "world")
+		}
+		if step > 0 {
+			step = read_req_int(blob, vats, vns, read_find(blob, keys, kns, int(pair_count), "course"), -1, 255, &course, &why[0], 256, "course")
+		}
+		if step < 0 {
+			fail^ = 1
+			return
+		}
+		if step == 0 {
+			if !read_soft(out, int(out_cap), out_n, &why[0]) {
+				fail^ = 1
+			}
+			return
+		}
+		if pstate_text_eq(place_src, place_n, "course") {
+			pos_i := read_find(blob, keys, kns, int(pair_count), "player_pos")
+			got := read_floats(blob, vats, vns, pos_i, pos[:])
+			if got < 0 {
+				fail^ = 1
+				return
+			}
+			if got == 0 {
+				libc.snprintf(&why[0], 256, "missing or invalid player_pos")
+				if !read_soft(out, int(out_cap), out_n, &why[0]) {
+					fail^ = 1
+				}
+				return
+			}
+		} else {
+			step = read_req_int(blob, vats, vns, read_find(blob, keys, kns, int(pair_count), "section"), 0, 1, &section, &why[0], 256, "section")
+			if step > 0 {
+				step = read_req_int(blob, vats, vns, read_find(blob, keys, kns, int(pair_count), "node"), 0, 255, &node, &why[0], 256, "node")
+			}
+			if step < 0 {
+				fail^ = 1
+				return
+			}
+			if step == 0 {
+				if !read_soft(out, int(out_cap), out_n, &why[0]) {
+					fail^ = 1
+				}
+				return
+			}
+		}
+		_, stage_n := read_span(blob, vats, vns, stage_i)
+		if stage_i < 0 || stage_n == 0 || stage_n > 128 {
+			libc.snprintf(&why[0], 256, "missing or invalid stage")
+			if !read_soft(out, int(out_cap), out_n, &why[0]) {
+				fail^ = 1
+			}
+			return
+		}
+		save_i := read_find(blob, keys, kns, int(pair_count), "savedata")
+		decoded := read_unhex(blob, vats, vns, save_i, &savedata_raw[0], 0xB134, &savedata_n)
+		if decoded < 0 {
+			fail^ = 1
+			return
+		}
+		if decoded == 0 || savedata_n != 0xB134 {
+			libc.snprintf(&why[0], 256, "missing or invalid savedata")
+			if !read_soft(out, int(out_cap), out_n, &why[0]) {
+				fail^ = 1
+			}
+			return
+		}
+		if int(savedata_raw[7]) != int(file_slot) {
+			libc.snprintf(&why[0], 256, "save file does not match this state")
+			if !read_soft(out, int(out_cap), out_n, &why[0]) {
+				fail^ = 1
+			}
+			return
+		}
+		if pstate_nsmbu_savedata_ok(&savedata_raw[0], c.size_t(savedata_n)) == false {
+			libc.snprintf(&why[0], 256, "save data checksum mismatch")
+			if !read_soft(out, int(out_cap), out_n, &why[0]) {
+				fail^ = 1
+			}
+			return
+		}
+	} else {
+		step := read_req_int(blob, vats, vns, read_find(blob, keys, kns, int(pair_count), "title_version"), 0, 0xFFFF, &title_version, &why[0], 256, "title_version")
+		if step > 0 {
+			step = read_req_int(blob, vats, vns, read_find(blob, keys, kns, int(pair_count), "file_slot"), 0, 2, &file_slot, &why[0], 256, "file_slot")
+		}
+		if step > 0 {
+			step = read_req_int(blob, vats, vns, read_find(blob, keys, kns, int(pair_count), "start_point"), -32768, 32767, &start_point, &why[0], 256, "start_point")
+		}
+		if step > 0 {
+			step = read_req_int(blob, vats, vns, read_find(blob, keys, kns, int(pair_count), "start_room"), -128, 127, &start_room, &why[0], 256, "start_room")
+		}
+		if step > 0 {
+			step = read_req_int(blob, vats, vns, read_find(blob, keys, kns, int(pair_count), "layer"), -128, 127, &layer, &why[0], 256, "layer")
+		}
+		if step > 0 {
+			step = read_req_int(blob, vats, vns, read_find(blob, keys, kns, int(pair_count), "room"), -128, 127, &room, &why[0], 256, "room")
+		}
+		if step > 0 {
+			step = read_req_int(blob, vats, vns, read_find(blob, keys, kns, int(pair_count), "player_angle_y"), -32768, 65535, &angle_y, &why[0], 256, "player_angle_y")
+		}
+		if step > 0 {
+			step = read_req_int(blob, vats, vns, read_find(blob, keys, kns, int(pair_count), "player_proc"), -1, 0xFFFF, &player_proc, &why[0], 256, "player_proc")
+		}
+		ship_flag: i32
+		has_flag: i32
+		if step > 0 {
+			step = read_req_int(blob, vats, vns, read_find(blob, keys, kns, int(pair_count), "on_ship"), 0, 1, &ship_flag, &why[0], 256, "on_ship")
+		}
+		if step > 0 {
+			step = read_req_int(blob, vats, vns, read_find(blob, keys, kns, int(pair_count), "date"), 0, 0xFFFF, &date, &why[0], 256, "date")
+		}
+		if step > 0 {
+			step = read_req_int(blob, vats, vns, read_find(blob, keys, kns, int(pair_count), "has_ship"), 0, 1, &has_flag, &why[0], 256, "has_ship")
+		}
+		if step > 0 {
+			step = read_req_int(blob, vats, vns, read_find(blob, keys, kns, int(pair_count), "ship_angle_y"), -32768, 65535, &ship_angle_y, &why[0], 256, "ship_angle_y")
+		}
+		if step < 0 {
+			fail^ = 1
+			return
+		}
+		if step == 0 {
+			if !read_soft(out, int(out_cap), out_n, &why[0]) {
+				fail^ = 1
+			}
+			return
+		}
+		on_ship = ship_flag
+		has_ship = has_flag
+		ship_i := read_find(blob, keys, kns, int(pair_count), "ship_pos")
+		got := read_floats(blob, vats, vns, ship_i, ship[:])
+		if got < 0 {
+			fail^ = 1
+			return
+		}
+		if got == 0 {
+			libc.snprintf(&why[0], 256, "missing or invalid ship_pos")
+			if !read_soft(out, int(out_cap), out_n, &why[0]) {
+				fail^ = 1
+			}
+			return
+		}
+		if on_ship != 0 && has_ship == 0 {
+			libc.snprintf(&why[0], 256, "on_ship without has_ship")
+			if !read_soft(out, int(out_cap), out_n, &why[0]) {
+				fail^ = 1
+			}
+			return
+		}
+		pos_i := read_find(blob, keys, kns, int(pair_count), "player_pos")
+		got = read_floats(blob, vats, vns, pos_i, pos[:])
+		if got < 0 {
+			fail^ = 1
+			return
+		}
+		if got == 0 {
+			libc.snprintf(&why[0], 256, "missing or invalid player_pos")
+			if !read_soft(out, int(out_cap), out_n, &why[0]) {
+				fail^ = 1
+			}
+			return
+		}
+		time_i := read_find(blob, keys, kns, int(pair_count), "time_of_day")
+		one: [1]f32
+		got = read_floats(blob, vats, vns, time_i, one[:])
+		if got < 0 {
+			fail^ = 1
+			return
+		}
+		if got == 0 {
+			libc.snprintf(&why[0], 256, "missing or invalid time_of_day")
+			if !read_soft(out, int(out_cap), out_n, &why[0]) {
+				fail^ = 1
+			}
+			return
+		}
+		time = one[0]
+		_, stage_n := read_span(blob, vats, vns, stage_i)
+		if stage_i < 0 || stage_n == 0 || stage_n > 7 {
+			libc.snprintf(&why[0], 256, "missing or invalid stage")
+			if !read_soft(out, int(out_cap), out_n, &why[0]) {
+				fail^ = 1
+			}
+			return
+		}
+		if !read_one_blob(blob, vats, vns, keys, kns, int(pair_count), "savedata", &savedata_raw[0], 0xA94, &savedata_n, &why[0]) {
+			if why[0] == 0 {
+				fail^ = 1
+			} else if !read_soft(out, int(out_cap), out_n, &why[0]) {
+				fail^ = 1
+			}
+			return
+		}
+		if !read_one_blob(blob, vats, vns, keys, kns, int(pair_count), "hd_player", &hd_player[0], 16, &hd_player_n, &why[0]) ||
+			!read_one_blob(blob, vats, vns, keys, kns, int(pair_count), "hd_status", &hd_status[0], 4, &hd_status_n, &why[0]) ||
+			!read_one_blob(blob, vats, vns, keys, kns, int(pair_count), "hd_event", &hd_event[0], 20, &hd_event_n, &why[0]) ||
+			!read_one_blob(blob, vats, vns, keys, kns, int(pair_count), "hd_map", &hd_map[0], 220, &hd_map_n, &why[0]) {
+			if why[0] == 0 {
+				fail^ = 1
+			} else if !read_soft(out, int(out_cap), out_n, &why[0]) {
+				fail^ = 1
+			}
+			return
+		}
+		flag: c.int
+		pstate_savedata_ok(&savedata_raw[0], c.size_t(savedata_n), &flag)
+		if flag == 0 {
+			libc.snprintf(&why[0], 256, "save data checksum mismatch")
+			if !read_soft(out, int(out_cap), out_n, &why[0]) {
+				fail^ = 1
+			}
+			return
+		}
+	}
+	at := 0
+	cap := int(out_cap)
+	built := read_store_i32(out, cap, &at, format) && read_store_i32(out, cap, &at, title_version) && read_store_i32(out, cap, &at, controller)
+	built = built && read_store_i32(out, cap, &at, file_slot) && read_store_i32(out, cap, &at, world) && read_store_i32(out, cap, &at, course)
+	built = built && read_store_i32(out, cap, &at, section) && read_store_i32(out, cap, &at, node)
+	built = built && read_store_i32(out, cap, &at, start_point) && read_store_i32(out, cap, &at, start_room) && read_store_i32(out, cap, &at, layer)
+	built = built && read_store_i32(out, cap, &at, room) && read_store_i32(out, cap, &at, angle_y) && read_store_i32(out, cap, &at, player_proc)
+	built = built && read_store_i32(out, cap, &at, ship_angle_y) && read_store_i32(out, cap, &at, date) && read_store_i32(out, cap, &at, on_ship) && read_store_i32(out, cap, &at, has_ship)
+	built = built && read_store_f32(out, cap, &at, pos[0]) && read_store_f32(out, cap, &at, pos[1]) && read_store_f32(out, cap, &at, pos[2])
+	built = built && read_store_f32(out, cap, &at, ship[0]) && read_store_f32(out, cap, &at, ship[1]) && read_store_f32(out, cap, &at, ship[2]) && read_store_f32(out, cap, &at, time)
+	built = built && read_pack_field(out, cap, &at, blob, vats, vns, title_i)
+	built = built && read_pack_field(out, cap, &at, blob, vats, vns, hash_i)
+	built = built && read_pack_field(out, cap, &at, blob, vats, vns, runtime_i)
+	built = built && read_pack_field(out, cap, &at, blob, vats, vns, created_i)
+	built = built && read_pack_field(out, cap, &at, blob, vats, vns, name_i)
+	built = built && read_pack_field(out, cap, &at, blob, vats, vns, place_i)
+	built = built && read_pack_field(out, cap, &at, blob, vats, vns, stage_i)
+	built = built && read_store_span(out, cap, &at, &savedata_raw[0], savedata_n)
+	built = built && read_store_span(out, cap, &at, &hd_player[0], hd_player_n)
+	built = built && read_store_span(out, cap, &at, &hd_status[0], hd_status_n)
+	built = built && read_store_span(out, cap, &at, &hd_event[0], hd_event_n)
+	built = built && read_store_span(out, cap, &at, &hd_map[0], hd_map_n)
+	if !built {
+		fail^ = 1
+		return
+	}
+	out_n^ = c.int(at)
+	ok^ = 1
+}
+
+read_pack_field :: proc(out: [^]u8, cap: int, at: ^int, blob: [^]u8, val_at, val_n: []int, idx: int) -> bool {
+	src, n := read_span(blob, val_at, val_n, idx)
+	return read_store_span(out, cap, at, src, n)
+}
+
+read_floats :: proc(blob: [^]u8, val_at, val_n: []int, idx: int, dst: []f32) -> int {
+	if idx < 0 || val_n[idx] < 0 {
+		return 0
+	}
+	if val_n[idx] >= 4096 {
+		return -1
+	}
+	tmp: [4096]u8
+	src, n := read_span(blob, val_at, val_n, idx)
+	for i in 0 ..< n {
+		tmp[i] = src[i]
+	}
+	tmp[n] = 0
+	pok, bad: c.int
+	pstate_parse_floats(&tmp[0], c.int(n), c.int(len(dst)), cast([^]f32)raw_data(dst), &pok, &bad)
+	if bad != 0 {
+		return -1
+	}
+	if pok == 0 {
+		return 0
+	}
+	return 1
+}
+
+read_unhex :: proc(blob: [^]u8, val_at, val_n: []int, idx: int, dst: [^]u8, dst_cap: int, got_n: ^int) -> int {
+	if idx < 0 {
+		return 0
+	}
+	src, n := read_span(blob, val_at, val_n, idx)
+	mode, got, bad: c.int
+	pstate_unhex(src, c.int(n), dst, c.int(dst_cap), &got, &mode, &bad)
+	if bad != 0 {
+		return -1
+	}
+	if mode != 0 {
+		return 0
+	}
+	got_n^ = int(got)
+	return 1
+}
+
+read_one_blob :: proc(blob: [^]u8, val_at, val_n, key_at, key_n: []int, pairs: int, key: string, dst: [^]u8, want: int, got_n: ^int, why: [^]u8) -> bool {
+	idx := read_find(blob, key_at, key_n, pairs, key)
+	decoded := read_unhex(blob, val_at, val_n, idx, dst, want, got_n)
+	if decoded < 0 {
+		why[0] = 0
+		return false
+	}
+	if decoded == 0 || got_n^ != want {
+		libc.snprintf(why, 256, "missing or invalid %s", cast(cstring)cast(rawptr)raw_data(key))
+		return false
+	}
+	return true
+}

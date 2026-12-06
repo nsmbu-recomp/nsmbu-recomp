@@ -122,6 +122,8 @@ bool odin_take_write(const State& s, std::string& file, std::string& why, bool* 
 void odin_compare_write(const State& s, const std::string& cxx_file, const std::string& cxx_why);
 std::string write(const State& s, std::string& why);
 
+bool odin_take_read(const char* text, size_t n, State& out, std::string& why, bool* ok);
+void odin_compare_read(const char* text, size_t n, bool cxx, const State& cxx_state, const std::string& cxx_why);
 bool read(const std::string& text, State& out, std::string& why);
 
 bool odin_take_blob_check(const char* text, bool* ok, std::string& why);

@@ -24,6 +24,7 @@ extern "C" void pstate_parse_int(const char* text, int n, long long* out, int* o
 extern "C" void pstate_hex(const uint8_t* data, int n, uint8_t* out, int out_cap, int* out_n, int* fail);
 extern "C" void pstate_clean(const char* text, int n, char* out, int out_cap, int* out_n, int* fail);
 extern "C" void pstate_fnum(float value, char* out, int out_cap, int* out_n, int* fail);
+extern "C" void pstate_read(const char* text, int n, uint8_t* out, int out_cap, int* out_n, int* ok, int* fail);
 extern "C" void pstate_write(
     int format, uint32_t title_version, const char* title_id, int title_id_n, const char* game_hash, int game_hash_n,
     const char* runtime_text, int runtime_n, const char* created, int created_n, const char* player_name, int player_name_n,
@@ -196,6 +197,125 @@ void pstate::odin_compare_write(const State& s, const std::string& cxx_file, con
         log_msg("[odin] DIFFER write cpp=%d odin=%d", cxx_ok ? 1 : 0, ok ? 1 : 0);
 #else
     (void)s; (void)cxx_file; (void)cxx_why;
+#endif
+}
+
+static bool take_u32(const uint8_t*& p, const uint8_t* end, uint32_t& v) {
+    if (p + 4 > end) return false;
+    v = (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+    p += 4;
+    return true;
+}
+static bool take_i32(const uint8_t*& p, const uint8_t* end, int& v) {
+    uint32_t u = 0;
+    if (!take_u32(p, end, u)) return false;
+    v = (int)(int32_t)u;
+    return true;
+}
+static bool take_f32(const uint8_t*& p, const uint8_t* end, float& v) {
+    uint32_t u = 0;
+    if (!take_u32(p, end, u)) return false;
+    std::memcpy(&v, &u, sizeof v);
+    return true;
+}
+static bool take_text(const uint8_t*& p, const uint8_t* end, std::string& s) {
+    uint32_t n = 0;
+    if (!take_u32(p, end, n) || p + n > end) return false;
+    s.assign(reinterpret_cast<const char*>(p), n);
+    p += n;
+    return true;
+}
+static bool take_blob(const uint8_t*& p, const uint8_t* end, std::vector<uint8_t>& s) {
+    uint32_t n = 0;
+    if (!take_u32(p, end, n) || p + n > end) return false;
+    s.assign(p, p + n);
+    p += n;
+    return true;
+}
+
+static bool read_decode(const char* text, size_t n, pstate::State& out, std::string& why, bool* ok) {
+#if NSMBU_HAS_ODIN
+    if (!ok || n > 1024 * 1024) return false;
+    std::vector<uint8_t> pack(128 * 1024);
+    int got_n = 0, got = 0, fail = 0;
+    pstate_read(n ? text : "", (int)n, pack.data(), (int)pack.size(), &got_n, &got, &fail);
+    if (fail || got_n < 0 || got_n > (int)pack.size()) return false;
+    const uint8_t* p = pack.data();
+    const uint8_t* end = p + got_n;
+    if (!got) {
+        uint32_t len = 0;
+        if (!take_u32(p, end, len) || p + len > end) return false;
+        why.assign(reinterpret_cast<const char*>(p), len);
+        out = pstate::State{};
+        *ok = false;
+        return true;
+    }
+    pstate::State s;
+    if (!take_i32(p, end, s.format) || !take_u32(p, end, s.title_version)) return false;
+    if (!take_i32(p, end, s.controller) || !take_i32(p, end, s.file_slot) || !take_i32(p, end, s.world) || !take_i32(p, end, s.course))
+        return false;
+    if (!take_i32(p, end, s.section) || !take_i32(p, end, s.node)) return false;
+    if (!take_i32(p, end, s.start_point) || !take_i32(p, end, s.start_room) || !take_i32(p, end, s.layer) || !take_i32(p, end, s.room))
+        return false;
+    if (!take_i32(p, end, s.angle_y) || !take_i32(p, end, s.player_proc) || !take_i32(p, end, s.ship_angle_y) || !take_i32(p, end, s.date))
+        return false;
+    int ship = 0, has = 0;
+    if (!take_i32(p, end, ship) || !take_i32(p, end, has)) return false;
+    s.on_ship = ship != 0;
+    s.has_ship = has != 0;
+    if (!take_f32(p, end, s.pos[0]) || !take_f32(p, end, s.pos[1]) || !take_f32(p, end, s.pos[2])) return false;
+    if (!take_f32(p, end, s.ship_pos[0]) || !take_f32(p, end, s.ship_pos[1]) || !take_f32(p, end, s.ship_pos[2]) || !take_f32(p, end, s.time_of_day))
+        return false;
+    if (!take_text(p, end, s.title_id) || !take_text(p, end, s.game_hash) || !take_text(p, end, s.runtime) || !take_text(p, end, s.created))
+        return false;
+    if (!take_text(p, end, s.player_name) || !take_text(p, end, s.place) || !take_text(p, end, s.stage)) return false;
+    if (!take_blob(p, end, s.savedata) || !take_blob(p, end, s.hd_player) || !take_blob(p, end, s.hd_status) || !take_blob(p, end, s.hd_event) ||
+        !take_blob(p, end, s.hd_map))
+        return false;
+    if (p != end) return false;
+    out = std::move(s);
+    why.clear();
+    *ok = true;
+    return true;
+#else
+    (void)text; (void)n; (void)out; (void)why; (void)ok;
+    return false;
+#endif
+}
+
+static bool same_state(const pstate::State& a, const pstate::State& b) {
+    return a.format == b.format && a.title_version == b.title_version && a.title_id == b.title_id && a.game_hash == b.game_hash &&
+           a.runtime == b.runtime && a.created == b.created && a.controller == b.controller && a.file_slot == b.file_slot &&
+           a.player_name == b.player_name && a.place == b.place && a.world == b.world && a.course == b.course && a.section == b.section &&
+           a.node == b.node && a.stage == b.stage && a.start_point == b.start_point && a.start_room == b.start_room && a.layer == b.layer &&
+           a.room == b.room && a.pos[0] == b.pos[0] && a.pos[1] == b.pos[1] && a.pos[2] == b.pos[2] && a.angle_y == b.angle_y &&
+           a.player_proc == b.player_proc && a.on_ship == b.on_ship && a.has_ship == b.has_ship && a.ship_pos[0] == b.ship_pos[0] &&
+           a.ship_pos[1] == b.ship_pos[1] && a.ship_pos[2] == b.ship_pos[2] && a.ship_angle_y == b.ship_angle_y && a.time_of_day == b.time_of_day &&
+           a.date == b.date && a.savedata == b.savedata && a.hd_player == b.hd_player && a.hd_status == b.hd_status && a.hd_event == b.hd_event &&
+           a.hd_map == b.hd_map;
+}
+
+bool pstate::odin_take_read(const char* text, size_t n, State& out, std::string& why, bool* ok) {
+#if NSMBU_HAS_ODIN
+    if (!read_decode(text, n, out, why, ok)) return false;
+    odin_only_log("read");
+    return true;
+#else
+    (void)text; (void)n; (void)out; (void)why; (void)ok;
+    return false;
+#endif
+}
+
+void pstate::odin_compare_read(const char* text, size_t n, bool cxx, const State& cxx_state, const std::string& cxx_why) {
+#if NSMBU_HAS_ODIN
+    State loaded;
+    std::string why;
+    bool ok = false;
+    if (!read_decode(text, n, loaded, why, &ok)) return;
+    if (ok != cxx || (ok && !same_state(loaded, cxx_state)) || (!ok && why != cxx_why))
+        log_msg("[odin] DIFFER read cpp=%d odin=%d", cxx ? 1 : 0, ok ? 1 : 0);
+#else
+    (void)text; (void)n; (void)cxx; (void)cxx_state; (void)cxx_why;
 #endif
 }
 

@@ -517,7 +517,7 @@ bool blob_check(const std::string& text, std::string& why) {
     return cxx;
 }
 
-bool read(const std::string& text, State& out, std::string& why) {
+bool read_cxx(const std::string& text, State& out, std::string& why) {
     std::vector<std::pair<std::string, std::string>> kv;
     std::string body, ck;
     if (!lines_of(text, kv, body, ck, why)) return false;
@@ -646,6 +646,23 @@ bool read(const std::string& text, State& out, std::string& why) {
     }
     out = std::move(s);
     return true;
+}
+
+bool read(const std::string& text, State& out, std::string& why) {
+    if (env::ODIN_ONLY.enabled()) {
+        State loaded;
+        std::string detail;
+        bool ok = false;
+        if (odin_take_read(text.data(), text.size(), loaded, detail, &ok)) {
+            if (ok) out = std::move(loaded);
+            else why = detail;
+            return ok;
+        }
+    }
+    const bool cxx = read_cxx(text, out, why);
+    env::odin_only_note_fallback();
+    if (env::ODIN.enabled()) odin_compare_read(text.data(), text.size(), cxx, out, why);
+    return cxx;
 }
 
 }

@@ -504,6 +504,16 @@ int main() {
         State back;
         std::string w;
         CHECK(read(text, back, w));
+        CHECK(back.stage == s.stage && back.file_slot == s.file_slot && back.on_ship && back.savedata == s.savedata);
+        CHECK(back.pos[0] == s.pos[0] && back.pos[1] == s.pos[1] && back.pos[2] == s.pos[2]);
+        CHECK(back.ship_pos[0] == s.ship_pos[0] && back.time_of_day == s.time_of_day);
+        State loaded;
+        std::string lw;
+        CHECK(read(course_text, loaded, lw));
+        CHECK(loaded.place == "course" && loaded.course == 1 && loaded.file_slot == 2 && loaded.node == -1);
+        CHECK(loaded.savedata == course_state.savedata && loaded.pos[0] == course_state.pos[0]);
+        CHECK(read(map_text, loaded, lw));
+        CHECK(loaded.place == "map" && loaded.node == 1 && loaded.section == 1 && loaded.savedata == map_state.savedata);
         CHECK(!read(text.substr(0, text.size() / 2), back, w));
         check_odin_logs(odin_pass);
     }
