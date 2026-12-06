@@ -266,3 +266,87 @@ cemu_expression :: proc(text: cstring, text_n: c.int, names: [^]cstring, vals: [
 	out^ = value
 	ok^ = 1
 }
+
+cemu_slot :: proc(base: [^]u8, stride, index: int) -> [^]u8 {
+	return ([^]u8)(uintptr(base) + uintptr(index * stride))
+}
+
+cemu_eq :: proc(a, b: [^]u8) -> bool {
+	i := 0
+	for {
+		if a[i] != b[i] {
+			return false
+		}
+		if a[i] == 0 {
+			return true
+		}
+		i += 1
+	}
+}
+
+cemu_copy :: proc(dst, src: [^]u8, cap: int) -> bool {
+	n := 0
+	for src[n] != 0 {
+		if n + 1 >= cap {
+			return false
+		}
+		dst[n] = src[n]
+		n += 1
+	}
+	dst[n] = 0
+	return true
+}
+
+@(export)
+cemu_options :: proc(cats, pcats, pnames: [^]u8, cat_n, preset_n, stride: c.int, out_n: ^c.int, out_names, out_defaults: [^]u8, out_choice_n: [^]c.int, out_choices: [^]u8, fail: ^c.int) {
+	if fail != nil {
+		fail^ = 0
+	}
+	if out_n != nil {
+		out_n^ = 0
+	}
+	if fail == nil || out_n == nil || out_names == nil || out_defaults == nil || out_choice_n == nil || out_choices == nil || stride < 2 {
+		if fail != nil {
+			fail^ = 1
+		}
+		return
+	}
+	if cat_n < 0 || preset_n < 0 || cat_n > 16 || preset_n > 64 || (cat_n > 0 && cats == nil) || (preset_n > 0 && (pcats == nil || pnames == nil)) {
+		fail^ = 1
+		return
+	}
+	for i in 0 ..< int(cat_n) {
+		cat := cemu_slot(cats, int(stride), i)
+		choice_n := 0
+		first: [^]u8 = nil
+		for p in 0 ..< int(preset_n) {
+			if !cemu_eq(cemu_slot(pcats, int(stride), p), cat) {
+				continue
+			}
+			if choice_n >= 32 {
+				fail^ = 1
+				return
+			}
+			name := cemu_slot(pnames, int(stride), p)
+			if first == nil {
+				first = name
+			}
+			dst := cemu_slot(out_choices, int(stride), i * 32 + choice_n)
+			if !cemu_copy(dst, name, int(stride)) {
+				fail^ = 1
+				return
+			}
+			choice_n += 1
+		}
+		if choice_n == 0 || first == nil {
+			fail^ = 1
+			return
+		}
+		if !cemu_copy(cemu_slot(out_names, int(stride), i), cat, int(stride)) || !cemu_copy(cemu_slot(out_defaults, int(stride), i), first, int(stride)) {
+			fail^ = 1
+			return
+		}
+		out_choice_n[i] = c.int(choice_n)
+	}
+	out_n^ = cat_n
+}

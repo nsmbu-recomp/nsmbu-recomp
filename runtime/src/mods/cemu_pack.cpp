@@ -7,6 +7,8 @@
 #include <cctype>
 #include <cstdlib>
 #include <cstdio>
+#include <cstring>
+#include "core/odin_log.h"
 #include <fstream>
 #include <iomanip>
 #include <regex>
@@ -204,13 +206,103 @@ Pack parse(const fs::path& folder){
     require(!pack.textures.empty()||!pack.shaders.empty(),"Cemu pack contains no supported graphics or shader changes");
     prepare({Selection{"validation",pack,{}}});return pack;
 }
-json::Value options(const Pack& pack){
+json::Value options_cxx(const Pack& pack){
     json::Value result;result.type=json::Value::Array;
     for(size_t i=0;i<pack.categories.size();i++){json::Value option;option["id"]="preset-"+std::to_string(i);option["name"]=pack.categories[i];option["type"]="enum";option["description"]="Changes apply after restarting the game.";option["choices"].type=json::Value::Array;
         for(const auto& p:pack.presets)if(p.category==pack.categories[i])option["choices"].array.emplace_back(p.name);
         option["default"]=option.get("choices").array.front();result.array.push_back(std::move(option));
     }
     return result;
+}
+#if NSMBU_HAS_ODIN
+extern "C" void cemu_options(const char* cats, const char* pcats, const char* pnames, int cat_n, int preset_n, int stride, int* out_n, char* out_names, char* out_defaults, int* out_choice_n, char* out_choices, int* fail);
+#endif
+static bool options_copy(char* dst, const std::string& text) {
+    if (text.size() > 63) return false;
+    std::memcpy(dst, text.data(), text.size());
+    dst[text.size()] = 0;
+    return true;
+}
+static bool options_fit(const Pack& pack) {
+    if (pack.categories.size() > 16 || pack.presets.size() > 64) return false;
+    for (const auto& name : pack.categories)
+        if (name.size() > 63) return false;
+    for (const auto& preset : pack.presets)
+        if (preset.name.size() > 63 || preset.category.size() > 63) return false;
+    return true;
+}
+static json::Value options_from_odin(const char* names, const char* defaults, const int* choice_n, const char* choices, int count) {
+    json::Value result;
+    result.type = json::Value::Array;
+    for (int i = 0; i < count; ++i) {
+        json::Value option;
+        option["id"] = "preset-" + std::to_string(i);
+        option["name"] = names + i * 64;
+        option["type"] = "enum";
+        option["description"] = "Changes apply after restarting the game.";
+        option["choices"].type = json::Value::Array;
+        for (int c = 0; c < choice_n[i]; ++c)
+            option["choices"].array.emplace_back(choices + (i * 32 + c) * 64);
+        option["default"] = defaults + i * 64;
+        result.array.push_back(std::move(option));
+    }
+    return result;
+}
+static bool odin_take_options(const Pack& pack, json::Value* out) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("options");
+    if (!out || !options_fit(pack)) return false;
+    char cats[16][64] = {}, pcats[64][64] = {}, pnames[64][64] = {};
+    for (size_t i = 0; i < pack.categories.size(); ++i)
+        if (!options_copy(cats[i], pack.categories[i])) return false;
+    for (size_t i = 0; i < pack.presets.size(); ++i) {
+        if (!options_copy(pcats[i], pack.presets[i].category)) return false;
+        if (!options_copy(pnames[i], pack.presets[i].name)) return false;
+    }
+    char names[16][64] = {}, defaults[16][64] = {}, choices[16 * 32][64] = {};
+    int choice_n[16] = {}, count = 0, fail = 0;
+    cemu_options(cats[0], pcats[0], pnames[0], (int)pack.categories.size(), (int)pack.presets.size(), 64, &count, names[0], defaults[0], choice_n, choices[0], &fail);
+    if (fail || count < 0 || count > 16) return false;
+    *out = options_from_odin(names[0], defaults[0], choice_n, choices[0], count);
+    return true;
+#else
+    (void)pack;
+    (void)out;
+    return false;
+#endif
+}
+static void odin_compare_options(const Pack& pack, const json::Value& cxx) {
+#if NSMBU_HAS_ODIN
+    json::Value odin;
+    if (!options_fit(pack)) return;
+    char cats[16][64] = {}, pcats[64][64] = {}, pnames[64][64] = {};
+    for (size_t i = 0; i < pack.categories.size(); ++i)
+        options_copy(cats[i], pack.categories[i]);
+    for (size_t i = 0; i < pack.presets.size(); ++i) {
+        options_copy(pcats[i], pack.presets[i].category);
+        options_copy(pnames[i], pack.presets[i].name);
+    }
+    char names[16][64] = {}, defaults[16][64] = {}, choices[16 * 32][64] = {};
+    int choice_n[16] = {}, count = 0, fail = 0;
+    cemu_options(cats[0], pcats[0], pnames[0], (int)pack.categories.size(), (int)pack.presets.size(), 64, &count, names[0], defaults[0], choice_n, choices[0], &fail);
+    if (fail) return;
+    odin = options_from_odin(names[0], defaults[0], choice_n, choices[0], count);
+    if (!(cxx == odin))
+        log_msg("[odin] DIFFER options categories=%d odin=%d", (int)cxx.array.size(), count);
+#else
+    (void)pack;
+    (void)cxx;
+#endif
+}
+json::Value options(const Pack& pack){
+    if (env::ODIN_ONLY.enabled() && options_fit(pack)) {
+        json::Value odin;
+        if (odin_take_options(pack, &odin)) return odin;
+    }
+    const json::Value cxx = options_cxx(pack);
+    env::odin_only_note_fallback();
+    if (options_fit(pack) && env::ODIN.enabled()) odin_compare_options(pack, cxx);
+    return cxx;
 }
 json::Value synthesize_legacy_manifest(const fs::path& stage,const std::string& source_name){
     std::vector<fs::path> rules;for(const auto& e:fs::recursive_directory_iterator(stage))if(e.is_regular_file()&&lower(e.path().filename().string())=="rules.txt")rules.push_back(e.path());

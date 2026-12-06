@@ -122,6 +122,27 @@ int main(int argc,char** argv) {
     std::string texture="[TextureRedefine]\nwidth = 1920\nheight = 1080\nformats = 0x80e\ntileModes = 0, 4\noverwriteWidth = 1920 * $scale\noverwriteHeight = 1080 * $scale\n";
     write(definition+presets+texture);auto pack=cemu::parse(root);
     assert(cemu::options(pack).array.size()==1);
+    {
+        const auto saved = cemu::options(pack);
+        setenv(env::ODIN.name(), "1", 1);
+        logs.clear();
+        assert(cemu::options(pack) == saved);
+        assert(logs.empty());
+        unsetenv(env::ODIN.name());
+        setenv(env::ODIN_ONLY.name(), "1", 1);
+        env::odin_only_fallback_count() = 0;
+        logs.clear();
+        assert(cemu::options(pack) == saved);
+#if NSMBU_HAS_ODIN
+        assert(!logs.empty());
+        for (const std::string& line : logs)
+            assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+        assert(env::odin_only_fallback_count() == 0);
+#else
+        assert(logs.empty());
+#endif
+        unsetenv(env::ODIN_ONLY.name());
+    }
     json::Value config;config["preset-0"]="Large";
     cemu::validate({{"a",pack,config}});
     rejects([&]{cemu::validate({{"a",pack,config},{"b",pack,{}}});});
