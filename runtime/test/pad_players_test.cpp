@@ -42,8 +42,9 @@ int main() {
     assert(remote_buttons(input::kPlus) == 0x0010);
     assert(remote_buttons(input::kA) == 0x0100);
     assert(remote_buttons(input::kB) == 0x0200);
-    assert(remote_buttons(input::kX) == 0x0400);
-    assert(remote_buttons(input::kY) == 0x0800);
+    assert(remote_buttons(input::kX) == 0x0200);
+    assert(remote_buttons(input::kY) == 0x0200);
+    assert(remote_buttons(input::kX | input::kY) == 0x0200);
     assert(remote_buttons(input::kMinus) == 0x1000);
     assert(remote_buttons(input::kHome) == 0x8000);
     assert(remote_buttons(0, 0.f, 1.f) == 0x0002);
@@ -52,5 +53,25 @@ int main() {
     assert(remote_buttons(0, 1.f, 0.f) == 0x0004);
     assert(remote_buttons(0, 0.4f, 0.4f) == 0);
     assert(remote_buttons(input::kA, 1.f, 0.f) == (0x0100 | 0x0004));
+    assert(remote_buttons(input::kL) == 0);
+    assert(remote_buttons(input::kR) == 0);
+    assert(remote_buttons(input::kZL) == 0);
+    assert(remote_buttons(input::kZR) == 0);
+
+    assert(!remote_spin_button(0));
+    assert(!remote_spin_button(input::kA));
+    assert(remote_spin_button(input::kL));
+    assert(remote_spin_button(input::kR));
+    assert(remote_spin_button(input::kZL));
+    assert(remote_spin_button(input::kZR));
+    assert(remote_with_shake(0x0100, false) == 0x0100);
+    assert(remote_with_shake(0x0100, true) == (0x0100 | 0x8));
+    remote_set_spin(0, false);
+    remote_set_spin(1, true);
+    remote_set_spin(4, true);
+    assert(!remote_spin_held(0));
+    assert(remote_spin_held(1));
+    assert(!remote_spin_held(4));
+    remote_set_spin(1, false);
     return 0;
 }

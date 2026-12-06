@@ -4,6 +4,17 @@
 #include "input/motion/motion.h"
 #include "core/runtime.h"
 #include "hle/pro_hold.h"
+#include "hle/remote_hold.h"
+
+// The shake check runs after the hold is filled. A Spin button sets the shake
+// bit on that hold. The id at +0x168 is the controller channel.
+extern "C" void site_02512DB0(Cpu* c) {
+    uint32_t self = c->r[3];
+    if (!self) return;
+    const uint32_t id = ld32(self + 0x168);
+    if (!remote_spin_held(id)) return;
+    st32(self + 0x10c, remote_with_shake(ld32(self + 0x10c), true));
+}
 
 extern "C" void site_02512088(Cpu* c) {
     uint32_t dst = c->r[3], src = c->r[4];
