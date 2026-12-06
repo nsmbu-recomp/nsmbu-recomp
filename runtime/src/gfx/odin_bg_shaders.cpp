@@ -18,6 +18,7 @@ extern "C" void bg_left_out(bool present, uint64_t left, uint64_t frame, int* ou
 extern "C" void bg_skipped_frame(uint64_t skip_frame, uint64_t frame, int* out);
 extern "C" void bg_budget_left(uint64_t spent, uint64_t budget, uint64_t* out);
 extern "C" void bg_wait_budget(const char* text, double* out);
+extern "C" void bg_enabled(uint8_t level, int* out);
 extern "C" void bg_report_line(const char* level_name, const char* source, uint64_t skipped, uint64_t skip_frames,
                                uint64_t budget_waits, uint64_t budget_wait_ns, uint64_t budget_ran_out, uint64_t peeks,
                                uint64_t copies, const uint64_t* exact, int exact_n, uint8_t* out, int cap, int* out_n);
@@ -210,6 +211,32 @@ void odin_compare_must_wait(bool valid, bool first_frame, uint64_t last_frame, u
 }  // namespace gfx
 
 namespace bgshaders {
+
+bool odin_take_bg_enabled(uint8_t level, int* out) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("enabled");
+    if (!out)
+        return false;
+    bg_enabled(level, out);
+    return true;
+#else
+    (void)level;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_bg_enabled(uint8_t level, int cxx) {
+#if NSMBU_HAS_ODIN
+    int odin = 0;
+    bg_enabled(level, &odin);
+    if (cxx != odin)
+        log_msg("[odin] DIFFER enabled level=%u cpp=%d odin=%d", level, cxx, odin);
+#else
+    (void)level;
+    (void)cxx;
+#endif
+}
 
 bool odin_take_wait_budget(const char* text, double* out) {
 #if NSMBU_HAS_ODIN

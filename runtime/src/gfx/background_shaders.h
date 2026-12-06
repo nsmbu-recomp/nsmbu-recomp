@@ -83,7 +83,21 @@ Level parse_level(const char* value);   // "fast" -> fast, anything else (missin
 
 const char* env_override();   // NSMBU_BG_SHADERS when set (it wins over the setting), else nullptr
 Level level();                // in effect now: NSMBU_BG_SHADERS, else the setting (any thread)
-inline bool enabled() { return level() != kLevelOff; }
+bool odin_take_bg_enabled(uint8_t level, int* out);
+void odin_compare_bg_enabled(uint8_t level, int cxx);
+inline bool enabled() {
+    const uint8_t now = uint8_t(level());
+    if (env::ODIN_ONLY.enabled()) {
+        int odin = 0;
+        if (odin_take_bg_enabled(now, &odin))
+            return odin != 0;
+    }
+    env::odin_only_note_fallback();
+    const bool cxx = now != kLevelOff;
+    if (env::ODIN.enabled())
+        odin_compare_bg_enabled(now, cxx ? 1 : 0);
+    return cxx;
+}
 Level requested();            // the setting (what the Graphics tab shows when no override is set)
 void set_level(Level l);      // the setting changed (any thread); applies to the next draw
 void start(Level saved);      // start-up: the saved setting; logs the level

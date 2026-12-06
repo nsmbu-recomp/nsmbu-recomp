@@ -197,6 +197,14 @@ report_add :: proc(out: [^]u8, cap, at: int, text: cstring) -> int {
 }
 
 @(export)
+bg_enabled :: proc(level: c.uint8_t, out: ^c.int) {
+	if out == nil {
+		return
+	}
+	out^ = 1 if level != 0 else 0
+}
+
+@(export)
 bg_wait_budget :: proc(text: cstring, out: ^f64) {
 	if out == nil {
 		return

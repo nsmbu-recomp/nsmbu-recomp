@@ -404,6 +404,32 @@ int main(int argc, char** argv) {
     start(kLevelFast);
     assert(level() == kLevelFast && requested() == kLevelFast);
     start(kLevelOff);
+    assert(!enabled());
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    assert(!enabled());
+    assert(logs.empty());
+    unsetenv(env::ODIN.name());
+    set_level(kLevelFast);
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    assert(enabled());
+    assert(logs.empty());
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    logs.clear();
+    assert(enabled());
+#if NSMBU_HAS_ODIN
+    assert(!logs.empty());
+    for (const std::string& line : logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(logs.empty());
+#endif
+    unsetenv(env::ODIN_ONLY.name());
+    set_level(kLevelOff);
     test_classify();
     const char* texts[] = {nullptr, "", "0", "1", "safe", "fast", "FAST"};
     Level saved_level[7];
