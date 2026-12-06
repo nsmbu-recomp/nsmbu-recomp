@@ -31,16 +31,32 @@ void Motor::reset() {
     pro_on_ = false;
 }
 
-float Motor::level(uint64_t now, uint64_t window) const {
-    if (pro_on_ && now - pro_time_ < kProStaleUs) return 1.0f;
-    if (!nbits_ || now < start_) return 0.0f;
+bool odin_take_level(bool pro_on, uint64_t pro_time, uint32_t nbits, uint64_t start, const uint8_t* pattern, uint64_t now,
+                     uint64_t window, float* out);
+void odin_compare_level(bool pro_on, uint64_t pro_time, uint32_t nbits, uint64_t start, const uint8_t* pattern,
+                        uint64_t now, uint64_t window, float cxx);
 
-    const uint64_t t = now - start_;
-    const uint64_t first = t / kBitUs, last = std::max(first + 1, (t + window + kBitUs - 1) / kBitUs);
-    if (first >= nbits_) return 0.0f;
-    uint32_t on = 0;
-    for (uint64_t i = first; i < last && i < nbits_; i++) on += (pattern_[i >> 3] >> (i & 7)) & 1;
-    return float(on) / float(last - first);
+float Motor::level(uint64_t now, uint64_t window) const {
+    auto cxx_level = [&]() -> float {
+        if (pro_on_ && now - pro_time_ < kProStaleUs) return 1.0f;
+        if (!nbits_ || now < start_) return 0.0f;
+        const uint64_t t = now - start_;
+        const uint64_t first = t / kBitUs, last = std::max(first + 1, (t + window + kBitUs - 1) / kBitUs);
+        if (first >= nbits_) return 0.0f;
+        uint32_t on = 0;
+        for (uint64_t i = first; i < last && i < nbits_; i++) on += (pattern_[i >> 3] >> (i & 7)) & 1;
+        return float(on) / float(last - first);
+    };
+    if (env::ODIN_ONLY.enabled()) {
+        float odin = 0;
+        if (odin_take_level(pro_on_, pro_time_, nbits_, start_, pattern_, now, window, &odin))
+            return odin;
+    }
+    const float cxx = cxx_level();
+    env::odin_only_note_fallback();
+    if (env::ODIN.enabled())
+        odin_compare_level(pro_on_, pro_time_, nbits_, start_, pattern_, now, window, cxx);
+    return cxx;
 }
 
 bool Motor::active(uint64_t now) const {

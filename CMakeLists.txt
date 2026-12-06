@@ -524,9 +524,13 @@ if(WIN32)
 endif()
 
 add_executable(rumble_test runtime/test/rumble_test.cpp runtime/src/input/rumble.cpp runtime/src/core/env.cpp)
-target_include_directories(rumble_test PRIVATE runtime/src runtime/include)
+target_include_directories(rumble_test PRIVATE runtime/src runtime/include ${CMAKE_SOURCE_DIR}/vendor/xxHash)
 target_compile_options(rumble_test PRIVATE -UNDEBUG)
-target_link_libraries(rumble_test PRIVATE Threads::Threads)
+target_link_libraries(rumble_test PRIVATE Threads::Threads ZLIB::ZLIB)
+nsmbu_link_odin_unit(rumble_test "${CMAKE_SOURCE_DIR}/runtime/src/input/odin_rumble.cpp")
+target_sources(rumble_test PRIVATE
+    "${CMAKE_SOURCE_DIR}/runtime/src/core/odin_env.cpp"
+    "${CMAKE_SOURCE_DIR}/runtime/src/gfx/vulkan/odin_shader_disk_cache.cpp")
 
 if(NSMBU_SDL_HOST)
   add_executable(input_sdl_test runtime/test/input_sdl_test.cpp runtime/src/input/act_as.cpp runtime/src/input/input_map.cpp runtime/src/input/rumble.cpp runtime/src/platform/input_sdl.cpp runtime/src/platform/mouse_sdl.cpp runtime/src/core/env.cpp runtime/src/test/script_frame.cpp ${MOTION_SOURCES})

@@ -7,15 +7,21 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
+#include <string>
 #include <thread>
+#include <vector>
 
 #include "core/env.h"
+static std::vector<std::string> logs;
+
 void log_msg(const char* fmt, ...) {
+    char buf[512];
     va_list ap;
     va_start(ap, fmt);
-    vfprintf(stderr, fmt, ap);
+    std::vsnprintf(buf, sizeof buf, fmt, ap);
     va_end(ap);
-    fputc('\n', stderr);
+    logs.emplace_back(buf);
+    std::fprintf(stderr, "%s\n", buf);
 }
 
 using rumble::Motor;
@@ -126,6 +132,31 @@ int main() {
         std::this_thread::sleep_for(std::chrono::milliseconds(60));
         assert(rumble::host_level(kFrame) == 0);
     }
+    unsetenv(env::ODIN.name());
+    unsetenv(env::ODIN_ONLY.name());
+    Motor shadow;
+    const uint8_t half[2] = {0x55, 0x55};
+    shadow.gamepad_pattern(half, 16, t0);
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    assert(shadow.level(t0, 2 * Motor::kBitUs) == 0.5f || near(shadow.level(t0, 2 * Motor::kBitUs), 0.5f));
+    shadow.pro_motor(true, t0);
+    assert(near(shadow.level(t0, kFrame), 1));
+    assert(shadow.level(t0 + Motor::kProStaleUs, kFrame) == 0);
+    assert(logs.empty());
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    logs.clear();
+    assert(near(shadow.level(t0, kFrame), 1));
+#if NSMBU_HAS_ODIN
+    assert(!logs.empty());
+    for (const std::string& line : logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(logs.empty());
+#endif
     printf("rumble: all tests passed\n");
     return 0;
 }
