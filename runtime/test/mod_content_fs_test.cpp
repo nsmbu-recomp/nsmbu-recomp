@@ -1,13 +1,16 @@
 
+#include "core/env.h"
 #include "core/runtime.h"
 #include "save/savestate.h"
 #include "mods/content.h"
 #include <cassert>
+#include <cstdarg>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <map>
+#include <vector>
 #ifdef _WIN32
 #include <windows.h>
 #else
@@ -19,7 +22,15 @@ namespace fs=std::filesystem;
 namespace {std::map<std::string,PpcFunc>& functions(){static std::map<std::string,PpcFunc> f;return f;}constexpr uint32_t base=0x10000000;}
 HleReg::HleReg(const char* lib,const char* name,PpcFunc fn){functions()[std::string(lib)+":"+name]=fn;}
 bool g_trace_hle=false;
-void log_msg(const char*,...){}
+static std::vector<std::string> g_logs;
+void log_msg(const char* fmt, ...) {
+    char buf[1024];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(buf, sizeof buf, fmt, ap);
+    va_end(ap);
+    g_logs.emplace_back(buf);
+}
 namespace config {std::string game_dir,save_dir;}
 namespace mem {
 std::string read_cstr(uint32_t ea){return reinterpret_cast<const char*>(ptr(ea));}
@@ -38,6 +49,24 @@ void close(uint32_t handle){assert(call("coreinit:FSCloseFile",{0,0,handle})==0)
 std::string text(const fs::path& p){std::ifstream in(p);return {std::istreambuf_iterator<char>(in),{}};}
 int main(int argc,char** argv){
  assert(argc==2);bool on=std::string(argv[1])=="on";assert(on||std::string(argv[1])=="off");
+ setenv(env::ODIN.name(),"1",1);unsetenv(env::ODIN_ONLY.name());g_logs.clear();
+ assert(mods::content::known_pack("Permanent_3D.pack"));
+ assert(mods::content::known_pack("permanent_2d_USEnglish.pack"));
+ assert(mods::content::known_pack("SZS_Permanent0.pack"));
+ assert(!mods::content::known_pack("other.pack"));
+ assert(!mods::content::known_pack(""));
+ assert(g_logs.empty());
+ unsetenv(env::ODIN.name());setenv(env::ODIN_ONLY.name(),"1",1);env::odin_only_fallback_count()=0;g_logs.clear();
+ assert(mods::content::known_pack("First_SZS_Permanent.pack"));
+ assert(!mods::content::known_pack("nope.pack"));
+#if NSMBU_HAS_ODIN
+ assert(!g_logs.empty());
+ for(const auto& line:g_logs)assert(line.compare(0,12,"[odin] ONLY ")==0);
+ assert(env::odin_only_fallback_count()==0);
+#else
+ assert(g_logs.empty());
+#endif
+ unsetenv(env::ODIN_ONLY.name());
  auto address=mem::ptr(base);constexpr size_t memory_size=65536;
 #ifdef _WIN32
  auto memory=VirtualAlloc(address,memory_size,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE);

@@ -1,5 +1,7 @@
 #include "content.h"
 #include "cemu_pack.h"
+#include "core/env.h"
+#include "core/odin_log.h"
 #include "guest_addr.h"
 #include "mod_archive.h"
 #include "mod_json.h"
@@ -112,12 +114,53 @@ void write_content_manifest(const fs::path& stage,const std::string& folder_name
 const char* const kLanguagePacks[]={"permanent_2d_usenglish.pack","permanent_2d_usfrench.pack","permanent_2d_usspanish.pack",
     "permanent_2d_euenglish.pack","permanent_2d_eufrench.pack","permanent_2d_eugerman.pack","permanent_2d_euitalian.pack",
     "permanent_2d_euspanish.pack","permanent_2d_jpjapanese.pack"};
-bool known_pack(const std::string& filename){
+bool known_pack_cxx(const std::string& filename){
     auto name=lower(filename);
     for(auto allowed:{"permanent_3d.pack","first_szs_permanent.pack","szs_permanent0.pack","szs_permanent1.pack","szs_permanent2.pack"})if(name==allowed)return true;
     for(auto allowed:kLanguagePacks)if(name==allowed)return true;
     return false;
 }
+bool odin_take_known_pack(const char* text, size_t n, int* out);
+void odin_compare_known_pack(const char* text, size_t n, bool cxx);
+bool known_pack(const std::string& filename){
+    if(env::ODIN_ONLY.enabled()&&filename.size()<=4096){
+        int out=0;
+        if(odin_take_known_pack(filename.data(),filename.size(),&out))return out!=0;
+    }
+    const bool cxx=known_pack_cxx(filename);
+    env::odin_only_note_fallback();
+    if(filename.size()<=4096&&env::ODIN.enabled())odin_compare_known_pack(filename.data(),filename.size(),cxx);
+    return cxx;
+}
+#if NSMBU_HAS_ODIN
+extern "C" void content_known_pack(const char* text, int n, int* out, int* fail);
+#endif
+
+bool odin_take_known_pack(const char* text, size_t n, int* out) {
+#if NSMBU_HAS_ODIN
+    if (!out || n > 4096) return false;
+    int fail = 0;
+    content_known_pack(n ? text : "", (int)n, out, &fail);
+    if (fail) return false;
+    odin_only_log("known_pack");
+    return true;
+#else
+    (void)text; (void)n; (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_known_pack(const char* text, size_t n, bool cxx) {
+#if NSMBU_HAS_ODIN
+    int out = 0, fail = 0;
+    content_known_pack(n ? text : "", (int)n, &out, &fail);
+    if (fail) return;
+    if ((out != 0) != cxx) log_msg("[odin] DIFFER known_pack cpp=%d odin=%d", cxx ? 1 : 0, out);
+#else
+    (void)text; (void)n; (void)cxx;
+#endif
+}
+
 std::string pack_language(const std::string& filename){
     auto name=lower(filename);
     for(auto known:kLanguagePacks)if(name==known)return name.substr(15,name.size()-15-5);

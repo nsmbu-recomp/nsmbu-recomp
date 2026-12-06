@@ -291,9 +291,11 @@ target_compile_options(mod_package_test PRIVATE -UNDEBUG)
 target_link_libraries(mod_package_test PRIVATE ZLIB::ZLIB Threads::Threads)
 
 add_executable(mod_content_fs_test runtime/test/mod_content_fs_test.cpp runtime/src/hle/fs.cpp runtime/src/mods/content.cpp runtime/src/mods/mod_archive.cpp runtime/src/text/game_languages.cpp runtime/src/core/guest_addr_identity.c runtime/src/core/env.cpp)
-target_include_directories(mod_content_fs_test PRIVATE runtime/src runtime/include)
+target_include_directories(mod_content_fs_test PRIVATE runtime/src runtime/include ${CMAKE_SOURCE_DIR}/vendor/xxHash)
 target_compile_options(mod_content_fs_test PRIVATE -UNDEBUG)
 target_link_libraries(mod_content_fs_test PRIVATE ZLIB::ZLIB Threads::Threads)
+nsmbu_link_odin_unit(mod_content_fs_test "${CMAKE_SOURCE_DIR}/runtime/src/core/odin_env.cpp")
+target_sources(mod_content_fs_test PRIVATE "${CMAKE_SOURCE_DIR}/runtime/src/text/odin_game_languages.cpp" "${CMAKE_SOURCE_DIR}/runtime/src/mods/odin_shader_interface.cpp" "${CMAKE_SOURCE_DIR}/runtime/src/gfx/vulkan/odin_shader_disk_cache.cpp")
 
 
 add_executable(report_header_test runtime/test/report_header_test.cpp runtime/src/crash/report_header.cpp runtime/src/core/env.cpp ${NSMBU_BUILD_INFO})

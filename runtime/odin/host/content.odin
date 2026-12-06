@@ -1,0 +1,59 @@
+package host
+
+import "core:c"
+
+@(export)
+content_known_pack :: proc(text: [^]u8, n: c.int, out, fail: ^c.int) {
+	if fail != nil {
+		fail^ = 0
+	}
+	if out != nil {
+		out^ = 0
+	}
+	if fail == nil || out == nil || n < 0 || int(n) > 4096 || (n > 0 && text == nil) {
+		if fail != nil {
+			fail^ = 1
+		}
+		return
+	}
+	buf: [4096]u8
+	for i in 0 ..< int(n) {
+		c := text[i]
+		if c >= 'A' && c <= 'Z' {
+			c += 'a' - 'A'
+		}
+		buf[i] = c
+	}
+	names := [14]string {
+		"permanent_3d.pack",
+		"first_szs_permanent.pack",
+		"szs_permanent0.pack",
+		"szs_permanent1.pack",
+		"szs_permanent2.pack",
+		"permanent_2d_usenglish.pack",
+		"permanent_2d_usfrench.pack",
+		"permanent_2d_usspanish.pack",
+		"permanent_2d_euenglish.pack",
+		"permanent_2d_eufrench.pack",
+		"permanent_2d_eugerman.pack",
+		"permanent_2d_euitalian.pack",
+		"permanent_2d_euspanish.pack",
+		"permanent_2d_jpjapanese.pack",
+	}
+	for name in names {
+		if len(name) != int(n) {
+			continue
+		}
+		raw := ([^]u8)(cast(uintptr)cast(rawptr)raw_data(name))
+		match := true
+		for i in 0 ..< int(n) {
+			if buf[i] != raw[i] {
+				match = false
+			}
+		}
+		if match {
+			out^ = 1
+			return
+		}
+	}
+}
