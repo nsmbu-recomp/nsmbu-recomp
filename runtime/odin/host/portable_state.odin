@@ -215,6 +215,30 @@ pstate_parse_int :: proc(text: [^]u8, n: c.int, out: ^c.longlong, ok, fail: ^c.i
 	ok^ = 1
 }
 
+@(export)
+pstate_hex :: proc(data: [^]u8, n: c.int, out: [^]u8, out_cap: c.int, out_n, fail: ^c.int) {
+	if fail != nil {
+		fail^ = 0
+	}
+	if out_n != nil {
+		out_n^ = 0
+	}
+	if fail == nil || out_n == nil || out == nil || n < 0 || int(n) > 131072 || int(out_cap) < int(n) * 2 || (n > 0 && data == nil) {
+		if fail != nil {
+			fail^ = 1
+		}
+		return
+	}
+	digits := "0123456789abcdef"
+	raw := ([^]u8)(cast(uintptr)cast(rawptr)raw_data(digits))
+	for i in 0 ..< int(n) {
+		b := data[i]
+		out[2 * i] = raw[int(b >> 4)]
+		out[2 * i + 1] = raw[int(b & 15)]
+	}
+	out_n^ = n * 2
+}
+
 line_put :: proc(dst: [^]u8, cap: int, text: string) -> bool {
 	if dst == nil || len(text) + 1 > cap {
 		return false

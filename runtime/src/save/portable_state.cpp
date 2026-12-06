@@ -39,7 +39,7 @@ bool is_text_key(const std::string& k) {
     return false;
 }
 
-std::string hex(const std::vector<uint8_t>& v) {
+std::string hex_cxx(const std::vector<uint8_t>& v) {
     static const char* d = "0123456789abcdef";
     std::string s;
     s.reserve(v.size() * 2);
@@ -48,6 +48,17 @@ std::string hex(const std::vector<uint8_t>& v) {
         s += d[b & 15];
     }
     return s;
+}
+std::string hex(const std::vector<uint8_t>& v) {
+    if (env::ODIN_ONLY.enabled() && v.size() <= 131072) {
+        std::string out;
+        if (odin_take_hex(v.empty() ? nullptr : v.data(), v.size(), out)) return out;
+    }
+    const std::string cxx = hex_cxx(v);
+    env::odin_only_note_fallback();
+    if (v.size() <= 131072 && env::ODIN.enabled())
+        odin_compare_hex(v.empty() ? nullptr : v.data(), v.size(), cxx);
+    return cxx;
 }
 int nib(char c) {
     if (c >= '0' && c <= '9') return c - '0';

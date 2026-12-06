@@ -457,6 +457,12 @@ int main() {
     }
     g_logs.clear();
     {
+        std::string w;
+        CHECK(write(s, w) == text);
+        check_odin_logs(odin_pass);
+    }
+    g_logs.clear();
+    {
         State back;
         std::string w;
         CHECK(read(text, back, w));

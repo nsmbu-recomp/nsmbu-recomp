@@ -21,6 +21,7 @@ extern "C" void pstate_lines(const char* text, int n, int* body_n, char* why, in
 extern "C" void pstate_unhex(const char* text, int n, uint8_t* out, int out_cap, int* out_n, int* mode, int* fail);
 extern "C" void pstate_parse_floats(const char* text, int n, int count, float* out, int* ok, int* fail);
 extern "C" void pstate_parse_int(const char* text, int n, long long* out, int* ok, int* fail);
+extern "C" void pstate_hex(const uint8_t* data, int n, uint8_t* out, int out_cap, int* out_n, int* fail);
 #endif
 
 static bool lines_span(const uint8_t*& p, const uint8_t* end, std::string& out) {
@@ -129,6 +130,42 @@ static bool parse_floats_decode(const char* text, size_t n, float* out, int coun
 #else
     (void)text; (void)n; (void)out; (void)count; (void)ok;
     return false;
+#endif
+}
+
+static bool hex_decode(const uint8_t* data, size_t n, std::string& out) {
+#if NSMBU_HAS_ODIN
+    if (n > 131072) return false;
+    std::vector<uint8_t> buf(n * 2 + 1);
+    int got = 0, fail = 0;
+    pstate_hex(n ? data : nullptr, (int)n, buf.data(), (int)buf.size(), &got, &fail);
+    if (fail || got < 0 || got > (int)n * 2) return false;
+    out.assign(reinterpret_cast<const char*>(buf.data()), (size_t)got);
+    return true;
+#else
+    (void)data; (void)n; (void)out;
+    return false;
+#endif
+}
+
+bool pstate::odin_take_hex(const uint8_t* data, size_t n, std::string& out) {
+#if NSMBU_HAS_ODIN
+    if (!hex_decode(data, n, out)) return false;
+    odin_only_log("hex");
+    return true;
+#else
+    (void)data; (void)n; (void)out;
+    return false;
+#endif
+}
+
+void pstate::odin_compare_hex(const uint8_t* data, size_t n, const std::string& cxx) {
+#if NSMBU_HAS_ODIN
+    std::string odin;
+    if (!hex_decode(data, n, odin)) return;
+    if (odin != cxx) log_msg("[odin] DIFFER hex cpp=%zu odin=%zu", cxx.size(), odin.size());
+#else
+    (void)data; (void)n; (void)cxx;
 #endif
 }
 

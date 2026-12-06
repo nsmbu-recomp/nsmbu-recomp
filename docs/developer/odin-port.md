@@ -91,6 +91,7 @@ These packages keep the C++ result until `NSMBU_ODIN_ONLY=1`. `NSMBU_ODIN=1` log
 | `unhex` | `portable_state_test` |
 | `parse_floats` | `portable_state_test` |
 | `parse_int` | `portable_state_test` |
+| `hex` | `portable_state_test` |
 | `seal_nsmbu_savedata` | `portable_state_test` |
 | `nsmbu_savedata_ok` | `portable_state_test` |
 | `blob_check` | `portable_state_test` |
