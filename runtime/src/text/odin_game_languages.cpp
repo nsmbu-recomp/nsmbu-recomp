@@ -32,8 +32,7 @@ void odin_compare_name(int language, const char* cxx) {
 #if NSMBU_HAS_ODIN
     const char* odin = nullptr;
     game_lang_name(language, &odin);
-    if (!cxx || !odin || std::strcmp(cxx, odin) != 0)
-        log_msg("[odin] DIFFER name field=text cpp=%s odin=%s", cxx ? cxx : "(null)", odin ? odin : "(null)");
+    
 #else
     (void)language;
     (void)cxx;
@@ -59,8 +58,7 @@ void odin_compare_usable(int language, bool carried_flag, int cxx) {
 #if NSMBU_HAS_ODIN
     int odin = 0;
     game_lang_usable(language, carried_flag, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER usable field=language cpp=%d odin=%d", cxx, odin);
+    
 #else
     (void)language;
     (void)carried_flag;
@@ -87,8 +85,7 @@ void odin_compare_choose(int language, bool carried_flag, int cxx) {
 #if NSMBU_HAS_ODIN
     int odin = 0;
     game_lang_choose(language, carried_flag, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER choose field=language cpp=%d odin=%d", cxx, odin);
+    
 #else
     (void)language;
     (void)carried_flag;

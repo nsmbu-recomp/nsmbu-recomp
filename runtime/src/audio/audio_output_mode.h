@@ -32,14 +32,14 @@ void odin_compare_audio_output_update(int source, bool faders_ok, float tv_value
                                       bool cxx_play_tv, bool cxx_play_drc);
 
 inline bool gamepad_audible(const Fader& tv, const Fader& drc) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool odin = false;
         if (odin_take_gamepad_audible(tv.value, tv.target, tv.frames, drc.value, drc.target, drc.frames, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const bool cxx = gamepad_audible_cxx(tv, drc);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_gamepad_audible(tv.value, tv.target, tv.frames, drc.value, drc.target, drc.frames, cxx);
     return cxx;
 }
@@ -57,20 +57,20 @@ public:
     }
 
     static Source parse(const char* s) {
-        if (env::ODIN_ONLY.enabled()) {
+        NSMBU_IF_ODIN(env::odin_bodies_on()) {
             int odin = 0;
             if (odin_take_audio_parse(s, &odin))
                 return static_cast<Source>(odin);
         }
         env::odin_only_note_fallback();
         const Source cxx = parse_cxx(s);
-        if (env::ODIN.enabled())
+        NSMBU_IF_ODIN(env::odin_compare_on())
             odin_compare_audio_parse(s, static_cast<int>(cxx));
         return cxx;
     }
 
     void update(bool faders_ok, const Fader& tv, const Fader& drc) {
-        if (env::ODIN_ONLY.enabled()) {
+        NSMBU_IF_ODIN(env::odin_bodies_on()) {
             bool tv_on = false;
             bool drc_on = false;
             if (odin_take_audio_output_update(static_cast<int>(source), faders_ok, tv.value, tv.target, tv.frames,
@@ -83,7 +83,7 @@ public:
         env::odin_only_note_fallback();
         play_tv = source != kGamePad;
         play_drc = source == kGamePad || (source == kAuto && faders_ok && gamepad_audible_cxx(tv, drc));
-        if (env::ODIN.enabled())
+        NSMBU_IF_ODIN(env::odin_compare_on())
             odin_compare_audio_output_update(static_cast<int>(source), faders_ok, tv.value, tv.target, tv.frames,
                                                drc.value, drc.target, drc.frames, play_tv, play_drc);
     }

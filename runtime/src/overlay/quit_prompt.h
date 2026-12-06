@@ -14,14 +14,14 @@ void odin_compare_gameplay_stage(const std::string& stage, bool cxx);
 inline bool gameplay_stage_cxx(const std::string& stage) { return !stage.empty(); }
 
 inline bool gameplay_stage(const std::string& stage) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool odin = false;
         if (odin_take_gameplay_stage(stage, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const bool cxx = gameplay_stage_cxx(stage);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_gameplay_stage(stage, cxx);
     return cxx;
 }
@@ -45,14 +45,14 @@ inline bool suppressed(Env env) {
     const char* no_host = env(env::NO_HOST_INPUT);
     const char* selftest = env(env::CONTROLS_SELFTEST);
     const char* opt = env(env::QUIT_PROMPT);
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool odin = false;
         if (odin_take_suppressed(hidden, exit_frame, no_host, selftest, opt, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const bool cxx = suppressed_cxx(hidden, exit_frame, no_host, selftest, opt);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_suppressed(hidden, exit_frame, no_host, selftest, opt, cxx);
     return cxx;
 }
@@ -71,14 +71,14 @@ inline Answer test_answer_cxx(const char* v) {
 
 inline Answer test_answer(Env env) {
     const char* text = env(env::TEST_QUIT_ANSWER);
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int odin = int(Answer::None);
         if (odin_take_test_answer(text, &odin))
             return Answer(odin);
     }
     env::odin_only_note_fallback();
     const Answer cxx = test_answer_cxx(text);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_test_answer(text, int(cxx));
     return cxx;
 }
@@ -104,14 +104,14 @@ inline Action decide_cxx(const Request& r) {
 }
 
 inline Action decide(const Request& r) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int odin = int(Action::Quit);
         if (odin_take_decide(r, &odin))
             return Action(odin);
     }
     env::odin_only_note_fallback();
     const Action cxx = decide_cxx(r);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_decide(r, int(cxx));
     return cxx;
 }

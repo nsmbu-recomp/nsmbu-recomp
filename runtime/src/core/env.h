@@ -340,11 +340,35 @@ ENV(TEST_STATUS_TRACE, "NSMBU_TEST_STATUS_TRACE")
 ENV(TEST_STICK, "NSMBU_TEST_STICK")
 ENV(TEST_TOUCH, "NSMBU_TEST_TOUCH")
 
-// Odin host compare. NSMBU_ODIN=1 logs [odin] DIFFER when the results disagree.
+// Set only by a build with NSMBU_WITH_ODIN (`just odin`). A normal build leaves both false.
 ENV(ODIN, "NSMBU_ODIN")
-// Odin host body. NSMBU_ODIN_ONLY=1 returns the Odin result and skips the C++ body.
 ENV(ODIN_ONLY, "NSMBU_ODIN_ONLY")
 #undef ENV
+
+// True when this binary links Odin and NSMBU_ODIN_ONLY is set. Otherwise the C++ body runs.
+inline bool odin_bodies_on() {
+#if NSMBU_HAS_ODIN
+    return ODIN_ONLY.enabled();
+#else
+    return false;
+#endif
+}
+
+// True when this binary links Odin and NSMBU_ODIN is set. The compare does not log.
+inline bool odin_compare_on() {
+#if NSMBU_HAS_ODIN
+    return ODIN.enabled();
+#else
+    return false;
+#endif
+}
+
+// Drops the Odin call from a normal build. A debug build does not optimize the branch away.
+#if NSMBU_HAS_ODIN
+#define NSMBU_IF_ODIN(...) if (__VA_ARGS__)
+#else
+#define NSMBU_IF_ODIN(...) if constexpr (false)
+#endif
 
 // Counts a C++ body that still ran while NSMBU_ODIN_ONLY=1. The host tests require zero.
 inline int& odin_only_fallback_count() {
@@ -353,7 +377,7 @@ inline int& odin_only_fallback_count() {
 }
 
 inline void odin_only_note_fallback() {
-    if (ODIN_ONLY.enabled())
+    NSMBU_IF_ODIN(odin_bodies_on())
         odin_only_fallback_count()++;
 }
 

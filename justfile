@@ -7,9 +7,13 @@ default:
 build *args:
     python3 tools/build/build.py {{ args }}
 
-# Release build.
+# Release build. Odin stays out of this binary.
 release *args:
     python3 tools/build/build.py --release {{ args }}
+
+# Debug build that links the Odin host. The binary is build/odin/nsmbu.
+odin *args:
+    python3 tools/build/build.py --dir build/odin -- -DNSMBU_WITH_ODIN=ON {{ args }}
 
 # Debug build with AddressSanitizer and UBSan.
 sanitizer *args:

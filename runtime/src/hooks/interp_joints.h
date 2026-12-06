@@ -18,14 +18,14 @@ bool odin_take_stale(bool hidden, const uint32_t* rec, const uint32_t* before, b
 void odin_compare_stale(bool hidden, const uint32_t* rec, const uint32_t* before, bool cxx);
 
 inline bool stale(bool hidden, const uint32_t* rec, const uint32_t* before) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool odin = false;
         if (odin_take_stale(hidden, rec, before, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const bool cxx = stale_cxx(hidden, rec, before);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_stale(hidden, rec, before, cxx);
     return cxx;
 }
@@ -41,14 +41,14 @@ bool odin_take_word_f(uint32_t w, float* out);
 void odin_compare_word_f(uint32_t w, float cxx);
 
 inline float word_f(uint32_t w) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         float odin = 0.f;
         if (odin_take_word_f(w, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const float cxx = word_f_cxx(w);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_word_f(w, cxx);
     return cxx;
 }
@@ -62,14 +62,14 @@ bool odin_take_f_word(float f, uint32_t* out);
 void odin_compare_f_word(float f, uint32_t cxx);
 
 inline uint32_t f_word(float f) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         uint32_t odin = 0;
         if (odin_take_f_word(f, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const uint32_t cxx = f_word_cxx(f);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_f_word(f, cxx);
     return cxx;
 }
@@ -126,7 +126,7 @@ Result blend(const uint32_t* prev, const uint32_t* cur, const uint8_t* stale_fla
     BlendFn thunk = [](const float* a, const float* b, float* o, float blend_t, void* ctx) {
         (*static_cast<Call*>(ctx))(a, b, o, blend_t);
     };
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool cut = false;
         uint32_t cut_joint = 0;
         uint32_t shown = 0;
@@ -135,7 +135,7 @@ Result blend(const uint32_t* prev, const uint32_t* cur, const uint8_t* stale_fla
     }
     env::odin_only_note_fallback();
     const Result cxx = blend_cxx(prev, cur, stale_flags, n, cut_dist, t, out, std::forward<Blend>(blend_mtx));
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_blend(prev, cur, stale_flags, n, cut_dist, t, out, thunk, &call, cxx);
     return cxx;
 }
@@ -148,7 +148,7 @@ bool odin_take_blend_mtx(const float* a, const float* b, float* out, float t);
 void odin_compare_blend_mtx(const float* a, const float* b, const float* cxx, float t);
 
 inline void blend_mtx(const float* a, const float* b, float* out, float t) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         if (odin_take_blend_mtx(a, b, out, t))
             return;
     }
@@ -156,7 +156,7 @@ inline void blend_mtx(const float* a, const float* b, float* out, float t) {
     float cxx[12];
     blend_mtx_cxx(a, b, cxx, t);
     for (int k = 0; k < 12; k++) out[k] = cxx[k];
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_blend_mtx(a, b, cxx, t);
 }
 

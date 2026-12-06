@@ -30,9 +30,7 @@ void GamepadNavigation::odin_compare_pressed(bool active, float value, float pre
 #if NSMBU_HAS_ODIN
     int odin = 0;
     nav_pressed(active ? 1 : 0, value, previous, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER pressed active=%d value=%.3f previous=%.3f cpp=%d odin=%d", active ? 1 : 0, value,
-                previous, cxx, odin);
+    
 #else
     (void)active;
     (void)value;

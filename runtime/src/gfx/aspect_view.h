@@ -17,14 +17,14 @@ bool odin_take_near_base(float aspect, bool* out);
 void odin_compare_near_base(float aspect, bool cxx);
 
 inline bool near_base(float aspect) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool odin = false;
         if (odin_take_near_base(aspect, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const bool cxx = near_base_cxx(aspect);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_near_base(aspect, cxx);
     return cxx;
 }
@@ -39,14 +39,14 @@ bool odin_take_gamepad_target(uint32_t width, uint32_t height, bool* out);
 void odin_compare_gamepad_target(uint32_t width, uint32_t height, bool cxx);
 
 inline bool gamepad_target(uint32_t width, uint32_t height) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool odin = false;
         if (odin_take_gamepad_target(width, height, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const bool cxx = gamepad_target_cxx(width, height);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_gamepad_target(width, height, cxx);
     return cxx;
 }
@@ -64,11 +64,11 @@ bool odin_take_factors(float aspect, float* kx, float* ky);
 void odin_compare_factors(float aspect, float cxx_kx, float cxx_ky);
 
 inline void factors(float aspect, float& kx, float& ky) {
-    if (env::ODIN_ONLY.enabled() && odin_take_factors(aspect, &kx, &ky))
+    NSMBU_IF_ODIN(env::odin_bodies_on() && odin_take_factors(aspect, &kx, &ky))
         return;
     env::odin_only_note_fallback();
     factors_cxx(aspect, kx, ky);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_factors(aspect, kx, ky);
 }
 
@@ -100,11 +100,11 @@ inline Ortho expand_ortho_cxx(float top, float bottom, float left, float right, 
 
 inline Ortho expand_ortho(float top, float bottom, float left, float right, float aspect) {
     Ortho odin{};
-    if (env::ODIN_ONLY.enabled() && odin_take_expand_ortho(top, bottom, left, right, aspect, &odin))
+    NSMBU_IF_ODIN(env::odin_bodies_on() && odin_take_expand_ortho(top, bottom, left, right, aspect, &odin))
         return odin;
     env::odin_only_note_fallback();
     const Ortho cxx = expand_ortho_cxx(top, bottom, left, right, aspect);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_expand_ortho(top, bottom, left, right, aspect, cxx);
     return cxx;
 }
@@ -129,11 +129,11 @@ inline Persp expand_perspective_cxx(float fovy, float aspect, float requested) {
 
 inline Persp expand_perspective(float fovy, float aspect, float requested) {
     Persp odin{};
-    if (env::ODIN_ONLY.enabled() && odin_take_expand_perspective(fovy, aspect, requested, &odin))
+    NSMBU_IF_ODIN(env::odin_bodies_on() && odin_take_expand_perspective(fovy, aspect, requested, &odin))
         return odin;
     env::odin_only_note_fallback();
     const Persp cxx = expand_perspective_cxx(fovy, aspect, requested);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_expand_perspective(fovy, aspect, requested, cxx);
     return cxx;
 }
@@ -164,11 +164,11 @@ inline bool fullscreen_quad_cxx(const float* values, size_t count, float width, 
 
 inline bool fullscreen_quad(const float* values, size_t count, float width, float height) {
     bool odin = false;
-    if (env::ODIN_ONLY.enabled() && odin_take_fullscreen_quad(values, count, width, height, &odin))
+    NSMBU_IF_ODIN(env::odin_bodies_on() && odin_take_fullscreen_quad(values, count, width, height, &odin))
         return odin;
     env::odin_only_note_fallback();
     const bool cxx = fullscreen_quad_cxx(values, count, width, height);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_fullscreen_quad(values, count, width, height, cxx);
     return cxx;
 }
@@ -184,14 +184,14 @@ inline bool framebuffer_ortho_cxx(float top, float bottom, float left, float rig
     return false;
 }
 inline bool framebuffer_ortho(float top, float bottom, float left, float right) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool odin = false;
         if (odin_take_framebuffer_ortho(top, bottom, left, right, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const bool cxx = framebuffer_ortho_cxx(top, bottom, left, right);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_framebuffer_ortho(top, bottom, left, right, cxx);
     return cxx;
 }
@@ -212,14 +212,14 @@ inline bool screen_ortho_scale_cxx(const float* values, size_t count, float widt
     return false;
 }
 inline bool screen_ortho_scale(const float* values, size_t count, float width, float height) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool odin = false;
         if (odin_take_screen_ortho_scale(values, count, width, height, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const bool cxx = screen_ortho_scale_cxx(values, count, width, height);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_screen_ortho_scale(values, count, width, height, cxx);
     return cxx;
 }
@@ -252,14 +252,14 @@ inline bool screen_ortho_ranges_cxx(const float* base, const uint32_t* begin, co
 }
 inline bool screen_ortho_ranges(const float* base, const uint32_t* begin, const uint32_t* end, size_t count, float width,
                                 float height) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool odin = false;
         if (odin_take_screen_ortho_ranges(base, begin, end, count, width, height, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const bool cxx = screen_ortho_ranges_cxx(base, begin, end, count, width, height);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_screen_ortho_ranges(base, begin, end, count, width, height, cxx);
     return cxx;
 }
@@ -275,14 +275,14 @@ inline uint32_t cover_min_cxx(float value, uint32_t limit) {
     return uint32_t(std::clamp(std::floor(double(value) + 1e-3), 0.0, double(limit)));
 }
 inline uint32_t cover_min(float value, uint32_t limit) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         uint32_t odin = 0;
         if (odin_take_cover_min(value, limit, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const uint32_t cxx = cover_min_cxx(value, limit);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_cover_min(value, limit, cxx);
     return cxx;
 }
@@ -293,14 +293,14 @@ inline uint32_t cover_max_cxx(float value, uint32_t limit) {
     return uint32_t(std::clamp(std::ceil(double(value) - 1e-3), 0.0, double(limit)));
 }
 inline uint32_t cover_max(float value, uint32_t limit) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         uint32_t odin = 0;
         if (odin_take_cover_max(value, limit, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const uint32_t cxx = cover_max_cxx(value, limit);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_cover_max(value, limit, cxx);
     return cxx;
 }
@@ -311,14 +311,14 @@ inline bool center_framebuffer_draw_cxx(bool wide_target, bool screen_ortho, boo
     return wide_target && screen_ortho && !cover;
 }
 inline bool center_framebuffer_draw(bool wide_target, bool screen_ortho, bool cover) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool odin = false;
         if (odin_take_center_framebuffer(wide_target, screen_ortho, cover, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const bool cxx = center_framebuffer_draw_cxx(wide_target, screen_ortho, cover);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_center_framebuffer(wide_target, screen_ortho, cover, cxx);
     return cxx;
 }
@@ -341,7 +341,7 @@ inline void scale_guest_ortho_cxx(float* values, size_t count, float guest_w, fl
     }
 }
 inline void scale_guest_ortho(float* values, size_t count, float guest_w, float guest_h, float kx, float ky) {
-    if (env::ODIN_ONLY.enabled() && values && count && count <= static_cast<size_t>(INT_MAX)) {
+    NSMBU_IF_ODIN(env::odin_bodies_on() && values && count && count <= static_cast<size_t>(INT_MAX)) {
         std::vector<float> odin(count);
         if (odin_take_scale_guest(values, count, guest_w, guest_h, kx, ky, odin.data())) {
             std::copy(odin.begin(), odin.end(), values);
@@ -350,10 +350,10 @@ inline void scale_guest_ortho(float* values, size_t count, float guest_w, float 
     }
     env::odin_only_note_fallback();
     std::vector<float> original;
-    if (env::ODIN.enabled() && values && count)
+    NSMBU_IF_ODIN(env::odin_compare_on() && values && count)
         original.assign(values, values + count);
     scale_guest_ortho_cxx(values, count, guest_w, guest_h, kx, ky);
-    if (env::ODIN.enabled() && !original.empty())
+    NSMBU_IF_ODIN(env::odin_compare_on() && !original.empty())
         odin_compare_scale_guest(original.data(), original.size(), guest_w, guest_h, kx, ky, values);
 }
 
@@ -372,7 +372,7 @@ inline OrthoPlace place_ortho_cxx(float xo, float xs, float yo, float ys, float 
 }
 inline OrthoPlace place_ortho(float xo, float xs, float yo, float ys, float extent_w, float extent_h, float logical_w,
                                float logical_h, float sx, float sy, float ax, float ay, bool center) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         OrthoPlace odin{};
         if (odin_take_place_ortho(xo, xs, yo, ys, extent_w, extent_h, logical_w, logical_h, sx, sy, ax, ay, center,
                                   &odin))
@@ -381,7 +381,7 @@ inline OrthoPlace place_ortho(float xo, float xs, float yo, float ys, float exte
     env::odin_only_note_fallback();
     const OrthoPlace cxx =
         place_ortho_cxx(xo, xs, yo, ys, extent_w, extent_h, logical_w, logical_h, sx, sy, ax, ay, center);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_place_ortho(xo, xs, yo, ys, extent_w, extent_h, logical_w, logical_h, sx, sy, ax, ay, center, cxx);
     return cxx;
 }

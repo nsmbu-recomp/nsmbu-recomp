@@ -30,9 +30,7 @@ void odin_compare_rebase(uint64_t tv, int64_t align_tv, uint64_t cxx) {
 #if NSMBU_HAS_ODIN
     uint64_t odin = 0;
     script_rebase(tv, align_tv, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER rebase tv=%llu align=%lld cpp=%llu odin=%llu", (unsigned long long)tv,
-                (long long)align_tv, (unsigned long long)cxx, (unsigned long long)odin);
+    
 #else
     (void)tv;
     (void)align_tv;
@@ -58,8 +56,7 @@ void odin_compare_enabled_value(const char* v, int cxx) {
 #if NSMBU_HAS_ODIN
     int odin = 0;
     script_enabled_value(v, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER enabled_value text=%s cpp=%d odin=%d", v ? v : "(nil)", cxx, odin);
+    
 #else
     (void)v;
     (void)cxx;

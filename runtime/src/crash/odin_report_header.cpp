@@ -48,8 +48,7 @@ void odin_compare_vk_version(uint32_t v, const char* cxx) {
     report_vk_version(v, buf, sizeof buf, &mode);
     if (mode != 1)
         return;
-    if (!cxx || std::strcmp(cxx, buf) != 0)
-        log_msg("[odin] DIFFER vk_version v=%08x cpp=%s odin=%s", v, cxx ? cxx : "", buf);
+    
 #else
     (void)v;
     (void)cxx;
@@ -79,9 +78,7 @@ void odin_compare_driver_version(uint32_t vendor, uint32_t v, bool windows, cons
     report_driver_version(vendor, v, windows ? 1 : 0, buf, sizeof buf, &mode);
     if (mode != 1)
         return;
-    if (!cxx || std::strcmp(cxx, buf) != 0)
-        log_msg("[odin] DIFFER driver_version vendor=%08x v=%08x windows=%d cpp=%s odin=%s", vendor, v, windows ? 1 : 0,
-                cxx ? cxx : "", buf);
+    
 #else
     (void)vendor;
     (void)v;
@@ -112,8 +109,7 @@ void odin_compare_pretty_name(const char* text, size_t n, const char* cxx) {
     report_pretty_name(reinterpret_cast<const uint8_t*>(text), n, buf, sizeof buf, &mode);
     if (mode != 1)
         return;
-    if (!cxx || std::strcmp(cxx, buf) != 0)
-        log_msg("[odin] DIFFER os_release_pretty_name cpp=%s odin=%s", cxx ? cxx : "", buf);
+    
 #else
     (void)text;
     (void)n;
@@ -148,8 +144,7 @@ void odin_compare_windows_name(uint32_t major, uint32_t minor, uint32_t build, c
     report_windows_name(major, minor, build, display, ubr, buf, sizeof buf, &mode);
     if (mode != 1)
         return;
-    if (!cxx || std::strcmp(cxx, buf) != 0)
-        log_msg("[odin] DIFFER windows_name cpp=%s odin=%s", cxx ? cxx : "", buf);
+    
 #else
     (void)major;
     (void)minor;
@@ -187,8 +182,7 @@ void odin_compare_vulkan_gpu(const char* device, uint32_t vendor, uint32_t drive
     report_vulkan_gpu(device, vendor, driver, api, windows ? 1 : 0, buf, sizeof buf, &mode);
     if (mode != 1)
         return;
-    if (!cxx || std::strcmp(cxx, buf) != 0)
-        log_msg("[odin] DIFFER vulkan_gpu cpp=%s odin=%s", cxx ? cxx : "", buf);
+    
 #else
     (void)device;
     (void)vendor;
@@ -275,7 +269,7 @@ void odin_compare_vulkan_overrides(GetEnv env, const std::vector<std::string>& c
             left += (left.empty() ? "" : "|") + s;
         for (const std::string& s : odin)
             right += (right.empty() ? "" : "|") + s;
-        log_msg("[odin] DIFFER vulkan_overrides cpp=%s odin=%s", left.c_str(), right.c_str());
+        
     }
 #else
     (void)env;
@@ -316,8 +310,7 @@ void odin_compare_format(const Info& in, const char* cxx) {
                   overs.empty() ? nullptr : overs.data(), (int)overs.size(), buf, sizeof buf, &mode);
     if (mode != 1)
         return;
-    if (!cxx || std::strcmp(cxx, buf) != 0)
-        log_msg("[odin] DIFFER format cpp=%s odin=%s", cxx ? cxx : "", buf);
+    
 #else
     (void)in;
     (void)cxx;

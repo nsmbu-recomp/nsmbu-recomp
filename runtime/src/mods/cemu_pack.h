@@ -23,14 +23,14 @@ inline bool targets_title_cxx(const std::string& titleids,const std::string& tit
 bool odin_take_targets_title(const char* titleids, const char* title, int* out);
 void odin_compare_targets_title(const char* titleids, const char* title, int cxx);
 inline bool targets_title(const std::string& titleids,const std::string& title) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int odin = 0;
         if (odin_take_targets_title(titleids.c_str(), title.c_str(), &odin))
             return odin != 0;
     }
     const bool cxx = targets_title_cxx(titleids, title);
     env::odin_only_note_fallback();
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_targets_title(titleids.c_str(), title.c_str(), cxx ? 1 : 0);
     return cxx;
 }

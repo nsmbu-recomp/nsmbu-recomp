@@ -50,13 +50,13 @@ std::string hex_cxx(const std::vector<uint8_t>& v) {
     return s;
 }
 std::string hex(const std::vector<uint8_t>& v) {
-    if (env::ODIN_ONLY.enabled() && v.size() <= 131072) {
+    NSMBU_IF_ODIN(env::odin_bodies_on() && v.size() <= 131072) {
         std::string out;
         if (odin_take_hex(v.empty() ? nullptr : v.data(), v.size(), out)) return out;
     }
     const std::string cxx = hex_cxx(v);
     env::odin_only_note_fallback();
-    if (v.size() <= 131072 && env::ODIN.enabled())
+    NSMBU_IF_ODIN(v.size() <= 131072 && env::odin_compare_on())
         odin_compare_hex(v.empty() ? nullptr : v.data(), v.size(), cxx);
     return cxx;
 }
@@ -77,7 +77,7 @@ bool unhex_cxx(const std::string& s, std::vector<uint8_t>& out) {
     return true;
 }
 bool unhex(const std::string& s, std::vector<uint8_t>& out) {
-    if (env::ODIN_ONLY.enabled() && s.size() <= 262144) {
+    NSMBU_IF_ODIN(env::odin_bodies_on() && s.size() <= 262144) {
         std::vector<uint8_t> bytes;
         int mode = 1;
         if (odin_take_unhex(s.data(), s.size(), bytes, &mode)) {
@@ -92,7 +92,7 @@ bool unhex(const std::string& s, std::vector<uint8_t>& out) {
     const std::vector<uint8_t> before = out;
     const bool cxx = unhex_cxx(s, out);
     env::odin_only_note_fallback();
-    if (s.size() <= 262144 && env::ODIN.enabled())
+    NSMBU_IF_ODIN(s.size() <= 262144 && env::odin_compare_on())
         odin_compare_unhex(s.data(), s.size(), before, cxx, out);
     return cxx;
 }
@@ -105,13 +105,13 @@ std::string clean_cxx(const std::string& v) {
     return s;
 }
 std::string clean(const std::string& v) {
-    if (env::ODIN_ONLY.enabled() && v.size() <= 4096) {
+    NSMBU_IF_ODIN(env::odin_bodies_on() && v.size() <= 4096) {
         std::string out;
         if (odin_take_clean(v.data(), v.size(), out)) return out;
     }
     const std::string cxx = clean_cxx(v);
     env::odin_only_note_fallback();
-    if (v.size() <= 4096 && env::ODIN.enabled())
+    NSMBU_IF_ODIN(v.size() <= 4096 && env::odin_compare_on())
         odin_compare_clean(v.data(), v.size(), cxx);
     return cxx;
 }
@@ -128,13 +128,13 @@ std::string fnum_cxx(float v) {
     return o.str();
 }
 std::string fnum(float v) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         std::string out;
         if (odin_take_fnum(v, out)) return out;
     }
     const std::string cxx = fnum_cxx(v);
     env::odin_only_note_fallback();
-    if (env::ODIN.enabled()) odin_compare_fnum(v, cxx);
+    NSMBU_IF_ODIN(env::odin_compare_on()) odin_compare_fnum(v, cxx);
     return cxx;
 }
 bool parse_floats_cxx(const std::string& s, float* out, int n) {
@@ -146,7 +146,7 @@ bool parse_floats_cxx(const std::string& s, float* out, int n) {
     return i.eof();
 }
 bool parse_floats(const std::string& s, float* out, int n) {
-    if (env::ODIN_ONLY.enabled() && s.size() <= 4096 && n >= 0 && n <= 8) {
+    NSMBU_IF_ODIN(env::odin_bodies_on() && s.size() <= 4096 && n >= 0 && n <= 8) {
         float tmp[8];
         bool ok = false;
         if (odin_take_parse_floats(s.data(), s.size(), tmp, n, &ok)) {
@@ -156,7 +156,7 @@ bool parse_floats(const std::string& s, float* out, int n) {
     }
     const bool cxx = parse_floats_cxx(s, out, n);
     env::odin_only_note_fallback();
-    if (s.size() <= 4096 && n >= 0 && n <= 8 && env::ODIN.enabled())
+    NSMBU_IF_ODIN(s.size() <= 4096 && n >= 0 && n <= 8 && env::odin_compare_on())
         odin_compare_parse_floats(s.data(), s.size(), out, n, cxx);
     return cxx;
 }
@@ -168,7 +168,7 @@ bool parse_int_cxx(const std::string& s, long long& out) {
     return i.eof();
 }
 bool parse_int(const std::string& s, long long& out) {
-    if (env::ODIN_ONLY.enabled() && s.size() <= 4096) {
+    NSMBU_IF_ODIN(env::odin_bodies_on() && s.size() <= 4096) {
         long long value = 0;
         bool ok = false;
         if (odin_take_parse_int(s.data(), s.size(), &value, &ok)) {
@@ -178,7 +178,7 @@ bool parse_int(const std::string& s, long long& out) {
     }
     const bool cxx = parse_int_cxx(s, out);
     env::odin_only_note_fallback();
-    if (s.size() <= 4096 && env::ODIN.enabled())
+    NSMBU_IF_ODIN(s.size() <= 4096 && env::odin_compare_on())
         odin_compare_parse_int(s.data(), s.size(), out, cxx);
     return cxx;
 }
@@ -232,13 +232,13 @@ bool lines_of_cxx(const std::string& text, std::vector<std::pair<std::string, st
 }
 bool lines_of(const std::string& text, std::vector<std::pair<std::string, std::string>>& kv, std::string& body,
               std::string& checksum, std::string& why) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool ok = false;
         if (odin_take_lines(text.data(), text.size(), why, body, checksum, kv, &ok)) return ok;
     }
     const bool cxx = lines_of_cxx(text, kv, body, checksum, why);
     env::odin_only_note_fallback();
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_lines(text.data(), text.size(), cxx, why, body, checksum, kv);
     return cxx;
 }
@@ -279,10 +279,10 @@ void seal_savedata_cxx(std::vector<uint8_t>& block) {
 }
 
 void seal_savedata(std::vector<uint8_t>& block) {
-    if (env::ODIN_ONLY.enabled() && odin_take_seal_savedata(block))
+    NSMBU_IF_ODIN(env::odin_bodies_on() && odin_take_seal_savedata(block))
         return;
     env::odin_only_note_fallback();
-    if (!env::ODIN.enabled()) {
+    if (!env::odin_compare_on()) {
         seal_savedata_cxx(block);
         return;
     }
@@ -300,13 +300,13 @@ bool savedata_checksum_ok_cxx(const std::vector<uint8_t>& block) {
 }
 bool savedata_checksum_ok(const std::vector<uint8_t>& block) {
     const uint8_t* data = block.empty() ? nullptr : block.data();
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int odin = 0;
         if (odin_take_savedata_ok(data, block.size(), &odin)) return odin != 0;
     }
     const bool cxx = savedata_checksum_ok_cxx(block);
     env::odin_only_note_fallback();
-    if (env::ODIN.enabled()) odin_compare_savedata_ok(data, block.size(), cxx ? 1 : 0);
+    NSMBU_IF_ODIN(env::odin_compare_on()) odin_compare_savedata_ok(data, block.size(), cxx ? 1 : 0);
     return cxx;
 }
 
@@ -332,10 +332,10 @@ void seal_nsmbu_savedata_cxx(std::vector<uint8_t>& block) {
 }
 
 void seal_nsmbu_savedata(std::vector<uint8_t>& block) {
-    if (env::ODIN_ONLY.enabled() && odin_take_seal_nsmbu_savedata(block))
+    NSMBU_IF_ODIN(env::odin_bodies_on() && odin_take_seal_nsmbu_savedata(block))
         return;
     env::odin_only_note_fallback();
-    if (!env::ODIN.enabled()) {
+    if (!env::odin_compare_on()) {
         seal_nsmbu_savedata_cxx(block);
         return;
     }
@@ -363,14 +363,14 @@ bool nsmbu_savedata_ok_cxx(const std::vector<uint8_t>& block) {
 }
 
 bool nsmbu_savedata_ok(const std::vector<uint8_t>& block) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool odin = false;
         if (odin_take_nsmbu_savedata_ok(block.empty() ? nullptr : block.data(), block.size(), &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const bool cxx = nsmbu_savedata_ok_cxx(block);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_nsmbu_savedata_ok(block.empty() ? nullptr : block.data(), block.size(), cxx);
     return cxx;
 }
@@ -453,7 +453,7 @@ std::string write_cxx(const State& s, std::string& why) {
 }
 
 std::string write(const State& s, std::string& why) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         std::string file, detail;
         bool ok = false;
         if (odin_take_write(s, file, detail, &ok)) {
@@ -463,7 +463,7 @@ std::string write(const State& s, std::string& why) {
     }
     const std::string cxx = write_cxx(s, why);
     env::odin_only_note_fallback();
-    if (env::ODIN.enabled()) odin_compare_write(s, cxx, why);
+    NSMBU_IF_ODIN(env::odin_compare_on()) odin_compare_write(s, cxx, why);
     return cxx;
 }
 
@@ -506,14 +506,14 @@ bool blob_check_cxx(const std::string& text, std::string& why) {
 }
 
 bool blob_check(const std::string& text, std::string& why) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool odin = false;
         if (odin_take_blob_check(text.c_str(), &odin, why))
             return odin;
     }
     env::odin_only_note_fallback();
     const bool cxx = blob_check_cxx(text, why);
-    if (env::ODIN.enabled()) odin_compare_blob_check(text.c_str(), cxx, cxx ? "" : why.c_str());
+    NSMBU_IF_ODIN(env::odin_compare_on()) odin_compare_blob_check(text.c_str(), cxx, cxx ? "" : why.c_str());
     return cxx;
 }
 
@@ -649,7 +649,7 @@ bool read_cxx(const std::string& text, State& out, std::string& why) {
 }
 
 bool read(const std::string& text, State& out, std::string& why) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         State loaded;
         std::string detail;
         bool ok = false;
@@ -661,7 +661,7 @@ bool read(const std::string& text, State& out, std::string& why) {
     }
     const bool cxx = read_cxx(text, out, why);
     env::odin_only_note_fallback();
-    if (env::ODIN.enabled()) odin_compare_read(text.data(), text.size(), cxx, out, why);
+    NSMBU_IF_ODIN(env::odin_compare_on()) odin_compare_read(text.data(), text.size(), cxx, out, why);
     return cxx;
 }
 

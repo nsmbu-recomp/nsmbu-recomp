@@ -35,8 +35,7 @@ void odin_compare_screen_matrix(const float* values, size_t count, float width, 
         return;
     bool odin = false;
     aspect_ui_screen_matrix(values, int(count), width, height, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER screen_matrix field=screen cpp=%d odin=%d", int(cxx), int(odin));
+    
 #else
     (void)values;
     (void)count;

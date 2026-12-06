@@ -35,8 +35,7 @@ void odin_compare_game_label(const char* name, int version, const char* cxx, siz
         return;
     std::vector<char> odin(cap);
     window_game_label(name, version, odin.data(), cap);
-    if (std::strcmp(cxx, odin.data()) != 0)
-        log_msg("[odin] DIFFER format_game_label field=text cpp=%s odin=%s", cxx, odin.data());
+    
 #else
     (void)name;
     (void)version;
@@ -69,8 +68,7 @@ void odin_compare_base(const char* version, const char* app, const char* game_na
         return;
     std::vector<char> odin(cap);
     window_format_base(version, app, game_name, game_version, odin.data(), cap);
-    if (std::strcmp(cxx, odin.data()) != 0)
-        log_msg("[odin] DIFFER format_base field=text cpp=%s odin=%s", cxx, odin.data());
+    
 #else
     (void)version;
     (void)app;

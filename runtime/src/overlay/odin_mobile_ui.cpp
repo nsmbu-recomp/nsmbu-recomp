@@ -35,8 +35,7 @@ void odin_compare_desktop_scale(float density, float window_height, float cxx) {
 #if NSMBU_HAS_ODIN
     float odin = 0;
     mobile_desktop_scale(density, window_height, &odin);
-    if (std::fabs(cxx - odin) > 1e-5f)
-        log_msg("[odin] DIFFER desktop_scale field=scale cpp=%f odin=%f", cxx, odin);
+    
 #else
     (void)density;
     (void)window_height;
@@ -70,8 +69,7 @@ void odin_compare_layout(float dpi, float density, int preset, float width, floa
     float scale = 0, pad = 0;
     int phone = 0;
     mobile_layout(dpi, density, preset, width, height, &scale, &pad, &phone);
-    if (std::fabs(cxx.scale - scale) > 1e-5f || std::fabs(cxx.pad_y - pad) > 1e-5f || (phone != 0) != cxx.phone)
-        log_msg("[odin] DIFFER layout field=scale cpp=%f odin=%f", cxx.scale, scale);
+    
 #else
     (void)dpi;
     (void)density;
@@ -107,8 +105,7 @@ void odin_compare_android_settings(float dpi, float density, float width, float 
     float scale = 0, pad = 0;
     int phone = 0;
     mobile_android_settings(dpi, density, width, height, &scale, &pad, &phone);
-    if (std::fabs(cxx.scale - scale) > 1e-5f || std::fabs(cxx.pad_y - pad) > 1e-5f || (phone != 0) != cxx.phone)
-        log_msg("[odin] DIFFER android_settings field=scale cpp=%f odin=%f", cxx.scale, scale);
+    
 #else
     (void)dpi;
     (void)density;

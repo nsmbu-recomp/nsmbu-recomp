@@ -37,7 +37,7 @@ const char* expand_path_cxx(const char* path) {
 
 const char* expand_path(const char* path) {
     const char* home = expand_home();
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         char buf[4096];
         int mode = 0;
         if (odin_take_expand_path(path, home, buf, sizeof buf, &mode)) {
@@ -50,7 +50,7 @@ const char* expand_path(const char* path) {
     }
     env::odin_only_note_fallback();
     const char* cxx = expand_path_cxx(path);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_expand_path(path, home, cxx);
     return cxx;
 }

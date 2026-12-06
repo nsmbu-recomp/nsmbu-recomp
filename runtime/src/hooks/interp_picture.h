@@ -25,7 +25,7 @@ bool odin_take_snapshot(const void* live, size_t n, uint8_t* dst, size_t dst_cap
 void odin_compare_snapshot(const void* live, size_t n, const uint8_t* cxx, size_t cxx_n);
 
 inline void snapshot(Submitted& pic, const void* live, size_t n) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         std::vector<uint8_t> buf(n);
         size_t out_n = 0;
         if (odin_take_snapshot(live, n, buf.data(), buf.size(), &out_n)) {
@@ -38,7 +38,7 @@ inline void snapshot(Submitted& pic, const void* live, size_t n) {
     }
     env::odin_only_note_fallback();
     snapshot_cxx(pic, live, n);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_snapshot(live, n, pic.bytes.data(), pic.bytes.size());
 }
 
@@ -51,14 +51,14 @@ bool odin_take_copied_is(const uint8_t* bytes, size_t bytes_n, const void* submi
 void odin_compare_copied_is(const uint8_t* bytes, size_t bytes_n, const void* submitted, size_t n, bool cxx);
 
 inline bool copied_is(const Submitted& pic, const void* submitted, size_t n) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool odin = false;
         if (odin_take_copied_is(pic.bytes.data(), pic.bytes.size(), submitted, n, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const bool cxx = copied_is_cxx(pic, submitted, n);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_copied_is(pic.bytes.data(), pic.bytes.size(), submitted, n, cxx);
     return cxx;
 }

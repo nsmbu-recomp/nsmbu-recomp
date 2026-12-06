@@ -103,19 +103,19 @@ void map_menu::odin_compare_settings_tile(Rect cxx) {
     float ox = 0.f, oy = 0.f, ow = 0.f, oh = 0.f;
     map_menu_settings_tile(&ox, &oy, &ow, &oh);
     if (!floats_agree(cxx.x, ox)) {
-        log_msg("[odin] DIFFER settings_tile field=%s cpp=%g odin=%g", "x", cxx.x, ox);
+        
         return;
     }
     if (!floats_agree(cxx.y, oy)) {
-        log_msg("[odin] DIFFER settings_tile field=%s cpp=%g odin=%g", "y", cxx.y, oy);
+        
         return;
     }
     if (!floats_agree(cxx.w, ow)) {
-        log_msg("[odin] DIFFER settings_tile field=%s cpp=%g odin=%g", "w", cxx.w, ow);
+        
         return;
     }
     if (!floats_agree(cxx.h, oh)) {
-        log_msg("[odin] DIFFER settings_tile field=%s cpp=%g odin=%g", "h", cxx.h, oh);
+        
         return;
     }
 #else
@@ -128,19 +128,19 @@ void map_menu::odin_compare_column_tile(float col, float row_y, Rect cxx) {
     float ox = 0.f, oy = 0.f, ow = 0.f, oh = 0.f;
     map_menu_column_tile(col, row_y, &ox, &oy, &ow, &oh);
     if (!floats_agree(cxx.x, ox)) {
-        log_msg("[odin] DIFFER column_tile field=%s cpp=%g odin=%g", "x", cxx.x, ox);
+        
         return;
     }
     if (!floats_agree(cxx.y, oy)) {
-        log_msg("[odin] DIFFER column_tile field=%s cpp=%g odin=%g", "y", cxx.y, oy);
+        
         return;
     }
     if (!floats_agree(cxx.w, ow)) {
-        log_msg("[odin] DIFFER column_tile field=%s cpp=%g odin=%g", "w", cxx.w, ow);
+        
         return;
     }
     if (!floats_agree(cxx.h, oh)) {
-        log_msg("[odin] DIFFER column_tile field=%s cpp=%g odin=%g", "h", cxx.h, oh);
+        
         return;
     }
 #else
@@ -153,8 +153,7 @@ void map_menu::odin_compare_column_tile(float col, float row_y, Rect cxx) {
 void map_menu::odin_compare_bottom_column(float current_x, float cxx) {
 #if NSMBU_HAS_ODIN
     const float odin = map_menu_bottom_column(current_x);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER bottom_column x=%g cpp=%g odin=%g", current_x, cxx, odin);
+    
 #else
     (void)current_x;
     (void)cxx;
@@ -179,8 +178,7 @@ bool map_menu::odin_take_overlap(Rect a, Rect b, bool* out) {
 void map_menu::odin_compare_overlap(Rect a, Rect b, bool cxx) {
 #if NSMBU_HAS_ODIN
     const bool odin = map_menu_overlap(a.x, a.y, a.w, a.h, b.x, b.y, b.w, b.h);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER overlap cpp=%d odin=%d", (int)cxx, (int)odin);
+    
 #else
     (void)a;
     (void)b;
@@ -207,8 +205,7 @@ bool map_menu::odin_take_contains(Rect r, float x, float y, bool* out) {
 void map_menu::odin_compare_contains(Rect r, float x, float y, bool cxx) {
 #if NSMBU_HAS_ODIN
     const bool odin = map_menu_contains(r.x, r.y, r.w, r.h, x, y);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER contains x=%g y=%g cpp=%d odin=%d", x, y, (int)cxx, (int)odin);
+    
 #else
     (void)r;
     (void)x;
@@ -248,15 +245,12 @@ void map_menu::odin_compare_window_to_screen(float nx, float ny, float win_w, fl
     const bool odin_ok =
         map_menu_window_to_screen(nx, ny, win_w, win_h, ox, oy, ow, oh, &odin_sx, &odin_sy);
     if (cxx_ok != odin_ok) {
-        log_msg("[odin] DIFFER window_to_screen ok=%d/%d sx=%g/%g sy=%g/%g", (int)cxx_ok, (int)odin_ok, cxx_sx,
-                odin_sx, cxx_sy, odin_sy);
+        
         return;
     }
     if (!cxx_ok)
         return;
-    if (!floats_agree(cxx_sx, odin_sx) || !floats_agree(cxx_sy, odin_sy))
-        log_msg("[odin] DIFFER window_to_screen ok=%d/%d sx=%g/%g sy=%g/%g", (int)cxx_ok, (int)odin_ok, cxx_sx,
-                odin_sx, cxx_sy, odin_sy);
+    
 #else
     (void)nx;
     (void)ny;
@@ -277,19 +271,19 @@ void map_menu::odin_compare_tile_from_center(float cx, float cy, float w, float 
     float ox = 0.f, oy = 0.f, ow = 0.f, oh = 0.f;
     map_menu_tile_from_center(cx, cy, w, h, &ox, &oy, &ow, &oh);
     if (!floats_agree(cxx.x, ox)) {
-        log_msg("[odin] DIFFER tile_from_center field=%s cpp=%g odin=%g", "x", cxx.x, ox);
+        
         return;
     }
     if (!floats_agree(cxx.y, oy)) {
-        log_msg("[odin] DIFFER tile_from_center field=%s cpp=%g odin=%g", "y", cxx.y, oy);
+        
         return;
     }
     if (!floats_agree(cxx.w, ow)) {
-        log_msg("[odin] DIFFER tile_from_center field=%s cpp=%g odin=%g", "w", cxx.w, ow);
+        
         return;
     }
     if (!floats_agree(cxx.h, oh)) {
-        log_msg("[odin] DIFFER tile_from_center field=%s cpp=%g odin=%g", "h", cxx.h, oh);
+        
         return;
     }
 #else

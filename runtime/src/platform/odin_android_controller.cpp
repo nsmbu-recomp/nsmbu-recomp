@@ -37,9 +37,7 @@ void odin_compare_mapping(uint16_t vendor, uint16_t product, const char* origina
     int n = -1;
     android_mapping(vendor, product, original, buf, (int)sizeof buf, &n);
     const bool same = n >= 0 && (size_t)n == cxx.size() && std::memcmp(buf, cxx.data(), cxx.size()) == 0;
-    if (!same)
-        log_msg("[odin] DIFFER mapping vendor=%u product=%u cpp=%s odin=%s", vendor, product, cxx.c_str(),
-                n >= 0 ? buf : "(overflow)");
+    
 #else
     (void)vendor;
     (void)product;

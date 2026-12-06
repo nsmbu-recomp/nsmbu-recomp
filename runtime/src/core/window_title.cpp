@@ -63,13 +63,13 @@ void format_game_label_cxx(char* out, size_t cap) {
 }
 
 void format_game_label(char* out, size_t cap) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         if (odin_take_game_label(g_guest_build_name, g_guest_build_title_version, out, cap))
             return;
     }
     env::odin_only_note_fallback();
     format_game_label_cxx(out, cap);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_game_label(g_guest_build_name, g_guest_build_title_version, out, cap);
 }
 
@@ -89,14 +89,14 @@ void format_base_cxx(char* out, size_t cap) {
 }
 
 void format_base(char* out, size_t cap) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         if (odin_take_base(build::version(), app_title::kName, g_guest_build_name, g_guest_build_title_version, out,
                            cap))
             return;
     }
     env::odin_only_note_fallback();
     format_base_cxx(out, cap);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_base(build::version(), app_title::kName, g_guest_build_name, g_guest_build_title_version, out,
                           cap);
 }

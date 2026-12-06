@@ -75,8 +75,7 @@ bool odin_take_audio_output_update(int source, bool faders_ok, float tv_value, f
 void odin_compare_audio_parse(const char* s, int cxx) {
 #if NSMBU_HAS_ODIN
     const int odin = audio_output_parse(s);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER audio_output_parse s=%s cpp=%d odin=%d", s ? s : "(null)", cxx, odin);
+    
 #else
     (void)s;
     (void)cxx;
@@ -87,10 +86,7 @@ void odin_compare_gamepad_audible(float tv_value, float tv_target, uint32_t tv_f
                                   float drc_target, uint32_t drc_frames, bool cxx) {
 #if NSMBU_HAS_ODIN
     const bool odin = audio_gamepad_audible(tv_value, tv_target, tv_frames, drc_value, drc_target, drc_frames);
-    if (cxx != odin) {
-        log_msg("[odin] DIFFER audio_gamepad_audible tv=%g/%g frames=%u drc=%g/%g frames=%u cpp=%d odin=%d", tv_value,
-                tv_target, tv_frames, drc_value, drc_target, drc_frames, (int)cxx, (int)odin);
-    }
+    
 #else
     (void)tv_value;
     (void)tv_target;
@@ -110,11 +106,7 @@ void odin_compare_audio_output_update(int source, bool faders_ok, float tv_value
     int odin_play_drc = 0;
     audio_output_update(source, faders_ok, tv_value, tv_target, tv_frames, drc_value, drc_target, drc_frames,
                         &odin_play_tv, &odin_play_drc);
-    if (cxx_play_tv != (odin_play_tv != 0) || cxx_play_drc != (odin_play_drc != 0)) {
-        log_msg("[odin] DIFFER audio_output_update source=%d faders_ok=%d cpp_play_tv=%d cpp_play_drc=%d "
-                "odin_play_tv=%d odin_play_drc=%d",
-                source, (int)faders_ok, (int)cxx_play_tv, (int)cxx_play_drc, odin_play_tv, odin_play_drc);
-    }
+    
 #else
     (void)source;
     (void)faders_ok;

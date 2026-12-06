@@ -26,14 +26,14 @@ inline Transform transform_cxx(Role role, float x, float y, float sx, float sy, 
 }
 
 inline Transform transform(Role role, float x, float y, float sx, float sy, float kx, float ky) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         Transform odin{};
         if (odin_take_transform(int(role), x, y, sx, sy, kx, ky, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const Transform cxx = transform_cxx(role, x, y, sx, sy, kx, ky);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_transform(int(role), x, y, sx, sy, kx, ky, cxx);
     return cxx;
 }
@@ -56,14 +56,14 @@ inline bool fill_cxx(std::string_view name, bool leaf, float x, float y, float w
 }
 
 inline bool fill(std::string_view name, bool leaf, float x, float y, float w, float h) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool odin = false;
         if (odin_take_fill(name, leaf, x, y, w, h, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const bool cxx = fill_cxx(name, leaf, x, y, w, h);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_fill(name, leaf, x, y, w, h, cxx);
     return cxx;
 }
@@ -75,14 +75,14 @@ inline bool parked_hud_cxx(float x, float y) {
 }
 
 inline bool parked_hud(float x, float y) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool odin = false;
         if (odin_take_parked_hud(x, y, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const bool cxx = parked_hud_cxx(x, y);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_parked_hud(x, y, cxx);
     return cxx;
 }
@@ -94,14 +94,14 @@ inline bool projected_root_name_cxx(std::string_view name) {
 }
 
 inline bool projected_root_name(std::string_view name) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool odin = false;
         if (odin_take_projected_root(name, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const bool cxx = projected_root_name_cxx(name);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_projected_root(name, cxx);
     return cxx;
 }
@@ -119,14 +119,14 @@ inline bool edge_anchor_cxx(std::string_view name) {
 }
 
 inline bool edge_anchor(std::string_view name) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool odin = false;
         if (odin_take_edge_anchor(name, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const bool cxx = edge_anchor_cxx(name);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_edge_anchor(name, cxx);
     return cxx;
 }
@@ -146,7 +146,7 @@ inline void clip_cxx(uint32_t w, uint32_t h, float kx, float ky, uint32_t& x, ui
 
 inline void clip(uint32_t w, uint32_t h, float kx, float ky, uint32_t& x, uint32_t& y, uint32_t& ex, uint32_t& ey) {
     const uint32_t ix = x, iy = y, iex = ex, iey = ey;
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         uint32_t ox = ix, oy = iy, oex = iex, oey = iey;
         if (odin_take_clip(w, h, kx, ky, &ox, &oy, &oex, &oey)) {
             x = ox;
@@ -158,7 +158,7 @@ inline void clip(uint32_t w, uint32_t h, float kx, float ky, uint32_t& x, uint32
     }
     env::odin_only_note_fallback();
     clip_cxx(w, h, kx, ky, x, y, ex, ey);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_clip(w, h, kx, ky, ix, iy, iex, iey, x, y, ex, ey);
 }
 }

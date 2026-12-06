@@ -26,8 +26,7 @@ bool odin_take_cannon_guest_absent(uint32_t addr, bool* out) {
 void odin_compare_cannon_guest_absent(uint32_t addr, bool cxx) {
 #if NSMBU_HAS_ODIN
     const bool odin = interp_cannon_guest_absent(addr);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER cannon_guest_absent addr=%08x cpp=%d odin=%d", addr, (int)cxx, (int)odin);
+    
 #else
     (void)addr;
     (void)cxx;

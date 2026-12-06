@@ -12,14 +12,14 @@ void odin_compare_enabled_value(const char* v, int cxx);
 inline bool enabled_value_cxx(const char* v) { return v && *v && !(v[0] == '0' && v[1] == 0); }
 
 inline bool enabled_value(const char* v) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int odin = 0;
         if (odin_take_enabled_value(v, &odin))
             return odin != 0;
     }
     env::odin_only_note_fallback();
     const bool cxx = enabled_value_cxx(v);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_enabled_value(v, cxx ? 1 : 0);
     return cxx;
 }
@@ -33,14 +33,14 @@ inline uint64_t rebase_cxx(uint64_t tv, int64_t align_tv) {
 }
 
 inline uint64_t rebase(uint64_t tv, int64_t align_tv) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         uint64_t odin = 0;
         if (odin_take_rebase(tv, align_tv, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const uint64_t cxx = rebase_cxx(tv, align_tv);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_rebase(tv, align_tv, cxx);
     return cxx;
 }

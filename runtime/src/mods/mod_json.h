@@ -101,9 +101,9 @@ bool odin_take_json_parse(const char* text, size_t n, std::string& dumped, std::
 void odin_compare_json_parse(const char* text, size_t n, const std::string& cxx_text, bool threw);
 inline Value parse(const std::string& s){
 #if NSMBU_HAS_ODIN
-    if(s.size()<=65536&&(env::ODIN_ONLY.enabled()||env::ODIN.enabled())){
+    NSMBU_IF_ODIN(s.size()<=65536&&(env::odin_bodies_on()||env::odin_compare_on())){
         std::string dumped,err;
-        if(env::ODIN_ONLY.enabled()){
+        NSMBU_IF_ODIN(env::odin_bodies_on()){
             if(odin_take_json_parse(s.data(),s.size(),dumped,err)){
                 if(!err.empty())throw std::runtime_error(err);
                 return Reader(dumped).read();

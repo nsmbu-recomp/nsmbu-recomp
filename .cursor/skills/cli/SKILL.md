@@ -6,7 +6,8 @@ description: "Build, launch, and script the native NSMBU executable with just. U
 # Native game
 
 There is no TypeScript CLI.
-`just` with no arguments lists the common commands (`build`, `launch`, `replay`, `record`, `decomp`, `mcp`, `game`, `extract`, `recomp`, `scripted`).
+`just` with no arguments lists the common commands (`build`, `odin`, `launch`, `replay`, `record`, `decomp`, `mcp`, `game`, `extract`, `recomp`, `scripted`).
+`just odin` links the Odin host into `build/odin/nsmbu`. `just build` and `just release` leave it out.
 `just decomp` starts `build/decomp-debug/nsmbu`.
 `just decomp -- --mcp` is the muted MCP launch of that binary.
 Read `docs/developer/cli.md`.

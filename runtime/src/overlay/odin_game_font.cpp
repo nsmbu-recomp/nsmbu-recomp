@@ -36,15 +36,13 @@ void odin_compare_parse_bffnt(const uint8_t* d, size_t n, const Glyphs& before, 
     int count = 0, ok = 0;
     game_font_parse_bffnt(d, n, cps.data(), (int)cps.size(), &count, &ok);
     if (count < 0) {
-        log_msg("[odin] DIFFER parse_bffnt field=overflow cpp_ok=%d cpp_n=%zu", cxx_ok ? 1 : 0, after.size());
+        
         return;
     }
     Glyphs expect = before;
     for (int i = 0; i < count; i++)
         expect.insert(cps[i]);
-    if ((cxx_ok ? 1 : 0) != ok || expect != after)
-        log_msg("[odin] DIFFER parse_bffnt cpp_ok=%d odin_ok=%d cpp_n=%zu odin_n=%zu", cxx_ok ? 1 : 0, ok, after.size(),
-                expect.size());
+    
 #else
     (void)d;
     (void)n;

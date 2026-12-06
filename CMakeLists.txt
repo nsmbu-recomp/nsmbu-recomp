@@ -340,6 +340,7 @@ target_sources(portable_state_test PRIVATE
 add_executable(input_map_test runtime/test/input_map_test.cpp runtime/src/input/input_map.cpp runtime/src/core/env.cpp)
 target_include_directories(input_map_test PRIVATE runtime/src)
 nsmbu_link_odin_unit(input_map_test "${CMAKE_SOURCE_DIR}/runtime/src/input/odin_input_map.cpp")
+nsmbu_link_odin_unit(input_map_test "${CMAKE_SOURCE_DIR}/runtime/src/core/odin_env.cpp")
 add_executable(controller_shortcuts_test runtime/test/controller_shortcuts_test.cpp runtime/src/input/input_map.cpp runtime/src/core/env.cpp)
 target_include_directories(controller_shortcuts_test PRIVATE runtime/src ${CMAKE_SOURCE_DIR}/vendor/xxHash)
 target_link_libraries(controller_shortcuts_test PRIVATE ZLIB::ZLIB)

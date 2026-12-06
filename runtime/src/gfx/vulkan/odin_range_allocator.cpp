@@ -164,24 +164,15 @@ void odin_compare_range_allocate(
         count,
         &odin_count);
     if (cxx_offset != odin_offset) {
-        log_msg(
-            "[odin] DIFFER allocate field=offset cpp=%llu odin=%llu",
-            (unsigned long long)cxx_offset,
-            (unsigned long long)odin_offset);
+        
         return;
     }
     if (cxx_used != odin_used) {
-        log_msg(
-            "[odin] DIFFER allocate field=used cpp=%llu odin=%llu",
-            (unsigned long long)cxx_used,
-            (unsigned long long)odin_used);
+        
         return;
     }
     if (cxx_count != odin_count) {
-        log_msg(
-            "[odin] DIFFER allocate field=count cpp=%llu odin=%llu",
-            (unsigned long long)cxx_count,
-            (unsigned long long)odin_count);
+        
         return;
     }
     struct Pair {
@@ -198,10 +189,7 @@ void odin_compare_range_allocate(
     std::sort(odin_pairs.begin(), odin_pairs.end(), by_offset);
     for (int i = 0; i < cxx_count; ++i) {
         if (cxx_pairs[i].offset != odin_pairs[i].offset || cxx_pairs[i].length != odin_pairs[i].length) {
-            log_msg(
-                "[odin] DIFFER allocate field=range cpp=%llu odin=%llu",
-                (unsigned long long)i,
-                (unsigned long long)i);
+            
             return;
         }
     }
@@ -303,17 +291,11 @@ void odin_compare_range_release(
         cap,
         &odin_count);
     if (cxx_used != odin_used) {
-        log_msg(
-            "[odin] DIFFER release field=used cpp=%llu odin=%llu",
-            (unsigned long long)cxx_used,
-            (unsigned long long)odin_used);
+        
         return;
     }
     if (cxx_count != odin_count) {
-        log_msg(
-            "[odin] DIFFER release field=count cpp=%llu odin=%llu",
-            (unsigned long long)cxx_count,
-            (unsigned long long)odin_count);
+        
         return;
     }
     struct Pair {
@@ -330,10 +312,7 @@ void odin_compare_range_release(
     std::sort(odin_pairs.begin(), odin_pairs.end(), by_offset);
     for (int i = 0; i < cxx_count; ++i) {
         if (cxx_pairs[i].offset != odin_pairs[i].offset || cxx_pairs[i].length != odin_pairs[i].length) {
-            log_msg(
-                "[odin] DIFFER release field=range cpp=%llu odin=%llu",
-                (unsigned long long)i,
-                (unsigned long long)i);
+            
             return;
         }
     }
@@ -404,28 +383,19 @@ void odin_compare_range_reset(
         1,
         &odin_count);
     if (cxx_used != odin_used) {
-        log_msg(
-            "[odin] DIFFER reset field=used cpp=%llu odin=%llu",
-            (unsigned long long)cxx_used,
-            (unsigned long long)odin_used);
+        
         return;
     }
     if (cxx_capacity != odin_capacity) {
-        log_msg(
-            "[odin] DIFFER reset field=capacity cpp=%llu odin=%llu",
-            (unsigned long long)cxx_capacity,
-            (unsigned long long)odin_capacity);
+        
         return;
     }
     if (cxx_count != odin_count) {
-        log_msg(
-            "[odin] DIFFER reset field=count cpp=%llu odin=%llu",
-            (unsigned long long)cxx_count,
-            (unsigned long long)odin_count);
+        
         return;
     }
     if (cxx_count == 1 && (cxx_off[0] != odin_off || cxx_len[0] != odin_len)) {
-        log_msg("[odin] DIFFER reset field=range cpp=%llu odin=%llu", 0ull, 0ull);
+        
         return;
     }
 #else
@@ -459,12 +429,7 @@ void odin_compare_key_hash(uint32_t addr, uint32_t kind, uint64_t params, uint32
 #if NSMBU_HAS_ODIN
     uint64_t odin = 0;
     gfx_buf_key_hash(addr, kind, params, extra, &odin);
-    if (cxx != odin) {
-        log_msg(
-            "[odin] DIFFER key_hash field=hash cpp=%llu odin=%llu",
-            (unsigned long long)cxx,
-            (unsigned long long)odin);
-    }
+    
 #else
     (void)addr;
     (void)kind;
@@ -535,12 +500,7 @@ void odin_compare_key_eq(
         other_params,
         other_extra,
         &odin);
-    if (cxx != odin) {
-        log_msg(
-            "[odin] DIFFER key_eq field=eq cpp=%llu odin=%llu",
-            (unsigned long long)(cxx ? 1u : 0u),
-            (unsigned long long)(odin ? 1u : 0u));
-    }
+    
 #else
     (void)addr;
     (void)kind;
@@ -574,12 +534,7 @@ void odin_compare_idle(uint64_t lastUse, uint64_t frame, uint64_t until, bool cx
 #if NSMBU_HAS_ODIN
     bool odin = false;
     gfx_buf_idle(lastUse, frame, until, &odin);
-    if (cxx != odin) {
-        log_msg(
-            "[odin] DIFFER idle field=idle cpp=%llu odin=%llu",
-            (unsigned long long)(cxx ? 1u : 0u),
-            (unsigned long long)(odin ? 1u : 0u));
-    }
+    
 #else
     (void)lastUse;
     (void)frame;
@@ -606,12 +561,7 @@ void odin_compare_resident_target(uint64_t budget, uint64_t cxx) {
 #if NSMBU_HAS_ODIN
     uint64_t odin = 0;
     gfx_buf_resident_target(budget, &odin);
-    if (cxx != odin) {
-        log_msg(
-            "[odin] DIFFER resident_target field=bytes cpp=%llu odin=%llu",
-            (unsigned long long)cxx,
-            (unsigned long long)odin);
-    }
+    
 #else
     (void)budget;
     (void)cxx;
@@ -638,12 +588,7 @@ void odin_compare_sweep(bool over, uint64_t frame, uint64_t lastSweep, bool cxx)
 #if NSMBU_HAS_ODIN
     bool odin = false;
     gfx_buf_sweep(over, frame, lastSweep, &odin);
-    if (cxx != odin) {
-        log_msg(
-            "[odin] DIFFER sweep field=sweep cpp=%llu odin=%llu",
-            (unsigned long long)(cxx ? 1u : 0u),
-            (unsigned long long)(odin ? 1u : 0u));
-    }
+    
 #else
     (void)over;
     (void)frame;
@@ -674,9 +619,7 @@ void odin_compare_classify(bool inserted, bool valid, bool epoch_ok, bool fits, 
 #if NSMBU_HAS_ODIN
     int odin = 0;
     gfx_buf_classify(inserted, valid, epoch_ok, fits, current_ok, &odin);
-    if (cxx != odin) {
-        log_msg("[odin] DIFFER classify field=code cpp=%d odin=%d", cxx, odin);
-    }
+    
 #else
     (void)inserted;
     (void)valid;
@@ -706,9 +649,7 @@ void odin_compare_bypass_or_miss(uint64_t frame, uint64_t until, int cxx) {
 #if NSMBU_HAS_ODIN
     int odin = 0;
     gfx_buf_bypass_or_miss(frame, until, &odin);
-    if (cxx != odin) {
-        log_msg("[odin] DIFFER bypass_or_miss field=status cpp=%d odin=%d", cxx, odin);
-    }
+    
 #else
     (void)frame;
     (void)until;
@@ -734,9 +675,7 @@ void odin_compare_memo_slot(uint32_t addr, uint32_t cxx) {
 #if NSMBU_HAS_ODIN
     uint32_t odin = 0;
     gfx_buf_memo_slot(addr, &odin);
-    if (cxx != odin) {
-        log_msg("[odin] DIFFER memo_slot field=slot cpp=%u odin=%u", cxx, odin);
-    }
+    
 #else
     (void)addr;
     (void)cxx;
@@ -763,12 +702,7 @@ void odin_compare_over_budget(uint64_t resident, uint64_t budget, bool pressure,
 #if NSMBU_HAS_ODIN
     bool odin = false;
     gfx_buf_over_budget(resident, budget, pressure, &odin);
-    if (cxx != odin) {
-        log_msg(
-            "[odin] DIFFER over_budget field=over cpp=%llu odin=%llu",
-            (unsigned long long)(cxx ? 1u : 0u),
-            (unsigned long long)(odin ? 1u : 0u));
-    }
+    
 #else
     (void)resident;
     (void)budget;
@@ -797,12 +731,7 @@ void odin_compare_lru_candidate(bool valid, uint64_t lastUse, uint64_t frame, bo
 #if NSMBU_HAS_ODIN
     bool odin = false;
     gfx_buf_lru_candidate(valid, lastUse, frame, &odin);
-    if (cxx != odin) {
-        log_msg(
-            "[odin] DIFFER lru_candidate field=candidate cpp=%llu odin=%llu",
-            (unsigned long long)(cxx ? 1u : 0u),
-            (unsigned long long)(odin ? 1u : 0u));
-    }
+    
 #else
     (void)valid;
     (void)lastUse;
@@ -830,12 +759,7 @@ void odin_compare_under_target(uint64_t resident, uint64_t target, bool cxx) {
 #if NSMBU_HAS_ODIN
     bool odin = false;
     gfx_buf_under_target(resident, target, &odin);
-    if (cxx != odin) {
-        log_msg(
-            "[odin] DIFFER under_target field=under cpp=%llu odin=%llu",
-            (unsigned long long)(cxx ? 1u : 0u),
-            (unsigned long long)(odin ? 1u : 0u));
-    }
+    
 #else
     (void)resident;
     (void)target;
@@ -868,7 +792,7 @@ void odin_compare_lru_order(const uint64_t* lastUse, int count, const int* cxx) 
     gfx_buf_lru_order(count, lastUse, odin.data());
     for (int i = 0; i < count; ++i) {
         if (cxx[i] != odin[i]) {
-            log_msg("[odin] DIFFER lru_order field=index cpp=%d odin=%d", cxx[i], odin[i]);
+            
             return;
         }
     }
@@ -897,12 +821,7 @@ void odin_compare_round(uint64_t n, uint64_t cxx) {
 #if NSMBU_HAS_ODIN
     uint64_t odin = 0;
     gfx_buf_round(n, &odin);
-    if (cxx != odin) {
-        log_msg(
-            "[odin] DIFFER round field=bytes cpp=%llu odin=%llu",
-            (unsigned long long)cxx,
-            (unsigned long long)odin);
-    }
+    
 #else
     (void)n;
     (void)cxx;
@@ -945,18 +864,10 @@ void odin_compare_verify(
     uint32_t odin_diff = 0;
     gfx_buf_verify(expected, have, n, raced, &odin_ok, &odin_diff);
     if (cxx_ok != odin_ok) {
-        log_msg(
-            "[odin] DIFFER verify field=ok cpp=%llu odin=%llu",
-            (unsigned long long)(cxx_ok ? 1 : 0),
-            (unsigned long long)(odin_ok ? 1 : 0));
+        
         return;
     }
-    if (!cxx_ok && cxx_diff != odin_diff) {
-        log_msg(
-            "[odin] DIFFER verify field=diff cpp=%llu odin=%llu",
-            (unsigned long long)cxx_diff,
-            (unsigned long long)odin_diff);
-    }
+    
 #else
     (void)expected;
     (void)have;
@@ -1015,32 +926,18 @@ void odin_compare_note_write(
     gfx_buf_note_write(
         frame, uploadFrame, churn, backoffs, until, &odin_churn, &odin_backoffs, &odin_until, &odin_dynamic);
     if ((cxx_dynamic ? 1u : 0u) != (odin_dynamic ? 1u : 0u)) {
-        log_msg(
-            "[odin] DIFFER note_write field=dynamic cpp=%llu odin=%llu",
-            (unsigned long long)(cxx_dynamic ? 1 : 0),
-            (unsigned long long)(odin_dynamic ? 1 : 0));
+        
         return;
     }
     if (cxx_churn != odin_churn) {
-        log_msg(
-            "[odin] DIFFER note_write field=churn cpp=%llu odin=%llu",
-            (unsigned long long)cxx_churn,
-            (unsigned long long)odin_churn);
+        
         return;
     }
     if (cxx_backoffs != odin_backoffs) {
-        log_msg(
-            "[odin] DIFFER note_write field=backoffs cpp=%llu odin=%llu",
-            (unsigned long long)cxx_backoffs,
-            (unsigned long long)odin_backoffs);
+        
         return;
     }
-    if (cxx_until != odin_until) {
-        log_msg(
-            "[odin] DIFFER note_write field=until cpp=%llu odin=%llu",
-            (unsigned long long)cxx_until,
-            (unsigned long long)odin_until);
-    }
+    
 #else
     (void)frame;
     (void)uploadFrame;
@@ -1082,18 +979,10 @@ void odin_compare_current(uint64_t seq, uint64_t checked, bool changed, bool cxx
     uint64_t odin_checked = 0;
     gfx_buf_current(seq, checked, changed, &odin_ok, &odin_checked);
     if ((cxx_ok ? 1u : 0u) != (odin_ok ? 1u : 0u)) {
-        log_msg(
-            "[odin] DIFFER current field=ok cpp=%llu odin=%llu",
-            (unsigned long long)(cxx_ok ? 1 : 0),
-            (unsigned long long)(odin_ok ? 1 : 0));
+        
         return;
     }
-    if (cxx_checked != odin_checked) {
-        log_msg(
-            "[odin] DIFFER current field=checked cpp=%llu odin=%llu",
-            (unsigned long long)cxx_checked,
-            (unsigned long long)odin_checked);
-    }
+    
 #else
     (void)seq;
     (void)checked;

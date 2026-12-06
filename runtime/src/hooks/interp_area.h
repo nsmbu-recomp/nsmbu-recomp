@@ -17,14 +17,14 @@ bool odin_take_area_camera_layers_ready(uint32_t count, uint32_t tv, uint32_t dr
 void odin_compare_area_camera_layers_ready(uint32_t count, uint32_t tv, uint32_t drc, bool cxx);
 
 inline bool area_camera_layers_ready(uint32_t count, uint32_t tv, uint32_t drc) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool odin = false;
         if (odin_take_area_camera_layers_ready(count, tv, drc, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const bool cxx = area_camera_layers_ready_cxx(count, tv, drc);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_area_camera_layers_ready(count, tv, drc, cxx);
     return cxx;
 }

@@ -255,6 +255,8 @@ def main():
     else:
         cmake.append("-DCMAKE_BUILD_TYPE=RelWithDebInfo")
     extra = list(args.cmake_args)
+    if not any(a.startswith("-DNSMBU_WITH_ODIN=") for a in extra):
+        extra.append("-DNSMBU_WITH_ODIN=OFF")
     if not any(a.startswith("-DNSMBU_BUNDLED_DEPS") for a in extra):
         cmake.append("-DNSMBU_BUNDLED_DEPS=ON")
     if args.target == "nsmbu-setup" and not any(a.startswith("-DNSMBU_SETUP_GUI") for a in extra):

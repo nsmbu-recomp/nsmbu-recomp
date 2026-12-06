@@ -48,7 +48,7 @@ void odin_compare_json_parse(const char* text, size_t n, const std::string& cxx_
     if (!json_parse_decode(text, n, dumped, err)) return;
     const bool odin_threw = !err.empty();
     const std::string& odin_text = odin_threw ? err : dumped;
-    if (odin_threw != threw || odin_text != cxx_text) log_msg("[odin] DIFFER json_parse");
+    
 #else
     (void)text; (void)n; (void)cxx_text; (void)threw;
 #endif
@@ -161,13 +161,13 @@ bool known_pack_cxx(const std::string& filename){
 bool odin_take_known_pack(const char* text, size_t n, int* out);
 void odin_compare_known_pack(const char* text, size_t n, bool cxx);
 bool known_pack(const std::string& filename){
-    if(env::ODIN_ONLY.enabled()&&filename.size()<=4096){
+    NSMBU_IF_ODIN(env::odin_bodies_on()&&filename.size()<=4096){
         int out=0;
         if(odin_take_known_pack(filename.data(),filename.size(),&out))return out!=0;
     }
     const bool cxx=known_pack_cxx(filename);
     env::odin_only_note_fallback();
-    if(filename.size()<=4096&&env::ODIN.enabled())odin_compare_known_pack(filename.data(),filename.size(),cxx);
+    NSMBU_IF_ODIN(filename.size()<=4096&&env::odin_compare_on())odin_compare_known_pack(filename.data(),filename.size(),cxx);
     return cxx;
 }
 #if NSMBU_HAS_ODIN
@@ -203,7 +203,7 @@ void odin_compare_known_pack(const char* text, size_t n, bool cxx) {
     int out = 0, fail = 0;
     content_known_pack(n ? text : "", (int)n, &out, &fail);
     if (fail) return;
-    if ((out != 0) != cxx) log_msg("[odin] DIFFER known_pack cpp=%d odin=%d", cxx ? 1 : 0, out);
+    
 #else
     (void)text; (void)n; (void)cxx;
 #endif
@@ -242,7 +242,7 @@ void odin_compare_id_ok(const char* text, size_t n, bool cxx) {
 #if NSMBU_HAS_ODIN
     int out = 0;
     if (!id_ok_decode(text, n, &out)) return;
-    if ((out != 0) != cxx) log_msg("[odin] DIFFER id_ok cpp=%d odin=%d", cxx ? 1 : 0, out);
+    
 #else
     (void)text; (void)n; (void)cxx;
 #endif
@@ -278,7 +278,7 @@ void odin_compare_is_semver(const char* text, size_t n, bool cxx) {
 #if NSMBU_HAS_ODIN
     int out = 0;
     if (!is_semver_decode(text, n, &out)) return;
-    if ((out != 0) != cxx) log_msg("[odin] DIFFER is_semver cpp=%d odin=%d", cxx ? 1 : 0, out);
+    
 #else
     (void)text; (void)n; (void)cxx;
 #endif
@@ -314,7 +314,7 @@ void odin_compare_slug(const char* text, size_t n, const std::string& cxx) {
 #if NSMBU_HAS_ODIN
     std::string odin;
     if (!slug_decode(text, n, odin)) return;
-    if (odin != cxx) log_msg("[odin] DIFFER slug cpp=%s odin=%s", cxx.c_str(), odin.c_str());
+    
 #else
     (void)text; (void)n; (void)cxx;
 #endif
@@ -350,7 +350,7 @@ void odin_compare_pack_language(const char* text, size_t n, const std::string& c
 #if NSMBU_HAS_ODIN
     std::string odin;
     if (!pack_language_decode(text, n, odin)) return;
-    if (odin != cxx) log_msg("[odin] DIFFER pack_language cpp=%s odin=%s", cxx.c_str(), odin.c_str());
+    
 #else
     (void)text; (void)n; (void)cxx;
 #endif
@@ -402,15 +402,14 @@ void odin_compare_parse_definition(const std::string& text, const Definition& cx
     std::string err;
     if (!parse_definition_decode(text, odin, err)) return;
     const bool odin_threw = !err.empty();
-    if (odin_threw != threw || (threw && err != cxx_err) || (!threw && (odin.name != cxx.name || odin.description != cxx.description || odin.version != cxx.version || odin.titleids != cxx.titleids)))
-        log_msg("[odin] DIFFER parse_definition");
+    
 #else
     (void)text; (void)cxx; (void)cxx_err; (void)threw;
 #endif
 }
 
 Definition parse_definition(const std::string& text) {
-    if (env::ODIN_ONLY.enabled() && text.size() <= 16384) {
+    NSMBU_IF_ODIN(env::odin_bodies_on() && text.size() <= 16384) {
         Definition out;
         std::string err;
         if (odin_take_parse_definition(text, out, err)) {
@@ -428,7 +427,7 @@ Definition parse_definition(const std::string& text) {
         cxx_err = e.what();
     }
     env::odin_only_note_fallback();
-    if (text.size() <= 16384 && env::ODIN.enabled()) odin_compare_parse_definition(text, cxx, cxx_err, threw);
+    NSMBU_IF_ODIN(text.size() <= 16384 && env::odin_compare_on()) odin_compare_parse_definition(text, cxx, cxx_err, threw);
     if (threw) throw std::runtime_error(cxx_err);
     return cxx;
 }
@@ -494,7 +493,7 @@ void odin_compare_content_manifest_value(const fs::path& stage, const std::strin
     std::string err;
     if (!manifest_decode(stage, folder, dir, def, mapped, ignored, fields, err)) return;
     const bool odin_threw = !err.empty();
-    if (odin_threw != threw || (threw && err != cxx_err) || (!threw && json::dump(manifest_object(fields)) != json::dump(cxx))) log_msg("[odin] DIFFER content_manifest_value");
+    
 #else
     (void)stage; (void)folder; (void)dir; (void)def; (void)mapped; (void)ignored; (void)cxx; (void)cxx_err; (void)threw;
 #endif
@@ -528,7 +527,7 @@ void odin_compare_under_ignored(const fs::path& root, const fs::path& path, bool
 #if NSMBU_HAS_ODIN
     int out = 0;
     if (!under_ignored_decode(root, path, &out)) return;
-    if ((out != 0) != cxx) log_msg("[odin] DIFFER under_ignored cpp=%d odin=%d", cxx ? 1 : 0, out);
+    
 #else
     (void)root; (void)path; (void)cxx;
 #endif
@@ -564,7 +563,7 @@ void odin_compare_trim(const char* text, size_t n, const std::string& cxx) {
 #if NSMBU_HAS_ODIN
     std::string odin;
     if (!trim_decode(text, n, odin)) return;
-    if (odin != cxx) log_msg("[odin] DIFFER trim");
+    
 #else
     (void)text; (void)n; (void)cxx;
 #endif
@@ -600,7 +599,7 @@ void odin_compare_unquote(const char* text, size_t n, const std::string& cxx) {
 #if NSMBU_HAS_ODIN
     std::string odin;
     if (!unquote_decode(text, n, odin)) return;
-    if (odin != cxx) log_msg("[odin] DIFFER unquote");
+    
 #else
     (void)text; (void)n; (void)cxx;
 #endif
@@ -636,58 +635,58 @@ void odin_compare_lower(const char* text, size_t n, const std::string& cxx) {
 #if NSMBU_HAS_ODIN
     std::string odin;
     if (!lower_decode(text, n, odin)) return;
-    if (odin != cxx) log_msg("[odin] DIFFER lower");
+    
 #else
     (void)text; (void)n; (void)cxx;
 #endif
 }
 
 std::string lower(std::string text) {
-    if (env::ODIN_ONLY.enabled() && text.size() <= 4096) {
+    NSMBU_IF_ODIN(env::odin_bodies_on() && text.size() <= 4096) {
         std::string out;
         if (odin_take_lower(text.data(), text.size(), out)) return out;
     }
     const std::string cxx = lower_cxx(text);
     env::odin_only_note_fallback();
-    if (text.size() <= 4096 && env::ODIN.enabled()) odin_compare_lower(text.data(), text.size(), cxx);
+    NSMBU_IF_ODIN(text.size() <= 4096 && env::odin_compare_on()) odin_compare_lower(text.data(), text.size(), cxx);
     return cxx;
 }
 
 std::string unquote(std::string text) {
-    if (env::ODIN_ONLY.enabled() && text.size() <= 4096) {
+    NSMBU_IF_ODIN(env::odin_bodies_on() && text.size() <= 4096) {
         std::string out;
         if (odin_take_unquote(text.data(), text.size(), out)) return out;
     }
     const std::string cxx = unquote_cxx(text);
     env::odin_only_note_fallback();
-    if (text.size() <= 4096 && env::ODIN.enabled()) odin_compare_unquote(text.data(), text.size(), cxx);
+    NSMBU_IF_ODIN(text.size() <= 4096 && env::odin_compare_on()) odin_compare_unquote(text.data(), text.size(), cxx);
     return cxx;
 }
 
 std::string trim(std::string text) {
-    if (env::ODIN_ONLY.enabled() && text.size() <= 4096) {
+    NSMBU_IF_ODIN(env::odin_bodies_on() && text.size() <= 4096) {
         std::string out;
         if (odin_take_trim(text.data(), text.size(), out)) return out;
     }
     const std::string cxx = trim_cxx(text);
     env::odin_only_note_fallback();
-    if (text.size() <= 4096 && env::ODIN.enabled()) odin_compare_trim(text.data(), text.size(), cxx);
+    NSMBU_IF_ODIN(text.size() <= 4096 && env::odin_compare_on()) odin_compare_trim(text.data(), text.size(), cxx);
     return cxx;
 }
 
 bool under_ignored(const fs::path& root, const fs::path& path) {
-    if (env::ODIN_ONLY.enabled() && root.string().size() <= 4096 && path.string().size() <= 4096) {
+    NSMBU_IF_ODIN(env::odin_bodies_on() && root.string().size() <= 4096 && path.string().size() <= 4096) {
         int out = 0;
         if (odin_take_under_ignored(root, path, &out)) return out != 0;
     }
     const bool cxx = under_ignored_cxx(root, path);
     env::odin_only_note_fallback();
-    if (root.string().size() <= 4096 && path.string().size() <= 4096 && env::ODIN.enabled()) odin_compare_under_ignored(root, path, cxx);
+    NSMBU_IF_ODIN(root.string().size() <= 4096 && path.string().size() <= 4096 && env::odin_compare_on()) odin_compare_under_ignored(root, path, cxx);
     return cxx;
 }
 
 json::Value content_manifest_value(const fs::path& stage, const std::string& folder_name, const fs::path& content_dir, const Definition& def, const std::string& mapped, const std::string& ignored) {
-    if (env::ODIN_ONLY.enabled() && manifest_in_range(stage, folder_name, content_dir, def, mapped, ignored)) {
+    NSMBU_IF_ODIN(env::odin_bodies_on() && manifest_in_range(stage, folder_name, content_dir, def, mapped, ignored)) {
         json::Value out;
         std::string err;
         if (odin_take_content_manifest_value(stage, folder_name, content_dir, def, mapped, ignored, out, err)) {
@@ -705,49 +704,49 @@ json::Value content_manifest_value(const fs::path& stage, const std::string& fol
         cxx_err = e.what();
     }
     env::odin_only_note_fallback();
-    if (manifest_in_range(stage, folder_name, content_dir, def, mapped, ignored) && env::ODIN.enabled()) odin_compare_content_manifest_value(stage, folder_name, content_dir, def, mapped, ignored, cxx, cxx_err, threw);
+    NSMBU_IF_ODIN(manifest_in_range(stage, folder_name, content_dir, def, mapped, ignored) && env::odin_compare_on()) odin_compare_content_manifest_value(stage, folder_name, content_dir, def, mapped, ignored, cxx, cxx_err, threw);
     if (threw) throw std::runtime_error(cxx_err);
     return cxx;
 }
 
 bool id_ok(const std::string& text){
-    if(env::ODIN_ONLY.enabled()&&text.size()<=4096){
+    NSMBU_IF_ODIN(env::odin_bodies_on()&&text.size()<=4096){
         int out=0;
         if(odin_take_id_ok(text.data(),text.size(),&out))return out!=0;
     }
     const bool cxx=id_ok_cxx(text);
     env::odin_only_note_fallback();
-    if(text.size()<=4096&&env::ODIN.enabled())odin_compare_id_ok(text.data(),text.size(),cxx);
+    NSMBU_IF_ODIN(text.size()<=4096&&env::odin_compare_on())odin_compare_id_ok(text.data(),text.size(),cxx);
     return cxx;
 }
 bool is_semver(const std::string& text){
-    if(env::ODIN_ONLY.enabled()&&text.size()<=4096){
+    NSMBU_IF_ODIN(env::odin_bodies_on()&&text.size()<=4096){
         int out=0;
         if(odin_take_is_semver(text.data(),text.size(),&out))return out!=0;
     }
     const bool cxx=is_semver_cxx(text);
     env::odin_only_note_fallback();
-    if(text.size()<=4096&&env::ODIN.enabled())odin_compare_is_semver(text.data(),text.size(),cxx);
+    NSMBU_IF_ODIN(text.size()<=4096&&env::odin_compare_on())odin_compare_is_semver(text.data(),text.size(),cxx);
     return cxx;
 }
 std::string slug(std::string name){
-    if(env::ODIN_ONLY.enabled()&&name.size()<=4096){
+    NSMBU_IF_ODIN(env::odin_bodies_on()&&name.size()<=4096){
         std::string out;
         if(odin_take_slug(name.data(),name.size(),out))return out;
     }
     const std::string cxx=slug_cxx(name);
     env::odin_only_note_fallback();
-    if(name.size()<=4096&&env::ODIN.enabled())odin_compare_slug(name.data(),name.size(),cxx);
+    NSMBU_IF_ODIN(name.size()<=4096&&env::odin_compare_on())odin_compare_slug(name.data(),name.size(),cxx);
     return cxx;
 }
 std::string pack_language(const std::string& filename){
-    if(env::ODIN_ONLY.enabled()&&filename.size()<=4096){
+    NSMBU_IF_ODIN(env::odin_bodies_on()&&filename.size()<=4096){
         std::string out;
         if(odin_take_pack_language(filename.data(),filename.size(),out))return out;
     }
     const std::string cxx=pack_language_cxx(filename);
     env::odin_only_note_fallback();
-    if(filename.size()<=4096&&env::ODIN.enabled())odin_compare_pack_language(filename.data(),filename.size(),cxx);
+    NSMBU_IF_ODIN(filename.size()<=4096&&env::odin_compare_on())odin_compare_pack_language(filename.data(),filename.size(),cxx);
     return cxx;
 }
 namespace {

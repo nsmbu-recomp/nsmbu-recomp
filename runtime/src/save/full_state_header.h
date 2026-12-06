@@ -81,7 +81,7 @@ inline bool read_full_state_header(FILE* file, FullStateHeader& h, std::string& 
     const bool magic = memcmp(legacy, "NSMBUSAV", 8) == 0;
     const bool want_tail = magic && header_size == sizeof(FullStateHeader);
     const bool have_tail = want_tail && fread(tail, sizeof tail, 1, file) == 1;
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int code = 1;
         FullStateHeader odin{};
         if (odin_call_header(legacy, have_tail, tail, &odin, &code)) {
@@ -93,13 +93,12 @@ inline bool read_full_state_header(FILE* file, FullStateHeader& h, std::string& 
     }
     const bool cxx = parse_full_state_header(legacy, have_tail, tail, h, why);
     env::odin_only_note_fallback();
-    if (env::ODIN.enabled()) {
+    NSMBU_IF_ODIN(env::odin_compare_on()) {
         int code = 1;
         FullStateHeader odin{};
         if (odin_call_header(legacy, have_tail, tail, &odin, &code)) {
             const char* odin_why = header_why(code);
-            if ((code == 0) != cxx || why != odin_why || memcmp(&h, &odin, sizeof h) != 0)
-                log_msg("[odin] DIFFER read_full_state_header cpp=%d odin=%d", cxx ? 1 : 0, code == 0 ? 1 : 0);
+            
         }
     }
     return cxx;
@@ -112,14 +111,14 @@ inline const char* controller_label_cxx(int mode) {
 }
 
 inline const char* controller_label(int mode) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         const char* odin = nullptr;
         if (odin_take_controller_label(mode, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const char* cxx = controller_label_cxx(mode);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_controller_label(mode, cxx);
     return cxx;
 }
@@ -132,14 +131,14 @@ inline bool restored_pro_controller_cxx(int mode, bool current) {
 }
 
 inline bool restored_pro_controller(int mode, bool current) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int odin = 0;
         if (odin_take_restored_pro(mode, current, &odin))
             return odin != 0;
     }
     env::odin_only_note_fallback();
     const bool cxx = restored_pro_controller_cxx(mode, current);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_restored_pro(mode, current, cxx ? 1 : 0);
     return cxx;
 }

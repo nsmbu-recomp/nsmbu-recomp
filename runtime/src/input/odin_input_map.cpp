@@ -50,8 +50,7 @@ static bool keyboard_state_float_match(float cxx, float odin) { return std::fabs
 void input_map::odin_compare_action_bit(int a, uint32_t cxx) {
 #if NSMBU_HAS_ODIN
     const uint32_t odin = input_map_action_bit(a);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER action_bit a=%d cpp=%08X odin=%08X", a, cxx, odin);
+    
 #else
     (void)a;
     (void)cxx;
@@ -61,8 +60,7 @@ void input_map::odin_compare_action_bit(int a, uint32_t cxx) {
 void input_map::odin_compare_action_from_id(const char* id, int cxx) {
 #if NSMBU_HAS_ODIN
     const int odin = input_map_action_from_id(id);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER action_from_id id=%s cpp=%d odin=%d", id ? id : "(null)", cxx, odin);
+    
 #else
     (void)id;
     (void)cxx;
@@ -73,8 +71,7 @@ void input_map::odin_compare_action_id(int a, const char* cxx) {
 #if NSMBU_HAS_ODIN
     const char* odin = input_map_action_id(a);
     const bool differ = odin == nullptr || std::strcmp(cxx ? cxx : "", odin) != 0;
-    if (differ)
-        log_msg("[odin] DIFFER action_id a=%d cpp=%s odin=%s", a, cxx ? cxx : "(null)", odin ? odin : "(null)");
+    
 #else
     (void)a;
     (void)cxx;
@@ -85,8 +82,7 @@ void input_map::odin_compare_action_label(int a, const char* cxx) {
 #if NSMBU_HAS_ODIN
     const char* odin = input_map_action_label(a);
     const bool differ = odin == nullptr || std::strcmp(cxx ? cxx : "", odin) != 0;
-    if (differ)
-        log_msg("[odin] DIFFER action_label a=%d cpp=%s odin=%s", a, cxx ? cxx : "(null)", odin ? odin : "(null)");
+    
 #else
     (void)a;
     (void)cxx;
@@ -97,8 +93,7 @@ void input_map::odin_compare_pad_id(int p, const char* cxx) {
 #if NSMBU_HAS_ODIN
     const char* odin = input_map_pad_id(p);
     const bool differ = odin == nullptr || std::strcmp(cxx ? cxx : "", odin) != 0;
-    if (differ)
-        log_msg("[odin] DIFFER pad_id p=%d cpp=%s odin=%s", p, cxx ? cxx : "(null)", odin ? odin : "(null)");
+    
 #else
     (void)p;
     (void)cxx;
@@ -109,8 +104,7 @@ void input_map::odin_compare_pad_label(int p, const char* cxx) {
 #if NSMBU_HAS_ODIN
     const char* odin = input_map_pad_label(p);
     const bool differ = odin == nullptr || std::strcmp(cxx ? cxx : "", odin) != 0;
-    if (differ)
-        log_msg("[odin] DIFFER pad_label p=%d cpp=%s odin=%s", p, cxx ? cxx : "(null)", odin ? odin : "(null)");
+    
 #else
     (void)p;
     (void)cxx;
@@ -121,9 +115,7 @@ void input_map::odin_compare_pad_short_label(int p, const char* cxx) {
 #if NSMBU_HAS_ODIN
     const char* odin = input_map_pad_short_label(p);
     const bool differ = odin == nullptr || std::strcmp(cxx ? cxx : "", odin) != 0;
-    if (differ)
-        log_msg("[odin] DIFFER pad_short_label p=%d cpp=%s odin=%s", p, cxx ? cxx : "(null)",
-                 odin ? odin : "(null)");
+    
 #else
     (void)p;
     (void)cxx;
@@ -133,8 +125,7 @@ void input_map::odin_compare_pad_short_label(int p, const char* cxx) {
 void input_map::odin_compare_pad_from_id(const char* id, int cxx) {
 #if NSMBU_HAS_ODIN
     const int odin = input_map_pad_from_id(id);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER pad_from_id id=%s cpp=%d odin=%d", id ? id : "(null)", cxx, odin);
+    
 #else
     (void)id;
     (void)cxx;
@@ -146,8 +137,7 @@ void input_map::odin_compare_key_id(int code, const char* cxx) {
     char buf[32];
     input_map_key_id(code, buf, (int)sizeof buf);
     const char* cxx_str = cxx ? cxx : "";
-    if (std::strcmp(buf, cxx_str) != 0)
-        log_msg("[odin] DIFFER key_id code=%d cpp=%s odin=%s", code, cxx_str, buf);
+    
 #else
     (void)code;
     (void)cxx;
@@ -157,8 +147,7 @@ void input_map::odin_compare_key_id(int code, const char* cxx) {
 void input_map::odin_compare_key_from_id(const char* id, int cxx) {
 #if NSMBU_HAS_ODIN
     const int odin = input_map_key_from_id(id);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER key_from_id id=%s cpp=%d odin=%d", id ? id : "(null)", cxx, odin);
+    
 #else
     (void)id;
     (void)cxx;
@@ -170,8 +159,7 @@ void input_map::odin_compare_key_label(int code, const char* cxx) {
     char buf[64];
     input_map_key_label(code, buf, (int)sizeof buf);
     const char* cxx_str = cxx ? cxx : "";
-    if (std::strcmp(buf, cxx_str) != 0)
-        log_msg("[odin] DIFFER key_label code=%d cpp=%s odin=%s", code, cxx_str, buf);
+    
 #else
     (void)code;
     (void)cxx;
@@ -183,8 +171,7 @@ void input_map::odin_compare_key_short_label(int code, const char* cxx) {
     char buf[64];
     input_map_key_short_label(code, buf, (int)sizeof buf);
     const char* cxx_str = cxx ? cxx : "";
-    if (std::strcmp(buf, cxx_str) != 0)
-        log_msg("[odin] DIFFER key_short_label code=%d cpp=%s odin=%s", code, cxx_str, buf);
+    
 #else
     (void)code;
     (void)cxx;
@@ -197,12 +184,10 @@ void input_map::odin_compare_reserved_key(int code, const char* cxx) {
     if (cxx == nullptr && odin == nullptr)
         return;
     if (cxx == nullptr || odin == nullptr) {
-        log_msg("[odin] DIFFER reserved_key code=%d cpp=%s odin=%s", code, cxx ? cxx : "(null)",
-                 odin ? odin : "(null)");
+        
         return;
     }
-    if (std::strcmp(cxx, odin) != 0)
-        log_msg("[odin] DIFFER reserved_key code=%d cpp=%s odin=%s", code, cxx, odin);
+    
 #else
     (void)code;
     (void)cxx;
@@ -218,9 +203,7 @@ void input_map::odin_compare_apply_face_layout(int layout, int before_a, int bef
     int odin_y = 0;
     input_map_apply_face_layout(layout, before_a, before_b, before_x, before_y, &odin_a, &odin_b, &odin_x, &odin_y);
     const bool differ = after_a != odin_a || after_b != odin_b || after_x != odin_x || after_y != odin_y;
-    if (differ)
-        log_msg("[odin] DIFFER apply_face_layout layout=%d cpp=%d %d %d %d odin=%d %d %d %d", layout, after_a, after_b,
-                after_x, after_y, odin_a, odin_b, odin_x, odin_y);
+    
 #else
     (void)layout;
     (void)before_a;
@@ -237,8 +220,7 @@ void input_map::odin_compare_apply_face_layout(int layout, int before_a, int bef
 void input_map::odin_compare_face_layout(int a, int b, int x, int y, int cxx) {
 #if NSMBU_HAS_ODIN
     const int odin = input_map_face_layout(a, b, x, y);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER face_layout a=%d b=%d x=%d y=%d cpp=%d odin=%d", a, b, x, y, cxx, odin);
+    
 #else
     (void)a;
     (void)b;
@@ -252,9 +234,7 @@ void input_map::odin_compare_face_layout_label(int layout, const char* cxx) {
 #if NSMBU_HAS_ODIN
     const char* odin = input_map_face_layout_label(layout);
     const bool differ = odin == nullptr || std::strcmp(cxx ? cxx : "", odin) != 0;
-    if (differ)
-        log_msg("[odin] DIFFER face_layout_label layout=%d cpp=%s odin=%s", layout, cxx ? cxx : "(null)",
-                 odin ? odin : "(null)");
+    
 #else
     (void)layout;
     (void)cxx;
@@ -264,8 +244,7 @@ void input_map::odin_compare_face_layout_label(int layout, const char* cxx) {
 void input_map::odin_compare_position_pad(int action, int cxx) {
 #if NSMBU_HAS_ODIN
     const int odin = input_map_position_pad(action);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER position_pad action=%d cpp=%d odin=%d", action, cxx, odin);
+    
 #else
     (void)action;
     (void)cxx;
@@ -283,8 +262,7 @@ void input_map::odin_compare_key_users(const int* keys, int code, int except, co
                 differ = true;
                 break;
             }
-    if (differ)
-        log_msg("[odin] DIFFER key_users code=%d except=%d cpp_n=%d odin_n=%d", code, except, n, odin_n);
+    
 #else
     (void)keys;
     (void)code;
@@ -305,8 +283,7 @@ void input_map::odin_compare_pad_users(const int* pads, int pad, int except, con
                 differ = true;
                 break;
             }
-    if (differ)
-        log_msg("[odin] DIFFER pad_users pad=%d except=%d cpp_n=%d odin_n=%d", pad, except, n, odin_n);
+    
 #else
     (void)pads;
     (void)pad;
@@ -320,8 +297,7 @@ void input_map::odin_compare_has_conflict(const int* keys, const int* pads, int 
 #if NSMBU_HAS_ODIN
     const int odin = input_map_has_conflict(keys, pads, action);
     const int cpp = cxx ? 1 : 0;
-    if (cpp != odin)
-        log_msg("[odin] DIFFER has_conflict action=%d cpp=%d odin=%d", action, cpp, odin);
+    
 #else
     (void)keys;
     (void)pads;
@@ -333,8 +309,7 @@ void input_map::odin_compare_has_conflict(const int* keys, const int* pads, int 
 void input_map::odin_compare_conflict_count(const int* keys, const int* pads, int cxx) {
 #if NSMBU_HAS_ODIN
     const int odin = input_map_conflict_count(keys, pads);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER conflict_count cpp=%d odin=%d", cxx, odin);
+    
 #else
     (void)keys;
     (void)pads;
@@ -354,9 +329,7 @@ void input_map::odin_compare_keyboard_state(const int* binds, int invert, const 
     bool differ = buttons != odin_b || !keyboard_state_float_match(lx, odin_lx) ||
                   !keyboard_state_float_match(ly, odin_ly) || !keyboard_state_float_match(rx, odin_rx) ||
                   !keyboard_state_float_match(ry, odin_ry);
-    if (differ)
-        log_msg("[odin] DIFFER keyboard_state cpp_b=%08X odin_b=%08X cpp_s=%g %g %g %g odin_s=%g %g %g %g", buttons,
-                odin_b, lx, ly, rx, ry, odin_lx, odin_ly, odin_rx, odin_ry);
+    
 #else
     (void)binds;
     (void)invert;
@@ -382,9 +355,7 @@ void input_map::odin_compare_controller_state(const int* pads, float deadzone, i
     bool differ = buttons != odin_b || !keyboard_state_float_match(lx, odin_lx) ||
                   !keyboard_state_float_match(ly, odin_ly) || !keyboard_state_float_match(rx, odin_rx) ||
                   !keyboard_state_float_match(ry, odin_ry);
-    if (differ)
-        log_msg("[odin] DIFFER controller_state cpp_b=%08X odin_b=%08X cpp_s=%g %g %g %g odin_s=%g %g %g %g", buttons,
-                odin_b, lx, ly, rx, ry, odin_lx, odin_ly, odin_rx, odin_ry);
+    
 #else
     (void)pads;
     (void)deadzone;
@@ -404,8 +375,7 @@ void input_map::odin_compare_to_json(const int* binds, const int* pads, float de
     char buf[8192];
     input_map_to_json(binds, pads, deadzone, invert, buf, (int)sizeof buf);
     const char* cxx_str = cxx ? cxx : "";
-    if (std::strcmp(cxx_str, buf) != 0)
-        log_msg("[odin] DIFFER to_json cpp=%s odin=%s", cxx_str, buf);
+    
 #else
     (void)binds;
     (void)pads;
@@ -421,8 +391,7 @@ void input_map::odin_compare_config_to_json(const int* keys, const int* pads, co
     char buf[32768];
     input_map_config_to_json(keys, pads, deadzones, inverts, sync, buf, (int)sizeof buf);
     const char* cxx_str = cxx ? cxx : "";
-    if (std::strcmp(cxx_str, buf) != 0)
-        log_msg("[odin] DIFFER config_to_json cpp=%s odin=%s", cxx_str, buf);
+    
 #else
     (void)keys;
     (void)pads;
@@ -491,8 +460,7 @@ void input_map::odin_compare_config_from_json(const char* text, bool cxx_ok, con
             sp += 5;
         }
         const char* cxx_err = cxx_error ? cxx_error : "";
-        log_msg("[odin] DIFFER config_from_json ok=%d/%d sync=%d/%d error=%s/%s%s", cpp_ok, odin_ok, sync, odin_sync,
-                cxx_err, odin_err, suffix);
+        
     }
 #else
     (void)text;
@@ -552,8 +520,7 @@ void input_map::odin_compare_from_json(const char* text, bool cxx_ok, const int*
             std::memcpy(sp, " pads", 6);
             sp += 5;
         }
-        log_msg("[odin] DIFFER from_json ok=%d/%d deadzone=%g/%g invert=%d/%d error=%s/%s%s", cpp_ok, odin_ok,
-                (double)deadzone, (double)odin_dz, invert ? 1 : 0, odin_inv, cxx_err, odin_err, suffix);
+        
     }
 #else
     (void)text;

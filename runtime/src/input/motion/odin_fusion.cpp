@@ -61,10 +61,7 @@ void motion::odin_compare_from_sdl(const float g[3], const float a[3], float cxx
         const float a0 = a ? a[0] : 0.0f;
         const float a1 = a ? a[1] : 0.0f;
         const float a2 = a ? a[2] : 0.0f;
-        log_msg("[odin] DIFFER from_sdl g=%g %g %g a=%g %g %g cpp_g=%g %g %g cpp_a=%g %g %g odin_g=%g %g %g "
-                "odin_a=%g %g %g",
-                g0, g1, g2, a0, a1, a2, cxx_gx, cxx_gy, cxx_gz, cxx_ax, cxx_ay, cxx_az, odin_g[0], odin_g[1], odin_g[2],
-                odin_a[0], odin_a[1], odin_a[2]);
+        
     }
 #else
     (void)g;
@@ -93,10 +90,7 @@ void motion::odin_compare_from_dsu(const float g[3], const float a[3], float cxx
         const float a0 = a ? a[0] : 0.0f;
         const float a1 = a ? a[1] : 0.0f;
         const float a2 = a ? a[2] : 0.0f;
-        log_msg("[odin] DIFFER from_dsu g=%g %g %g a=%g %g %g cpp_g=%g %g %g cpp_a=%g %g %g odin_g=%g %g %g "
-                "odin_a=%g %g %g",
-                g0, g1, g2, a0, a1, a2, cxx_gx, cxx_gy, cxx_gz, cxx_ax, cxx_ay, cxx_az, odin_g[0], odin_g[1], odin_g[2],
-                odin_a[0], odin_a[1], odin_a[2]);
+        
     }
 #else
     (void)g;

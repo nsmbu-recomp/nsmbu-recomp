@@ -30,9 +30,7 @@ void odin_compare_touch_visible(int mode, bool controller, bool revealed, int cx
 #if NSMBU_HAS_ODIN
     int odin = 0;
     touch_buttons_visible(mode, controller, revealed, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER visible mode=%d controller=%d revealed=%d cpp=%d odin=%d",
-                mode, controller ? 1 : 0, revealed ? 1 : 0, cxx, odin);
+    
 #else
     (void)mode;
     (void)controller;

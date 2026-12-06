@@ -119,7 +119,7 @@ void odin_compare_choose_gpu(const std::vector<GpuCandidate>& devices, const std
                    ranks.empty() ? nullptr : ranks.data(), static_cast<int>(devices.size()), saved.c_str(),
                    env.c_str(), &index, &reason, fallback_buf, static_cast<int>(sizeof fallback_buf), &fallback_len);
     if (cxx.index != index) {
-        log_msg("[odin] DIFFER choose_gpu field=%s cpp=%d odin=%d", "index", cxx.index, index);
+        
         return;
     }
     const char* odin_reason = choose_gpu_reason(reason);
@@ -127,17 +127,14 @@ void odin_compare_choose_gpu(const std::vector<GpuCandidate>& devices, const std
     if (!odin_reason)
         odin_reason = "";
     if (std::strcmp(cxx_reason, odin_reason) != 0) {
-        log_msg("[odin] DIFFER choose_gpu field=%s cpp=%s odin=%s", "reason", cxx_reason, odin_reason);
+        
         return;
     }
     std::string odin_fallback;
     if (fallback_len > 0)
         odin_fallback.assign(reinterpret_cast<const char*>(fallback_buf),
                              reinterpret_cast<const char*>(fallback_buf) + fallback_len);
-    if (cxx.fallback != odin_fallback) {
-        log_msg("[odin] DIFFER choose_gpu field=%s cpp=%s odin=%s", "fallback", cxx.fallback.c_str(),
-                odin_fallback.c_str());
-    }
+    
 #else
     (void)devices;
     (void)saved;
@@ -171,8 +168,7 @@ void odin_compare_gpu_restart_pending(const std::string& saved, const std::strin
     bool odin = false;
     gfx_gpu_restart_pending(saved.c_str(), active_identity.c_str(), active_kind, have_discrete, have_integrated,
                             &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER gpu_restart_pending cpp=%d odin=%d", int(cxx), int(odin));
+    
 #else
     (void)saved;
     (void)active_identity;

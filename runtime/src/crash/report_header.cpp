@@ -33,14 +33,14 @@ std::string vk_version_cxx(uint32_t v) {
 }
 
 std::string vk_version(uint32_t v) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         char buf[32];
         if (odin_take_vk_version(v, buf, sizeof buf))
             return buf;
     }
     env::odin_only_note_fallback();
     const std::string cxx = vk_version_cxx(v);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_vk_version(v, cxx.c_str());
     return cxx;
 }
@@ -59,14 +59,14 @@ std::string driver_version_cxx(uint32_t vendorID, uint32_t v, bool windows) {
 }
 
 std::string driver_version(uint32_t vendorID, uint32_t v, bool windows) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         char buf[64];
         if (odin_take_driver_version(vendorID, v, windows, buf, sizeof buf))
             return buf;
     }
     env::odin_only_note_fallback();
     const std::string cxx = driver_version_cxx(vendorID, v, windows);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_driver_version(vendorID, v, windows, cxx.c_str());
     return cxx;
 }
@@ -84,14 +84,14 @@ std::string vulkan_gpu_cxx(const char* deviceName, uint32_t vendorID, uint32_t d
 
 std::string vulkan_gpu(const char* deviceName, uint32_t vendorID, uint32_t driverVersion, uint32_t apiVersion,
                        bool windows) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         char buf[512];
         if (odin_take_vulkan_gpu(deviceName, vendorID, driverVersion, apiVersion, windows, buf, sizeof buf))
             return buf;
     }
     env::odin_only_note_fallback();
     const std::string cxx = vulkan_gpu_cxx(deviceName, vendorID, driverVersion, apiVersion, windows);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_vulkan_gpu(deviceName, vendorID, driverVersion, apiVersion, windows, cxx.c_str());
     return cxx;
 }
@@ -116,14 +116,14 @@ std::string windows_name_cxx(uint32_t major, uint32_t minor, uint32_t build, con
 
 std::string windows_name(uint32_t major, uint32_t minor, uint32_t build, const std::string& displayVersion,
                          uint32_t ubr) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         char buf[512];
         if (odin_take_windows_name(major, minor, build, displayVersion.c_str(), ubr, buf, sizeof buf))
             return buf;
     }
     env::odin_only_note_fallback();
     const std::string cxx = windows_name_cxx(major, minor, build, displayVersion, ubr);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_windows_name(major, minor, build, displayVersion.c_str(), ubr, cxx.c_str());
     return cxx;
 }
@@ -157,14 +157,14 @@ std::string os_release_pretty_name_cxx(const std::string& text) {
 }
 
 std::string os_release_pretty_name(const std::string& text) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         char buf[4096];
         if (odin_take_pretty_name(text.data(), text.size(), buf, sizeof buf))
             return buf;
     }
     env::odin_only_note_fallback();
     const std::string cxx = os_release_pretty_name_cxx(text);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_pretty_name(text.data(), text.size(), cxx.c_str());
     return cxx;
 }
@@ -282,14 +282,14 @@ std::vector<std::string> split_override_lines(const char* text) {
 }
 
 std::vector<std::string> vulkan_overrides(GetEnv env) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         char buf[4096];
         if (odin_take_vulkan_overrides(env, buf, sizeof buf))
             return split_override_lines(buf);
     }
     env::odin_only_note_fallback();
     const std::vector<std::string> cxx = vulkan_overrides_cxx(env);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_vulkan_overrides(env, cxx);
     return cxx;
 }
@@ -311,14 +311,14 @@ std::string format_cxx(const Info& in) {
 }
 
 std::string format(const Info& in) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         char buf[4096];
         if (odin_take_format(in, buf, sizeof buf))
             return buf;
     }
     env::odin_only_note_fallback();
     const std::string cxx = format_cxx(in);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_format(in, cxx.c_str());
     return cxx;
 }

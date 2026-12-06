@@ -21,11 +21,11 @@ void odin_compare_block_bytes(unsigned type, unsigned cxx);
 inline unsigned block_bytes_cxx(unsigned type) { return type == 1 || type == 4 ? 8 : 16; }
 inline unsigned block_bytes(unsigned type) {
     unsigned odin = 0;
-    if (env::ODIN_ONLY.enabled() && odin_take_block_bytes(type, &odin))
+    NSMBU_IF_ODIN(env::odin_bodies_on() && odin_take_block_bytes(type, &odin))
         return odin;
     env::odin_only_note_fallback();
     unsigned cxx = block_bytes_cxx(type);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_block_bytes(type, cxx);
     return cxx;
 }
@@ -43,11 +43,11 @@ inline int channel_cxx(const uint8_t* p, unsigned pixel, bool sign) {
 }
 inline int channel(const uint8_t* p, unsigned pixel, bool sign) {
     int odin = 0;
-    if (env::ODIN_ONLY.enabled() && odin_take_channel(p, pixel, sign, &odin))
+    NSMBU_IF_ODIN(env::odin_bodies_on() && odin_take_channel(p, pixel, sign, &odin))
         return odin;
     env::odin_only_note_fallback();
     int cxx = channel_cxx(p, pixel, sign);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_channel(p, pixel, sign, cxx);
     return cxx;
 }
@@ -77,11 +77,11 @@ inline std::array<uint8_t,4> pixel_cxx(const uint8_t* block, unsigned type, bool
 }
 inline std::array<uint8_t,4> pixel(const uint8_t* block, unsigned type, bool sign, unsigned pixel) {
     std::array<uint8_t,4> odin{};
-    if (env::ODIN_ONLY.enabled() && odin_take_pixel(block, type, sign, pixel, &odin))
+    NSMBU_IF_ODIN(env::odin_bodies_on() && odin_take_pixel(block, type, sign, pixel, &odin))
         return odin;
     env::odin_only_note_fallback();
     auto cxx = pixel_cxx(block, type, sign, pixel);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_pixel(block, type, sign, pixel, cxx);
     return cxx;
 }
@@ -99,7 +99,7 @@ inline std::vector<uint8_t> decode_cxx(const std::vector<uint8_t>& blocks, unsig
 }
 inline std::vector<uint8_t> decode(const std::vector<uint8_t>& blocks, unsigned w, unsigned h, unsigned slices, unsigned mode) {
     std::vector<uint8_t> odin_out;
-    if (env::ODIN_ONLY.enabled() && odin_take_decode(blocks, w, h, slices, mode, &odin_out)) {
+    NSMBU_IF_ODIN(env::odin_bodies_on() && odin_take_decode(blocks, w, h, slices, mode, &odin_out)) {
         if (!odin_out.empty())
             return odin_out;
         unsigned type = mode & 255;
@@ -124,7 +124,7 @@ inline std::vector<uint8_t> decode(const std::vector<uint8_t>& blocks, unsigned 
         else
             cxx_status = 1;
     }
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_decode(blocks, w, h, slices, mode, cxx_status, cxx);
     if (remembered)
         std::rethrow_exception(remembered);

@@ -24,7 +24,7 @@ inline ShaderSourceId shader_source_id_cxx(std::string_view text) {
     return {hash.low64, hash.high64, uint32_t(text.size())};
 }
 inline ShaderSourceId shader_source_id(std::string_view text) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         uint64_t low = 0, high = 0;
         uint32_t length = 0;
         if (diskcache::odin_take_shader_source_id(text.data(), text.size(), &low, &high, &length))
@@ -32,7 +32,7 @@ inline ShaderSourceId shader_source_id(std::string_view text) {
     }
     env::odin_only_note_fallback();
     const ShaderSourceId cxx = shader_source_id_cxx(text);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         diskcache::odin_compare_shader_source_id(text.data(), text.size(), cxx.low, cxx.high, cxx.length);
     return cxx;
 }
@@ -69,14 +69,14 @@ inline uint64_t checksum_cxx(const uint8_t* p, size_t n) {
 bool odin_take_checksum(const uint8_t* p, size_t n, uint64_t* out);
 void odin_compare_checksum(const uint8_t* p, size_t n, uint64_t cxx);
 inline uint64_t checksum(const uint8_t* p, size_t n) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         uint64_t odin = 0;
         if (odin_take_checksum(p, n, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const uint64_t cxx = checksum_cxx(p, n);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_checksum(p, n, cxx);
     return cxx;
 }
@@ -86,7 +86,7 @@ inline void put_cxx(std::vector<uint8_t>& out, uint64_t value, size_t bytes) {
 bool odin_take_put(uint64_t value, size_t bytes, uint8_t* dst, size_t dst_cap, size_t* n);
 void odin_compare_put(uint64_t value, size_t bytes, const uint8_t* cxx, size_t n);
 inline void put(std::vector<uint8_t>& out, uint64_t value, size_t bytes) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         uint8_t buf[8];
         size_t n = 0;
         if (odin_take_put(value, bytes, buf, sizeof buf, &n)) {
@@ -97,7 +97,7 @@ inline void put(std::vector<uint8_t>& out, uint64_t value, size_t bytes) {
     env::odin_only_note_fallback();
     const size_t before = out.size();
     put_cxx(out, value, bytes);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_put(value, bytes, out.data() + before, out.size() - before);
 }
 inline bool take_cxx(const std::vector<uint8_t>& in, size_t& offset, uint64_t& value, size_t bytes) {
@@ -109,7 +109,7 @@ inline bool take_cxx(const std::vector<uint8_t>& in, size_t& offset, uint64_t& v
 bool odin_take_take(const std::vector<uint8_t>& in, size_t offset, size_t bytes, bool* ok, uint64_t* value, size_t* new_offset);
 void odin_compare_take(const std::vector<uint8_t>& in, size_t offset, size_t bytes, bool cxx_ok, uint64_t cxx_value, size_t cxx_offset);
 inline bool take(const std::vector<uint8_t>& in, size_t& offset, uint64_t& value, size_t bytes) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool ok = false;
         uint64_t odin_value = 0;
         size_t new_offset = offset;
@@ -124,7 +124,7 @@ inline bool take(const std::vector<uint8_t>& in, size_t& offset, uint64_t& value
     env::odin_only_note_fallback();
     const size_t saved_offset = offset;
     const bool cxx_ok = take_cxx(in, offset, value, bytes);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_take(in, saved_offset, bytes, cxx_ok, value, offset);
     return cxx_ok;
 }
@@ -141,14 +141,14 @@ inline bool spirv_valid_cxx(const std::vector<uint32_t>& words) {
 bool odin_take_spirv_valid(const std::vector<uint32_t>& words, bool* out);
 void odin_compare_spirv_valid(const std::vector<uint32_t>& words, bool cxx);
 inline bool spirv_valid(const std::vector<uint32_t>& words) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool odin = false;
         if (odin_take_spirv_valid(words, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const bool cxx = spirv_valid_cxx(words);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_spirv_valid(words, cxx);
     return cxx;
 }
@@ -159,14 +159,14 @@ inline size_t record_bytes_cxx(size_t wordCount, bool newWords = true) {
 bool odin_take_record_bytes(size_t wordCount, bool newWords, size_t* out);
 void odin_compare_record_bytes(size_t wordCount, bool newWords, size_t cxx);
 inline size_t record_bytes(size_t wordCount, bool newWords = true) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         size_t odin = 0;
         if (odin_take_record_bytes(wordCount, newWords, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const size_t cxx = record_bytes_cxx(wordCount, newWords);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_record_bytes(wordCount, newWords, cxx);
     return cxx;
 }
@@ -285,7 +285,7 @@ inline DecodeResult decode_cxx(const std::vector<uint8_t>& file, uint64_t finger
     return out;
 }
 inline DecodeResult decode(const std::vector<uint8_t>& file, uint64_t fingerprint, Map& result, WordPool* pool = nullptr) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         DecodeResult odin_out;
         if (odin_take_decode(file, fingerprint, result, pool, &odin_out)) {
             if (!odin_out.ok)
@@ -295,7 +295,7 @@ inline DecodeResult decode(const std::vector<uint8_t>& file, uint64_t fingerprin
     }
     env::odin_only_note_fallback();
     const DecodeResult cxx_out = decode_cxx(file, fingerprint, result, pool);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_decode(file, fingerprint, cxx_out, result);
     return cxx_out;
 }
@@ -354,14 +354,14 @@ inline std::vector<uint8_t> encode_cxx(const Snapshot& snapshot, uint64_t finger
     return file;
 }
 inline std::vector<uint8_t> encode(const Snapshot& snapshot, uint64_t fingerprint) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         std::vector<uint8_t> odin_out;
         if (odin_take_encode(snapshot, fingerprint, &odin_out))
             return odin_out;
     }
     env::odin_only_note_fallback();
     const std::vector<uint8_t> cxx_out = encode_cxx(snapshot, fingerprint);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_encode(snapshot, fingerprint, cxx_out);
     return cxx_out;
 }

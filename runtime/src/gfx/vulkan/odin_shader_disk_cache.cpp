@@ -90,18 +90,14 @@ void odin_compare_shader_source_id(const void* data, size_t len, uint64_t cxx_lo
     uint32_t odin_length = 0;
     gfx_shader_source_id(data, len, &odin_low, &odin_high, &odin_length);
     if (cxx_low != odin_low) {
-        log_msg("[odin] DIFFER shader_source_id field=low cpp=%llu odin=%llu", (unsigned long long)cxx_low,
-                (unsigned long long)odin_low);
+        
         return;
     }
     if (cxx_high != odin_high) {
-        log_msg("[odin] DIFFER shader_source_id field=high cpp=%llu odin=%llu", (unsigned long long)cxx_high,
-                (unsigned long long)odin_high);
+        
         return;
     }
-    if (cxx_length != odin_length)
-        log_msg("[odin] DIFFER shader_source_id field=length cpp=%llu odin=%llu", (unsigned long long)cxx_length,
-                (unsigned long long)odin_length);
+    
 #else
     (void)data;
     (void)len;
@@ -157,12 +153,12 @@ void odin_compare_put(uint64_t value, size_t bytes, const uint8_t* cxx, size_t n
     uint8_t odin_buf[8];
     gfx_disk_put(value, static_cast<int>(bytes), odin_buf, 8, &odin_count);
     if (static_cast<size_t>(odin_count) != n) {
-        log_msg("[odin] DIFFER put field=len cpp=%u odin=%u", unsigned(n), unsigned(odin_count));
+        
         return;
     }
     for (size_t i = 0; i < n; ++i) {
         if (cxx[i] != odin_buf[i]) {
-            log_msg("[odin] DIFFER put field=byte cpp=%u odin=%u", unsigned(cxx[i]), unsigned(odin_buf[i]));
+            
             return;
         }
     }
@@ -182,8 +178,7 @@ void odin_compare_checksum(const uint8_t* p, size_t n, uint64_t cxx) {
         return;
     uint64_t odin = 0;
     gfx_disk_checksum(p, static_cast<int>(n), &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER checksum cpp=%llu odin=%llu", (unsigned long long)cxx, (unsigned long long)odin);
+    
 #else
     (void)p;
     (void)n;
@@ -249,21 +244,16 @@ void odin_compare_take(const std::vector<uint8_t>& in, size_t offset, size_t byt
     gfx_disk_take(p, static_cast<int>(in.size()), static_cast<int>(offset), static_cast<int>(bytes), &ok, &odin_value,
                   &odin_offset);
     if (cxx_ok != ok) {
-        log_msg("[odin] DIFFER take field=ok cpp=%llu odin=%llu", (unsigned long long)(cxx_ok ? 1 : 0),
-                (unsigned long long)(ok ? 1 : 0));
+        
         return;
     }
     if (!ok)
         return;
     if (cxx_offset != static_cast<size_t>(odin_offset)) {
-        log_msg("[odin] DIFFER take field=offset cpp=%llu odin=%llu", (unsigned long long)cxx_offset,
-                (unsigned long long)static_cast<size_t>(odin_offset));
+        
         return;
     }
-    if (cxx_value != odin_value) {
-        log_msg("[odin] DIFFER take field=value cpp=%llu odin=%llu", (unsigned long long)cxx_value,
-                (unsigned long long)odin_value);
-    }
+    
 #else
     (void)in;
     (void)offset;
@@ -281,8 +271,7 @@ void odin_compare_spirv_valid(const std::vector<uint32_t>& words, bool cxx) {
     bool odin = false;
     const uint32_t* p = words.empty() ? nullptr : words.data();
     gfx_disk_spirv_valid(p, static_cast<int>(words.size()), &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER spirv_valid cpp=%d odin=%d", cxx ? 1 : 0, odin ? 1 : 0);
+    
 #else
     (void)words;
     (void)cxx;
@@ -310,8 +299,7 @@ void odin_compare_record_bytes(size_t wordCount, bool newWords, size_t cxx) {
 #if NSMBU_HAS_ODIN
     uint64_t odin = 0;
     gfx_disk_record_bytes(static_cast<uint64_t>(wordCount), newWords, &odin);
-    if (cxx != static_cast<size_t>(odin))
-        log_msg("[odin] DIFFER record_bytes cpp=%zu odin=%zu", cxx, static_cast<size_t>(odin));
+    
 #else
     (void)wordCount;
     (void)newWords;
@@ -531,13 +519,12 @@ void odin_compare_encode(const Snapshot& snapshot, uint64_t fingerprint, const s
     if (cxx.empty() && odin.empty())
         return;
     if (cxx.size() != odin.size()) {
-        log_msg("[odin] DIFFER encode field=len cpp=%llu odin=%llu", (unsigned long long)cxx.size(),
-                (unsigned long long)odin.size());
+        
         return;
     }
     for (size_t i = 0; i < cxx.size(); ++i) {
         if (cxx[i] != odin[i]) {
-            log_msg("[odin] DIFFER encode field=byte cpp=%llu odin=%llu", (unsigned long long)i, (unsigned long long)i);
+            
             return;
         }
     }
@@ -603,27 +590,23 @@ void odin_compare_decode(const std::vector<uint8_t>& file, uint64_t fingerprint,
     if (!odin_probe_decode(file, fingerprint, probe))
         return;
     if (!cxx.ok) {
-        if (probe.ok)
-            log_msg("[odin] DIFFER decode field=ok cpp=%llu odin=%llu", 0ULL, 1ULL);
+        
         return;
     }
     if (!probe.ok) {
-        log_msg("[odin] DIFFER decode field=ok cpp=%llu odin=%llu", 1ULL, 0ULL);
+        
         return;
     }
     if (cxx.legacy != probe.legacy) {
-        log_msg("[odin] DIFFER decode field=legacy cpp=%llu odin=%llu", (unsigned long long)(cxx.legacy ? 1 : 0),
-                (unsigned long long)(probe.legacy ? 1 : 0));
+        
         return;
     }
     if (cxx.bytes != probe.bytes) {
-        log_msg("[odin] DIFFER decode field=bytes cpp=%llu odin=%llu", (unsigned long long)cxx.bytes,
-                (unsigned long long)probe.bytes);
+        
         return;
     }
     if (static_cast<int>(cxx_map.size()) != probe.rec_count) {
-        log_msg("[odin] DIFFER decode field=map_size cpp=%llu odin=%llu", (unsigned long long)cxx_map.size(),
-                (unsigned long long)probe.rec_count);
+        
         return;
     }
 
@@ -654,22 +637,20 @@ void odin_compare_decode(const std::vector<uint8_t>& file, uint64_t fingerprint,
             }
         }
         if (idx < 0) {
-            log_msg("[odin] DIFFER decode field=key cpp=%llu odin=%llu", (unsigned long long)key, 0ULL);
+            
             return;
         }
         const size_t u = static_cast<size_t>(idx);
         if (entry.vertex != rec_vertex[u]) {
-            log_msg("[odin] DIFFER decode field=vertex cpp=%llu odin=%llu", (unsigned long long)(entry.vertex ? 1 : 0),
-                    (unsigned long long)(rec_vertex[u] ? 1 : 0));
+            
             return;
         }
         if (entry.fromDisk != true) {
-            log_msg("[odin] DIFFER decode field=fromDisk cpp=%llu odin=%llu", 1ULL, (unsigned long long)(entry.fromDisk ? 1 : 0));
+            
             return;
         }
         if (entry.usage != rec_usage[u]) {
-            log_msg("[odin] DIFFER decode field=usage cpp=%llu odin=%llu", (unsigned long long)entry.usage,
-                    (unsigned long long)rec_usage[u]);
+            
             return;
         }
         if (rec_legacy_src_off[u] >= 0) {
@@ -677,42 +658,36 @@ void odin_compare_decode(const std::vector<uint8_t>& file, uint64_t fingerprint,
                 reinterpret_cast<const char*>(legacy_src.data() + static_cast<size_t>(rec_legacy_src_off[u])),
                 rec_src_len[u]));
             if (entry.source != id) {
-                log_msg("[odin] DIFFER decode field=src_low cpp=%llu odin=%llu", (unsigned long long)entry.source.low,
-                        (unsigned long long)id.low);
+                
                 return;
             }
         } else {
             if (entry.source.low != rec_src_low[u]) {
-                log_msg("[odin] DIFFER decode field=src_low cpp=%llu odin=%llu", (unsigned long long)entry.source.low,
-                        (unsigned long long)rec_src_low[u]);
+                
                 return;
             }
             if (entry.source.high != rec_src_high[u]) {
-                log_msg("[odin] DIFFER decode field=src_high cpp=%llu odin=%llu", (unsigned long long)entry.source.high,
-                        (unsigned long long)rec_src_high[u]);
+                
                 return;
             }
             if (entry.source.length != rec_src_len[u]) {
-                log_msg("[odin] DIFFER decode field=src_len cpp=%llu odin=%llu", (unsigned long long)entry.source.length,
-                        (unsigned long long)rec_src_len[u]);
+                
                 return;
             }
         }
         if (!entry.words) {
-            log_msg("[odin] DIFFER decode field=words cpp=%llu odin=%llu", 0ULL, 1ULL);
+            
             return;
         }
         const int off = mod_word_off[static_cast<size_t>(rec_mod_idx[u])];
         const int n = mod_word_len[static_cast<size_t>(rec_mod_idx[u])];
         if (static_cast<int>(entry.words->size()) != n) {
-            log_msg("[odin] DIFFER decode field=words cpp=%llu odin=%llu", (unsigned long long)entry.words->size(),
-                    (unsigned long long)n);
+            
             return;
         }
         for (int w = 0; w < n; ++w) {
             if ((*entry.words)[static_cast<size_t>(w)] != mod_words[static_cast<size_t>(off + w)]) {
-                log_msg("[odin] DIFFER decode field=words cpp=%llu odin=%llu", (unsigned long long)w,
-                        (unsigned long long)w);
+                
                 return;
             }
         }

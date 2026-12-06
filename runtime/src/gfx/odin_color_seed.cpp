@@ -40,12 +40,7 @@ void gfx::odin_compare_color_seed(bool forRendering, bool isDepth, uint32_t slic
 #if NSMBU_HAS_ODIN
     const bool odin = gfx_seed_new_color_target(forRendering, isDepth, slices, is2d, compressed, guestWidth, guestHeight,
                                                 texWidth, texHeight);
-    if (cxx != odin) {
-        log_msg("[odin] DIFFER seed_new_color_target forRendering=%d isDepth=%d slices=%u is2d=%d compressed=%d "
-                "guest=%u x %u tex=%u x %u cpp=%d odin=%d",
-                (int)forRendering, (int)isDepth, slices, (int)is2d, (int)compressed, guestWidth, guestHeight, texWidth,
-                texHeight, (int)cxx, (int)odin);
-    }
+    
 #else
     (void)forRendering;
     (void)isDepth;

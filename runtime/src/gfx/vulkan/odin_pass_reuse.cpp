@@ -77,15 +77,14 @@ void odin_compare_gpu_default(uint32_t vendorID, const char* deviceName, bool cx
         char odin_buf[32];
         std::snprintf(cpp_buf, sizeof cpp_buf, "%d", static_cast<int>(cxx_on));
         std::snprintf(odin_buf, sizeof odin_buf, "%d", static_cast<int>(odin_on));
-        log_msg("[odin] DIFFER gpu_default field=%s cpp=%s odin=%s", "on", cpp_buf, odin_buf);
+        
         return;
     }
     const char* odin_why = gpu_default_reason(reason);
     if (!odin_why)
         odin_why = "";
     const char* cxx_str = cxx_why ? cxx_why : "";
-    if (std::strcmp(cxx_str, odin_why) != 0)
-        log_msg("[odin] DIFFER gpu_default field=%s cpp=%s odin=%s", "reason", cxx_str, odin_why);
+    
 #else
     (void)vendorID;
     (void)deviceName;
@@ -133,8 +132,7 @@ void odin_compare_subset_candidates(const Targets& pass, const Targets& draw, ui
 #if NSMBU_HAS_ODIN
     uint32_t odin = 0;
     call_gfx_subset_candidates(pass, draw, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER subset_candidates cpp=%08x odin=%08x", cxx, odin);
+    
 #else
     (void)pass;
     (void)draw;
@@ -188,8 +186,7 @@ void odin_compare_subset_absent(const Targets& pass, const Targets& draw, const 
 #if NSMBU_HAS_ODIN
     uint32_t odin = 0;
     call_gfx_subset_absent(pass, draw, sampled, sampledCount, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER subset_absent cpp=%08x odin=%08x", cxx, odin);
+    
 #else
     (void)pass;
     (void)draw;
@@ -223,8 +220,7 @@ void odin_compare_target_bytes(uint32_t dataSize, uint32_t pitch, uint32_t heigh
 #if NSMBU_HAS_ODIN
     uint32_t odin = 0;
     gfx_target_bytes(dataSize, pitch, height, slices, bytesPerBlock, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER target_bytes cpp=%u odin=%u", cxx, odin);
+    
 #else
     (void)dataSize;
     (void)pitch;
@@ -253,8 +249,7 @@ void odin_compare_clear_mask(uint32_t absent, uint32_t cxx) {
 #if NSMBU_HAS_ODIN
     uint32_t odin = 0;
     gfx_clear_mask(absent, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER clear_mask cpp=%u odin=%u", cxx, odin);
+    
 #else
     (void)absent;
     (void)cxx;

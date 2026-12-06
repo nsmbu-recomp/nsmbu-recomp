@@ -20,14 +20,14 @@ struct ShaderPresentGate {
     int64_t nextNs = 0;
     static int64_t period_or_cxx(int64_t periodNs) { return periodNs < 1000000 ? 16666667 : periodNs; }
     static int64_t period_or(int64_t periodNs) {
-        if (env::ODIN_ONLY.enabled()) {
+        NSMBU_IF_ODIN(env::odin_bodies_on()) {
             int64_t odin = 0;
             if (odin_take_period_or(periodNs, &odin))
                 return odin;
         }
         env::odin_only_note_fallback();
         const int64_t cxx = period_or_cxx(periodNs);
-        if (env::ODIN.enabled())
+        NSMBU_IF_ODIN(env::odin_compare_on())
             odin_compare_period_or(periodNs, cxx);
         return cxx;
     }
@@ -42,7 +42,7 @@ struct ShaderPresentGate {
     bool due(uint64_t frameNow, int64_t nowNs, int64_t periodNs) {
         const uint64_t savedFrame = frame;
         const int64_t savedNextNs = nextNs;
-        if (env::ODIN_ONLY.enabled()) {
+        NSMBU_IF_ODIN(env::odin_bodies_on()) {
             bool odinDue = false;
             uint64_t odinFrame = 0;
             int64_t odinNextNs = 0;
@@ -54,13 +54,13 @@ struct ShaderPresentGate {
         }
         env::odin_only_note_fallback();
         const bool cxxDue = due_cxx(frameNow, nowNs, periodNs);
-        if (env::ODIN.enabled())
+        NSMBU_IF_ODIN(env::odin_compare_on())
             odin_compare_due(savedFrame, savedNextNs, frameNow, nowNs, periodNs, cxxDue, frame, nextNs);
         return cxxDue;
     }
     void presented_cxx(int64_t nowNs, int64_t periodNs) { nextNs = nowNs + period_or_cxx(periodNs); }
     void presented(int64_t nowNs, int64_t periodNs) {
-        if (env::ODIN_ONLY.enabled()) {
+        NSMBU_IF_ODIN(env::odin_bodies_on()) {
             int64_t odinNext = 0;
             if (odin_take_presented(nowNs, periodNs, &odinNext)) {
                 nextNs = odinNext;
@@ -69,12 +69,12 @@ struct ShaderPresentGate {
         }
         env::odin_only_note_fallback();
         presented_cxx(nowNs, periodNs);
-        if (env::ODIN.enabled())
+        NSMBU_IF_ODIN(env::odin_compare_on())
             odin_compare_presented(nowNs, periodNs, nextNs);
     }
     void missed_cxx(int64_t nowNs) { nextNs = nowNs + 2000000; }
     void missed(int64_t nowNs) {
-        if (env::ODIN_ONLY.enabled()) {
+        NSMBU_IF_ODIN(env::odin_bodies_on()) {
             int64_t odinNext = 0;
             if (odin_take_missed(nowNs, &odinNext)) {
                 nextNs = odinNext;
@@ -83,7 +83,7 @@ struct ShaderPresentGate {
         }
         env::odin_only_note_fallback();
         missed_cxx(nowNs);
-        if (env::ODIN.enabled())
+        NSMBU_IF_ODIN(env::odin_compare_on())
             odin_compare_missed(nowNs, nextNs);
     }
 };

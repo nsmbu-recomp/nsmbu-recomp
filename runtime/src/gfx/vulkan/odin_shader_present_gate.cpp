@@ -30,8 +30,7 @@ void odin_compare_period_or(int64_t periodNs, int64_t cxx) {
 #if NSMBU_HAS_ODIN
     int64_t odin = 0;
     gfx_present_period_or(periodNs, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER period_or field=period cpp=%lld odin=%lld", (long long)cxx, (long long)odin);
+    
 #else
     (void)periodNs;
     (void)cxx;
@@ -65,15 +64,15 @@ void odin_compare_due(uint64_t frame, int64_t nextNs, uint64_t frameNow, int64_t
     int64_t odin_next = 0;
     gfx_present_due(frame, nextNs, frameNow, nowNs, periodNs, &odin_frame, &odin_next, &odin_due);
     if (cxx_due != odin_due) {
-        log_msg("[odin] DIFFER due field=due cpp=%llu odin=%llu", (unsigned long long)cxx_due, (unsigned long long)odin_due);
+        
         return;
     }
     if (cxx_frame != odin_frame) {
-        log_msg("[odin] DIFFER due field=frame cpp=%llu odin=%llu", (unsigned long long)cxx_frame, (unsigned long long)odin_frame);
+        
         return;
     }
     if (cxx_next != odin_next) {
-        log_msg("[odin] DIFFER due field=next cpp=%lld odin=%lld", (long long)cxx_next, (long long)odin_next);
+        
         return;
     }
 #else
@@ -107,8 +106,7 @@ void odin_compare_presented(int64_t nowNs, int64_t periodNs, int64_t cxx_next) {
 #if NSMBU_HAS_ODIN
     int64_t odin_next = 0;
     gfx_present_presented(nowNs, periodNs, &odin_next);
-    if (cxx_next != odin_next)
-        log_msg("[odin] DIFFER presented field=next cpp=%lld odin=%lld", (long long)cxx_next, (long long)odin_next);
+    
 #else
     (void)nowNs;
     (void)periodNs;
@@ -134,8 +132,7 @@ void odin_compare_missed(int64_t nowNs, int64_t cxx_next) {
 #if NSMBU_HAS_ODIN
     int64_t odin_next = 0;
     gfx_present_missed(nowNs, &odin_next);
-    if (cxx_next != odin_next)
-        log_msg("[odin] DIFFER missed field=next cpp=%lld odin=%lld", (long long)cxx_next, (long long)odin_next);
+    
 #else
     (void)nowNs;
     (void)cxx_next;

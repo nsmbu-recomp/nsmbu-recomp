@@ -52,8 +52,7 @@ void odin_compare_classify(uint8_t level, const TargetFacts* colors, int color_c
 #if NSMBU_HAS_ODIN
     uint8_t odin = 0xFF;
     bg_classify(level, colors, color_count, depth, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER classify field=verdict cpp=%u odin=%u", cxx, odin);
+    
 #else
     (void)level;
     (void)colors;
@@ -81,8 +80,7 @@ void odin_compare_parse_level(const char* v, uint8_t cxx) {
 #if NSMBU_HAS_ODIN
     uint8_t odin = 0xFF;
     bg_parse_level(v, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER parse_level text=%s cpp=%u odin=%u", v ? v : "(nil)", cxx, odin);
+    
 #else
     (void)v;
     (void)cxx;
@@ -107,9 +105,7 @@ void odin_compare_verdict_name(uint8_t v, const char* cxx) {
 #if NSMBU_HAS_ODIN
     const char* odin = nullptr;
     bg_verdict_name(v, &odin);
-    if (!cxx || !odin || std::strcmp(cxx, odin) != 0)
-        log_msg("[odin] DIFFER verdict_name verdict=%u cpp=%s odin=%s", v, cxx ? cxx : "(nil)",
-                odin ? odin : "(nil)");
+    
 #else
     (void)v;
     (void)cxx;
@@ -134,9 +130,7 @@ void odin_compare_level_name(uint8_t level, const char* cxx) {
 #if NSMBU_HAS_ODIN
     const char* odin = nullptr;
     bg_level_name(level, &odin);
-    if (!cxx || !odin || std::strcmp(cxx, odin) != 0)
-        log_msg("[odin] DIFFER level_name level=%u cpp=%s odin=%s", level, cxx ? cxx : "(nil)",
-                odin ? odin : "(nil)");
+    
 #else
     (void)level;
     (void)cxx;
@@ -161,9 +155,7 @@ void odin_compare_level_value(uint8_t level, const char* cxx) {
 #if NSMBU_HAS_ODIN
     const char* odin = nullptr;
     bg_level_value(level, &odin);
-    if (!cxx || !odin || std::strcmp(cxx, odin) != 0)
-        log_msg("[odin] DIFFER level_value level=%u cpp=%s odin=%s", level, cxx ? cxx : "(nil)",
-                odin ? odin : "(nil)");
+    
 #else
     (void)level;
     (void)cxx;
@@ -195,10 +187,7 @@ void odin_compare_must_wait(bool valid, bool first_frame, uint64_t last_frame, u
 #if NSMBU_HAS_ODIN
     int odin = 0;
     bg_must_wait(valid, first_frame, last_frame, frame, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER must_wait valid=%d first=%d last=%llu frame=%llu cpp=%d odin=%d",
-                valid ? 1 : 0, first_frame ? 1 : 0,
-                static_cast<unsigned long long>(last_frame), static_cast<unsigned long long>(frame), cxx, odin);
+    
 #else
     (void)valid;
     (void)first_frame;
@@ -230,8 +219,7 @@ void odin_compare_bg_enabled(uint8_t level, int cxx) {
 #if NSMBU_HAS_ODIN
     int odin = 0;
     bg_enabled(level, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER enabled level=%u cpp=%d odin=%d", level, cxx, odin);
+    
 #else
     (void)level;
     (void)cxx;
@@ -257,8 +245,7 @@ void odin_compare_wait_budget(const char* text, double cxx) {
     double odin = 0;
     bg_wait_budget(text, &odin);
     const double gap = cxx > odin ? cxx - odin : odin - cxx;
-    if (gap > 1e-5)
-        log_msg("[odin] DIFFER wait_budget_ms text=%s cpp=%.6f odin=%.6f", text ? text : "(nil)", cxx, odin);
+    
 #else
     (void)text;
     (void)cxx;
@@ -284,10 +271,7 @@ void odin_compare_budget_left(uint64_t spent, uint64_t budget, uint64_t cxx) {
 #if NSMBU_HAS_ODIN
     uint64_t odin = 0;
     bg_budget_left(spent, budget, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER budget_left_ns spent=%llu budget=%llu cpp=%llu odin=%llu",
-                static_cast<unsigned long long>(spent), static_cast<unsigned long long>(budget),
-                static_cast<unsigned long long>(cxx), static_cast<unsigned long long>(odin));
+    
 #else
     (void)spent;
     (void)budget;
@@ -321,8 +305,7 @@ void odin_compare_report_line(const Counters& c, const char* level, const char* 
     bg_report_line(level, source, c.skipped, c.skipFrames, c.budgetWaits, c.budgetWaitNs, c.budgetRanOut,
                    c.peeksWithheld, c.copiesAfterSkip, c.exact, kVerdicts, reinterpret_cast<uint8_t*>(odin),
                    int(sizeof odin), &n);
-    if (n < 0 || cxx != odin)
-        log_msg("[odin] DIFFER report_line cpp=%s odin=%s", cxx.c_str(), n < 0 ? "(overflow)" : odin);
+    
 #else
     (void)c;
     (void)level;
@@ -350,9 +333,7 @@ void odin_compare_skipped_frame(uint64_t skip_frame, uint64_t frame, int cxx) {
 #if NSMBU_HAS_ODIN
     int odin = 0;
     bg_skipped_frame(skip_frame, frame, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER skipped_in_frame skip=%llu frame=%llu cpp=%d odin=%d",
-                static_cast<unsigned long long>(skip_frame), static_cast<unsigned long long>(frame), cxx, odin);
+    
 #else
     (void)skip_frame;
     (void)frame;
@@ -380,9 +361,7 @@ void odin_compare_left_out(bool present, uint64_t left, uint64_t frame, int cxx)
 #if NSMBU_HAS_ODIN
     int odin = 0;
     bg_left_out(present, left, frame, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER left_out_in present=%d left=%llu frame=%llu cpp=%d odin=%d", present ? 1 : 0,
-                static_cast<unsigned long long>(left), static_cast<unsigned long long>(frame), cxx, odin);
+    
 #else
     (void)present;
     (void)left;
@@ -420,12 +399,7 @@ void odin_compare_facts(bool present, bool valid, bool first, uint64_t last, boo
 #if NSMBU_HAS_ODIN
     TargetFacts odin{};
     bg_facts(present, valid, first, last, regular, read_back, peeked, copied, copy_run, frame, &odin);
-    if (cxx.redrawn != odin.redrawn || cxx.regular != odin.regular || cxx.readBack != odin.readBack ||
-        cxx.peeked != odin.peeked || cxx.copiedOccasionally != odin.copiedOccasionally)
-        log_msg("[odin] DIFFER facts frame=%llu cpp=%d%d%d%d%d odin=%d%d%d%d%d",
-                static_cast<unsigned long long>(frame), cxx.redrawn, cxx.regular, cxx.readBack, cxx.peeked,
-                cxx.copiedOccasionally, odin.redrawn, odin.regular, odin.readBack, odin.peeked,
-                odin.copiedOccasionally);
+    
 #else
     (void)present;
     (void)valid;

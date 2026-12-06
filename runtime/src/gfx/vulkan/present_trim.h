@@ -21,13 +21,13 @@ inline bool plain_params_cxx(int aa, float sharp, float foot) {
     return !aa && sharp <= 1.0f && foot <= 1.25f;
 }
 inline bool plain_params(int aa, float sharp, float foot) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool odin = false;
         if (odin_take_plain_params(aa, sharp, foot, &odin)) return odin;
     }
     env::odin_only_note_fallback();
     const bool cxx = plain_params_cxx(aa, sharp, foot);
-    if (env::ODIN.enabled()) odin_compare_plain_params(aa, sharp, foot, cxx);
+    NSMBU_IF_ODIN(env::odin_compare_on()) odin_compare_plain_params(aa, sharp, foot, cxx);
     return cxx;
 }
 
@@ -47,13 +47,13 @@ inline Rect pixels_cxx(float x, float y, float w, float h, const Rect& scissor) 
     return r;
 }
 inline Rect pixels(float x, float y, float w, float h, const Rect& scissor) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         Rect odin{};
         if (odin_take_pixels(x, y, w, h, scissor, &odin)) return odin;
     }
     env::odin_only_note_fallback();
     const Rect cxx = pixels_cxx(x, y, w, h, scissor);
-    if (env::ODIN.enabled()) odin_compare_pixels(x, y, w, h, scissor, cxx);
+    NSMBU_IF_ODIN(env::odin_compare_on()) odin_compare_pixels(x, y, w, h, scissor, cxx);
     return cxx;
 }
 bool odin_take_outer_pixels(float x, float y, float w, float h, const Rect& scissor, Rect* out);
@@ -69,13 +69,13 @@ inline Rect outer_pixels_cxx(float x, float y, float w, float h, const Rect& sci
     return r;
 }
 inline Rect outer_pixels(float x, float y, float w, float h, const Rect& scissor) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         Rect odin{};
         if (odin_take_outer_pixels(x, y, w, h, scissor, &odin)) return odin;
     }
     env::odin_only_note_fallback();
     const Rect cxx = outer_pixels_cxx(x, y, w, h, scissor);
-    if (env::ODIN.enabled()) odin_compare_outer_pixels(x, y, w, h, scissor, cxx);
+    NSMBU_IF_ODIN(env::odin_compare_on()) odin_compare_outer_pixels(x, y, w, h, scissor, cxx);
     return cxx;
 }
 bool odin_take_covers(const std::vector<Rect>& opaque, const Rect& region, bool* out);
@@ -106,13 +106,13 @@ inline bool covers_cxx(const std::vector<Rect>& opaque, const Rect& region) {
     return true;
 }
 inline bool covers(const std::vector<Rect>& opaque, const Rect& region) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool odin = false;
         if (odin_take_covers(opaque, region, &odin)) return odin;
     }
     env::odin_only_note_fallback();
     const bool cxx = covers_cxx(opaque, region);
-    if (env::ODIN.enabled()) odin_compare_covers(opaque, region, cxx);
+    NSMBU_IF_ODIN(env::odin_compare_on()) odin_compare_covers(opaque, region, cxx);
     return cxx;
 }
 inline bool covers(const std::vector<Rect>& opaque, uint32_t width, uint32_t height) {

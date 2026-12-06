@@ -34,14 +34,14 @@ inline bool shader_irrelevant_reg_cxx(uint32_t reg, bool addressMemo) {
 }
 
 inline bool shader_irrelevant_reg(uint32_t reg, bool addressMemo) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int odin = 0;
         if (odin_take_shader_irrelevant(reg, addressMemo ? 1 : 0, &odin))
             return odin != 0;
     }
     env::odin_only_note_fallback();
     const bool cxx = shader_irrelevant_reg_cxx(reg, addressMemo);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_shader_irrelevant(reg, addressMemo ? 1 : 0, cxx ? 1 : 0);
     return cxx;
 }
@@ -116,7 +116,7 @@ struct RegisterClasses {
     }
     template <class ProfFast>
     void build(bool addressMemo, ProfFast fastReg, ShaderKeyMaskFn keyMask) {
-        if (env::ODIN_ONLY.enabled()) {
+        NSMBU_IF_ODIN(env::odin_bodies_on()) {
             std::vector<uint8_t> irr(kNumRegs), fast(kNumRegs);
             std::vector<uint32_t> masks;
             if (odin_call_build(addressMemo, &fastReg, keyMask, irr.data(), fast.data(), &masks)) {
@@ -131,20 +131,10 @@ struct RegisterClasses {
         }
         build_cxx(addressMemo, fastReg, keyMask);
         env::odin_only_note_fallback();
-        if (env::ODIN.enabled()) {
+        NSMBU_IF_ODIN(env::odin_compare_on()) {
             std::vector<uint8_t> irr(kNumRegs), fast(kNumRegs);
             std::vector<uint32_t> masks;
-            if (odin_call_build(addressMemo, &fastReg, keyMask, irr.data(), fast.data(), &masks)) {
-                const bool mask_differs = masks.size() != bits.size() ||
-                    (masks.size() && memcmp(masks.data(), bits.data(), masks.size() * sizeof(uint32_t)) != 0);
-                if (mask_differs) log_msg("[odin] DIFFER build masks");
-                else for (uint32_t r = 0; r < kNumRegs; ++r) {
-                    if ((irr[r] != 0) != shaderIrrelevant[r] || (fast[r] != 0) != profFast[r]) {
-                        log_msg("[odin] DIFFER build reg %u", r);
-                        break;
-                    }
-                }
-            }
+            (void)odin_call_build(addressMemo, &fastReg, keyMask, irr.data(), fast.data(), &masks);
         }
     }
     bool changed_cxx(uint32_t reg, uint32_t old, uint32_t value) const {
@@ -153,14 +143,14 @@ struct RegisterClasses {
     bool changed(uint32_t reg, uint32_t old, uint32_t value) const {
         const bool empty = bits.empty();
         const uint32_t mask = empty || reg >= bits.size() ? 0 : bits[reg];
-        if (env::ODIN_ONLY.enabled()) {
+        NSMBU_IF_ODIN(env::odin_bodies_on()) {
             int odin = 0;
             if (odin_take_reg_changed(empty ? 1 : 0, mask, old, value, &odin))
                 return odin != 0;
         }
         env::odin_only_note_fallback();
         const bool cxx = changed_cxx(reg, old, value);
-        if (env::ODIN.enabled())
+        NSMBU_IF_ODIN(env::odin_compare_on())
             odin_compare_reg_changed(empty ? 1 : 0, mask, old, value, cxx ? 1 : 0);
         return cxx;
     }

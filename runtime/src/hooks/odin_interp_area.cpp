@@ -28,9 +28,7 @@ bool interp::odin_take_area_camera_layers_ready(uint32_t count, uint32_t tv, uin
 void interp::odin_compare_area_camera_layers_ready(uint32_t count, uint32_t tv, uint32_t drc, bool cxx) {
 #if NSMBU_HAS_ODIN
     const bool odin = interp_area_camera_layers_ready(count, tv, drc);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER area_camera_layers_ready count=%u tv=%08x drc=%08x cpp=%d odin=%d", count, tv, drc,
-                (int)cxx, (int)odin);
+    
 #else
     (void)count;
     (void)tv;

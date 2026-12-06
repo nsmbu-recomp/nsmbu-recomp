@@ -29,14 +29,14 @@ void odin_compare_level_name(uint8_t level, const char* cxx);
 const char* level_name_cxx(Level l) { return l == kLevelFast ? "fast" : "off"; }
 
 const char* level_name(Level l) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         const char* odin = nullptr;
         if (odin_take_level_name(uint8_t(l), &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const char* cxx = level_name_cxx(l);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_level_name(uint8_t(l), cxx);
     return cxx;
 }
@@ -46,14 +46,14 @@ void odin_compare_level_value(uint8_t level, const char* cxx);
 const char* level_value_cxx(Level l) { return l == kLevelFast ? "fast" : "0"; }
 
 const char* level_value(Level l) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         const char* odin = nullptr;
         if (odin_take_level_value(uint8_t(l), &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const char* cxx = level_value_cxx(l);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_level_value(uint8_t(l), cxx);
     return cxx;
 }
@@ -63,14 +63,14 @@ void odin_compare_parse_level(const char* v, uint8_t cxx);
 Level parse_level_cxx(const char* v) { return v && !strcmp(v, "fast") ? kLevelFast : kLevelOff; }
 
 Level parse_level(const char* v) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         uint8_t odin = 0;
         if (odin_take_parse_level(v, &odin))
             return Level(odin);
     }
     env::odin_only_note_fallback();
     const Level cxx = parse_level_cxx(v);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_parse_level(v, uint8_t(cxx));
     return cxx;
 }
@@ -111,14 +111,14 @@ double wait_budget_ms_cxx(const char* e) {
 }
 
 double wait_budget_ms() {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         double odin = 0;
         if (odin_take_wait_budget(env::BG_SHADER_WAIT_MS(), &odin))
             return odin;
     }
     static const double ms = wait_budget_ms_cxx(env::BG_SHADER_WAIT_MS());
     env::odin_only_note_fallback();
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_wait_budget(env::BG_SHADER_WAIT_MS(), ms);
     return ms;
 }
@@ -133,14 +133,14 @@ const char* verdict_name_cxx(Verdict v) {
 }
 
 const char* verdict_name(Verdict v) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         const char* odin = nullptr;
         if (odin_take_verdict_name(uint8_t(v), &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const char* cxx = verdict_name_cxx(v);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_verdict_name(uint8_t(v), cxx);
     return cxx;
 }
@@ -166,14 +166,14 @@ Verdict classify_cxx(Level level, const TargetFacts* colors, int colorCount, con
 }
 
 Verdict classify(Level level, const TargetFacts* colors, int colorCount, const TargetFacts* depth) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         uint8_t odin = 0;
         if (odin_take_classify((uint8_t)level, colors, colorCount, depth, &odin))
             return (Verdict)odin;
     }
     env::odin_only_note_fallback();
     const Verdict cxx = classify_cxx(level, colors, colorCount, depth);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_classify((uint8_t)level, colors, colorCount, depth, (uint8_t)cxx);
     return cxx;
 }
@@ -231,7 +231,7 @@ TargetFacts Tracker::facts(uint32_t addr, uint64_t frame) const {
     const bool present = it != use_.end();
     const Use empty;
     const Use& u = present ? it->second : empty;
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         TargetFacts odin;
         if (odin_take_facts(present, u.history.valid, u.history.first_frame, u.history.last_frame, u.regular,
                             u.readBack, u.peeked, u.copied, u.copyRunStart, frame, &odin))
@@ -239,7 +239,7 @@ TargetFacts Tracker::facts(uint32_t addr, uint64_t frame) const {
     }
     env::odin_only_note_fallback();
     const TargetFacts cxx = facts_cxx(addr, frame);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_facts(present, u.history.valid, u.history.first_frame, u.history.last_frame, u.regular,
                            u.readBack, u.peeked, u.copied, u.copyRunStart, frame, cxx);
     return cxx;
@@ -259,14 +259,14 @@ uint64_t budget_left_ns_cxx(uint64_t spent, uint64_t budget) {
 uint64_t budget_left_ns(uint64_t frame) {
     if (g_budgetFrame != frame) { g_budgetFrame = frame; g_budgetSpent = 0; }
     const uint64_t budget = uint64_t(wait_budget_ms() * 1e6);
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         uint64_t odin = 0;
         if (odin_take_budget_left(g_budgetSpent, budget, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const uint64_t cxx = budget_left_ns_cxx(g_budgetSpent, budget);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_budget_left(g_budgetSpent, budget, cxx);
     return cxx;
 }
@@ -300,14 +300,14 @@ void odin_compare_skipped_frame(uint64_t skip_frame, uint64_t frame, int cxx);
 bool skipped_in_frame_cxx(uint64_t frame) { return g_skipFrame == frame; }
 
 bool skipped_in_frame(uint64_t frame) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int odin = 0;
         if (odin_take_skipped_frame(g_skipFrame, frame, &odin))
             return odin != 0;
     }
     env::odin_only_note_fallback();
     const bool cxx = skipped_in_frame_cxx(frame);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_skipped_frame(g_skipFrame, frame, cxx ? 1 : 0);
     return cxx;
 }
@@ -364,14 +364,14 @@ std::string report_line() {
     const Counters c = counters();
     const char* level_text = level_name_cxx(level());
     const std::string src = source();
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         char buf[1024];
         if (odin_take_report_line(c, level_text, src.c_str(), buf, int(sizeof buf)))
             return buf;
     }
     env::odin_only_note_fallback();
     const std::string cxx = report_line_cxx();
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_report_line(c, level_text, src.c_str(), cxx);
     return cxx;
 }

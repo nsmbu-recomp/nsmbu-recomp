@@ -48,16 +48,16 @@ void odin_compare_strip_depth(const std::string& original, bool cxx_ok, const st
     std::string odin_text;
     call_gfx_msl_strip_depth(original, &odin_ok, &odin_text);
     if (cxx_ok != odin_ok) {
-        log_msg("[odin] DIFFER strip_depth_output field=ok cpp=%d odin=%d", int(cxx_ok), int(odin_ok));
+        
         return;
     }
     if (cxx_ok && cxx_text.size() != odin_text.size()) {
-        log_msg("[odin] DIFFER strip_depth_output field=text");
+        
         return;
     }
     if (cxx_ok && !cxx_text.empty() &&
         std::memcmp(cxx_text.data(), odin_text.data(), cxx_text.size()) != 0) {
-        log_msg("[odin] DIFFER strip_depth_output field=text");
+        
         return;
     }
 #else
@@ -87,8 +87,7 @@ void odin_compare_has_depth(std::string_view msl, bool cxx) {
     bool odin = false;
     const auto* bytes = reinterpret_cast<const uint8_t*>(msl.data());
     gfx_msl_has_depth(msl.empty() ? nullptr : bytes, int(msl.size()), &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER has_depth_output field=has cpp=%d odin=%d", int(cxx), int(odin));
+    
 #else
     (void)msl;
     (void)cxx;

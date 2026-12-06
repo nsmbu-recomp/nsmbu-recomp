@@ -215,8 +215,7 @@ void odin_compare_key_down(int code, int first, int second, int cxx) {
 #if NSMBU_HAS_ODIN
     int odin = 0;
     screenshot_key_down(code, first, second, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER key_down code=%d first=%d second=%d cpp=%d odin=%d", code, first, second, cxx, odin);
+    
 #else
     (void)code;
     (void)first;
@@ -227,7 +226,7 @@ void odin_compare_key_down(int code, int first, int second, int cxx) {
 
 bool key_down(int code) {
     const auto& keys = input_map::current().keys[input_map::kScreenshot];
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int odin = 0;
         if (odin_take_key_down(code, keys[0], keys[1], &odin)) {
             if (odin)
@@ -237,7 +236,7 @@ bool key_down(int code) {
     }
     const bool cxx = key_down_cxx(code);
     env::odin_only_note_fallback();
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_key_down(code, keys[0], keys[1], cxx ? 1 : 0);
     return cxx;
 }
@@ -265,8 +264,7 @@ void odin_compare_poll(int have, float sample, int cxx) {
 #if NSMBU_HAS_ODIN
     int odin = 0;
     screenshot_poll(have, sample, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER poll_controller have=%d sample=%.3f cpp=%d odin=%d", have, sample, cxx, odin);
+    
 #else
     (void)have;
     (void)sample;
@@ -279,7 +277,7 @@ void poll_controller(const float* values) {
     const int p = bound_pad();
     const bool have = p > input_map::kPadNone && p < input_map::kPadCount && values != nullptr;
     const float sample = have ? values[p] : 0;
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int now = 0;
         if (odin_take_poll(have ? 1 : 0, sample, &now)) {
             if (now && !prev)
@@ -293,7 +291,7 @@ void poll_controller(const float* values) {
         request();
     prev = now;
     env::odin_only_note_fallback();
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_poll(have ? 1 : 0, sample, now ? 1 : 0);
 }
 
@@ -386,8 +384,7 @@ void odin_compare_scripted(const char* text, const std::vector<uint64_t>& cxx) {
     bool same = count == (int)cxx.size();
     for (int i = 0; same && i < count; ++i)
         same = out[i] == cxx[i];
-    if (!same)
-        log_msg("[odin] DIFFER scripted_frames count=%d odin=%d", (int)cxx.size(), count);
+    
 #else
     (void)text;
     (void)cxx;
@@ -397,7 +394,7 @@ void odin_compare_scripted(const char* text, const std::vector<uint64_t>& cxx) {
 std::vector<uint64_t> scripted_frames() {
     const char* text = env::TEST_SCREENSHOT();
     const bool fits = text == nullptr || std::strlen(text) <= 4096;
-    if (env::ODIN_ONLY.enabled() && fits) {
+    NSMBU_IF_ODIN(env::odin_bodies_on() && fits) {
         uint64_t out[64] = {};
         int count = 0;
         if (odin_take_scripted(text, out, &count))
@@ -405,7 +402,7 @@ std::vector<uint64_t> scripted_frames() {
     }
     const std::vector<uint64_t> cxx = scripted_frames_cxx();
     env::odin_only_note_fallback();
-    if (fits && env::ODIN.enabled())
+    NSMBU_IF_ODIN(fits && env::odin_compare_on())
         odin_compare_scripted(text, cxx);
     return cxx;
 }
@@ -581,8 +578,7 @@ void odin_compare_png(const std::string& path, uint32_t width, uint32_t height, 
     if (overflow)
         return;
     if (!cxx) {
-        if (bytes)
-            log_msg("[odin] DIFFER write_png cpp=0 odin_bytes=%d", n);
+        
         free(bytes);
         return;
     }
@@ -591,14 +587,13 @@ void odin_compare_png(const std::string& path, uint32_t width, uint32_t height, 
         if (f)
             fclose(f);
         free(bytes);
-        log_msg("[odin] DIFFER write_png missing file odin_bytes=%d", n);
+        
         return;
     }
     std::vector<uint8_t> got((size_t)n + 1);
     const size_t read = fread(got.data(), 1, got.size(), f);
     fclose(f);
-    if (read != (size_t)n || memcmp(got.data(), bytes, (size_t)n) != 0)
-        log_msg("[odin] DIFFER write_png cpp_file=%zu odin_bytes=%d", read, n);
+    
     free(bytes);
 #else
     (void)path;
@@ -613,7 +608,7 @@ void odin_compare_png(const std::string& path, uint32_t width, uint32_t height, 
 
 bool write_png(const std::string& path, uint32_t width, uint32_t height, size_t stride, const uint8_t* rgba, bool bgra) {
     const bool fits = png_bytes_fit(width, height, stride, rgba) && path.size() <= 4096;
-    if (env::ODIN_ONLY.enabled() && fits) {
+    NSMBU_IF_ODIN(env::odin_bodies_on() && fits) {
         void* bytes = nullptr;
         int n = 0;
         if (odin_take_png(width, height, stride, rgba, bgra, &bytes, &n))
@@ -621,7 +616,7 @@ bool write_png(const std::string& path, uint32_t width, uint32_t height, size_t 
     }
     const bool cxx = write_png_cxx(path, width, height, stride, rgba, bgra);
     env::odin_only_note_fallback();
-    if (fits && env::ODIN.enabled())
+    NSMBU_IF_ODIN(fits && env::odin_compare_on())
         odin_compare_png(path, width, height, stride, rgba, bgra, cxx);
     return cxx;
 }

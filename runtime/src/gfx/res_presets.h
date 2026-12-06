@@ -47,27 +47,27 @@ void odin_compare_clamp_res_scale(float f, float cxx);
 void odin_compare_next_res_preset(float cur, float cxx);
 
 inline float clamp_res_scale(float f) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         float odin = 0.0f;
         if (odin_take_clamp_res_scale(f, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const float cxx = clamp_res_scale_cxx(f);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_clamp_res_scale(f, cxx);
     return cxx;
 }
 
 inline float next_res_preset(float cur) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         float odin = 0.0f;
         if (odin_take_next_res_preset(cur, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const float cxx = next_res_preset_cxx(cur);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_next_res_preset(cur, cxx);
     return cxx;
 }

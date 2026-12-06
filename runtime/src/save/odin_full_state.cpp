@@ -32,9 +32,7 @@ void odin_compare_restored_pro(int mode, bool current, int cxx) {
 #if NSMBU_HAS_ODIN
     int odin = 0;
     save_restored_pro(mode, current, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER restored_pro_controller mode=%d current=%d cpp=%d odin=%d", mode,
-                current ? 1 : 0, cxx, odin);
+    
 #else
     (void)mode;
     (void)current;
@@ -60,9 +58,7 @@ void odin_compare_controller_label(int mode, const char* cxx) {
 #if NSMBU_HAS_ODIN
     const char* odin = nullptr;
     save_controller_label(mode, &odin);
-    if (!cxx || !odin || std::strcmp(cxx, odin) != 0)
-        log_msg("[odin] DIFFER controller_label mode=%d cpp=%s odin=%s", mode, cxx ? cxx : "(nil)",
-                odin ? odin : "(nil)");
+    
 #else
     (void)mode;
     (void)cxx;

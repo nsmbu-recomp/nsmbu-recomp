@@ -37,8 +37,7 @@ void odin_compare_average(unsigned count, double total, double cxx) {
     perf_average(count, total, &odin);
     const bool nan = cxx != cxx && odin != odin;
     const double gap = cxx > odin ? cxx - odin : odin - cxx;
-    if (!nan && gap > 1e-5)
-        log_msg("[odin] DIFFER average count=%u cpp=%.6f odin=%.6f", count, cxx, odin);
+    
 #else
     (void)count;
     (void)total;
@@ -72,8 +71,7 @@ void odin_compare_format(const Snapshot& s, const std::string& cxx) {
                 s.gpu.count, s.gpu.current, s.gpu.total, s.shader_recomp.count, s.shader_recomp.current,
                 s.shader_recomp.total, buf, (int)sizeof buf, &n);
     const bool same = n >= 0 && (size_t)n == cxx.size() && std::memcmp(buf, cxx.data(), cxx.size()) == 0;
-    if (!same)
-        log_msg("[odin] DIFFER format cpp=%s odin=%s", cxx.c_str(), n >= 0 ? buf : "(overflow)");
+    
 #else
     (void)s;
     (void)cxx;

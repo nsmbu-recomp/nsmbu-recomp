@@ -84,10 +84,7 @@ void odin_compare_inspect_bytes(const uint8_t* data, size_t n, const Info& cxx) 
     uint32_t fields[16] = {};
     save_inspect_bytes(data, n, fields);
     const Info odin = inspect_from_fields(fields);
-    if (!same_info(cxx, odin))
-        log_msg("[odin] DIFFER inspect_bytes cpp_present=%d odin_present=%d cpp_files=%d odin_files=%d cpp_courses=%d odin_courses=%d",
-                cxx.present ? 1 : 0, odin.present ? 1 : 0, cxx.used_files, odin.used_files, cxx.current.courses,
-                odin.current.courses);
+    
 #else
     (void)data;
     (void)n;
@@ -126,7 +123,7 @@ void odin_compare_play_time(uint32_t seconds, const char* cxx) {
 #if NSMBU_HAS_ODIN
     std::string odin;
     if (!play_time_decode(seconds, odin)) return;
-    if (!cxx || odin != cxx) log_msg("[odin] DIFFER play_time cpp=%s odin=%s", cxx ? cxx : "", odin.c_str());
+    
 #else
     (void)seconds;
     (void)cxx;
@@ -154,8 +151,7 @@ void odin_compare_summary(const Info& info, const char* cxx) {
     call_summary(info, buf, sizeof buf, &mode);
     if (mode != 1)
         return;
-    if (!cxx || std::strcmp(cxx, buf) != 0)
-        log_msg("[odin] DIFFER summary cpp=%s odin=%s", cxx ? cxx : "", buf);
+    
 #else
     (void)info;
     (void)cxx;

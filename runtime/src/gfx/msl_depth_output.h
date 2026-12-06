@@ -29,14 +29,14 @@ void odin_compare_has_depth(std::string_view msl, bool cxx);
 inline bool has_depth_output_cxx(std::string_view msl) { return msl.find(kMember) != std::string_view::npos; }
 
 inline bool has_depth_output(std::string_view msl) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool odin = false;
         if (odin_take_has_depth(msl, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const bool cxx = has_depth_output_cxx(msl);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_has_depth(msl, cxx);
     return cxx;
 }
@@ -59,7 +59,7 @@ inline bool strip_depth_output_cxx(std::string& msl) {
 }
 
 inline bool strip_depth_output(std::string& msl) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool ok = false;
         std::string out;
         if (odin_take_strip_depth(msl, &out, &ok)) {
@@ -71,7 +71,7 @@ inline bool strip_depth_output(std::string& msl) {
     env::odin_only_note_fallback();
     const std::string original = msl;
     const bool cxx_ok = strip_depth_output_cxx(msl);
-    if (env::ODIN.enabled()) odin_compare_strip_depth(original, cxx_ok, msl);
+    NSMBU_IF_ODIN(env::odin_compare_on()) odin_compare_strip_depth(original, cxx_ok, msl);
     return cxx_ok;
 }
 

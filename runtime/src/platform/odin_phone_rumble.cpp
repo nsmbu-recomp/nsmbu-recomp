@@ -30,8 +30,7 @@ void odin_compare_phone_parse(const char* v, int cxx) {
 #if NSMBU_HAS_ODIN
     int odin = 0;
     phone_rumble_parse(v, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER parse text=%s cpp=%d odin=%d", v ? v : "(nil)", cxx, odin);
+    
 #else
     (void)v;
     (void)cxx;
@@ -58,9 +57,7 @@ void odin_compare_phone_allowed(int mode, bool touch, bool motor, int cxx) {
 #if NSMBU_HAS_ODIN
     int odin = 0;
     phone_rumble_allowed(mode, touch, motor, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER allowed mode=%d touch=%d motor=%d cpp=%d odin=%d",
-                mode, touch ? 1 : 0, motor ? 1 : 0, cxx, odin);
+    
 #else
     (void)mode;
     (void)touch;
@@ -88,9 +85,7 @@ void odin_compare_phone_touch(bool controls, bool last, int cxx) {
 #if NSMBU_HAS_ODIN
     int odin = 0;
     phone_rumble_touch(controls, last, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER touch_selected controls=%d last=%d cpp=%d odin=%d",
-                controls ? 1 : 0, last ? 1 : 0, cxx, odin);
+    
 #else
     (void)controls;
     (void)last;

@@ -98,7 +98,7 @@ inline std::string const_pixel_inputs_cxx(std::string source,const char* const (
 bool odin_take_pixel_inputs(const char* source, const char* const values[32], char* out, int cap, int* out_n);
 void odin_compare_pixel_inputs(const char* source, const char* const values[32], const std::string& cxx);
 inline std::string const_pixel_inputs(std::string source,const char* const (&values)[32]) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         char buf[4096];
         int n = -1;
         if (source.size() < sizeof buf &&
@@ -107,7 +107,7 @@ inline std::string const_pixel_inputs(std::string source,const char* const (&val
     }
     const std::string cxx = const_pixel_inputs_cxx(source, values);
     env::odin_only_note_fallback();
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_pixel_inputs(source.c_str(), values, cxx);
     return cxx;
 }
@@ -123,7 +123,7 @@ bool odin_take_shader_compatible(const uint32_t* left, int left_n, const uint32_
 void odin_compare_shader_compatible(const uint32_t* left, int left_n, const uint32_t* right, int right_n, int cxx);
 inline bool compatible_shader_interface(const std::vector<uint32_t>& original,const std::vector<uint32_t>& replacement,std::string& error) {
     const bool fits = original.size() <= 4096 && replacement.size() <= 4096;
-    if (env::ODIN_ONLY.enabled() && fits) {
+    NSMBU_IF_ODIN(env::odin_bodies_on() && fits) {
         int odin = 0;
         if (odin_take_shader_compatible(original.data(), (int)original.size(), replacement.data(), (int)replacement.size(), &odin)) {
             if (!odin) error = "Incompatible shader layout";
@@ -132,7 +132,7 @@ inline bool compatible_shader_interface(const std::vector<uint32_t>& original,co
     }
     const bool cxx = compatible_shader_interface_cxx(original, replacement, error);
     env::odin_only_note_fallback();
-    if (fits && env::ODIN.enabled())
+    NSMBU_IF_ODIN(fits && env::odin_compare_on())
         odin_compare_shader_compatible(original.data(), (int)original.size(), replacement.data(), (int)replacement.size(), cxx ? 1 : 0);
     return cxx;
 }

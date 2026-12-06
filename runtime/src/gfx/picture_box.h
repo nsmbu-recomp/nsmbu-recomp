@@ -23,14 +23,14 @@ inline Box fit_picture_cxx(float dw, float dh, float tw, float th, int filter, f
 }
 
 inline Box fit_picture(float dw, float dh, float tw, float th, int filter, float* scale) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         Box odin{};
         if (odin_take_fit_picture(dw, dh, tw, th, filter, scale, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const Box cxx = fit_picture_cxx(dw, dh, tw, th, filter, scale);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_fit_picture(dw, dh, tw, th, filter, *scale, cxx);
     return cxx;
 }
@@ -49,14 +49,14 @@ inline Box tv_picture_cxx(float dw, float dh, float tw, float th, bool stretch, 
 
 inline Box tv_picture(float dw, float dh, float tw, float th, bool stretch, bool match_window, float chosen, int filter,
                       float* scale) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         Box odin{};
         if (odin_take_tv_picture(dw, dh, tw, th, stretch, match_window, chosen, filter, scale, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const Box cxx = tv_picture_cxx(dw, dh, tw, th, stretch, match_window, chosen, filter, scale);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_tv_picture(dw, dh, tw, th, stretch, match_window, chosen, filter, *scale, cxx);
     return cxx;
 }

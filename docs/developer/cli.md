@@ -10,6 +10,7 @@ Agents talk to a running debug game with `--mcp`.
 
 ```bash
 just build
+just odin
 just launch
 just replay tools/replay/1-1.replay
 just replay tools/replay/1-1.replay --uncapped

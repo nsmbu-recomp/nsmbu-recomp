@@ -22,14 +22,14 @@ struct Metric {
         next = (next + 1) % capacity;
     }
     double average() const {
-        if (env::ODIN_ONLY.enabled()) {
+        NSMBU_IF_ODIN(env::odin_bodies_on()) {
             double odin = 0;
             if (odin_take_average(count, total, &odin))
                 return odin;
         }
         env::odin_only_note_fallback();
         const double cxx = count ? total / count : -1;
-        if (env::ODIN.enabled())
+        NSMBU_IF_ODIN(env::odin_compare_on())
             odin_compare_average(count, total, cxx);
         return cxx;
     }

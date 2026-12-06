@@ -36,14 +36,14 @@ inline Limits limits_cxx(DeviceClass device, Setting setting) {
 }
 
 inline Limits limits(DeviceClass device, Setting setting) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         Limits odin{};
         if (odin_take_limits(device, setting, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const Limits cxx = limits_cxx(device, setting);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_limits(device, setting, cxx);
     return cxx;
 }
@@ -56,14 +56,14 @@ inline bool next_paused_cxx(bool paused, float headroom, Limits l) {
 }
 
 inline bool next_paused(bool paused, float headroom, Limits l) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool odin = false;
         if (odin_take_next_paused(paused, headroom, l, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const bool cxx = next_paused_cxx(paused, headroom, l);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_next_paused(paused, headroom, l, cxx);
     return cxx;
 }
@@ -76,28 +76,28 @@ inline Setting parse_cxx(const char* v) {
 }
 
 inline Setting parse(const char* v) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int odin = kNormal;
         if (odin_take_parse(v, &odin))
             return Setting(odin);
     }
     env::odin_only_note_fallback();
     const Setting cxx = parse_cxx(v);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_parse(v, cxx);
     return cxx;
 }
 inline const char* name_cxx(Setting s) { return s == kRelaxed ? "relaxed" : s == kOff ? "off" : "normal"; }
 
 inline const char* name(Setting s) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         const char* odin = nullptr;
         if (odin_take_name(s, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const char* cxx = name_cxx(s);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_name(s, cxx);
     return cxx;
 }
@@ -106,28 +106,28 @@ inline const char* device_name(DeviceClass d) { return d == kFanHandheld ? "hand
 inline DeviceClass to_device_cxx(int v) { return v == kFanHandheld ? kFanHandheld : kPhone; }
 
 inline DeviceClass to_device(int v) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int odin = kPhone;
         if (odin_take_to_device(v, &odin))
             return DeviceClass(odin);
     }
     env::odin_only_note_fallback();
     const DeviceClass cxx = to_device_cxx(v);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_to_device(v, cxx);
     return cxx;
 }
 inline Setting to_setting_cxx(int v) { return v == kRelaxed ? kRelaxed : v == kOff ? kOff : kNormal; }
 
 inline Setting to_setting(int v) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int odin = kNormal;
         if (odin_take_to_setting(v, &odin))
             return Setting(odin);
     }
     env::odin_only_note_fallback();
     const Setting cxx = to_setting_cxx(v);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_to_setting(v, cxx);
     return cxx;
 }

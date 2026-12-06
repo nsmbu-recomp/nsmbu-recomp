@@ -12,14 +12,14 @@ bool odin_take_cannon_guest_absent(uint32_t addr, bool* out);
 void odin_compare_cannon_guest_absent(uint32_t addr, bool cxx);
 
 inline bool cannon_guest_absent(uint32_t addr) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool odin = false;
         if (odin_take_cannon_guest_absent(addr, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const bool cxx = cannon_guest_absent_cxx(addr);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_cannon_guest_absent(addr, cxx);
     return cxx;
 }

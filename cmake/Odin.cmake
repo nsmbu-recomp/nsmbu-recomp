@@ -1,5 +1,10 @@
-find_program(NSMBU_ODIN odin)
-if(NSMBU_ODIN)
+# Off for the normal debug build and for release. `just odin` turns it on.
+option(NSMBU_WITH_ODIN "Link the Odin host into this build" OFF)
+find_program(NSMBU_ODIN_COMPILER odin)
+if(NSMBU_WITH_ODIN)
+  if(NOT NSMBU_ODIN_COMPILER)
+    message(FATAL_ERROR "NSMBU_WITH_ODIN is ON and odin is not on PATH")
+  endif()
   set(NSMBU_HAS_ODIN 1)
 else()
   set(NSMBU_HAS_ODIN 0)
@@ -12,7 +17,7 @@ if(NSMBU_HAS_ODIN)
     OUTPUT "${NSMBU_ODIN_HOST_A}"
     COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_BINARY_DIR}/generated"
     COMMAND "${CMAKE_COMMAND}" -E rm -f "${NSMBU_ODIN_HOST_A}"
-    COMMAND "${NSMBU_ODIN}" build "${CMAKE_SOURCE_DIR}/runtime/odin/host"
+    COMMAND "${NSMBU_ODIN_COMPILER}" build "${CMAKE_SOURCE_DIR}/runtime/odin/host"
             -build-mode:static -no-entry-point
             -out:${NSMBU_ODIN_HOST_A}
     DEPENDS ${NSMBU_ODIN_HOST_SOURCES}

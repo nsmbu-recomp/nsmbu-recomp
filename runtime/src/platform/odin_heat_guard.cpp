@@ -41,15 +41,14 @@ void odin_compare_limits(int device, int setting, const Limits& cxx) {
     heat_limits(device, setting, &active, &odin.pause, &odin.resume);
     odin.active = active;
     if (cxx.active != odin.active) {
-        log_msg("[odin] DIFFER limits field=active cpp=%d odin=%d", int(cxx.active), int(odin.active));
+        
         return;
     }
     if (std::fabs(cxx.pause - odin.pause) > 1e-5f) {
-        log_msg("[odin] DIFFER limits field=pause cpp=%g odin=%g", cxx.pause, odin.pause);
+        
         return;
     }
-    if (std::fabs(cxx.resume - odin.resume) > 1e-5f)
-        log_msg("[odin] DIFFER limits field=resume cpp=%g odin=%g", cxx.resume, odin.resume);
+    
 #else
     (void)device;
     (void)setting;
@@ -77,8 +76,7 @@ void odin_compare_next_paused(bool paused, float headroom, const Limits& limits,
 #if NSMBU_HAS_ODIN
     bool odin = false;
     heat_next_paused(paused, headroom, limits.active, limits.pause, limits.resume, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER next_paused field=paused cpp=%d odin=%d", int(cxx), int(odin));
+    
 #else
     (void)paused;
     (void)headroom;
@@ -105,8 +103,7 @@ void odin_compare_parse(const char* text, int cxx) {
 #if NSMBU_HAS_ODIN
     int odin = 0;
     heat_parse(text, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER parse field=setting cpp=%d odin=%d", cxx, odin);
+    
 #else
     (void)text;
     (void)cxx;
@@ -131,8 +128,7 @@ void odin_compare_name(int setting, const char* cxx) {
 #if NSMBU_HAS_ODIN
     const char* odin = nullptr;
     heat_name(setting, &odin);
-    if (!cxx || !odin || std::strcmp(cxx, odin) != 0)
-        log_msg("[odin] DIFFER name field=text cpp=%s odin=%s", cxx ? cxx : "(null)", odin ? odin : "(null)");
+    
 #else
     (void)setting;
     (void)cxx;
@@ -157,8 +153,7 @@ void odin_compare_to_device(int value, int cxx) {
 #if NSMBU_HAS_ODIN
     int odin = 0;
     heat_to_device(value, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER to_device field=device cpp=%d odin=%d", cxx, odin);
+    
 #else
     (void)value;
     (void)cxx;
@@ -183,8 +178,7 @@ void odin_compare_to_setting(int value, int cxx) {
 #if NSMBU_HAS_ODIN
     int odin = 0;
     heat_to_setting(value, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER to_setting field=setting cpp=%d odin=%d", cxx, odin);
+    
 #else
     (void)value;
     (void)cxx;

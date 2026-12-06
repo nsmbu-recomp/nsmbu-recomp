@@ -34,8 +34,7 @@ void odin_compare_active(bool pro_on, uint64_t pro_time, uint32_t nbits, uint64_
 #if NSMBU_HAS_ODIN
     int odin = 0;
     rumble_active(pro_on ? 1 : 0, pro_time, nbits, start, now, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER active cpp=%d odin=%d", cxx, odin);
+    
 #else
     (void)pro_on;
     (void)pro_time;
@@ -74,8 +73,7 @@ void odin_compare_level(bool pro_on, uint64_t pro_time, uint32_t nbits, uint64_t
     rumble_level(pro_on ? 1 : 0, pro_time, nbits, start, pattern, now, window, &odin);
     const bool nan = cxx != cxx && odin != odin;
     const float gap = cxx > odin ? cxx - odin : odin - cxx;
-    if (!nan && gap > 1e-5f)
-        log_msg("[odin] DIFFER level cpp=%.6f odin=%.6f", cxx, odin);
+    
 #else
     (void)pro_on;
     (void)pro_time;

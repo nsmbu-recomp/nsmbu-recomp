@@ -89,14 +89,14 @@ static FormatInfo format_info_cxx(uint32_t fmt, bool isDepth) {
 }
 
 FormatInfo format_info(uint32_t fmt, bool isDepth) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         FormatInfo odin{};
         if (odin_take_format_info(fmt, isDepth, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const FormatInfo cxx = format_info_cxx(fmt, isDepth);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_format_info(fmt, isDepth, cxx);
     return cxx;
 }

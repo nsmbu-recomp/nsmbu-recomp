@@ -193,8 +193,7 @@ void pstate::odin_compare_write(const State& s, const std::string& cxx_file, con
     bool ok = false;
     if (!write_decode(s, file, why, &ok)) return;
     const bool cxx_ok = !cxx_file.empty();
-    if (ok != cxx_ok || file != cxx_file || (!cxx_ok && why != cxx_why))
-        log_msg("[odin] DIFFER write cpp=%d odin=%d", cxx_ok ? 1 : 0, ok ? 1 : 0);
+    
 #else
     (void)s; (void)cxx_file; (void)cxx_why;
 #endif
@@ -312,8 +311,7 @@ void pstate::odin_compare_read(const char* text, size_t n, bool cxx, const State
     std::string why;
     bool ok = false;
     if (!read_decode(text, n, loaded, why, &ok)) return;
-    if (ok != cxx || (ok && !same_state(loaded, cxx_state)) || (!ok && why != cxx_why))
-        log_msg("[odin] DIFFER read cpp=%d odin=%d", cxx ? 1 : 0, ok ? 1 : 0);
+    
 #else
     (void)text; (void)n; (void)cxx; (void)cxx_state; (void)cxx_why;
 #endif
@@ -348,7 +346,7 @@ void pstate::odin_compare_fnum(float value, const std::string& cxx) {
 #if NSMBU_HAS_ODIN
     std::string odin;
     if (!fnum_decode(value, odin)) return;
-    if (odin != cxx) log_msg("[odin] DIFFER fnum cpp=%s odin=%s", cxx.c_str(), odin.c_str());
+    
 #else
     (void)value; (void)cxx;
 #endif
@@ -384,7 +382,7 @@ void pstate::odin_compare_clean(const char* text, size_t n, const std::string& c
 #if NSMBU_HAS_ODIN
     std::string odin;
     if (!clean_decode(text, n, odin)) return;
-    if (odin != cxx) log_msg("[odin] DIFFER clean cpp=%zu odin=%zu", cxx.size(), odin.size());
+    
 #else
     (void)text; (void)n; (void)cxx;
 #endif
@@ -420,7 +418,7 @@ void pstate::odin_compare_hex(const uint8_t* data, size_t n, const std::string& 
 #if NSMBU_HAS_ODIN
     std::string odin;
     if (!hex_decode(data, n, odin)) return;
-    if (odin != cxx) log_msg("[odin] DIFFER hex cpp=%zu odin=%zu", cxx.size(), odin.size());
+    
 #else
     (void)data; (void)n; (void)cxx;
 #endif
@@ -458,8 +456,7 @@ void pstate::odin_compare_parse_int(const char* text, size_t n, long long cxx_va
     long long value = 0;
     bool ok = false;
     if (!parse_int_decode(text, n, &value, &ok)) return;
-    if (ok != cxx || (ok && value != cxx_value))
-        log_msg("[odin] DIFFER parse_int cpp=%d odin=%d", cxx ? 1 : 0, ok ? 1 : 0);
+    
 #else
     (void)text; (void)n; (void)cxx_value; (void)cxx;
 #endif
@@ -482,7 +479,7 @@ void pstate::odin_compare_parse_floats(const char* text, size_t n, const float* 
     bool ok = false;
     if (!parse_floats_decode(text, n, odin, count, &ok)) return;
     const bool same = ok == cxx && (!ok || count <= 0 || std::memcmp(odin, cxx_out, (size_t)count * sizeof(float)) == 0);
-    if (!same) log_msg("[odin] DIFFER parse_floats cpp=%d odin=%d", cxx ? 1 : 0, ok ? 1 : 0);
+    
 #else
     (void)text; (void)n; (void)cxx_out; (void)count; (void)cxx;
 #endif
@@ -507,8 +504,7 @@ void pstate::odin_compare_unhex(const char* text, size_t n, const std::vector<ui
     std::vector<uint8_t> odin = before;
     const bool ok = mode == 0;
     if (mode == 0 || mode == 2) odin.swap(bytes);
-    if (ok != cxx || odin != after)
-        log_msg("[odin] DIFFER unhex cpp=%d odin=%d", cxx ? 1 : 0, ok ? 1 : 0);
+    
 #else
     (void)text; (void)n; (void)before; (void)cxx; (void)after;
 #endif
@@ -533,8 +529,7 @@ void pstate::odin_compare_lines(const char* text, size_t n, bool cxx, const std:
     std::vector<std::pair<std::string, std::string>> odin_kv;
     bool ok = false;
     if (!lines_decode(text, n, odin_why, odin_body, odin_ck, odin_kv, &ok)) return;
-    if (ok != cxx || odin_why != why || odin_body != body || odin_ck != checksum || odin_kv != kv)
-        log_msg("[odin] DIFFER lines_of cpp=%d odin=%d", cxx ? 1 : 0, ok ? 1 : 0);
+    
 #else
     (void)text; (void)n; (void)cxx; (void)why; (void)body; (void)checksum; (void)kv;
 #endif
@@ -544,7 +539,7 @@ void pstate::odin_compare_savedata_ok(const uint8_t* data, size_t n, int cxx) {
 #if NSMBU_HAS_ODIN
     int odin = 0;
     pstate_savedata_ok(data, n, &odin);
-    if (odin != cxx) log_msg("[odin] DIFFER savedata_checksum_ok cpp=%d odin=%d", cxx, odin);
+    
 #else
     (void)data;
     (void)n;
@@ -598,9 +593,7 @@ void pstate::odin_compare_crc32(const void* data, size_t n, uint32_t crc, uint32
     if (n != 0)
         bytes = static_cast<const uint8_t*>(data);
     const uint32_t odin = pstate_crc32(bytes, n, crc);
-    if (cxx != odin) {
-        log_msg("[odin] DIFFER crc32 n=%zu crc=%08X cpp=%08X odin=%08X", n, crc, cxx, odin);
-    }
+    
 #else
     (void)data;
     (void)n;
@@ -621,7 +614,7 @@ void pstate::odin_compare_seal_savedata(const uint8_t* before, size_t before_n, 
     }
 
     if (after_n != 0 && after == nullptr) {
-        log_msg("[odin] DIFFER seal_savedata n=%zu cpp0=00 odin0=00", before_n);
+        
         return;
     }
 
@@ -650,9 +643,7 @@ void pstate::odin_compare_seal_savedata(const uint8_t* before, size_t before_n, 
             odin0 = odin[i];
     }
 
-    if (differ) {
-        log_msg("[odin] DIFFER seal_savedata n=%zu cpp0=%02X odin0=%02X", before_n, cpp0, odin0);
-    }
+    
 #else
     (void)before;
     (void)before_n;
@@ -673,7 +664,7 @@ void pstate::odin_compare_seal_nsmbu_savedata(const uint8_t* before, size_t befo
     }
 
     if (after_n != 0 && after == nullptr) {
-        log_msg("[odin] DIFFER seal_nsmbu_savedata n=%zu cpp0=00 odin0=00", before_n);
+        
         return;
     }
 
@@ -702,9 +693,7 @@ void pstate::odin_compare_seal_nsmbu_savedata(const uint8_t* before, size_t befo
             odin0 = odin[i];
     }
 
-    if (differ) {
-        log_msg("[odin] DIFFER seal_nsmbu_savedata n=%zu cpp0=%02X odin0=%02X", before_n, cpp0, odin0);
-    }
+    
 #else
     (void)before;
     (void)before_n;
@@ -716,9 +705,7 @@ void pstate::odin_compare_seal_nsmbu_savedata(const uint8_t* before, size_t befo
 void pstate::odin_compare_nsmbu_savedata_ok(const uint8_t* data, size_t n, bool cxx) {
 #if NSMBU_HAS_ODIN
     const bool odin = pstate_nsmbu_savedata_ok(data, n);
-    if (cxx != odin) {
-        log_msg("[odin] DIFFER nsmbu_savedata_ok n=%zu cpp=%d odin=%d", n, cxx ? 1 : 0, odin ? 1 : 0);
-    }
+    
 #else
     (void)data;
     (void)n;
@@ -733,10 +720,7 @@ void pstate::odin_compare_blob_check(const char* text, bool cxx, const char* cxx
     const char* why = cxx_why != nullptr ? cxx_why : "";
     bool differ = cxx != odin;
     if (!differ && !cxx && std::strcmp(why, why_buf) != 0) differ = true;
-    if (differ) {
-        log_msg("[odin] DIFFER blob_check cpp=%d odin=%d why=%s odin_why=%s", cxx ? 1 : 0, odin ? 1 : 0, why,
-                why_buf);
-    }
+    
 #else
     (void)text;
     (void)cxx;

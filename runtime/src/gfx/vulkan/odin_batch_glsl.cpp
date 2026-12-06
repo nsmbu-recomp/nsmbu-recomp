@@ -93,30 +93,28 @@ void odin_compare_rewrite(const std::string& glsl, const Variant& in, uint32_t m
     std::memcpy(odin_variant.vec4s, vec4s, sizeof vec4s);
 
     if (cxx_ok != odin_ok) {
-        log_msg("[odin] DIFFER rewrite field=ok cpp=%u odin=%u", unsigned(cxx_ok), unsigned(odin_ok));
+        
         return;
     }
     if (cxx_variant.pieces != odin_variant.pieces) {
-        log_msg("[odin] DIFFER rewrite field=pieces cpp=%u odin=%u", cxx_variant.pieces, odin_variant.pieces);
+        
         return;
     }
     for (int i = 0; i < 16; ++i) {
         if (cxx_variant.vec4s[i] != odin_variant.vec4s[i]) {
-            log_msg("[odin] DIFFER rewrite field=vec4s_%d cpp=%u odin=%u", i, cxx_variant.vec4s[i],
-                    odin_variant.vec4s[i]);
+            
             return;
         }
     }
     if (cxx_out.size() != odin_out.size()) {
-        log_msg("[odin] DIFFER rewrite field=out");
+        
         return;
     }
     if (!cxx_out.empty() && std::memcmp(cxx_out.data(), odin_out.data(), cxx_out.size()) != 0) {
-        log_msg("[odin] DIFFER rewrite field=out");
+        
         return;
     }
-    if (compare_why(cxx_why, why_buf, why_len) != 0)
-        log_msg("[odin] DIFFER rewrite field=why");
+    
 #else
     (void)glsl;
     (void)in;

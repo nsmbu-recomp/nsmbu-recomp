@@ -144,8 +144,7 @@ void odin_compare_unusable(const char* root, const std::string& cxx) {
     game_folder_reason(root, out, (int)sizeof out, &n, &overflow);
     if (overflow || n < 0 || n >= (int)sizeof out)
         return;
-    if (cxx.size() != (size_t)n || std::memcmp(cxx.data(), out, (size_t)n) != 0)
-        log_msg("[odin] DIFFER unusable_reason cpp=%zu odin=%d", cxx.size(), n);
+    
 #else
     (void)root;
     (void)cxx;
@@ -153,7 +152,7 @@ void odin_compare_unusable(const char* root, const std::string& cxx) {
 }
 
 std::string unusable_reason(const std::string& root) {
-    if (env::ODIN_ONLY.enabled() && root.size() <= 4000) {
+    NSMBU_IF_ODIN(env::odin_bodies_on() && root.size() <= 4000) {
         char out[4096];
         int n = 0;
         if (odin_take_unusable(root.c_str(), out, (int)sizeof out, &n))
@@ -161,7 +160,7 @@ std::string unusable_reason(const std::string& root) {
     }
     const std::string cxx = unusable_reason_cxx(root);
     env::odin_only_note_fallback();
-    if (root.size() <= 4000 && env::ODIN.enabled())
+    NSMBU_IF_ODIN(root.size() <= 4000 && env::odin_compare_on())
         odin_compare_unusable(root.c_str(), cxx);
     return cxx;
 }

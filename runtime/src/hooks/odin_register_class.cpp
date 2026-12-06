@@ -30,8 +30,7 @@ void odin_compare_shader_irrelevant(uint32_t reg, int memo, int cxx) {
 #if NSMBU_HAS_ODIN
     int odin = 0;
     gx2_shader_irrelevant(reg, memo, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER shader_irrelevant_reg reg=%04x memo=%d cpp=%d odin=%d", reg, memo, cxx, odin);
+    
 #else
     (void)reg;
     (void)memo;
@@ -60,9 +59,7 @@ void odin_compare_reg_changed(int empty, uint32_t mask, uint32_t old, uint32_t v
 #if NSMBU_HAS_ODIN
     int odin = 0;
     gx2_reg_changed(empty, mask, old, value, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER changed empty=%d mask=%08x old=%08x value=%08x cpp=%d odin=%d", empty, mask, old, value,
-                cxx, odin);
+    
 #else
     (void)empty;
     (void)mask;

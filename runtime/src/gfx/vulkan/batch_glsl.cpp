@@ -151,13 +151,13 @@ bool rewrite_cxx(const std::string& glsl, Variant& v, uint32_t maxRange, std::st
 bool rewrite(const std::string& glsl, Variant& variant, uint32_t maxRange, std::string& out, std::string* why) {
     const Variant in = variant;
     bool odin_ok = false;
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         if (odin_take_rewrite(glsl, in, maxRange, &variant, &out, why, &odin_ok))
             return odin_ok;
         env::odin_only_note_fallback();
     }
     const bool cxx_ok = rewrite_cxx(glsl, variant, maxRange, out, why);
-    if (env::ODIN.enabled()) {
+    NSMBU_IF_ODIN(env::odin_compare_on()) {
         const std::string cxx_why = why ? *why : std::string();
         odin_compare_rewrite(glsl, in, maxRange, cxx_ok, out, cxx_why, variant);
     }

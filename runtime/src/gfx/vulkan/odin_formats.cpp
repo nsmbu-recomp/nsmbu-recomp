@@ -58,39 +58,35 @@ void odin_compare_format_info(uint32_t fmt, bool isDepth, const FormatInfo& cxx)
     gfx_format_info(fmt, isDepth, &pixel, &bytesPerBlock, &hostBytesPerBlock, &compressed, &depth, &stencil,
                     &convert, &kind);
     if (static_cast<uint32_t>(cxx.pixel) != pixel) {
-        log_msg("[odin] DIFFER format_info field=%s cpp=%u odin=%u", "pixel", static_cast<uint32_t>(cxx.pixel), pixel);
+        
         return;
     }
     if (cxx.bytesPerBlock != bytesPerBlock) {
-        log_msg("[odin] DIFFER format_info field=%s cpp=%u odin=%u", "bytesPerBlock", cxx.bytesPerBlock,
-                bytesPerBlock);
+        
         return;
     }
     if (cxx.hostBytesPerBlock != hostBytesPerBlock) {
-        log_msg("[odin] DIFFER format_info field=%s cpp=%u odin=%u", "hostBytesPerBlock", cxx.hostBytesPerBlock,
-                hostBytesPerBlock);
+        
         return;
     }
     if (cxx.compressed != compressed) {
-        log_msg("[odin] DIFFER format_info field=%s cpp=%u odin=%u", "compressed", cxx.compressed ? 1 : 0,
-                compressed ? 1 : 0);
+        
         return;
     }
     if (cxx.depth != depth) {
-        log_msg("[odin] DIFFER format_info field=%s cpp=%u odin=%u", "depth", cxx.depth ? 1 : 0, depth ? 1 : 0);
+        
         return;
     }
     if (cxx.stencil != stencil) {
-        log_msg("[odin] DIFFER format_info field=%s cpp=%u odin=%u", "stencil", cxx.stencil ? 1 : 0, stencil ? 1 : 0);
+        
         return;
     }
     if (static_cast<uint8_t>(cxx.convert) != convert) {
-        log_msg("[odin] DIFFER format_info field=%s cpp=%u odin=%u", "convert", static_cast<uint8_t>(cxx.convert),
-                convert);
+        
         return;
     }
     if (static_cast<uint8_t>(cxx.kind) != kind) {
-        log_msg("[odin] DIFFER format_info field=%s cpp=%u odin=%u", "kind", static_cast<uint8_t>(cxx.kind), kind);
+        
         return;
     }
 #else

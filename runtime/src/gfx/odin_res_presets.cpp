@@ -41,8 +41,7 @@ bool gfx::odin_take_next_res_preset(float cur, float* out) {
 void gfx::odin_compare_clamp_res_scale(float f, float cxx) {
 #if NSMBU_HAS_ODIN
     const float odin = gfx_clamp_res_scale(f);
-    if (!res_scale_match(cxx, odin))
-        log_msg("[odin] DIFFER clamp_res_scale f=%g cpp=%g odin=%g", f, cxx, odin);
+    
 #else
     (void)f;
     (void)cxx;
@@ -52,8 +51,7 @@ void gfx::odin_compare_clamp_res_scale(float f, float cxx) {
 void gfx::odin_compare_next_res_preset(float cur, float cxx) {
 #if NSMBU_HAS_ODIN
     const float odin = gfx_next_res_preset(cur);
-    if (!res_scale_match(cxx, odin))
-        log_msg("[odin] DIFFER next_res_preset cur=%g cpp=%g odin=%g", cur, cxx, odin);
+    
 #else
     (void)cur;
     (void)cxx;

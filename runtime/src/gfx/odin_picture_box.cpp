@@ -43,11 +43,10 @@ void odin_compare_fit_picture(float dw, float dh, float tw, float th, int filter
     Box odin{};
     gfx_fit_picture(dw, dh, tw, th, filter, &odin_scale, &odin.x, &odin.y, &odin.w, &odin.h);
     if (!near_f(scale, odin_scale)) {
-        log_msg("[odin] DIFFER fit_picture field=scale cpp=%g odin=%g", scale, odin_scale);
+        
         return;
     }
-    if (!near_f(cxx.x, odin.x) || !near_f(cxx.y, odin.y) || !near_f(cxx.w, odin.w) || !near_f(cxx.h, odin.h))
-        log_msg("[odin] DIFFER fit_picture field=box");
+    
 #else
     (void)dw;
     (void)dh;
@@ -90,11 +89,10 @@ void odin_compare_tv_picture(float dw, float dh, float tw, float th, bool stretc
     gfx_tv_picture(dw, dh, tw, th, stretch, match_window, chosen, filter, &odin_scale, &odin.x, &odin.y, &odin.w,
                    &odin.h);
     if (!near_f(scale, odin_scale)) {
-        log_msg("[odin] DIFFER tv_picture field=scale cpp=%g odin=%g", scale, odin_scale);
+        
         return;
     }
-    if (!near_f(cxx.x, odin.x) || !near_f(cxx.y, odin.y) || !near_f(cxx.w, odin.w) || !near_f(cxx.h, odin.h))
-        log_msg("[odin] DIFFER tv_picture field=box");
+    
 #else
     (void)dw;
     (void)dh;

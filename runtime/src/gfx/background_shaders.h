@@ -52,14 +52,14 @@ struct TargetDrawHistory {
         return frame < last_frame || frame - last_frame != 1;
     }
     bool must_wait(uint64_t frame) const {
-        if (env::ODIN_ONLY.enabled()) {
+        NSMBU_IF_ODIN(env::odin_bodies_on()) {
             int odin = 0;
             if (odin_take_must_wait(valid, first_frame, last_frame, frame, &odin))
                 return odin != 0;
         }
         env::odin_only_note_fallback();
         const bool cxx = must_wait_cxx(frame);
-        if (env::ODIN.enabled())
+        NSMBU_IF_ODIN(env::odin_compare_on())
             odin_compare_must_wait(valid, first_frame, last_frame, frame, cxx ? 1 : 0);
         return cxx;
     }
@@ -87,14 +87,14 @@ bool odin_take_bg_enabled(uint8_t level, int* out);
 void odin_compare_bg_enabled(uint8_t level, int cxx);
 inline bool enabled() {
     const uint8_t now = uint8_t(level());
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int odin = 0;
         if (odin_take_bg_enabled(now, &odin))
             return odin != 0;
     }
     env::odin_only_note_fallback();
     const bool cxx = now != kLevelOff;
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_bg_enabled(now, cxx ? 1 : 0);
     return cxx;
 }
@@ -154,14 +154,14 @@ public:
         auto it = use_.find(addr);
         const bool present = it != use_.end();
         const uint64_t left = present ? it->second.leftOut : 0;
-        if (env::ODIN_ONLY.enabled()) {
+        NSMBU_IF_ODIN(env::odin_bodies_on()) {
             int odin = 0;
             if (odin_take_left_out(present, left, frame, &odin))
                 return odin != 0;
         }
         env::odin_only_note_fallback();
         const bool cxx = left_out_in_cxx(addr, frame);
-        if (env::ODIN.enabled())
+        NSMBU_IF_ODIN(env::odin_compare_on())
             odin_compare_left_out(present, left, frame, cxx ? 1 : 0);
         return cxx;
     }

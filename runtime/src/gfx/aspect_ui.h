@@ -50,14 +50,14 @@ inline bool screen_matrix_cxx(const float* values, size_t count, float width, fl
 }
 
 inline bool screen_matrix(const float* values, size_t count, float width, float height) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool odin = false;
         if (odin_take_screen_matrix(values, count, width, height, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const bool cxx = screen_matrix_cxx(values, count, width, height);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_screen_matrix(values, count, width, height, cxx);
     return cxx;
 }

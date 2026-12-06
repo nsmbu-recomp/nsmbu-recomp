@@ -15,14 +15,14 @@ bool odin_take_mii_model_draw_ready(uint32_t central, uint32_t program, bool* ou
 void odin_compare_mii_model_draw_ready(uint32_t central, uint32_t program, bool cxx);
 
 inline bool mii_model_draw_ready(uint32_t central, uint32_t program) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool odin = false;
         if (odin_take_mii_model_draw_ready(central, program, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const bool cxx = mii_model_draw_ready_cxx(central, program);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_mii_model_draw_ready(central, program, cxx);
     return cxx;
 }

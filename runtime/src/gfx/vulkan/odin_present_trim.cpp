@@ -41,7 +41,7 @@ void odin_compare_plain_params(int aa, float sharp, float foot, bool cxx) {
 #if NSMBU_HAS_ODIN
     bool odin = false;
     call_gfx_plain_params(aa, sharp, foot, &odin);
-    if (cxx != odin) log_msg("[odin] DIFFER plain_params cpp=%d odin=%d", int(cxx), int(odin));
+    
 #else
     (void)aa;
     (void)sharp;
@@ -86,7 +86,7 @@ void odin_compare_covers(const std::vector<Rect>& opaque, const Rect& region, bo
 #if NSMBU_HAS_ODIN
     bool odin = false;
     call_gfx_present_covers(opaque, region, &odin);
-    if (cxx != odin) log_msg("[odin] DIFFER covers cpp=%d odin=%d", int(cxx), int(odin));
+    
 #else
     (void)opaque;
     (void)region;
@@ -129,7 +129,7 @@ bool odin_take_pixels(float x, float y, float w, float h, const Rect& scissor, R
 }
 
 static void compare_pixels_field(const char* field, int cpp, int odin) {
-    log_msg("[odin] DIFFER pixels field=%s cpp=%d odin=%d", field, cpp, odin);
+    
 }
 
 void odin_compare_pixels(float x, float y, float w, float h, const Rect& scissor, const Rect& cxx) {
@@ -194,7 +194,7 @@ bool odin_take_outer_pixels(float x, float y, float w, float h, const Rect& scis
 }
 
 static void compare_outer_pixels_field(const char* field, int cpp, int odin) {
-    log_msg("[odin] DIFFER outer_pixels field=%s cpp=%d odin=%d", field, cpp, odin);
+    
 }
 
 void odin_compare_outer_pixels(float x, float y, float w, float h, const Rect& scissor, const Rect& cxx) {

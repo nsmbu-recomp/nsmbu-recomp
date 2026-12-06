@@ -31,7 +31,7 @@ bool odin_take_tile_from_center(float cx, float cy, float w, float h, float* x, 
 void odin_compare_tile_from_center(float cx, float cy, float w, float h, Rect cxx);
 
 inline Rect tile_from_center(float cx, float cy, float w, float h) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         float ox = 0.f, oy = 0.f, ow = 0.f, oh = 0.f;
         if (odin_take_tile_from_center(cx, cy, w, h, &ox, &oy, &ow, &oh)) {
             Rect r;
@@ -44,7 +44,7 @@ inline Rect tile_from_center(float cx, float cy, float w, float h) {
     }
     env::odin_only_note_fallback();
     const Rect cxx = tile_from_center_cxx(cx, cy, w, h);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_tile_from_center(cx, cy, w, h, cxx);
     return cxx;
 }
@@ -57,14 +57,14 @@ bool odin_take_bottom_column(float current_x, float* out);
 void odin_compare_bottom_column(float current_x, float cxx);
 
 inline float bottom_column(float current_x) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         float o = 0.f;
         if (odin_take_bottom_column(current_x, &o))
             return o;
     }
     env::odin_only_note_fallback();
     const float cxx = bottom_column_cxx(current_x);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_bottom_column(current_x, cxx);
     return cxx;
 }
@@ -77,7 +77,7 @@ bool odin_take_column_tile(float col, float row_y, float* x, float* y, float* rw
 void odin_compare_column_tile(float col, float row_y, Rect cxx);
 
 inline Rect column_tile(float col, float row_y) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         float ox = 0.f, oy = 0.f, ow = 0.f, oh = 0.f;
         if (odin_take_column_tile(col, row_y, &ox, &oy, &ow, &oh)) {
             Rect r;
@@ -90,7 +90,7 @@ inline Rect column_tile(float col, float row_y) {
     }
     env::odin_only_note_fallback();
     const Rect cxx = column_tile_cxx(col, row_y);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_column_tile(col, row_y, cxx);
     return cxx;
 }
@@ -101,7 +101,7 @@ bool odin_take_settings_tile(float* x, float* y, float* rw, float* rh);
 void odin_compare_settings_tile(Rect cxx);
 
 inline Rect settings_tile() {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         float ox = 0.f, oy = 0.f, ow = 0.f, oh = 0.f;
         if (odin_take_settings_tile(&ox, &oy, &ow, &oh)) {
             Rect r;
@@ -114,7 +114,7 @@ inline Rect settings_tile() {
     }
     env::odin_only_note_fallback();
     const Rect cxx = settings_tile_cxx();
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_settings_tile(cxx);
     return cxx;
 }
@@ -127,14 +127,14 @@ bool odin_take_overlap(Rect a, Rect b, bool* out);
 void odin_compare_overlap(Rect a, Rect b, bool cxx);
 
 inline bool overlap(Rect a, Rect b) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool o = false;
         if (odin_take_overlap(a, b, &o))
             return o;
     }
     env::odin_only_note_fallback();
     const bool cxx = overlap_cxx(a, b);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_overlap(a, b, cxx);
     return cxx;
 }
@@ -147,14 +147,14 @@ bool odin_take_contains(Rect r, float x, float y, bool* out);
 void odin_compare_contains(Rect r, float x, float y, bool cxx);
 
 inline bool contains(Rect r, float x, float y) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool o = false;
         if (odin_take_contains(r, x, y, &o))
             return o;
     }
     env::odin_only_note_fallback();
     const bool cxx = contains_cxx(r, x, y);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_contains(r, x, y, cxx);
     return cxx;
 }
@@ -177,7 +177,7 @@ void odin_compare_window_to_screen(float nx, float ny, float win_w, float win_h,
 
 inline bool window_to_screen(float nx, float ny, float win_w, float win_h, float ox, float oy, float ow, float oh,
                              float& sx, float& sy) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool o = false;
         float osx = 0.f, osy = 0.f;
         if (odin_take_window_to_screen(nx, ny, win_w, win_h, ox, oy, ow, oh, &o, &osx, &osy)) {
@@ -190,7 +190,7 @@ inline bool window_to_screen(float nx, float ny, float win_w, float win_h, float
     }
     env::odin_only_note_fallback();
     const bool cxx = window_to_screen_cxx(nx, ny, win_w, win_h, ox, oy, ow, oh, sx, sy);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_window_to_screen(nx, ny, win_w, win_h, ox, oy, ow, oh, cxx, sx, sy);
     return cxx;
 }

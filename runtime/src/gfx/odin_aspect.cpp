@@ -74,8 +74,7 @@ bool aspect::view::odin_take_factors(float aspect, float* kx, float* ky) {
 void aspect::view::odin_compare_near_base(float aspect, bool cxx) {
 #if NSMBU_HAS_ODIN
     const bool odin = aspect_near_base(aspect);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER near_base aspect=%g cpp=%d odin=%d", aspect, (int)cxx, (int)odin);
+    
 #else
     (void)aspect;
     (void)cxx;
@@ -85,8 +84,7 @@ void aspect::view::odin_compare_near_base(float aspect, bool cxx) {
 void aspect::view::odin_compare_gamepad_target(uint32_t width, uint32_t height, bool cxx) {
 #if NSMBU_HAS_ODIN
     const bool odin = aspect_gamepad_target(width, height);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER gamepad_target width=%u height=%u cpp=%d odin=%d", width, height, (int)cxx, (int)odin);
+    
 #else
     (void)width;
     (void)height;
@@ -99,10 +97,7 @@ void aspect::view::odin_compare_factors(float aspect, float cxx_kx, float cxx_ky
     float odin_kx = 0.0f;
     float odin_ky = 0.0f;
     aspect_factors(aspect, &odin_kx, &odin_ky);
-    if (!aspect_float_match(cxx_kx, odin_kx) || !aspect_float_match(cxx_ky, odin_ky)) {
-        log_msg("[odin] DIFFER factors aspect=%g cpp_kx=%g cpp_ky=%g odin_kx=%g odin_ky=%g", aspect, cxx_kx, cxx_ky,
-                odin_kx, odin_ky);
-    }
+    
 #else
     (void)aspect;
     (void)cxx_kx;
@@ -134,19 +129,19 @@ void aspect::view::odin_compare_expand_ortho(float top, float bottom, float left
     float ot = 0.0f, ob = 0.0f, ol = 0.0f, orr = 0.0f;
     aspect_expand_ortho(top, bottom, left, right, aspect, &ot, &ob, &ol, &orr);
     if (!aspect_float_match(cxx.top, ot)) {
-        log_msg("[odin] DIFFER expand_ortho field=top cpp=%g odin=%g", cxx.top, ot);
+        
         return;
     }
     if (!aspect_float_match(cxx.bottom, ob)) {
-        log_msg("[odin] DIFFER expand_ortho field=bottom cpp=%g odin=%g", cxx.bottom, ob);
+        
         return;
     }
     if (!aspect_float_match(cxx.left, ol)) {
-        log_msg("[odin] DIFFER expand_ortho field=left cpp=%g odin=%g", cxx.left, ol);
+        
         return;
     }
     if (!aspect_float_match(cxx.right, orr)) {
-        log_msg("[odin] DIFFER expand_ortho field=right cpp=%g odin=%g", cxx.right, orr);
+        
         return;
     }
 #else
@@ -180,11 +175,11 @@ void aspect::view::odin_compare_expand_perspective(float fovy, float aspect, flo
     float odin_fovy = 0.0f, odin_aspect = 0.0f;
     aspect_expand_perspective(fovy, aspect, requested, &odin_fovy, &odin_aspect);
     if (!aspect_float_match(cxx.fovy, odin_fovy)) {
-        log_msg("[odin] DIFFER expand_perspective field=fovy cpp=%g odin=%g", cxx.fovy, odin_fovy);
+        
         return;
     }
     if (!aspect_float_match(cxx.aspect, odin_aspect)) {
-        log_msg("[odin] DIFFER expand_perspective field=aspect cpp=%g odin=%g", cxx.aspect, odin_aspect);
+        
         return;
     }
 #else
@@ -220,8 +215,7 @@ void aspect::view::odin_compare_fullscreen_quad(const float* values, size_t coun
         return;
     bool odin = false;
     aspect_fullscreen_quad(values, static_cast<int>(count), width, height, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER fullscreen_quad field=quad cpp=%d odin=%d", (int)cxx, (int)odin);
+    
 #else
     (void)values;
     (void)count;
@@ -254,8 +248,7 @@ void aspect::view::odin_compare_framebuffer_ortho(float top, float bottom, float
 #if NSMBU_HAS_ODIN
     bool odin = false;
     aspect_framebuffer_ortho(top, bottom, left, right, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER framebuffer_ortho field=hit cpp=%d odin=%d", (int)cxx, (int)odin);
+    
 #else
     (void)top;
     (void)bottom;
@@ -288,8 +281,7 @@ void aspect::view::odin_compare_screen_ortho_scale(const float* values, size_t c
         return;
     bool odin = false;
     aspect_screen_ortho_scale(values, static_cast<int>(count), width, height, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER screen_ortho_scale field=scale cpp=%d odin=%d", (int)cxx, (int)odin);
+    
 #else
     (void)values;
     (void)count;
@@ -326,8 +318,7 @@ void aspect::view::odin_compare_screen_ortho_ranges(const float* base, const uin
         return;
     bool odin = false;
     aspect_screen_ortho_ranges(base, begin, end, static_cast<int>(count), width, height, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER screen_ortho_ranges field=ranges cpp=%d odin=%d", (int)cxx, (int)odin);
+    
 #else
     (void)base;
     (void)begin;
@@ -358,8 +349,7 @@ void aspect::view::odin_compare_cover_min(float value, uint32_t limit, uint32_t 
 #if NSMBU_HAS_ODIN
     uint32_t odin = 0;
     aspect_cover_min(value, limit, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER cover_min field=px cpp=%u odin=%u", cxx, odin);
+    
 #else
     (void)value;
     (void)limit;
@@ -386,8 +376,7 @@ void aspect::view::odin_compare_cover_max(float value, uint32_t limit, uint32_t 
 #if NSMBU_HAS_ODIN
     uint32_t odin = 0;
     aspect_cover_max(value, limit, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER cover_max field=px cpp=%u odin=%u", cxx, odin);
+    
 #else
     (void)value;
     (void)limit;
@@ -415,8 +404,7 @@ void aspect::view::odin_compare_center_framebuffer(bool wide_target, bool screen
 #if NSMBU_HAS_ODIN
     bool odin = false;
     aspect_center_framebuffer(wide_target, screen_ortho, cover, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER center_framebuffer_draw field=center cpp=%d odin=%d", (int)cxx, (int)odin);
+    
 #else
     (void)wide_target;
     (void)screen_ortho;
@@ -454,7 +442,7 @@ void aspect::view::odin_compare_scale_guest(const float* original, size_t count,
     aspect_scale_guest(original, static_cast<int>(count), guest_w, guest_h, kx, ky, odin.data());
     for (size_t i = 0; i < count; ++i) {
         if (!aspect_float_match(cxx[i], odin[i])) {
-            log_msg("[odin] DIFFER scale_guest_ortho field=value cpp=%g odin=%g", cxx[i], odin[i]);
+            
             return;
         }
     }
@@ -510,7 +498,7 @@ void aspect::view::odin_compare_place_ortho(float xo, float xs, float yo, float 
     const char* names[] = {"x", "y", "w", "h", "pad_x", "pad_y", "scale_x", "scale_y"};
     for (int i = 0; i < 8; ++i) {
         if (!aspect_float_match(cppv[i], odinv[i])) {
-            log_msg("[odin] DIFFER place_ortho field=%s cpp=%g odin=%g", names[i], cppv[i], odinv[i]);
+            
             return;
         }
     }

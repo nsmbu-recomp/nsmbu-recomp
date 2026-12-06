@@ -36,7 +36,7 @@ bool odin_take_mapping(uint16_t vendor, uint16_t product, const char* original, 
 void odin_compare_mapping(uint16_t vendor, uint16_t product, const char* original, const std::string& cxx);
 
 inline std::string mapping(uint16_t vendor, uint16_t product, const std::string& original) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         char buf[4096];
         int n = -1;
         if (odin_take_mapping(vendor, product, original.c_str(), buf, (int)sizeof buf, &n))
@@ -44,7 +44,7 @@ inline std::string mapping(uint16_t vendor, uint16_t product, const std::string&
     }
     const std::string cxx = mapping_cxx(vendor, product, original);
     env::odin_only_note_fallback();
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_mapping(vendor, product, original.c_str(), cxx);
     return cxx;
 }

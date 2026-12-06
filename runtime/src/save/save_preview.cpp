@@ -79,7 +79,7 @@ Info inspect_bytes_cxx(const uint8_t* data, size_t n) {
 }
 
 Info inspect_bytes(const uint8_t* data, size_t n) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         uint32_t fields[16] = {};
         if (odin_take_inspect_bytes(data, n, fields)) {
             Info out;
@@ -104,7 +104,7 @@ Info inspect_bytes(const uint8_t* data, size_t n) {
     }
     env::odin_only_note_fallback();
     const Info cxx = inspect_bytes_cxx(data, n);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_inspect_bytes(data, n, cxx);
     return cxx;
 }
@@ -130,13 +130,13 @@ bool odin_take_play_time(uint32_t seconds, std::string& out);
 void odin_compare_play_time(uint32_t seconds, const char* cxx);
 
 std::string play_time(uint32_t seconds) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         std::string out;
         if (odin_take_play_time(seconds, out)) return out;
     }
     const std::string cxx = play_time_cxx(seconds);
     env::odin_only_note_fallback();
-    if (env::ODIN.enabled()) odin_compare_play_time(seconds, cxx.c_str());
+    NSMBU_IF_ODIN(env::odin_compare_on()) odin_compare_play_time(seconds, cxx.c_str());
     return cxx;
 }
 
@@ -159,14 +159,14 @@ std::string summary_cxx(const Info& info) {
 }
 
 std::string summary(const Info& info) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         char buf[512];
         if (odin_take_summary(info, buf, sizeof buf))
             return buf;
     }
     env::odin_only_note_fallback();
     const std::string cxx = summary_cxx(info);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_summary(info, cxx.c_str());
     return cxx;
 }

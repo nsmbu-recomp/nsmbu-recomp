@@ -25,14 +25,14 @@ inline Edges widen_cxx(float left, float right, float center, float kx) {
 }
 
 inline Edges widen(float left, float right, float center, float kx) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         Edges odin{};
         if (odin_take_widen(left, right, center, kx, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const Edges cxx = widen_cxx(left, right, center, kx);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_widen(left, right, center, kx, cxx);
     return cxx;
 }
@@ -46,14 +46,14 @@ inline bool should_widen_cxx(float width, float height, float kx) {
 }
 
 inline bool should_widen(float width, float height, float kx) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool odin = false;
         if (odin_take_should_widen(width, height, kx, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const bool cxx = should_widen_cxx(width, height, kx);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_should_widen(width, height, kx, cxx);
     return cxx;
 }

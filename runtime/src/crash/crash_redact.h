@@ -67,7 +67,7 @@ struct Redactor {
         flush();
     }
     void write(int fd, std::string_view text, void (*out)(int, const char*, size_t)) const {
-        if (env::ODIN_ONLY.enabled()) {
+        NSMBU_IF_ODIN(env::odin_bodies_on()) {
             char buf[16384];
             int n = -1;
             if (text.size() <= 16384 &&
@@ -83,7 +83,7 @@ struct Redactor {
         }
         write_cxx(fd, text, out);
         env::odin_only_note_fallback();
-        if (env::ODIN.enabled())
+        NSMBU_IF_ODIN(env::odin_compare_on())
             odin_compare_redact(*this, text);
     }
 };

@@ -18,14 +18,14 @@ public:
         const bool active = controller_active();
         const float value = values[input];
         const float prior = previous[input];
-        if (env::ODIN_ONLY.enabled()) {
+        NSMBU_IF_ODIN(env::odin_bodies_on()) {
             int odin = 0;
             if (odin_take_pressed(active, value, prior, &odin))
                 return odin != 0;
         }
         env::odin_only_note_fallback();
         const bool cxx = active && value > 0.5f && prior <= 0.5f;
-        if (env::ODIN.enabled())
+        NSMBU_IF_ODIN(env::odin_compare_on())
             odin_compare_pressed(active, value, prior, cxx ? 1 : 0);
         return cxx;
     }

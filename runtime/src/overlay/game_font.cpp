@@ -111,7 +111,7 @@ bool parse_bffnt_cxx(const uint8_t* d, size_t n, Glyphs& out) {
 }
 
 bool parse_bffnt(const uint8_t* d, size_t n, Glyphs& out) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         std::vector<uint32_t> cps(16384);
         int count = 0, ok = 0;
         if (odin_take_parse_bffnt(d, n, cps.data(), (int)cps.size(), &count, &ok)) {
@@ -123,7 +123,7 @@ bool parse_bffnt(const uint8_t* d, size_t n, Glyphs& out) {
     env::odin_only_note_fallback();
     const Glyphs before = out;
     const bool cxx = parse_bffnt_cxx(d, n, out);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_parse_bffnt(d, n, before, out, cxx);
     return cxx;
 }

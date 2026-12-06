@@ -28,9 +28,7 @@ bool gfxvk::odin_take_attachment_view_usage_wanted(uint32_t vendorID, const char
 void gfxvk::odin_compare_attachment_view_usage_wanted(uint32_t vendorID, const char* env, bool cxx) {
 #if NSMBU_HAS_ODIN
     const bool odin = gfx_attachment_view_usage_wanted(vendorID, env);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER attachment_view_usage_wanted vendor=%08x cpp=%d odin=%d", vendorID, (int)cxx,
-                (int)odin);
+    
 #else
     (void)vendorID;
     (void)env;
@@ -56,9 +54,7 @@ bool gfxvk::odin_take_attachment_view_usage(VkImageUsageFlags imageUsage, bool d
 void gfxvk::odin_compare_attachment_view_usage(VkImageUsageFlags imageUsage, bool depth, VkImageUsageFlags cxx) {
 #if NSMBU_HAS_ODIN
     const VkImageUsageFlags odin = gfx_attachment_view_usage(imageUsage, depth);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER attachment_view_usage usage=%08x depth=%d cpp=%08x odin=%08x", imageUsage, (int)depth,
-                cxx, odin);
+    
 #else
     (void)imageUsage;
     (void)depth;

@@ -63,7 +63,7 @@ inline Dependency derive_dependency_cxx(ResourceUse& use, VkPipelineStageFlags s
 inline Dependency derive_dependency(ResourceUse& use, VkPipelineStageFlags stage, VkAccessFlags access,
                                     bool layoutChange = false) {
     const ResourceUse before = use;
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         Dependency dep{};
         ResourceUse next{};
         if (odin_take_derive_dependency(before, stage, access, layoutChange, &dep, &next)) {
@@ -73,7 +73,7 @@ inline Dependency derive_dependency(ResourceUse& use, VkPipelineStageFlags stage
     }
     env::odin_only_note_fallback();
     const Dependency cxx = derive_dependency_cxx(use, stage, access, layoutChange);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_derive_dependency(before, stage, access, layoutChange, cxx, use);
     return cxx;
 }

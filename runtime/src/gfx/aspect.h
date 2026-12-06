@@ -35,7 +35,7 @@ inline int mode_from_text_cxx(const char* text, float& custom) {
 
 inline int mode_from_text(const char* text, float& custom) {
     const float before = custom;
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int odin = kOriginal;
         float value = custom;
         if (odin_take_mode_from_text(text, &value, &odin)) {
@@ -45,7 +45,7 @@ inline int mode_from_text(const char* text, float& custom) {
     }
     env::odin_only_note_fallback();
     const int cxx = mode_from_text_cxx(text, custom);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_mode_from_text(text, before, custom, cxx);
     return cxx;
 }
@@ -60,13 +60,13 @@ inline void text_from_mode_cxx(int m, float custom, char* out, size_t n) {
 }
 
 inline void text_from_mode(int m, float custom, char* out, size_t n) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         if (odin_take_text_from_mode(m, custom, out, n))
             return;
     }
     env::odin_only_note_fallback();
     text_from_mode_cxx(m, custom, out, n);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_text_from_mode(m, custom, out, n);
 }
 void apply_choice(const char* text);

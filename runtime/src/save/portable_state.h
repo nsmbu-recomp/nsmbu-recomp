@@ -75,14 +75,14 @@ uint32_t crc32_cxx(const void* data, size_t n, uint32_t crc);
 bool odin_take_crc32(const void* data, size_t n, uint32_t crc, uint32_t* out);
 void odin_compare_crc32(const void* data, size_t n, uint32_t crc, uint32_t cxx);
 inline uint32_t crc32(const void* data, size_t n, uint32_t crc = 0) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         uint32_t odin = 0;
         if (odin_take_crc32(data, n, crc, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const uint32_t result = crc32_cxx(data, n, crc);
-    if (env::ODIN.enabled()) odin_compare_crc32(data, n, crc, result);
+    NSMBU_IF_ODIN(env::odin_compare_on()) odin_compare_crc32(data, n, crc, result);
     return result;
 }
 

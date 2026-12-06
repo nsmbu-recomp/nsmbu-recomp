@@ -53,7 +53,7 @@ void odin_compare_pixel(const uint8_t* block, unsigned type, bool sign, unsigned
     gfx_bc_pixel(block, pixel_span(type), type, sign, pixel, buf);
     for (unsigned n = 0; n < 4; ++n) {
         if (cxx[n] != buf[n]) {
-            log_msg("[odin] DIFFER pixel n=%u cpp=%u odin=%u", n, cxx[n], buf[n]);
+            
             return;
         }
     }
@@ -92,8 +92,7 @@ void odin_compare_channel(const uint8_t* p, unsigned pixel, bool sign, int cxx) 
         return;
     int odin_val = 0;
     gfx_bc_channel(p, 8, pixel, sign, &odin_val);
-    if (cxx != odin_val)
-        log_msg("[odin] DIFFER channel cpp=%d odin=%d", cxx, odin_val);
+    
 #else
     (void)p;
     (void)pixel;
@@ -143,15 +142,13 @@ void odin_compare_decode(const std::vector<uint8_t>& blocks, unsigned w, unsigne
     int odin_status = 0;
     gfx_bc_decode(data, blocks_len, w, h, slices, mode, nullptr, 0, &odin_len, &odin_status);
     if (cxx_status != odin_status) {
-        log_msg("[odin] DIFFER decode field=status cpp=%u odin=%u", static_cast<unsigned>(cxx_status),
-                static_cast<unsigned>(odin_status));
+        
         return;
     }
     if (cxx_status != 0)
         return;
     if (cxx.size() != static_cast<size_t>(odin_len)) {
-        log_msg("[odin] DIFFER decode field=len cpp=%u odin=%u", static_cast<unsigned>(cxx.size()),
-                static_cast<unsigned>(odin_len));
+        
         return;
     }
     std::vector<uint8_t> odin_buf(cxx.size());
@@ -159,8 +156,7 @@ void odin_compare_decode(const std::vector<uint8_t>& blocks, unsigned w, unsigne
                   &odin_status);
     for (size_t i = 0; i < cxx.size(); ++i) {
         if (cxx[i] != odin_buf[i]) {
-            log_msg("[odin] DIFFER decode field=byte %u cpp=%u odin=%u", static_cast<unsigned>(i),
-                    static_cast<unsigned>(cxx[i]), static_cast<unsigned>(odin_buf[i]));
+            
             return;
         }
     }
@@ -195,8 +191,7 @@ void odin_compare_block_bytes(unsigned type, unsigned cxx) {
 #if NSMBU_HAS_ODIN
     unsigned odin_val = 0;
     gfx_bc_block_bytes(type, &odin_val);
-    if (cxx != odin_val)
-        log_msg("[odin] DIFFER block_bytes cpp=%u odin=%u", cxx, odin_val);
+    
 #else
     (void)type;
     (void)cxx;

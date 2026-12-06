@@ -15,14 +15,14 @@ bool odin_take_combo_edge(bool a, bool b, bool prev_a, bool prev_b, int* out);
 void odin_compare_combo_edge(bool a, bool b, bool prev_a, bool prev_b, int cxx);
 
 inline bool combo_edge(bool a, bool b, bool prev_a, bool prev_b) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int odin = 0;
         if (odin_take_combo_edge(a, b, prev_a, prev_b, &odin))
             return odin != 0;
     }
     env::odin_only_note_fallback();
     const bool cxx = combo_edge_cxx(a, b, prev_a, prev_b);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_combo_edge(a, b, prev_a, prev_b, cxx ? 1 : 0);
     return cxx;
 }
@@ -45,7 +45,7 @@ void odin_compare_keyboard_start_select(const int* table, int actions, int per, 
 
 inline bool keyboard_start_select(const input_map::Mapping& m, const bool keys[256]) {
     const int* table = &m.keys[0][0];
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int odin = 0;
         if (odin_take_keyboard_start_select(table, input_map::kActionCount, input_map::kKeysPerAction, input_map::kPlus,
                                             input_map::kMinus, keys, &odin))
@@ -53,7 +53,7 @@ inline bool keyboard_start_select(const input_map::Mapping& m, const bool keys[2
     }
     env::odin_only_note_fallback();
     const bool cxx = keyboard_start_select_cxx(m, keys);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_keyboard_start_select(table, input_map::kActionCount, input_map::kKeysPerAction, input_map::kPlus,
                                            input_map::kMinus, keys, cxx ? 1 : 0);
     return cxx;
@@ -65,14 +65,14 @@ bool odin_take_settings_press(bool home_edge, bool r3_edge, int* out);
 void odin_compare_settings_press(bool home_edge, bool r3_edge, int cxx);
 
 inline bool settings_controller_press(bool home_edge, bool r3_edge) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int odin = 0;
         if (odin_take_settings_press(home_edge, r3_edge, &odin))
             return odin != 0;
     }
     env::odin_only_note_fallback();
     const bool cxx = settings_controller_press_cxx(home_edge, r3_edge);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_settings_press(home_edge, r3_edge, cxx ? 1 : 0);
     return cxx;
 }

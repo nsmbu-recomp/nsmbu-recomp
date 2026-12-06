@@ -61,14 +61,14 @@ bool odin_take_name(int language, const char** out);
 void odin_compare_name(int language, const char* cxx);
 
 const char* name(int language) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         const char* odin = nullptr;
         if (odin_take_name(language, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const char* cxx = name_cxx(language);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_name(language, cxx);
     return cxx;
 }
@@ -86,14 +86,14 @@ int usable_cxx(int language) { return carried(language) ? language : 1; }
 
 int usable(int language) {
     const bool has = carried(language);
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int odin = 1;
         if (odin_take_usable(language, has, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const int cxx = has ? language : 1;
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_usable(language, has, cxx);
     return cxx;
 }
@@ -109,7 +109,7 @@ Start choose_cxx(int language) {
 
 Start choose(int language) {
     const bool has = carried(language);
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int odin = 1;
         if (odin_take_choose(language, has, &odin)) {
             Start s;
@@ -119,7 +119,7 @@ Start choose(int language) {
     }
     env::odin_only_note_fallback();
     const Start cxx = choose_cxx(language);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_choose(language, has, cxx.language);
     return cxx;
 }

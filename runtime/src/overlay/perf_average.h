@@ -77,14 +77,14 @@ struct FrameHistory {
     void odin_compare_line_ms(int point, float cxx) const;
 
     float line_ms(int point) const {
-        if (env::ODIN_ONLY.enabled()) {
+        NSMBU_IF_ODIN(env::odin_bodies_on()) {
             float odin = 0;
             if (odin_take_line_ms(point, &odin))
                 return odin;
         }
         const float cxx = line_ms_cxx(point);
         env::odin_only_note_fallback();
-        if (env::ODIN.enabled())
+        NSMBU_IF_ODIN(env::odin_compare_on())
             odin_compare_line_ms(point, cxx);
         return cxx;
     }
@@ -106,14 +106,14 @@ struct FrameHistory {
     void odin_compare_graph_ms(int point, double now, float cxx) const;
 
     float graph_ms(int point, double now) const {
-        if (env::ODIN_ONLY.enabled()) {
+        NSMBU_IF_ODIN(env::odin_bodies_on()) {
             float odin = 0;
             if (odin_take_graph_ms(point, now, &odin))
                 return odin;
         }
         const float cxx = graph_ms_cxx(point, now);
         env::odin_only_note_fallback();
-        if (env::ODIN.enabled())
+        NSMBU_IF_ODIN(env::odin_compare_on())
             odin_compare_graph_ms(point, now, cxx);
         return cxx;
     }
@@ -134,14 +134,14 @@ struct FrameHistory {
     static void odin_compare_percentile(const float* ms, int n, float p, float cxx);
 
     static float percentile_ms(const float* ms, int n, float p) {
-        if (env::ODIN_ONLY.enabled() && n >= 0 && n <= kCap) {
+        NSMBU_IF_ODIN(env::odin_bodies_on() && n >= 0 && n <= kCap) {
             float odin = 0;
             if (odin_take_percentile(ms, n, p, &odin))
                 return odin;
         }
         const float cxx = percentile_ms_cxx(ms, n, p);
         env::odin_only_note_fallback();
-        if (n >= 0 && n <= kCap && env::ODIN.enabled())
+        NSMBU_IF_ODIN(n >= 0 && n <= kCap && env::odin_compare_on())
             odin_compare_percentile(ms, n, p, cxx);
         return cxx;
     }
@@ -188,7 +188,7 @@ struct FrameHistory {
     void odin_compare_compute(double now, float avg_ms, float worst_ms, float fps, double logic_rate, float low1_fps) const;
 
     void compute(double now, float& avg_ms, float& worst_ms, float& fps, double& logic_rate, float& low1_fps) const {
-        if (env::ODIN_ONLY.enabled()) {
+        NSMBU_IF_ODIN(env::odin_bodies_on()) {
             float avg = 0, worst = 0, rate = 0, low1 = 0;
             double logic = 0;
             if (odin_take_compute(now, &avg, &worst, &rate, &logic, &low1)) {
@@ -202,7 +202,7 @@ struct FrameHistory {
         }
         compute_cxx(now, avg_ms, worst_ms, fps, logic_rate, low1_fps);
         env::odin_only_note_fallback();
-        if (env::ODIN.enabled())
+        NSMBU_IF_ODIN(env::odin_compare_on())
             odin_compare_compute(now, avg_ms, worst_ms, fps, logic_rate, low1_fps);
     }
 };
@@ -264,7 +264,7 @@ struct PerfAverage {
     void odin_compare_sample(bool started0, double since0, double fps0, double logic0, uint64_t first_frames0, uint64_t first_steps0, uint64_t last_frames0, uint64_t last_steps0, int renderer0, int mode0, int target0, float scale0, double now, uint64_t frames, uint64_t steps, int api, int rate_mode, int rate, float resolution) const;
 
     void sample(double now, uint64_t frames, uint64_t steps, int api, int rate_mode, int rate, float resolution) {
-        if (env::ODIN_ONLY.enabled()) {
+        NSMBU_IF_ODIN(env::odin_bodies_on()) {
             int out_started = 0, out_renderer = 0, out_mode = 0, out_target = 0;
             double out_since = 0, out_fps = 0, out_logic = 0;
             uint64_t out_first_frames = 0, out_first_steps = 0, out_last_frames = 0, out_last_steps = 0;
@@ -292,7 +292,7 @@ struct PerfAverage {
         const float scale0 = scale;
         sample_cxx(now, frames, steps, api, rate_mode, rate, resolution);
         env::odin_only_note_fallback();
-        if (env::ODIN.enabled())
+        NSMBU_IF_ODIN(env::odin_compare_on())
             odin_compare_sample(started0, since0, fps0, logic0, first_frames0, first_steps0, last_frames0, last_steps0, renderer0, mode0, target0, scale0, now, frames, steps, api, rate_mode, rate, resolution);
     }
 };

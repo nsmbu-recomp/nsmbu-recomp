@@ -75,43 +75,43 @@ bool odin_take_guest_data_valid(uint32_t a, int* out);
 void odin_compare_guest_data_valid(uint32_t a, int cxx);
 static inline int guest_data_valid_body(uint32_t a);
 inline int guest_data_valid(uint32_t a) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int odin = 0;
         if (odin_take_guest_data_valid(a, &odin)) return odin;
     }
     env::odin_only_note_fallback();
     const int cxx = guest_data_valid_body(a);
-    if (env::ODIN.enabled()) odin_compare_guest_data_valid(a, cxx);
+    NSMBU_IF_ODIN(env::odin_compare_on()) odin_compare_guest_data_valid(a, cxx);
     return cxx;
 }
 inline int guest_code_range_ok(uint32_t canon_lo, uint32_t canon_hi) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int odin = 0;
         if (odin_take_guest_code_range(canon_lo, canon_hi, &odin)) return odin;
     }
     env::odin_only_note_fallback();
     const int cxx = guest_code_range_ok_body(canon_lo, canon_hi);
-    if (env::ODIN.enabled()) odin_compare_guest_code_range(canon_lo, canon_hi, cxx);
+    NSMBU_IF_ODIN(env::odin_compare_on()) odin_compare_guest_code_range(canon_lo, canon_hi, cxx);
     return cxx;
 }
 inline uint32_t guest_shift(const GuestStep* steps, unsigned n, uint32_t canon) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         uint32_t odin = 0;
         if (odin_take_guest_shift(steps, n, canon, &odin)) return odin;
     }
     env::odin_only_note_fallback();
     const uint32_t cxx = guest_shift_body(steps, n, canon);
-    if (env::ODIN.enabled()) odin_compare_guest_shift(steps, n, canon, cxx);
+    NSMBU_IF_ODIN(env::odin_compare_on()) odin_compare_guest_shift(steps, n, canon, cxx);
     return cxx;
 }
 inline int guest_code_valid(uint32_t a) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int odin = 0;
         if (odin_take_guest_code_valid(a, &odin)) return odin;
     }
     env::odin_only_note_fallback();
     const int cxx = guest_code_valid_body(a);
-    if (env::ODIN.enabled()) odin_compare_guest_code_valid(a, cxx);
+    NSMBU_IF_ODIN(env::odin_compare_on()) odin_compare_guest_code_valid(a, cxx);
     return cxx;
 }
 #else

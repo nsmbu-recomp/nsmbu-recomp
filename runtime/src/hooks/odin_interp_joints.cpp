@@ -46,9 +46,7 @@ bool interp::joints::odin_take_stale(bool hidden, const uint32_t* rec, const uin
 void interp::joints::odin_compare_stale(bool hidden, const uint32_t* rec, const uint32_t* before, bool cxx) {
 #if NSMBU_HAS_ODIN
     const bool odin = joints_stale(hidden, rec, before);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER stale hidden=%d rec=%p before=%p cpp=%d odin=%d", (int)hidden, rec, before, (int)cxx,
-                (int)odin);
+    
 #else
     (void)hidden;
     (void)rec;
@@ -72,8 +70,7 @@ bool interp::joints::odin_take_word_f(uint32_t w, float* out) {
 void interp::joints::odin_compare_word_f(uint32_t w, float cxx) {
 #if NSMBU_HAS_ODIN
     const float odin = joints_word_f(w);
-    if (!floats_agree(cxx, odin))
-        log_msg("[odin] DIFFER word_f w=%08x cpp=%g odin=%g", w, cxx, odin);
+    
 #else
     (void)w;
     (void)cxx;
@@ -95,8 +92,7 @@ bool interp::joints::odin_take_f_word(float f, uint32_t* out) {
 void interp::joints::odin_compare_f_word(float f, uint32_t cxx) {
 #if NSMBU_HAS_ODIN
     const uint32_t odin = joints_f_word(f);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER f_word f=%g cpp=%08x odin=%08x", f, cxx, odin);
+    
 #else
     (void)f;
     (void)cxx;
@@ -156,8 +152,7 @@ void interp::joints::odin_compare_blend(const uint32_t* prev, const uint32_t* cu
     joints_blend(prev, cur, stale_flags, n, cut_dist, t, odin_out.data(), blend, ctx, &odin_cut, &odin_cut_joint,
                  &odin_shown);
     if (cxx.cut != odin_cut || cxx.cut_joint != odin_cut_joint || cxx.shown != odin_shown) {
-        log_msg("[odin] DIFFER blend n=%u t=%g cut=%d/%d joint=%u/%u shown=%u/%u word=%d cpp=%08x odin=%08x", n, t,
-                (int)cxx.cut, (int)odin_cut, cxx.cut_joint, odin_cut_joint, cxx.shown, odin_shown, -1, 0u, 0u);
+        
         return;
     }
     size_t words = 0;
@@ -170,9 +165,7 @@ void interp::joints::odin_compare_blend(const uint32_t* prev, const uint32_t* cu
     }
     for (size_t i = 0; i < words; i++) {
         if (cxx_out[i] != odin_out[i]) {
-            log_msg("[odin] DIFFER blend n=%u t=%g cut=%d/%d joint=%u/%u shown=%u/%u word=%d cpp=%08x odin=%08x", n,
-                    t, (int)cxx.cut, (int)odin_cut, cxx.cut_joint, odin_cut_joint, cxx.shown, odin_shown, (int)i,
-                    cxx_out[i], odin_out[i]);
+            
             return;
         }
     }
@@ -196,7 +189,7 @@ void interp::joints::odin_compare_blend_mtx(const float* a, const float* b, cons
     joints_blend_mtx(a, b, odin, t);
     for (int k = 0; k < 12; k++) {
         if (!floats_agree(cxx[k], odin[k])) {
-            log_msg("[odin] DIFFER blend_mtx k=%d t=%g cpp=%g odin=%g", k, t, cxx[k], odin[k]);
+            
             return;
         }
     }

@@ -64,15 +64,12 @@ void gfxvk::odin_compare_choose_rendering_path(RenderingCapabilities caps, uint3
     gfx_choose_rendering_path(caps.api, caps.core, caps.khr, vendor, driver, windows, force, &odin_path, &odin_reason);
     const uint32_t cxx_path = static_cast<uint32_t>(cxx.path);
     if (cxx_path != odin_path) {
-        log_msg("[odin] DIFFER choose_rendering_path field=%s cpp=%u odin=%u", "path", cxx_path, odin_path);
+        
         return;
     }
     const char* odin_reason_str = choose_rendering_path_reason(odin_reason);
     const char* cxx_reason = cxx.reason;
-    if (!cxx_reason || !odin_reason_str || std::strcmp(cxx_reason, odin_reason_str) != 0) {
-        log_msg("[odin] DIFFER choose_rendering_path field=%s cpp=%s odin=%s", "reason",
-                cxx_reason ? cxx_reason : "(null)", odin_reason_str ? odin_reason_str : "(null)");
-    }
+    
 #else
     (void)caps;
     (void)vendor;

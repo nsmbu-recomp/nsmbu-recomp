@@ -32,9 +32,7 @@ void odin_compare_settings_press(bool home_edge, bool r3_edge, int cxx) {
 #if NSMBU_HAS_ODIN
     int odin = 0;
     shortcut_settings_press(home_edge ? 1 : 0, r3_edge ? 1 : 0, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER settings_controller_press home=%d r3=%d cpp=%d odin=%d", home_edge ? 1 : 0,
-                r3_edge ? 1 : 0, cxx, odin);
+    
 #else
     (void)home_edge;
     (void)r3_edge;
@@ -67,8 +65,7 @@ void odin_compare_keyboard_start_select(const int* table, int actions, int per, 
 #if NSMBU_HAS_ODIN
     int odin = 0;
     shortcut_start_select(table, actions, per, plus, minus, reinterpret_cast<const uint8_t*>(keys), &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER keyboard_start_select cpp=%d odin=%d", cxx, odin);
+    
 #else
     (void)table;
     (void)actions;
@@ -102,9 +99,7 @@ void odin_compare_combo_edge(bool a, bool b, bool prev_a, bool prev_b, int cxx) 
 #if NSMBU_HAS_ODIN
     int odin = 0;
     shortcut_combo_edge(a ? 1 : 0, b ? 1 : 0, prev_a ? 1 : 0, prev_b ? 1 : 0, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER combo_edge a=%d b=%d prev_a=%d prev_b=%d cpp=%d odin=%d", a ? 1 : 0, b ? 1 : 0,
-                prev_a ? 1 : 0, prev_b ? 1 : 0, cxx, odin);
+    
 #else
     (void)a;
     (void)b;

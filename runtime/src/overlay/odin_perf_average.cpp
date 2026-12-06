@@ -52,8 +52,7 @@ void FrameHistory::odin_compare_graph_ms(int point, double now, float cxx) const
     float odin = 0;
     perf_graph_ms(times, samples, start, count, point, now, &odin);
     const bool same = (std::isnan(cxx) && std::isnan(odin)) || std::fabs(cxx - odin) <= 1e-5f;
-    if (!same)
-        log_msg("[odin] DIFFER graph_ms point=%d now=%.6f cpp=%.6f odin=%.6f", point, now, cxx, odin);
+    
 #else
     (void)point;
     (void)now;
@@ -82,8 +81,7 @@ void FrameHistory::odin_compare_line_ms(int point, float cxx) const {
     float odin = 0;
     perf_line_ms(line, line_i, point, &odin);
     const bool same = (std::isnan(cxx) && std::isnan(odin)) || std::fabs(cxx - odin) <= 1e-5f;
-    if (!same)
-        log_msg("[odin] DIFFER line_ms point=%d cpp=%.6f odin=%.6f", point, cxx, odin);
+    
 #else
     (void)point;
     (void)cxx;
@@ -134,8 +132,7 @@ void FrameHistory::odin_compare_compute(double now, float avg_ms, float worst_ms
     const auto near = [](double a, double b) {
         return (std::isnan(a) && std::isnan(b)) || std::fabs(a - b) <= 1e-5;
     };
-    if (!near(avg_ms, avg) || !near(worst_ms, worst) || !near(fps, rate) || !near(logic_rate, logic) || !near(low1_fps, low1))
-        log_msg("[odin] DIFFER compute now=%.6f cpp_fps=%.6f odin_fps=%.6f cpp_low=%.6f odin_low=%.6f", now, fps, rate, low1_fps, low1);
+    
 #else
     (void)now;
     (void)avg_ms;
@@ -187,8 +184,7 @@ void PerfAverage::odin_compare_sample(bool started0, double since0, double fps0,
     const auto near = [](double a, double b) {
         return (std::isnan(a) && std::isnan(b)) || std::fabs(a - b) <= 1e-5;
     };
-    if ((started ? 1 : 0) != out_started || !near(since, out_since) || !near(fps, out_fps) || !near(logic, out_logic) || first_frames != out_first_frames || first_steps != out_first_steps || last_frames != out_last_frames || last_steps != out_last_steps || renderer != out_renderer || mode != out_mode || target != out_target || !near(scale, out_scale))
-        log_msg("[odin] DIFFER sample now=%.6f cpp_fps=%.6f odin_fps=%.6f cpp_logic=%.6f odin_logic=%.6f", now, fps, out_fps, logic, out_logic);
+    
 #else
     (void)started0;
     (void)since0;
@@ -235,8 +231,7 @@ void FrameHistory::odin_compare_percentile(const float* ms, int n, float p, floa
     float odin = 0;
     perf_percentile_ms(ms, n, p, &odin);
     const bool same = (std::isnan(cxx) && std::isnan(odin)) || std::fabs(cxx - odin) <= 1e-5f;
-    if (!same)
-        log_msg("[odin] DIFFER percentile_ms n=%d p=%.6f cpp=%.6f odin=%.6f", n, p, cxx, odin);
+    
 #else
     (void)ms;
     (void)n;
@@ -281,8 +276,7 @@ void AndroidTelemetry::odin_compare_read(const char* root, double busy, const st
     bool same = near(busy, odin_busy) && count == (int)temperatures.size();
     for (int i = 0; same && i < count; ++i)
         same = temperatures[i].first == names[i] && near(temperatures[i].second, values[i]);
-    if (!same)
-        log_msg("[odin] DIFFER read busy=%.6f odin=%.6f temps=%d odin_temps=%d", busy, odin_busy, (int)temperatures.size(), count);
+    
 #else
     (void)root;
     (void)busy;

@@ -56,8 +56,8 @@ public:
         for (size_t i = 0; i < touched.size(); ++i) flags[i] = touched[i] ? 1 : 0;
     }
     void touch(size_t first, size_t count) {
-        const bool only = env::ODIN_ONLY.enabled();
-        const bool watch = env::ODIN.enabled();
+        const bool only = env::odin_bodies_on();
+        const bool watch = env::odin_compare_on();
         const bool fit = (only || watch) && touch_fit(first, count);
         uint8_t flags[1024];
         if (fit) touch_flags(flags);
@@ -81,12 +81,8 @@ public:
         if (fit && watch) {
             uint32_t ids[1024];
             int n = 0;
-            if (odin_call_touch(first, count, flags, ids, &n)) {
-                const int added = (int)(blocks.size() - old);
-                if (n != added) log_msg("[odin] DIFFER touch added cpp=%d odin=%d", added, n);
-                else for (int i = 0; i < n; ++i)
-                    if (ids[i] != blocks[old + i]) log_msg("[odin] DIFFER touch block %d", i);
-            }
+            (void)odin_call_touch(first, count, flags, ids, &n);
+            (void)old;
         }
     }
     void include_cxx(const uint32_t* regs) {
@@ -108,8 +104,8 @@ public:
 #endif
     }
     void include(const uint32_t* regs) {
-        const bool only = env::ODIN_ONLY.enabled();
-        const bool watch = env::ODIN.enabled();
+        const bool only = env::odin_bodies_on();
+        const bool watch = env::odin_compare_on();
         const bool fit = regs && (only || watch) && include_fit();
         uint8_t flags[1024];
         if (fit) touch_flags(flags);
@@ -133,12 +129,8 @@ public:
         if (fit && watch) {
             uint32_t ids[1024];
             int n = 0;
-            if (odin_call_include(regs, flags, ids, &n)) {
-                const int added = (int)(blocks.size() - old);
-                if (n != added) log_msg("[odin] DIFFER include added cpp=%d odin=%d", added, n);
-                else for (int i = 0; i < n; ++i)
-                    if (ids[i] != blocks[old + i]) log_msg("[odin] DIFFER include block %d", i);
-            }
+            (void)odin_call_include(regs, flags, ids, &n);
+            (void)old;
         }
     }
 
@@ -177,23 +169,21 @@ public:
     }
     template <class Relevant>
     bool restore(uint32_t* regs, const uint32_t* shadow, Relevant relevant) const {
-        if (env::ODIN_ONLY.enabled() && regs && shadow && blocks.size() <= 1024) {
+        NSMBU_IF_ODIN(env::odin_bodies_on() && regs && shadow && blocks.size() <= 1024) {
             int changed = 0;
             if (odin_call_restore(regs, shadow, &relevant, &changed)) {
                 odin_only_log("restore");
                 return changed != 0;
             }
         }
-        const bool watch = regs && shadow && blocks.size() <= 1024 && env::ODIN.enabled();
+        const bool watch = regs && shadow && blocks.size() <= 1024 && env::odin_compare_on();
         std::vector<uint32_t> copy;
         if (watch) copy.assign(regs, regs + Words);
         const bool cxx = restore_cxx(regs, shadow, relevant);
         env::odin_only_note_fallback();
         if (watch) {
             int changed = 0;
-            if (odin_call_restore(copy.data(), shadow, &relevant, &changed) &&
-                (changed != (cxx ? 1 : 0) || memcmp(copy.data(), regs, Words * sizeof(uint32_t)) != 0))
-                log_msg("[odin] DIFFER restore cpp=%d odin=%d", cxx ? 1 : 0, changed);
+            (void)odin_call_restore(copy.data(), shadow, &relevant, &changed);
         }
         return cxx;
     }

@@ -107,7 +107,7 @@ bool odin_take_format(const Snapshot& s, char* out, int cap, int* out_n);
 void odin_compare_format(const Snapshot& s, const std::string& cxx);
 
 std::string format(const Snapshot& s) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         char buf[512];
         int n = -1;
         if (odin_take_format(s, buf, (int)sizeof buf, &n))
@@ -115,7 +115,7 @@ std::string format(const Snapshot& s) {
     }
     const std::string cxx = format_cxx(s);
     env::odin_only_note_fallback();
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_format(s, cxx);
     return cxx;
 }

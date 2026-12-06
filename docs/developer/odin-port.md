@@ -2,11 +2,13 @@
 
 The C++ `nsmbu` binary stays the process. The generated game stays the Clang library `gamecode`. An Odin body sits beside the C++ body. The C++ body returns the result until `NSMBU_ODIN_ONLY=1`.
 
+The normal debug build and the release build do not link Odin. `just odin` builds `build/odin/nsmbu` with the Odin host linked.
+
 The generated C stays in Clang. Those functions use `musttail` from `runtime/include/ppc.h`. The scheduler, the guest memory map, write-watch, and `render::Backend` stay C++ until a later package.
 
 Cross the language boundary with C types. In Odin that is `c.bool` and `u32`.
 
-`NSMBU_ODIN=1` (`env::ODIN`) turns the compare on. A call that agrees stays quiet. A call that disagrees logs one line that starts with `[odin] DIFFER` and lists the inputs and both results. With the variable unset, the Odin body does not run.
+`NSMBU_ODIN=1` (`env::ODIN`) turns the compare on in a `just odin` build. The compare does not log. With the variable unset, the Odin body does not run. A build without the Odin archive never calls it.
 
 `NSMBU_ODIN_ONLY=1` (`env::ODIN_ONLY`) returns the Odin result and skips the C++ body. The first call of each Odin body logs one line, `[odin] ONLY <name>`. The compare stays off. A build without the Odin archive still returns the C++ result and logs nothing.
 
@@ -16,15 +18,9 @@ Cross the language boundary with C types. In Odin that is `c.bool` and `u32`.
 
 `runtime/src/gfx/metal/metal_surfaces.mm` is the only game caller. A Linux boot does not run this function. `color_seed_test` is the check.
 
-A disagreement looks like this:
-
-```text
-[odin] DIFFER seed_new_color_target forRendering=1 isDepth=0 slices=1 is2d=1 compressed=0 guest=1280 x 720 tex=1920 x 1080 cpp=1 odin=0
-```
-
 The caller still receives the C++ result, unless `NSMBU_ODIN_ONLY=1`.
 
-CMake builds `runtime/odin/host` into one `libodin_host.a` when `odin` is on `PATH`. One archive keeps a single Odin runtime. A build without `odin` still compiles. The compare then stays quiet.
+`just odin` builds `runtime/odin/host` into one `libodin_host.a`. One archive keeps a single Odin runtime. `just build` and `just release` leave that archive out.
 
 Run the check:
 
@@ -36,7 +32,7 @@ The program prints `color_seed_test: all checks passed`. With `NSMBU_ODIN` unset
 
 ## Compared packages
 
-These packages keep the C++ result until `NSMBU_ODIN_ONLY=1`. `NSMBU_ODIN=1` logs only a disagreement.
+These packages keep the C++ result until `NSMBU_ODIN_ONLY=1`. `NSMBU_ODIN=1` runs the compare and does not log.
 
 | Package | Check |
 | --- | --- |
@@ -335,7 +331,7 @@ These packages keep the C++ result until `NSMBU_ODIN_ONLY=1`. `NSMBU_ODIN=1` log
 
 ## Move the next pure packages
 
-Use the same compare for each package. Keep the C++ result until `NSMBU_ODIN_ONLY=1`. Log `[odin] DIFFER` when `NSMBU_ODIN=1` and the results disagree.
+Use the same compare for each package. Keep the C++ result until `NSMBU_ODIN_ONLY=1`. `NSMBU_ODIN=1` runs the compare and does not log.
 
 1. `interp_pacing`.
 2. Hooks that only read or write guest memory. Run a scripted boot after the check program passes.

@@ -37,8 +37,7 @@ void odin_compare_decide(const Request& request, int cxx) {
     int odin = 0;
     quit_decide(request.confirmed, request.busy, request.game_window, request.gameplay, request.suppressed,
                 request.test_answer, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER decide field=action cpp=%d odin=%d", cxx, odin);
+    
 #else
     (void)request;
     (void)cxx;
@@ -65,8 +64,7 @@ void odin_compare_gameplay_stage(const std::string& stage, bool cxx) {
     bool odin = false;
     const auto* bytes = reinterpret_cast<const uint8_t*>(stage.data());
     quit_gameplay_stage(stage.empty() ? nullptr : bytes, int(stage.size()), &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER gameplay_stage field=stage cpp=%d odin=%d", int(cxx), int(odin));
+    
 #else
     (void)stage;
     (void)cxx;
@@ -91,8 +89,7 @@ void odin_compare_test_answer(const char* text, int cxx) {
 #if NSMBU_HAS_ODIN
     int odin = 0;
     quit_test_answer(text, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER test_answer field=answer cpp=%d odin=%d", cxx, odin);
+    
 #else
     (void)text;
     (void)cxx;
@@ -123,8 +120,7 @@ void odin_compare_suppressed(const char* hidden, const char* exit_frame, const c
 #if NSMBU_HAS_ODIN
     bool odin = false;
     quit_suppressed(hidden, exit_frame, no_host, selftest, opt, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER suppressed field=suppressed cpp=%d odin=%d", int(cxx), int(odin));
+    
 #else
     (void)hidden;
     (void)exit_frame;

@@ -104,14 +104,14 @@ inline GpuChoice choose_gpu_cxx(const std::vector<GpuCandidate>& devices, const 
 }
 
 inline GpuChoice choose_gpu(const std::vector<GpuCandidate>& devices, const std::string& saved, const std::string& env) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         GpuChoice odin{};
         if (odin_take_choose_gpu(devices, saved, env, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const GpuChoice cxx = choose_gpu_cxx(devices, saved, env);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_choose_gpu(devices, saved, env, cxx);
     return cxx;
 }
@@ -126,14 +126,14 @@ inline bool gpu_restart_pending_cxx(const std::string& saved, const std::string&
 
 inline bool gpu_restart_pending(const std::string& saved, const std::string& active_identity, int active_kind,
                                 bool have_discrete, bool have_integrated) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool odin = false;
         if (odin_take_gpu_restart_pending(saved, active_identity, active_kind, have_discrete, have_integrated, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const bool cxx = gpu_restart_pending_cxx(saved, active_identity, active_kind, have_discrete, have_integrated);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_gpu_restart_pending(saved, active_identity, active_kind, have_discrete, have_integrated, cxx);
     return cxx;
 }

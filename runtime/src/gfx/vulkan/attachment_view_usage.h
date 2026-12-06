@@ -18,14 +18,14 @@ bool odin_take_attachment_view_usage_wanted(uint32_t vendorID, const char* env, 
 void odin_compare_attachment_view_usage_wanted(uint32_t vendorID, const char* env, bool cxx);
 
 inline bool attachment_view_usage_wanted(uint32_t vendorID, const char* env) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool odin = false;
         if (odin_take_attachment_view_usage_wanted(vendorID, env, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const bool cxx = attachment_view_usage_wanted_cxx(vendorID, env);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_attachment_view_usage_wanted(vendorID, env, cxx);
     return cxx;
 }
@@ -40,14 +40,14 @@ bool odin_take_attachment_view_usage(VkImageUsageFlags imageUsage, bool depth, V
 void odin_compare_attachment_view_usage(VkImageUsageFlags imageUsage, bool depth, VkImageUsageFlags cxx);
 
 inline VkImageUsageFlags attachment_view_usage(VkImageUsageFlags imageUsage, bool depth) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         VkImageUsageFlags odin = 0;
         if (odin_take_attachment_view_usage(imageUsage, depth, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const VkImageUsageFlags cxx = attachment_view_usage_cxx(imageUsage, depth);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_attachment_view_usage(imageUsage, depth, cxx);
     return cxx;
 }

@@ -52,14 +52,14 @@ void odin_compare_choose_rendering_path(RenderingCapabilities caps, uint32_t ven
 
 inline RenderingChoice choose_rendering_path(RenderingCapabilities caps, uint32_t vendor,
         uint32_t driver, bool windows, const char* forceRenderPass) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         RenderingChoice odin{};
         if (odin_take_choose_rendering_path(caps, vendor, driver, windows, forceRenderPass, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const RenderingChoice cxx = choose_rendering_path_cxx(caps, vendor, driver, windows, forceRenderPass);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_choose_rendering_path(caps, vendor, driver, windows, forceRenderPass, cxx);
     return cxx;
 }

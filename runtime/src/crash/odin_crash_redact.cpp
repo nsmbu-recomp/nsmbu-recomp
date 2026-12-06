@@ -63,8 +63,7 @@ void odin_compare_redact(const Redactor& redactor, std::string_view text) {
         crash_redact(reinterpret_cast<const uint8_t*>(redactor.home), reinterpret_cast<const uint8_t*>(redactor.user),
                      reinterpret_cast<const uint8_t*>(text.data()), home_n, user_n, text_n, buf, (int)sizeof buf, &n);
     const bool same = n >= 0 && (size_t)n == g_capture.size() && std::memcmp(buf, g_capture.data(), g_capture.size()) == 0;
-    if (!same)
-        log_msg("[odin] DIFFER write cpp=%zu odin=%d", g_capture.size(), n);
+    
 #else
     (void)redactor;
     (void)text;

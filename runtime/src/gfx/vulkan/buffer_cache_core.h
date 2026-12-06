@@ -168,7 +168,7 @@ class RangeAllocator {
   static constexpr uint64_t kFail = ~uint64_t{0};
   explicit RangeAllocator(uint64_t capacity = 0) { reset(capacity); }
   void reset(uint64_t capacity) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
       uint64_t odin_used = 0, odin_capacity = 0;
       uint64_t new_off = 0, new_len = 0, new_seq = 0;
       int new_count = 0;
@@ -185,7 +185,7 @@ class RangeAllocator {
     }
     env::odin_only_note_fallback();
     reset_cxx(capacity);
-    if (env::ODIN.enabled()) {
+    NSMBU_IF_ODIN(env::odin_compare_on()) {
       std::vector<uint64_t> after_off, after_len;
       uint64_t after_seq = 0;
       for (auto it = bySize_.begin(); it != bySize_.end(); ++it, ++after_seq) {
@@ -206,7 +206,7 @@ class RangeAllocator {
     }
     const int count = (int)off.size();
     const uint64_t used_before = used_;
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
       uint64_t odin_offset = 0, odin_used = 0;
       std::vector<uint64_t> new_off(count), new_len(count), new_seq(count);
       int new_count = 0;
@@ -238,7 +238,7 @@ class RangeAllocator {
     }
     env::odin_only_note_fallback();
     const uint64_t cxx_offset = allocate_cxx(size);
-    if (env::ODIN.enabled()) {
+    NSMBU_IF_ODIN(env::odin_compare_on()) {
       std::vector<uint64_t> after_off, after_len;
       uint64_t after_seq = 0;
       for (auto it = bySize_.begin(); it != bySize_.end(); ++it, ++after_seq) {
@@ -270,7 +270,7 @@ class RangeAllocator {
     }
     const int count = (int)off.size();
     const uint64_t used_before = used_;
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
       uint64_t odin_used = 0;
       std::vector<uint64_t> new_off(count + 1), new_len(count + 1), new_seq(count + 1);
       int new_count = 0;
@@ -302,7 +302,7 @@ class RangeAllocator {
     }
     env::odin_only_note_fallback();
     release_cxx(offset, size);
-    if (env::ODIN.enabled()) {
+    NSMBU_IF_ODIN(env::odin_compare_on()) {
       std::vector<uint64_t> after_off, after_len;
       uint64_t after_seq = 0;
       for (auto it = bySize_.begin(); it != bySize_.end(); ++it, ++after_seq) {
@@ -404,14 +404,14 @@ struct Key {
   uint64_t params = 0;
   uint32_t extra = 0;
   bool operator==(const Key& o) const {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
       bool odin = false;
       if (odin_take_key_eq(addr, kind, params, extra, o.addr, o.kind, o.params, o.extra, &odin))
         return odin;
     }
     env::odin_only_note_fallback();
     const bool cxx = key_eq_cxx(*this, o);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
       odin_compare_key_eq(addr, kind, params, extra, o.addr, o.kind, o.params, o.extra, cxx);
     return cxx;
   }
@@ -426,14 +426,14 @@ inline uint64_t key_hash_cxx(const Key& k) {
 }
 struct KeyHash {
   size_t operator()(const Key& k) const {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
       uint64_t odin = 0;
       if (odin_take_key_hash(k.addr, k.kind, k.params, k.extra, &odin))
         return size_t(odin);
     }
     env::odin_only_note_fallback();
     const uint64_t cxx = key_hash_cxx(k);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
       odin_compare_key_hash(k.addr, k.kind, k.params, k.extra, cxx);
     return size_t(cxx);
   }
@@ -477,131 +477,131 @@ class Cache {
   static constexpr uint64_t kAlign = 256;
 
   static uint64_t round(uint64_t n) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
       uint64_t odin = 0;
       if (odin_take_round(n, &odin))
         return odin;
     }
     env::odin_only_note_fallback();
     const uint64_t cxx = round_cxx(n);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
       odin_compare_round(n, cxx);
     return cxx;
   }
 
   static bool idle(uint64_t lastUse, uint64_t frame, uint64_t dynamicUntil) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
       bool odin = false;
       if (odin_take_idle(lastUse, frame, dynamicUntil, &odin))
         return odin;
     }
     env::odin_only_note_fallback();
     const bool cxx = idle_cxx(lastUse, frame, dynamicUntil);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
       odin_compare_idle(lastUse, frame, dynamicUntil, cxx);
     return cxx;
   }
 
   static uint64_t resident_target(uint64_t budget) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
       uint64_t odin = 0;
       if (odin_take_resident_target(budget, &odin))
         return odin;
     }
     env::odin_only_note_fallback();
     const uint64_t cxx = resident_target_cxx(budget);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
       odin_compare_resident_target(budget, cxx);
     return cxx;
   }
 
   static bool sweep(bool over, uint64_t frame, uint64_t lastSweep) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
       bool odin = false;
       if (odin_take_sweep(over, frame, lastSweep, &odin))
         return odin;
     }
     env::odin_only_note_fallback();
     const bool cxx = sweep_cxx(over, frame, lastSweep);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
       odin_compare_sweep(over, frame, lastSweep, cxx);
     return cxx;
   }
 
   static int classify(bool inserted, bool valid, bool epoch_ok, bool fits, bool current_ok) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
       int odin = 0;
       if (odin_take_classify(inserted, valid, epoch_ok, fits, current_ok, &odin))
         return odin;
     }
     env::odin_only_note_fallback();
     const int cxx = classify_cxx(inserted, valid, epoch_ok, fits, current_ok);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
       odin_compare_classify(inserted, valid, epoch_ok, fits, current_ok, cxx);
     return cxx;
   }
 
   static int bypass_or_miss(uint64_t frame, uint64_t until) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
       int odin = 0;
       if (odin_take_bypass_or_miss(frame, until, &odin))
         return odin;
     }
     env::odin_only_note_fallback();
     const int cxx = bypass_or_miss_cxx(frame, until);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
       odin_compare_bypass_or_miss(frame, until, cxx);
     return cxx;
   }
 
   static uint32_t memo_slot(uint32_t addr) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
       uint32_t odin = 0;
       if (odin_take_memo_slot(addr, &odin))
         return odin;
     }
     env::odin_only_note_fallback();
     const uint32_t cxx = memo_slot_cxx(addr);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
       odin_compare_memo_slot(addr, cxx);
     return cxx;
   }
 
   static bool over_budget(uint64_t resident, uint64_t budget, bool pressure) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
       bool odin = false;
       if (odin_take_over_budget(resident, budget, pressure, &odin))
         return odin;
     }
     env::odin_only_note_fallback();
     const bool cxx = over_budget_cxx(resident, budget, pressure);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
       odin_compare_over_budget(resident, budget, pressure, cxx);
     return cxx;
   }
 
   static bool lru_candidate(bool valid, uint64_t lastUse, uint64_t frame) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
       bool odin = false;
       if (odin_take_lru_candidate(valid, lastUse, frame, &odin))
         return odin;
     }
     env::odin_only_note_fallback();
     const bool cxx = lru_candidate_cxx(valid, lastUse, frame);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
       odin_compare_lru_candidate(valid, lastUse, frame, cxx);
     return cxx;
   }
 
   static bool under_target(uint64_t resident, uint64_t target) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
       bool odin = false;
       if (odin_take_under_target(resident, target, &odin))
         return odin;
     }
     env::odin_only_note_fallback();
     const bool cxx = under_target_cxx(resident, target);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
       odin_compare_under_target(resident, target, cxx);
     return cxx;
   }
@@ -609,13 +609,13 @@ class Cache {
   static void lru_order(const uint64_t* lastUse, int count, int* order) {
     if (count <= 0 || !lastUse || !order)
       return;
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
       if (odin_take_lru_order(lastUse, count, order))
         return;
     }
     env::odin_only_note_fallback();
     lru_order_cxx(lastUse, count, order);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
       odin_compare_lru_order(lastUse, count, order);
   }
 
@@ -730,7 +730,7 @@ class Cache {
     bool raced = false;
     if (clipped > 0 && a && have && std::memcmp(a, have, clipped) != 0)
       raced = wwatch::changed_since(e.addr, e.size, e.stamp);
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
       bool odin_ok = false;
       uint32_t odin_diff = 0;
       if (odin_take_verify(a, have, clipped, raced, &odin_ok, &odin_diff)) {
@@ -745,7 +745,7 @@ class Cache {
     }
     env::odin_only_note_fallback();
     const bool cxx_ok = verify_cxx(e, expected, n, firstDiff);
-    if (env::ODIN.enabled()) {
+    NSMBU_IF_ODIN(env::odin_compare_on()) {
       uint32_t cxx_diff = 0;
       if (!cxx_ok && firstDiff) cxx_diff = *firstDiff;
       odin_compare_verify(a, have, clipped, raced, cxx_ok, cxx_diff);
@@ -876,7 +876,7 @@ class Cache {
     const uint64_t checked = e.checkedSeq;
     const bool changed =
         seq == checked ? false : wwatch::changed_since(e.addr, e.size, e.stamp);
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
       bool odin_ok = false;
       uint64_t odin_checked = 0;
       if (odin_take_current(seq, checked, changed, &odin_ok, &odin_checked)) {
@@ -886,7 +886,7 @@ class Cache {
     }
     env::odin_only_note_fallback();
     const bool cxx_ok = current_cxx(e);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
       odin_compare_current(seq, checked, changed, cxx_ok, e.checkedSeq);
     return cxx_ok;
   }
@@ -907,7 +907,7 @@ class Cache {
     const uint32_t churn = e.churn;
     const uint32_t backoffs = e.backoffs;
     const uint64_t until = e.dynamicUntil;
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
       uint32_t odin_churn = 0, odin_backoffs = 0;
       uint64_t odin_until = 0;
       bool odin_dynamic = false;
@@ -930,7 +930,7 @@ class Cache {
     }
     env::odin_only_note_fallback();
     const bool cxx_dynamic = note_write_cxx(e);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
       odin_compare_note_write(
           frame_, uploadFrame, churn, backoffs, until, cxx_dynamic, e.churn, e.backoffs, e.dynamicUntil);
     return cxx_dynamic;

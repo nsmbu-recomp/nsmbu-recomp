@@ -47,14 +47,14 @@ float Motor::level(uint64_t now, uint64_t window) const {
         for (uint64_t i = first; i < last && i < nbits_; i++) on += (pattern_[i >> 3] >> (i & 7)) & 1;
         return float(on) / float(last - first);
     };
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         float odin = 0;
         if (odin_take_level(pro_on_, pro_time_, nbits_, start_, pattern_, now, window, &odin))
             return odin;
     }
     const float cxx = cxx_level();
     env::odin_only_note_fallback();
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_level(pro_on_, pro_time_, nbits_, start_, pattern_, now, window, cxx);
     return cxx;
 }
@@ -66,14 +66,14 @@ bool Motor::active(uint64_t now) const {
     auto cxx_active = [&]() -> bool {
         return (pro_on_ && now - pro_time_ < kProStaleUs) || (nbits_ && now - start_ < uint64_t(nbits_) * kBitUs);
     };
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int odin = 0;
         if (odin_take_active(pro_on_, pro_time_, nbits_, start_, now, &odin))
             return odin != 0;
     }
     const bool cxx = cxx_active();
     env::odin_only_note_fallback();
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_active(pro_on_, pro_time_, nbits_, start_, now, cxx ? 1 : 0);
     return cxx;
 }

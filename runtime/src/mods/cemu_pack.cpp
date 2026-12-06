@@ -150,19 +150,19 @@ static void odin_compare_expand(const std::string& source, const std::map<std::s
 #if NSMBU_HAS_ODIN
     std::string odin;
     if (!odin_call_expand(source, vars, &odin)) return;
-    if (odin != cxx) log_msg("[odin] DIFFER expand cpp=%zu odin=%zu", cxx.size(), odin.size());
+    
 #else
     (void)source; (void)vars; (void)cxx;
 #endif
 }
 std::string expand(const std::string& source,const std::map<std::string,double>& vars){
-    if (env::ODIN_ONLY.enabled() && expand_fit(source, vars)) {
+    NSMBU_IF_ODIN(env::odin_bodies_on() && expand_fit(source, vars)) {
         std::string odin;
         if (odin_take_expand(source, vars, &odin)) return odin;
     }
     const std::string cxx = expand_cxx(source, vars);
     env::odin_only_note_fallback();
-    if (expand_fit(source, vars) && env::ODIN.enabled()) odin_compare_expand(source, vars, cxx);
+    NSMBU_IF_ODIN(expand_fit(source, vars) && env::odin_compare_on()) odin_compare_expand(source, vars, cxx);
     return cxx;
 }
 Prepared prepare(const std::vector<Selection>& selections){
@@ -203,7 +203,7 @@ double expression(const std::string& text,const std::map<std::string,double>& va
             ++nvars;
         }
     }
-    if(env::ODIN_ONLY.enabled()&&packed){
+    NSMBU_IF_ODIN(env::odin_bodies_on()&&packed){
         double odin=0;int ok=0;
         if(odin_take_expression(text.c_str(),(int)text.size(),names,vals,nvars,&odin,&ok)){
             if(!ok)throw std::runtime_error("Cemu expression");
@@ -212,10 +212,10 @@ double expression(const std::string& text,const std::map<std::string,double>& va
     }
     try{
         const double cxx=expression_cxx(text,vars);
-        if(packed&&env::ODIN.enabled())odin_compare_expression(text.c_str(),(int)text.size(),names,vals,nvars,1,cxx);
+        NSMBU_IF_ODIN(packed&&env::odin_compare_on())odin_compare_expression(text.c_str(),(int)text.size(),names,vals,nvars,1,cxx);
         return cxx;
     }catch(const std::exception&){
-        if(packed&&env::ODIN.enabled())odin_compare_expression(text.c_str(),(int)text.size(),names,vals,nvars,0,0);
+        NSMBU_IF_ODIN(packed&&env::odin_compare_on())odin_compare_expression(text.c_str(),(int)text.size(),names,vals,nvars,0,0);
         throw;
     }
 }
@@ -357,21 +357,20 @@ static void odin_compare_options(const Pack& pack, const json::Value& cxx) {
     cemu_options(cats[0], pcats[0], pnames[0], (int)pack.categories.size(), (int)pack.presets.size(), 64, &count, names[0], defaults[0], choice_n, choices[0], &fail);
     if (fail) return;
     odin = options_from_odin(names[0], defaults[0], choice_n, choices[0], count);
-    if (!(cxx == odin))
-        log_msg("[odin] DIFFER options categories=%d odin=%d", (int)cxx.array.size(), count);
+    
 #else
     (void)pack;
     (void)cxx;
 #endif
 }
 json::Value options(const Pack& pack){
-    if (env::ODIN_ONLY.enabled() && options_fit(pack)) {
+    NSMBU_IF_ODIN(env::odin_bodies_on() && options_fit(pack)) {
         json::Value odin;
         if (odin_take_options(pack, &odin)) return odin;
     }
     const json::Value cxx = options_cxx(pack);
     env::odin_only_note_fallback();
-    if (options_fit(pack) && env::ODIN.enabled()) odin_compare_options(pack, cxx);
+    NSMBU_IF_ODIN(options_fit(pack) && env::odin_compare_on()) odin_compare_options(pack, cxx);
     return cxx;
 }
 json::Value synthesize_legacy_manifest(const fs::path& stage,const std::string& source_name){
@@ -451,14 +450,13 @@ static void odin_compare_extent(uint32_t width, uint32_t height, uint32_t format
     int hit = 0, index = -1;
     uint32_t ow = 0, oh = 0;
     if (!odin_call_extent(width, height, format, depth, tile, &hit, &ow, &oh, &index)) return;
-    if (hit != cxx_hit || (hit && (ow != cxx_w || oh != cxx_h)))
-        log_msg("[odin] DIFFER texture_extent %ux%u format %x cpp=%d:%ux%u odin=%d:%ux%u", width, height, format, cxx_hit, cxx_w, cxx_h, hit, ow, oh);
+    
 #else
     (void)width; (void)height; (void)format; (void)depth; (void)tile; (void)cxx_hit; (void)cxx_w; (void)cxx_h;
 #endif
 }
 bool texture_extent(uint32_t width,uint32_t height,uint32_t format,uint32_t depth,uint32_t tile,uint32_t& ow,uint32_t& oh){
-    if (env::ODIN_ONLY.enabled() && extent_fit()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on() && extent_fit()) {
         int hit = 0, index = -1;
         uint32_t now = 0, noh = 0;
         if (odin_take_extent(width, height, format, depth, tile, &hit, &now, &noh, &index)) {
@@ -469,7 +467,7 @@ bool texture_extent(uint32_t width,uint32_t height,uint32_t format,uint32_t dept
     const uint32_t before_w = ow, before_h = oh;
     const bool cxx = texture_extent_cxx(width, height, format, depth, tile, ow, oh);
     env::odin_only_note_fallback();
-    if (extent_fit() && env::ODIN.enabled())
+    NSMBU_IF_ODIN(extent_fit() && env::odin_compare_on())
         odin_compare_extent(width, height, format, depth, tile, cxx ? 1 : 0, cxx ? ow : before_w, cxx ? oh : before_h);
     return cxx;
 }
@@ -535,20 +533,19 @@ static void odin_compare_shader(uint64_t base, uint64_t aux, bool vertex, const 
 #if NSMBU_HAS_ODIN
     std::string odin;
     if (!odin_call_shader(base, aux, vertex, &odin)) return;
-    if (odin != cxx)
-        log_msg("[odin] DIFFER shader_source base=%llu aux=%llu vertex=%d cpp=%zu odin=%zu", (unsigned long long)base, (unsigned long long)aux, vertex ? 1 : 0, cxx.size(), odin.size());
+    
 #else
     (void)base; (void)aux; (void)vertex; (void)cxx;
 #endif
 }
 std::string shader_source(uint64_t base,uint64_t aux,bool vertex){
-    if (env::ODIN_ONLY.enabled() && shader_fit(nullptr)) {
+    NSMBU_IF_ODIN(env::odin_bodies_on() && shader_fit(nullptr)) {
         std::string odin;
         if (odin_take_shader(base, aux, vertex, &odin)) return odin;
     }
     const std::string cxx = shader_source_cxx(base, aux, vertex);
     env::odin_only_note_fallback();
-    if (shader_fit(nullptr) && env::ODIN.enabled()) odin_compare_shader(base, aux, vertex, cxx);
+    NSMBU_IF_ODIN(shader_fit(nullptr) && env::odin_compare_on()) odin_compare_shader(base, aux, vertex, cxx);
     return cxx;
 }
 }

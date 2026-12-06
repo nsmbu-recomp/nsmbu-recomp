@@ -26,7 +26,7 @@ Layout android_settings_cxx(float dpi, float density, float width, float height)
 }
 
 Layout android_settings(float dpi, float density, float width, float height) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         float scale = 1, pad = kPhonePad;
         int phone = 0;
         if (odin_take_android_settings(dpi, density, width, height, &scale, &pad, &phone)) {
@@ -39,7 +39,7 @@ Layout android_settings(float dpi, float density, float width, float height) {
     }
     env::odin_only_note_fallback();
     const Layout cxx = android_settings_cxx(dpi, density, width, height);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_android_settings(dpi, density, width, height, cxx);
     return cxx;
 }
@@ -57,7 +57,7 @@ Layout layout_cxx(float dpi, float density, int preset, float width, float heigh
 }
 
 Layout layout(float dpi, float density, int preset, float width, float height) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         float scale = 1, pad = kClassicPad;
         int phone = 0;
         if (odin_take_layout(dpi, density, preset, width, height, &scale, &pad, &phone)) {
@@ -70,7 +70,7 @@ Layout layout(float dpi, float density, int preset, float width, float height) {
     }
     env::odin_only_note_fallback();
     const Layout cxx = layout_cxx(dpi, density, preset, width, height);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_layout(dpi, density, preset, width, height, cxx);
     return cxx;
 }
@@ -80,14 +80,14 @@ float desktop_scale_cxx(float density, float window_height) {
 }
 
 float desktop_scale(float density, float window_height) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         float odin = 1;
         if (odin_take_desktop_scale(density, window_height, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const float cxx = desktop_scale_cxx(density, window_height);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_desktop_scale(density, window_height, cxx);
     return cxx;
 }

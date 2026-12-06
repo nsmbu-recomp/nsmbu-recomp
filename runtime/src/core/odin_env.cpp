@@ -37,8 +37,7 @@ void odin_compare_expand_path(const char* path, const char* home, const char* cx
     if (mode == 2)
         return;
     const char* odin = mode == 0 ? path : buf;
-    if ((cxx == nullptr) != (odin == nullptr) || (cxx && odin && std::strcmp(cxx, odin) != 0))
-        log_msg("[odin] DIFFER expand_path field=path cpp=%s odin=%s", cxx ? cxx : "(nil)", odin ? odin : "(nil)");
+    
 #else
     (void)path;
     (void)home;

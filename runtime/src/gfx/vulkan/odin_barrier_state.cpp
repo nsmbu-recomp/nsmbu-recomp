@@ -73,52 +73,43 @@ void gfxvk::odin_compare_derive_dependency(const ResourceUse& before, VkPipeline
                           &sourceAccess, &destinationAccess, &outWriteStage, &outReadStages, &outWriteAccess,
                           &outVisibleStages, &outVisibleAccess);
     if (cxx.needed != needed) {
-        log_msg("[odin] DIFFER derive_dependency field=%s cpp=%08x odin=%08x", "needed", cxx.needed ? 1 : 0,
-                needed ? 1 : 0);
+        
         return;
     }
     if (cxx.source != source) {
-        log_msg("[odin] DIFFER derive_dependency field=%s cpp=%08x odin=%08x", "source", cxx.source, source);
+        
         return;
     }
     if (cxx.destination != destination) {
-        log_msg("[odin] DIFFER derive_dependency field=%s cpp=%08x odin=%08x", "destination", cxx.destination,
-                destination);
+        
         return;
     }
     if (cxx.sourceAccess != sourceAccess) {
-        log_msg("[odin] DIFFER derive_dependency field=%s cpp=%08x odin=%08x", "sourceAccess", cxx.sourceAccess,
-                sourceAccess);
+        
         return;
     }
     if (cxx.destinationAccess != destinationAccess) {
-        log_msg("[odin] DIFFER derive_dependency field=%s cpp=%08x odin=%08x", "destinationAccess",
-                cxx.destinationAccess, destinationAccess);
+        
         return;
     }
     if (after.writeStage != outWriteStage) {
-        log_msg("[odin] DIFFER derive_dependency field=%s cpp=%08x odin=%08x", "writeStage", after.writeStage,
-                outWriteStage);
+        
         return;
     }
     if (after.readStages != outReadStages) {
-        log_msg("[odin] DIFFER derive_dependency field=%s cpp=%08x odin=%08x", "readStages", after.readStages,
-                outReadStages);
+        
         return;
     }
     if (after.writeAccess != outWriteAccess) {
-        log_msg("[odin] DIFFER derive_dependency field=%s cpp=%08x odin=%08x", "writeAccess", after.writeAccess,
-                outWriteAccess);
+        
         return;
     }
     if (after.visibleStages != outVisibleStages) {
-        log_msg("[odin] DIFFER derive_dependency field=%s cpp=%08x odin=%08x", "visibleStages", after.visibleStages,
-                outVisibleStages);
+        
         return;
     }
     if (after.visibleAccess != outVisibleAccess) {
-        log_msg("[odin] DIFFER derive_dependency field=%s cpp=%08x odin=%08x", "visibleAccess", after.visibleAccess,
-                outVisibleAccess);
+        
         return;
     }
 #else

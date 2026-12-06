@@ -28,7 +28,7 @@ inline bool gpu_default_cxx(uint32_t vendorID, const char* deviceName, const cha
 bool odin_take_gpu_default(uint32_t vendorID, const char* deviceName, bool* on, const char** why);
 void odin_compare_gpu_default(uint32_t vendorID, const char* deviceName, bool cxx_on, const char* cxx_why);
 inline bool gpu_default(uint32_t vendorID, const char* deviceName, const char** why = nullptr) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool on = false;
         if (odin_take_gpu_default(vendorID, deviceName, &on, why))
             return on;
@@ -37,7 +37,7 @@ inline bool gpu_default(uint32_t vendorID, const char* deviceName, const char** 
     const char* cxx_reason = nullptr;
     const char** cxx_why = why ? why : &cxx_reason;
     const bool cxx_on = gpu_default_cxx(vendorID, deviceName, cxx_why);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_gpu_default(vendorID, deviceName, cxx_on, *cxx_why);
     return cxx_on;
 }
@@ -71,14 +71,14 @@ inline uint32_t target_bytes_cxx(uint32_t dataSize, uint32_t pitch, uint32_t hei
     return bytes > 0xFFFFFFFFull ? 0xFFFFFFFFu : uint32_t(bytes);
 }
 inline uint32_t target_bytes(uint32_t dataSize, uint32_t pitch, uint32_t height, uint32_t slices, uint32_t bytesPerBlock) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         uint32_t odin = 0;
         if (odin_take_target_bytes(dataSize, pitch, height, slices, bytesPerBlock, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const uint32_t cxx = target_bytes_cxx(dataSize, pitch, height, slices, bytesPerBlock);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_target_bytes(dataSize, pitch, height, slices, bytesPerBlock, cxx);
     return cxx;
 }
@@ -108,14 +108,14 @@ inline uint32_t subset_candidates_cxx(const Targets& pass, const Targets& draw) 
     return absent;
 }
 inline uint32_t subset_candidates(const Targets& pass, const Targets& draw) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         uint32_t odin = 0;
         if (odin_take_subset_candidates(pass, draw, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const uint32_t cxx = subset_candidates_cxx(pass, draw);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_subset_candidates(pass, draw, cxx);
     return cxx;
 }
@@ -136,14 +136,14 @@ inline uint32_t subset_absent_cxx(const Targets& pass, const Targets& draw, cons
     return absent;
 }
 inline uint32_t subset_absent(const Targets& pass, const Targets& draw, const uint32_t* sampled, size_t sampledCount) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         uint32_t odin = 0;
         if (odin_take_subset_absent(pass, draw, sampled, sampledCount, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const uint32_t cxx = subset_absent_cxx(pass, draw, sampled, sampledCount);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_subset_absent(pass, draw, sampled, sampledCount, cxx);
     return cxx;
 }
@@ -156,14 +156,14 @@ inline uint32_t clear_mask_cxx(uint32_t absent) {
     return m;
 }
 inline uint32_t clear_mask(uint32_t absent) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         uint32_t odin = 0;
         if (odin_take_clear_mask(absent, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const uint32_t cxx = clear_mask_cxx(absent);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_clear_mask(absent, cxx);
     return cxx;
 }

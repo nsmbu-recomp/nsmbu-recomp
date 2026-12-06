@@ -16,14 +16,14 @@ bool odin_take_lerp_f(float a, float b, float t, float* out);
 void odin_compare_lerp_f(float a, float b, float t, float cxx);
 
 inline float lerp_f(float a, float b, float t) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         float odin = 0.f;
         if (odin_take_lerp_f(a, b, t, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const float cxx = lerp_f_cxx(a, b, t);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_lerp_f(a, b, t, cxx);
     return cxx;
 }
@@ -37,14 +37,14 @@ bool odin_take_lerp_s16(int16_t a, int16_t b, float t, int16_t* out);
 void odin_compare_lerp_s16(int16_t a, int16_t b, float t, int16_t cxx);
 
 inline int16_t lerp_s16(int16_t a, int16_t b, float t) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int16_t odin = 0;
         if (odin_take_lerp_s16(a, b, t, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const int16_t cxx = lerp_s16_cxx(a, b, t);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_lerp_s16(a, b, t, cxx);
     return cxx;
 }
@@ -56,14 +56,14 @@ bool odin_take_lerp_u8(uint8_t a, uint8_t b, float t, uint8_t* out);
 void odin_compare_lerp_u8(uint8_t a, uint8_t b, float t, uint8_t cxx);
 
 inline uint8_t lerp_u8(uint8_t a, uint8_t b, float t) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         uint8_t odin = 0;
         if (odin_take_lerp_u8(a, b, t, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const uint8_t cxx = lerp_u8_cxx(a, b, t);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_lerp_u8(a, b, t, cxx);
     return cxx;
 }
@@ -88,13 +88,13 @@ bool odin_take_slerp_weights(float cosang, float t, float* wa, float* wb);
 void odin_compare_slerp_weights(float cosang, float t, float cxx_wa, float cxx_wb);
 
 inline void slerp_weights(float cosang, float t, float& wa, float& wb) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         if (odin_take_slerp_weights(cosang, t, &wa, &wb))
             return;
     }
     env::odin_only_note_fallback();
     slerp_weights_cxx(cosang, t, wa, wb);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_slerp_weights(cosang, t, wa, wb);
 }
 
@@ -117,14 +117,14 @@ bool odin_take_clamp_custom_fps(int f, int* out);
 void odin_compare_clamp_custom_fps(int f, int cxx);
 
 inline int clamp_custom_fps(int f) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int odin = 0;
         if (odin_take_clamp_custom_fps(f, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const int cxx = clamp_custom_fps_cxx(f);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_clamp_custom_fps(f, cxx);
     return cxx;
 }
@@ -149,14 +149,14 @@ bool odin_take_valid_fps(int f, int* out);
 void odin_compare_valid_fps(int f, int cxx);
 
 inline int valid_fps(int f) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int odin = 0;
         if (odin_take_valid_fps(f, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const int cxx = valid_fps_cxx(f);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_valid_fps(f, cxx);
     return cxx;
 }
@@ -180,14 +180,14 @@ bool odin_take_cap_fps(int fps, int hz, bool vsync, int* out);
 void odin_compare_cap_fps(int fps, int hz, bool vsync, int cxx);
 
 inline int cap_fps(int fps, int hz, bool vsync) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int odin = 0;
         if (odin_take_cap_fps(fps, hz, vsync, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const int cxx = cap_fps_cxx(fps, hz, vsync);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_cap_fps(fps, hz, vsync, cxx);
     return cxx;
 }
@@ -201,14 +201,14 @@ bool odin_take_pace_fps(int output, bool blend, bool fast_forward, int* out);
 void odin_compare_pace_fps(int output, bool blend, bool fast_forward, int cxx);
 
 inline int pace_fps(int output, bool blend, bool fast_forward) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int odin = 0;
         if (odin_take_pace_fps(output, blend, fast_forward, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const int cxx = pace_fps_cxx(output, blend, fast_forward);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_pace_fps(output, blend, fast_forward, cxx);
     return cxx;
 }
@@ -224,14 +224,14 @@ void odin_compare_wants_holds(bool uncapped, bool shed, bool blend, bool unlocke
                               bool cxx);
 
 inline bool wants_holds(bool uncapped, bool shed, bool blend, bool unlocked, bool rate_on, int paced_fps) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool odin = false;
         if (odin_take_wants_holds(uncapped, shed, blend, unlocked, rate_on, paced_fps, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const bool cxx = wants_holds_cxx(uncapped, shed, blend, unlocked, rate_on, paced_fps);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_wants_holds(uncapped, shed, blend, unlocked, rate_on, paced_fps, cxx);
     return cxx;
 }
@@ -246,14 +246,14 @@ bool odin_take_clamp_dt_ns(int64_t dt_ns, int64_t* out);
 void odin_compare_clamp_dt_ns(int64_t dt_ns, int64_t cxx);
 
 inline int64_t clamp_dt_ns(int64_t dt_ns) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int64_t odin = 0;
         if (odin_take_clamp_dt_ns(dt_ns, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const int64_t cxx = clamp_dt_ns_cxx(dt_ns);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_clamp_dt_ns(dt_ns, cxx);
     return cxx;
 }
@@ -268,14 +268,14 @@ bool odin_take_blend_t(int64_t acc_ns, float* out);
 void odin_compare_blend_t(int64_t acc_ns, float cxx);
 
 inline float blend_t(int64_t acc_ns) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         float odin = 0.f;
         if (odin_take_blend_t(acc_ns, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const float cxx = blend_t_cxx(acc_ns);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_blend_t(acc_ns, cxx);
     return cxx;
 }
@@ -286,14 +286,14 @@ bool odin_take_present_t(int logic_steps, float open_t, float* out);
 void odin_compare_present_t(int logic_steps, float open_t, float cxx);
 
 inline float present_t(int logic_steps, float open_t) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         float odin = 0.f;
         if (odin_take_present_t(logic_steps, open_t, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const float cxx = present_t_cxx(logic_steps, open_t);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_present_t(logic_steps, open_t, cxx);
     return cxx;
 }
@@ -309,14 +309,14 @@ bool odin_take_present_sample_t(bool logic_step, float hold_t, float* out);
 void odin_compare_present_sample_t(bool logic_step, float hold_t, float cxx);
 
 inline float present_sample_t(bool logic_step, float hold_t) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         float odin = 0.f;
         if (odin_take_present_sample_t(logic_step, hold_t, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const float cxx = present_sample_t_cxx(logic_step, hold_t);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_present_sample_t(logic_step, hold_t, cxx);
     return cxx;
 }
@@ -333,14 +333,14 @@ bool odin_take_camera_shift(bool valid, bool cur_valid, uint64_t stored_step, ui
 void odin_compare_camera_shift(bool valid, bool cur_valid, uint64_t stored_step, uint64_t logic_steps, bool cut, int cxx);
 
 inline CameraShift camera_shift(bool valid, bool cur_valid, uint64_t stored_step, uint64_t logic_steps, bool cut) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int odin = 0;
         if (odin_take_camera_shift(valid, cur_valid, stored_step, logic_steps, cut, &odin))
             return static_cast<CameraShift>(odin);
     }
     env::odin_only_note_fallback();
     const CameraShift cxx = camera_shift_cxx(valid, cur_valid, stored_step, logic_steps, cut);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_camera_shift(valid, cur_valid, stored_step, logic_steps, cut, static_cast<int>(cxx));
     return cxx;
 }
@@ -376,7 +376,7 @@ void odin_compare_advance_accumulator(int64_t acc_ns, int64_t dt_ns, bool interp
                                       float cxx_t, int64_t cxx_acc);
 
 inline WakePlan advance_accumulator(int64_t acc_ns, int64_t dt_ns, bool interpolate, int max_steps = kMaxLogicStepsPerWake) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int odin_steps = 0;
         float odin_t = 0.f;
         int64_t odin_acc = 0;
@@ -385,7 +385,7 @@ inline WakePlan advance_accumulator(int64_t acc_ns, int64_t dt_ns, bool interpol
     }
     env::odin_only_note_fallback();
     const WakePlan cxx = advance_accumulator_cxx(acc_ns, dt_ns, interpolate, max_steps);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_advance_accumulator(acc_ns, dt_ns, interpolate, max_steps, cxx.logic_steps, cxx.t, cxx.acc_ns);
     return cxx;
 }
@@ -399,14 +399,14 @@ bool odin_take_present_period_ns(int present_cap, int64_t* out);
 void odin_compare_present_period_ns(int present_cap, int64_t cxx);
 
 inline int64_t present_period_ns(int present_cap) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int64_t odin = 0;
         if (odin_take_present_period_ns(present_cap, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const int64_t cxx = present_period_ns_cxx(present_cap);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_present_period_ns(present_cap, cxx);
     return cxx;
 }
@@ -423,14 +423,14 @@ bool odin_take_skip_extra_course_draw(bool hold, bool course_play, int frames_qu
 void odin_compare_skip_extra_course_draw(bool hold, bool course_play, int frames_queued, bool cxx);
 
 inline bool skip_extra_course_draw(bool hold, bool course_play, int frames_queued) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool odin = false;
         if (odin_take_skip_extra_course_draw(hold, course_play, frames_queued, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const bool cxx = skip_extra_course_draw_cxx(hold, course_play, frames_queued);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_skip_extra_course_draw(hold, course_play, frames_queued, cxx);
     return cxx;
 }
@@ -443,14 +443,14 @@ bool odin_take_skip_settled_map_draw(bool previous_calc_was_hold, bool interpola
 void odin_compare_skip_settled_map_draw(bool previous_calc_was_hold, bool interpolating, bool course_play, bool cxx);
 
 inline bool skip_settled_map_draw(bool previous_calc_was_hold, bool interpolating, bool course_play) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool odin = false;
         if (odin_take_skip_settled_map_draw(previous_calc_was_hold, interpolating, course_play, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const bool cxx = skip_settled_map_draw_cxx(previous_calc_was_hold, interpolating, course_play);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_skip_settled_map_draw(previous_calc_was_hold, interpolating, course_play, cxx);
     return cxx;
 }
@@ -464,14 +464,14 @@ bool odin_take_logic_step_budget(int frames_queued, int max_steps, int* out);
 void odin_compare_logic_step_budget(int frames_queued, int max_steps, int cxx);
 
 inline int logic_step_budget(int frames_queued, int max_steps = kMaxLogicStepsPerWake) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int odin = 0;
         if (odin_take_logic_step_budget(frames_queued, max_steps, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const int cxx = logic_step_budget_cxx(frames_queued, max_steps);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_logic_step_budget(frames_queued, max_steps, cxx);
     return cxx;
 }
@@ -485,14 +485,14 @@ bool odin_take_shed_slot_ns(int chosen_fps, int64_t* out);
 void odin_compare_shed_slot_ns(int chosen_fps, int64_t cxx);
 
 inline int64_t shed_slot_ns(int chosen_fps) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int64_t odin = 0;
         if (odin_take_shed_slot_ns(chosen_fps, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const int64_t cxx = shed_slot_ns_cxx(chosen_fps);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_shed_slot_ns(chosen_fps, cxx);
     return cxx;
 }
@@ -569,14 +569,14 @@ bool odin_take_present_granule(int present_cap, int* out);
 void odin_compare_present_granule(int present_cap, int cxx);
 
 inline int present_granule(int present_cap) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int odin = 0;
         if (odin_take_present_granule(present_cap, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const int cxx = present_granule_cxx(present_cap);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_present_granule(present_cap, cxx);
     return cxx;
 }
@@ -591,14 +591,14 @@ bool odin_take_repeat_period_ns(bool course_play, int output_fps, int64_t* out);
 void odin_compare_repeat_period_ns(bool course_play, int output_fps, int64_t cxx);
 
 inline int64_t repeat_period_ns(bool course_play, int output_fps) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int64_t odin = 0;
         if (odin_take_repeat_period_ns(course_play, output_fps, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const int64_t cxx = repeat_period_ns_cxx(course_play, output_fps);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_repeat_period_ns(course_play, output_fps, cxx);
     return cxx;
 }
@@ -614,14 +614,14 @@ bool odin_take_bunched_present_delay_ns(bool course_play, int output_fps, int64_
 void odin_compare_bunched_present_delay_ns(bool course_play, int output_fps, int64_t since_ns, int64_t cxx);
 
 inline int64_t bunched_present_delay_ns(bool course_play, int output_fps, int64_t since_ns) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int64_t odin = 0;
         if (odin_take_bunched_present_delay_ns(course_play, output_fps, since_ns, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const int64_t cxx = bunched_present_delay_ns_cxx(course_play, output_fps, since_ns);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_bunched_present_delay_ns(course_play, output_fps, since_ns, cxx);
     return cxx;
 }
@@ -633,14 +633,14 @@ bool odin_take_skip_bunched_present(bool course_play, int output_fps, int64_t si
 void odin_compare_skip_bunched_present(bool course_play, int output_fps, int64_t since_ns, bool cxx);
 
 inline bool skip_bunched_present(bool course_play, int output_fps, int64_t since_ns) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool odin = false;
         if (odin_take_skip_bunched_present(course_play, output_fps, since_ns, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const bool cxx = skip_bunched_present_cxx(course_play, output_fps, since_ns);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_skip_bunched_present(course_play, output_fps, since_ns, cxx);
     return cxx;
 }
@@ -655,14 +655,14 @@ bool odin_take_collapse_duplicate_vsync(bool presented_since_wake, bool wake_val
 void odin_compare_collapse_duplicate_vsync(bool presented_since_wake, bool wake_valid, int64_t since_wake_ns, bool cxx);
 
 inline bool collapse_duplicate_vsync(bool presented_since_wake, bool wake_valid, int64_t since_wake_ns) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool odin = false;
         if (odin_take_collapse_duplicate_vsync(presented_since_wake, wake_valid, since_wake_ns, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const bool cxx = collapse_duplicate_vsync_cxx(presented_since_wake, wake_valid, since_wake_ns);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_collapse_duplicate_vsync(presented_since_wake, wake_valid, since_wake_ns, cxx);
     return cxx;
 }
@@ -676,14 +676,14 @@ bool odin_take_yield_blocked_draw_lock(bool course_setup, int64_t wait_ns, bool*
 void odin_compare_yield_blocked_draw_lock(bool course_setup, int64_t wait_ns, bool cxx);
 
 inline bool yield_blocked_draw_lock(bool course_setup, int64_t wait_ns) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool odin = false;
         if (odin_take_yield_blocked_draw_lock(course_setup, wait_ns, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const bool cxx = yield_blocked_draw_lock_cxx(course_setup, wait_ns);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_yield_blocked_draw_lock(course_setup, wait_ns, cxx);
     return cxx;
 }
@@ -698,14 +698,14 @@ bool odin_take_absorb_late_wake(int64_t last_ns, int64_t now_ns, int64_t period_
 void odin_compare_absorb_late_wake(int64_t last_ns, int64_t now_ns, int64_t period_ns, int64_t cxx);
 
 inline int64_t absorb_late_wake(int64_t last_ns, int64_t now_ns, int64_t period_ns) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int64_t odin = 0;
         if (odin_take_absorb_late_wake(last_ns, now_ns, period_ns, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const int64_t cxx = absorb_late_wake_cxx(last_ns, now_ns, period_ns);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_absorb_late_wake(last_ns, now_ns, period_ns, cxx);
     return cxx;
 }
@@ -738,7 +738,7 @@ void odin_compare_pace_present(int64_t now_ns, int64_t last_swap_ns, bool last_v
                                int64_t cxx_sleep, int64_t cxx_swap);
 
 inline PresentGap pace_present(int64_t now_ns, int64_t last_swap_ns, bool last_valid, int64_t period_ns) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int64_t odin_sleep = 0;
         int64_t odin_swap = 0;
         if (odin_take_pace_present(now_ns, last_swap_ns, last_valid, period_ns, &odin_sleep, &odin_swap))
@@ -746,7 +746,7 @@ inline PresentGap pace_present(int64_t now_ns, int64_t last_swap_ns, bool last_v
     }
     env::odin_only_note_fallback();
     const PresentGap cxx = pace_present_cxx(now_ns, last_swap_ns, last_valid, period_ns);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_pace_present(now_ns, last_swap_ns, last_valid, period_ns, cxx.sleep_ns, cxx.swap_ns);
     return cxx;
 }
@@ -772,7 +772,7 @@ void odin_compare_align_swap(int64_t elapsed_ns, int64_t period_ns, int64_t offs
                              int64_t cxx_offset);
 
 inline SwapAlign align_swap(int64_t elapsed_ns, int64_t period_ns, int64_t offset_ns) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int64_t odin_sleep = 0;
         int64_t odin_offset = 0;
         if (odin_take_align_swap(elapsed_ns, period_ns, offset_ns, &odin_sleep, &odin_offset))
@@ -780,7 +780,7 @@ inline SwapAlign align_swap(int64_t elapsed_ns, int64_t period_ns, int64_t offse
     }
     env::odin_only_note_fallback();
     const SwapAlign cxx = align_swap_cxx(elapsed_ns, period_ns, offset_ns);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_align_swap(elapsed_ns, period_ns, offset_ns, cxx.sleep_ns, cxx.offset_ns);
     return cxx;
 }
@@ -796,14 +796,14 @@ bool odin_take_logic_pass_elapsed(int64_t now, int64_t pass_start, int64_t step_
 void odin_compare_logic_pass_elapsed(int64_t now, int64_t pass_start, int64_t step_start, int64_t logic_pass, int64_t cxx);
 
 inline int64_t logic_pass_elapsed(int64_t now, int64_t pass_start, int64_t step_start, int64_t logic_pass) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int64_t odin = 0;
         if (odin_take_logic_pass_elapsed(now, pass_start, step_start, logic_pass, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const int64_t cxx = logic_pass_elapsed_cxx(now, pass_start, step_start, logic_pass);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_logic_pass_elapsed(now, pass_start, step_start, logic_pass, cxx);
     return cxx;
 }
@@ -814,14 +814,14 @@ bool odin_take_one_frame_budget(int64_t step, int64_t frame, int64_t* out);
 void odin_compare_one_frame_budget(int64_t step, int64_t frame, int64_t cxx);
 
 inline int64_t one_frame_budget(int64_t step, int64_t frame) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int64_t odin = 0;
         if (odin_take_one_frame_budget(step, frame, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const int64_t cxx = one_frame_budget_cxx(step, frame);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_one_frame_budget(step, frame, cxx);
     return cxx;
 }
@@ -833,14 +833,14 @@ bool odin_take_wait_after_drop(bool one_frame, bool* out);
 void odin_compare_wait_after_drop(bool one_frame, bool cxx);
 
 inline bool wait_after_drop(bool one_frame) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool odin = false;
         if (odin_take_wait_after_drop(one_frame, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const bool cxx = wait_after_drop_cxx(one_frame);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_wait_after_drop(one_frame, cxx);
     return cxx;
 }
@@ -856,14 +856,14 @@ bool odin_take_skip_to(int phase, int n, int64_t elapsed, int64_t pass, int64_t 
 void odin_compare_skip_to(int phase, int n, int64_t elapsed, int64_t pass, int64_t budget, int cxx);
 
 inline int skip_to(int phase, int n, int64_t elapsed, int64_t pass, int64_t budget) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int odin = 0;
         if (odin_take_skip_to(phase, n, elapsed, pass, budget, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const int cxx = skip_to_cxx(phase, n, elapsed, pass, budget);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_skip_to(phase, n, elapsed, pass, budget, cxx);
     return cxx;
 }
@@ -888,7 +888,7 @@ void odin_compare_slot_step_start(int64_t now, int64_t slot, int64_t frame, int6
                                   int64_t cxx_start, int cxx_how);
 
 inline StepPlan slot_step_start(int64_t now, int64_t slot, int64_t frame, int64_t step, bool wait, int64_t window = 0) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int64_t odin_start = 0;
         int odin_how = 0;
         if (odin_take_slot_step_start(now, slot, frame, step, wait, window, &odin_start, &odin_how))
@@ -896,7 +896,7 @@ inline StepPlan slot_step_start(int64_t now, int64_t slot, int64_t frame, int64_
     }
     env::odin_only_note_fallback();
     const StepPlan cxx = slot_step_start_cxx(now, slot, frame, step, wait, window);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_slot_step_start(now, slot, frame, step, wait, window, cxx.start, static_cast<int>(cxx.how));
     return cxx;
 }
@@ -912,14 +912,14 @@ bool odin_take_keep_window(int64_t step, int64_t frame, bool one_frame, int64_t*
 void odin_compare_keep_window(int64_t step, int64_t frame, bool one_frame, int64_t cxx);
 
 inline int64_t keep_window(int64_t step, int64_t frame, bool one_frame) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int64_t odin = 0;
         if (odin_take_keep_window(step, frame, one_frame, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const int64_t cxx = keep_window_cxx(step, frame, one_frame);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_keep_window(step, frame, one_frame, cxx);
     return cxx;
 }
@@ -937,14 +937,14 @@ bool odin_take_even_pacing_enabled(bool android, const char* env_value, bool* ou
 void odin_compare_even_pacing_enabled(bool android, const char* env_value, bool cxx);
 
 inline bool even_pacing_enabled(bool android, const char* env_value) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         bool odin = false;
         if (odin_take_even_pacing_enabled(android, env_value, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const bool cxx = even_pacing_enabled_cxx(android, env_value);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_even_pacing_enabled(android, env_value, cxx);
     return cxx;
 }

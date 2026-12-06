@@ -17,14 +17,14 @@ inline Mode parse_cxx(const char* v) {
 }
 
 inline Mode parse(const char* v) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int odin = 0;
         if (odin_take_phone_parse(v, &odin))
             return Mode(odin);
     }
     env::odin_only_note_fallback();
     const Mode cxx = parse_cxx(v);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_phone_parse(v, int(cxx));
     return cxx;
 }
@@ -36,14 +36,14 @@ inline bool touch_selected_cxx(bool controlsVisible, bool lastTouch) {
 }
 
 inline bool touch_selected(bool controlsVisible, bool lastTouch) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int odin = 0;
         if (odin_take_phone_touch(controlsVisible, lastTouch, &odin))
             return odin != 0;
     }
     env::odin_only_note_fallback();
     const bool cxx = touch_selected_cxx(controlsVisible, lastTouch);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_phone_touch(controlsVisible, lastTouch, cxx ? 1 : 0);
     return cxx;
 }
@@ -55,14 +55,14 @@ inline bool allowed_cxx(Mode mode, bool touchActive, bool hasControllerRumble) {
 }
 
 inline bool allowed(Mode mode, bool touchActive, bool hasControllerRumble) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int odin = 0;
         if (odin_take_phone_allowed(int(mode), touchActive, hasControllerRumble, &odin))
             return odin != 0;
     }
     env::odin_only_note_fallback();
     const bool cxx = allowed_cxx(mode, touchActive, hasControllerRumble);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_phone_allowed(int(mode), touchActive, hasControllerRumble, cxx ? 1 : 0);
     return cxx;
 }

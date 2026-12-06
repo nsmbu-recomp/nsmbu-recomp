@@ -120,14 +120,14 @@ Joining joining_type_cxx(uint32_t cp) {
 }
 
 Joining joining_type(uint32_t cp) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         uint8_t odin = 0;
         if (odin_take_joining_type(cp, &odin))
             return (Joining)odin;
     }
     env::odin_only_note_fallback();
     const Joining cxx = joining_type_cxx(cp);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_joining_type(cp, (uint8_t)cxx);
     return cxx;
 }
@@ -152,14 +152,14 @@ uint32_t presentation_form_cxx(uint32_t cp, Form form) {
 }
 
 uint32_t presentation_form(uint32_t cp, Form form) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         uint32_t odin = 0;
         if (odin_take_presentation_form(cp, (uint8_t)form, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const uint32_t cxx = presentation_form_cxx(cp, form);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_presentation_form(cp, (uint8_t)form, cxx);
     return cxx;
 }
@@ -177,14 +177,14 @@ uint32_t lam_alef_cxx(uint32_t alef, bool final_form) {
 }
 
 uint32_t lam_alef(uint32_t alef, bool final_form) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         uint32_t odin = 0;
         if (odin_take_lam_alef(alef, final_form, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const uint32_t cxx = lam_alef_cxx(alef, final_form);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_lam_alef(alef, final_form, cxx);
     return cxx;
 }
@@ -239,14 +239,14 @@ Bidi bidi_class_cxx(uint32_t cp) {
 }
 
 Bidi bidi_class(uint32_t cp) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         uint8_t odin = 0;
         if (odin_take_bidi_class(cp, &odin))
             return (Bidi)odin;
     }
     env::odin_only_note_fallback();
     const Bidi cxx = bidi_class_cxx(cp);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_bidi_class(cp, (uint8_t)cxx);
     return cxx;
 }
@@ -287,14 +287,14 @@ uint32_t mirror_cxx(uint32_t cp) {
 }
 
 uint32_t mirror(uint32_t cp) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         uint32_t odin = cp;
         if (odin_take_mirror(cp, &odin))
             return odin;
     }
     env::odin_only_note_fallback();
     const uint32_t cxx = mirror_cxx(cp);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_mirror(cp, cxx);
     return cxx;
 }
@@ -370,7 +370,7 @@ extern "C" int rtl_shape_has(uint32_t cp, void* user) {
 }
 
 std::vector<uint32_t> shape(const std::u16string& s, const HasGlyph& has) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         std::vector<uint32_t> odin(s.size());
         size_t n = 0;
         if (odin_take_shape(s.data(), s.size(), rtl_shape_has, const_cast<HasGlyph*>(&has), odin.data(), &n)) {
@@ -380,7 +380,7 @@ std::vector<uint32_t> shape(const std::u16string& s, const HasGlyph& has) {
     }
     env::odin_only_note_fallback();
     const std::vector<uint32_t> cxx = shape_cxx(s, has);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_shape(s.data(), s.size(), rtl_shape_has, const_cast<HasGlyph*>(&has), cxx);
     return cxx;
 }
@@ -478,14 +478,14 @@ std::vector<uint8_t> resolve_levels(const std::vector<Bidi>& in, int para) {
     std::vector<uint8_t> cls(in.size());
     for (size_t i = 0; i < in.size(); i++)
         cls[i] = (uint8_t)in[i];
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         std::vector<uint8_t> odin(in.size());
         if (odin_take_resolve_levels(cls.data(), cls.size(), para, odin.data()))
             return odin;
     }
     env::odin_only_note_fallback();
     const std::vector<uint8_t> cxx = resolve_levels_cxx(in, para);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_resolve_levels(cls.data(), cls.size(), para, cxx.data());
     return cxx;
 }
@@ -522,14 +522,14 @@ std::vector<size_t> visual_order(std::vector<uint8_t> lv, const std::vector<bool
     std::vector<uint8_t> flags(ws.size());
     for (size_t i = 0; i < ws.size(); i++)
         flags[i] = ws[i] ? 1 : 0;
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         std::vector<size_t> odin(lv.size());
         if (odin_take_visual_order(lv.data(), lv.size(), flags.data(), flags.size(), para, odin.data()))
             return odin;
     }
     env::odin_only_note_fallback();
     const std::vector<size_t> cxx = visual_order_cxx(lv, ws, para);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_visual_order(lv.data(), lv.size(), flags.data(), flags.size(), para, cxx.data());
     return cxx;
 }
@@ -587,7 +587,7 @@ Plan plan_cxx(const uint16_t* s, size_t n, const HasGlyph& has) {
 }
 
 Plan plan(const uint16_t* s, size_t n, const HasGlyph& has) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         Plan odin;
         odin.code.assign(n, 0);
         odin.skip.assign(n, 0);
@@ -602,7 +602,7 @@ Plan plan(const uint16_t* s, size_t n, const HasGlyph& has) {
     }
     env::odin_only_note_fallback();
     const Plan cxx = plan_cxx(s, n, has);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_plan(s, n, rtl_shape_has, const_cast<HasGlyph*>(&has), cxx);
     return cxx;
 }
@@ -644,14 +644,14 @@ std::vector<float> reorder_line(const std::vector<Glyph>& g, int para) {
         level[i] = g[i].level;
         ws[i] = g[i].ws ? 1 : 0;
     }
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         std::vector<float> odin(n);
         if (odin_take_reorder_line(pen.data(), advance.data(), level.data(), ws.data(), n, para, odin.data()))
             return odin;
     }
     env::odin_only_note_fallback();
     const std::vector<float> cxx = reorder_line_cxx(g, para);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_reorder_line(pen.data(), advance.data(), level.data(), ws.data(), n, para, cxx.data());
     return cxx;
 }

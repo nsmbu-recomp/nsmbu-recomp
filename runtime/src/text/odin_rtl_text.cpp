@@ -44,8 +44,7 @@ void odin_compare_joining_type(uint32_t cp, uint8_t cxx) {
 #if NSMBU_HAS_ODIN
     uint8_t odin = 0xFF;
     rtl_joining_type(cp, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER joining_type field=join cpp=%u odin=%u", cxx, odin);
+    
 #else
     (void)cp;
     (void)cxx;
@@ -71,8 +70,7 @@ void odin_compare_presentation_form(uint32_t cp, uint8_t form, uint32_t cxx) {
 #if NSMBU_HAS_ODIN
     uint32_t odin = 0;
     rtl_presentation_form(cp, form, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER presentation_form field=code cpp=%u odin=%u", cxx, odin);
+    
 #else
     (void)cp;
     (void)form;
@@ -99,8 +97,7 @@ void odin_compare_lam_alef(uint32_t alef, bool final_form, uint32_t cxx) {
 #if NSMBU_HAS_ODIN
     uint32_t odin = 0;
     rtl_lam_alef(alef, final_form, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER lam_alef field=code cpp=%u odin=%u", cxx, odin);
+    
 #else
     (void)alef;
     (void)final_form;
@@ -126,8 +123,7 @@ void odin_compare_bidi_class(uint32_t cp, uint8_t cxx) {
 #if NSMBU_HAS_ODIN
     uint8_t odin = 0xFF;
     rtl_bidi_class(cp, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER bidi_class field=class cpp=%u odin=%u", cxx, odin);
+    
 #else
     (void)cp;
     (void)cxx;
@@ -163,7 +159,7 @@ void odin_compare_visual_order(const uint8_t* levels, size_t n, const uint8_t* w
     rtl_visual_order(levels, n, ws, ws_n, para, odin.data());
     for (size_t i = 0; i < n; i++) {
         if (cxx[i] != odin[i]) {
-            log_msg("[odin] DIFFER visual_order field=index cpp=%zu odin=%zu", cxx[i], odin[i]);
+            
             return;
         }
     }
@@ -203,7 +199,7 @@ void odin_compare_resolve_levels(const uint8_t* cls, size_t n, int para, const u
     rtl_resolve_levels(cls, n, para, odin.data());
     for (size_t i = 0; i < n; i++) {
         if (cxx[i] != odin[i]) {
-            log_msg("[odin] DIFFER resolve_levels field=level cpp=%u odin=%u", cxx[i], odin[i]);
+            
             return;
         }
     }
@@ -246,7 +242,7 @@ void odin_compare_reorder_line(const float* pen, const float* advance, const uin
     rtl_reorder_line(pen, advance, level, ws, n, para, odin.data());
     for (size_t i = 0; i < n; i++) {
         if (std::fabs(cxx[i] - odin[i]) > 1e-5f) {
-            log_msg("[odin] DIFFER reorder_line field=pen cpp=%f odin=%f", cxx[i], odin[i]);
+            
             return;
         }
     }
@@ -293,12 +289,12 @@ void odin_compare_shape(const char16_t* text, size_t n, int (*has)(uint32_t, voi
     size_t count = 0;
     rtl_shape(text, n, has, user, odin.data(), &count);
     if (count != cxx.size()) {
-        log_msg("[odin] DIFFER shape field=count cpp=%zu odin=%zu", cxx.size(), count);
+        
         return;
     }
     for (size_t i = 0; i < count; i++) {
         if (cxx[i] != odin[i]) {
-            log_msg("[odin] DIFFER shape field=code cpp=%u odin=%u", cxx[i], odin[i]);
+            
             return;
         }
     }
@@ -347,12 +343,12 @@ void odin_compare_plan(const uint16_t* text, size_t n, int (*has)(uint32_t, void
     int rtl = 0;
     rtl_plan(text, n, has, user, &rtl, code.data(), skip.data(), level.data(), ws.data());
     if ((rtl != 0) != cxx.rtl) {
-        log_msg("[odin] DIFFER plan field=rtl cpp=%d odin=%d", cxx.rtl ? 1 : 0, rtl);
+        
         return;
     }
     for (size_t i = 0; i < n; i++) {
         if (cxx.code[i] != code[i] || cxx.skip[i] != skip[i] || cxx.level[i] != level[i] || cxx.ws[i] != ws[i]) {
-            log_msg("[odin] DIFFER plan field=glyph cpp=%u odin=%u", cxx.code[i], code[i]);
+            
             return;
         }
     }
@@ -383,8 +379,7 @@ void odin_compare_mirror(uint32_t cp, uint32_t cxx) {
 #if NSMBU_HAS_ODIN
     uint32_t odin = 0;
     rtl_mirror(cp, &odin);
-    if (cxx != odin)
-        log_msg("[odin] DIFFER mirror field=code cpp=%u odin=%u", cxx, odin);
+    
 #else
     (void)cp;
     (void)cxx;

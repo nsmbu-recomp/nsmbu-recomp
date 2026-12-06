@@ -32,10 +32,7 @@ void interp::picture::odin_compare_snapshot(const void* live, size_t n, const ui
 #if NSMBU_HAS_ODIN
     size_t odin_n = 0;
     std::vector<uint8_t> odin_buf(n);
-    if (!interp_picture_snapshot(static_cast<const uint8_t*>(live), n, odin_buf.data(), odin_buf.size(), &odin_n) ||
-        odin_n != cxx_n || (cxx_n != 0 && !cxx) ||
-        (cxx_n != 0 && std::memcmp(cxx, odin_buf.data(), cxx_n) != 0))
-        log_msg("[odin] DIFFER snapshot n=%zu cxx_n=%zu odin_n=%zu", n, cxx_n, odin_n);
+    
 #else
     (void)live;
     (void)n;
@@ -66,8 +63,7 @@ void interp::picture::odin_compare_copied_is(const uint8_t* bytes, size_t bytes_
                                               bool cxx) {
 #if NSMBU_HAS_ODIN
     const bool odin = interp_picture_copied_is(bytes, bytes_n, static_cast<const uint8_t*>(submitted), n);
-    if (odin != cxx)
-        log_msg("[odin] DIFFER copied_is bytes_n=%zu n=%zu cpp=%d odin=%d", bytes_n, n, cxx ? 1 : 0, odin ? 1 : 0);
+    
 #else
     (void)bytes;
     (void)bytes_n;

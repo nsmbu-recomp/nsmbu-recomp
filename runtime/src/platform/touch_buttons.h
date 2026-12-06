@@ -15,14 +15,14 @@ inline bool visible_cxx(int mode, bool controller, bool revealed) {
 }
 
 inline bool visible(int mode, bool controller, bool revealed) {
-    if (env::ODIN_ONLY.enabled()) {
+    NSMBU_IF_ODIN(env::odin_bodies_on()) {
         int odin = 0;
         if (odin_take_touch_visible(mode, controller, revealed, &odin))
             return odin != 0;
     }
     env::odin_only_note_fallback();
     const bool cxx = visible_cxx(mode, controller, revealed);
-    if (env::ODIN.enabled())
+    NSMBU_IF_ODIN(env::odin_compare_on())
         odin_compare_touch_visible(mode, controller, revealed, cxx ? 1 : 0);
     return cxx;
 }

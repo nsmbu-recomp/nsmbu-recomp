@@ -58,7 +58,7 @@ struct AndroidTelemetry {
 
     void read(const std::filesystem::path& root = "/sys") {
         const std::string text = root.string();
-        if (env::ODIN_ONLY.enabled() && text.size() <= 4000) {
+        NSMBU_IF_ODIN(env::odin_bodies_on() && text.size() <= 4000) {
             double next = -1;
             char names[8][80] = {};
             double values[8] = {};
@@ -73,7 +73,7 @@ struct AndroidTelemetry {
         }
         read_cxx(root);
         env::odin_only_note_fallback();
-        if (text.size() <= 4000 && env::ODIN.enabled())
+        NSMBU_IF_ODIN(text.size() <= 4000 && env::odin_compare_on())
             odin_compare_read(text.c_str(), busy, temperatures);
     }
 };
