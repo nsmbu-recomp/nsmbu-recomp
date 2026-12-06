@@ -131,5 +131,28 @@ int main() {
 #else
     assert(logs.empty());
 #endif
+    unsetenv(env::ODIN_ONLY.name());
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    assert(m.average() == 61.5);
+    perf::Metric none;
+    assert(none.average() == -1);
+    none.total = 2.5;
+    none.count = 1;
+    assert(none.average() == 2.5);
+    assert(logs.empty());
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    logs.clear();
+    assert(m.average() == 61.5);
+#if NSMBU_HAS_ODIN
+    assert(!logs.empty());
+    for (const std::string& line : logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(logs.empty());
+#endif
     std::cout << "perf_metrics: formatting, rolling averages, deferred GPU sums, reactivation, hidden counters PASS\n";
 }

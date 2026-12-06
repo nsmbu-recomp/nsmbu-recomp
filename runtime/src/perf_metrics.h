@@ -1,10 +1,14 @@
 #pragma once
+#include "core/env.h"
+
 #include <array>
 #include <cmath>
 #include <cstdint>
 #include <string>
 
 namespace perf {
+bool odin_take_average(unsigned count, double total, double* out);
+void odin_compare_average(unsigned count, double total, double cxx);
 struct Metric {
     static constexpr unsigned capacity = 120;
     std::array<double, capacity> values{};
@@ -17,7 +21,18 @@ struct Metric {
         total += values[next] = ms;
         next = (next + 1) % capacity;
     }
-    double average() const { return count ? total / count : -1; }
+    double average() const {
+        if (env::ODIN_ONLY.enabled()) {
+            double odin = 0;
+            if (odin_take_average(count, total, &odin))
+                return odin;
+        }
+        env::odin_only_note_fallback();
+        const double cxx = count ? total / count : -1;
+        if (env::ODIN.enabled())
+            odin_compare_average(count, total, cxx);
+        return cxx;
+    }
 };
 struct Snapshot { Metric game, render, gpu, shader_recomp; };
 void set_demand(bool overlay, bool report);

@@ -7,6 +7,7 @@
 void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 
 #if NSMBU_HAS_ODIN
+extern "C" void perf_average(unsigned count, double total, double* out);
 extern "C" void perf_format(unsigned game_count, double game_current, double game_total, unsigned render_count,
                             double render_current, double render_total, unsigned gpu_count, double gpu_current,
                             double gpu_total, unsigned shader_count, double shader_current, double shader_total,
@@ -14,6 +15,36 @@ extern "C" void perf_format(unsigned game_count, double game_current, double gam
 #endif
 
 namespace perf {
+
+bool odin_take_average(unsigned count, double total, double* out) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("average");
+    if (!out)
+        return false;
+    perf_average(count, total, out);
+    return true;
+#else
+    (void)count;
+    (void)total;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_average(unsigned count, double total, double cxx) {
+#if NSMBU_HAS_ODIN
+    double odin = 0;
+    perf_average(count, total, &odin);
+    const bool nan = cxx != cxx && odin != odin;
+    const double gap = cxx > odin ? cxx - odin : odin - cxx;
+    if (!nan && gap > 1e-5)
+        log_msg("[odin] DIFFER average count=%u cpp=%.6f odin=%.6f", count, cxx, odin);
+#else
+    (void)count;
+    (void)total;
+    (void)cxx;
+#endif
+}
 
 bool odin_take_format(const Snapshot& s, char* out, int cap, int* out_n) {
 #if NSMBU_HAS_ODIN

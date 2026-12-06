@@ -34,6 +34,18 @@ perf_time :: proc(out: [^]u8, cap: int, used: ^int, count: c.uint, current, tota
 }
 
 @(export)
+perf_average :: proc(count: c.uint, total: f64, out: ^f64) {
+	if out == nil {
+		return
+	}
+	if count == 0 {
+		out^ = -1
+		return
+	}
+	out^ = total / f64(count)
+}
+
+@(export)
 perf_format :: proc(game_count: c.uint, game_current, game_total: f64, render_count: c.uint, render_current, render_total: f64, gpu_count: c.uint, gpu_current, gpu_total: f64, shader_count: c.uint, shader_current, shader_total: f64, out: [^]u8, cap: c.int, out_n: ^c.int) {
 	if out_n != nil {
 		out_n^ = -1
