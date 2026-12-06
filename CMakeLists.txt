@@ -440,7 +440,9 @@ target_include_directories(cannon_guard_test PRIVATE runtime/src runtime/include
 target_compile_options(cannon_guard_test PRIVATE -UNDEBUG)
 nsmbu_link_odin_unit(cannon_guard_test "${CMAKE_SOURCE_DIR}/runtime/src/hooks/odin_cannon_guard.cpp")
 add_executable(game_folder_test runtime/test/game_folder_test.cpp runtime/src/core/game_folder.cpp)
-target_include_directories(game_folder_test PRIVATE runtime/src)
+target_include_directories(game_folder_test PRIVATE runtime/src ${CMAKE_SOURCE_DIR}/vendor/xxHash)
+target_link_libraries(game_folder_test PRIVATE ZLIB::ZLIB)
+nsmbu_link_odin_unit(game_folder_test "${CMAKE_SOURCE_DIR}/runtime/src/gfx/vulkan/odin_shader_disk_cache.cpp")
 target_compile_options(game_folder_test PRIVATE -UNDEBUG)
 
 add_executable(quit_prompt_test runtime/test/quit_prompt_test.cpp runtime/src/core/env.cpp)

@@ -1,11 +1,25 @@
+#include "core/env.h"
 #include "core/game_folder.h"
 #include "core/user_error.h"
 
+#include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <vector>
+
+static std::vector<std::string> g_logs;
+void log_msg(const char* fmt, ...) {
+    char buf[512];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(buf, sizeof buf, fmt, ap);
+    va_end(ap);
+    g_logs.emplace_back(buf);
+    std::fprintf(stderr, "%s\n", buf);
+}
 
 namespace user_error {
 [[noreturn]] void fail(const std::string&, IssueKind) { std::abort(); }
@@ -37,6 +51,8 @@ static void write_tree(const std::filesystem::path& root, const char* title, boo
 }
 
 int main() {
+    unsetenv(env::ODIN.name());
+    unsetenv(env::ODIN_ONLY.name());
     namespace fs = std::filesystem;
     const std::string missing = game_folder::unusable_reason("missing-game-folder-issue-85");
     check(missing.find("Game folder not found.") != std::string::npos, "missing folder names the failure");
@@ -64,6 +80,27 @@ int main() {
     write_tree(tmp / "nocourse", "0005000010101d00", false);
     const std::string incomplete = game_folder::unusable_reason((tmp / "nocourse").string());
     check(incomplete.find("1-1.szs") != std::string::npos, "folder without 1-1 is incomplete");
+    setenv(env::ODIN.name(), "1", 1);
+    g_logs.clear();
+    check(game_folder::unusable_reason("missing-game-folder-issue-85") == missing, "missing folder agrees");
+    check(game_folder::unusable_reason((tmp / "update").string()) == update, "update folder agrees");
+    check(game_folder::unusable_reason((tmp / "full").string()).empty(), "full folder agrees");
+    check(game_folder::unusable_reason((tmp / "nocourse").string()) == incomplete, "incomplete folder agrees");
+    check(g_logs.empty(), "compare is silent");
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    check(game_folder::unusable_reason((tmp / "full").string()).empty(), "full folder from odin");
+#if NSMBU_HAS_ODIN
+    check(!g_logs.empty(), "only line");
+    for (const std::string& line : g_logs)
+        check(line.compare(0, 12, "[odin] ONLY ") == 0, "only prefix");
+    check(env::odin_only_fallback_count() == 0, "no fallback");
+#else
+    check(g_logs.empty(), "no odin");
+#endif
+    unsetenv(env::ODIN_ONLY.name());
     fs::remove_all(tmp, ec);
 
     if (g_failed) {

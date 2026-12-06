@@ -1,6 +1,10 @@
 #include "core/game_folder.h"
 
+#include "core/env.h"
+#include "core/odin_log.h"
 #include "core/user_error.h"
+
+#include <cstring>
 
 #include <algorithm>
 #include <cctype>
@@ -90,7 +94,7 @@ std::string shown_path(const fs::path& base) {
 
 }
 
-std::string unusable_reason(const std::string& root) {
+std::string unusable_reason_cxx(const std::string& root) {
     const fs::path base(root);
     std::error_code ec;
     if (!fs::is_directory(base, ec) || ec) return with_path("Game folder not found.", shown_path(base), kMissing);
@@ -109,6 +113,57 @@ std::string unusable_reason(const std::string& root) {
                          root, kFix);
     }
     return {};
+}
+
+#if NSMBU_HAS_ODIN
+extern "C" void game_folder_reason(const char* root, char* out, int cap, int* out_n, int* overflow);
+#endif
+
+bool odin_take_unusable(const char* root, char* out, int cap, int* out_n) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("unusable_reason");
+    if (!root || !out || !out_n || cap < 2)
+        return false;
+    int overflow = 0;
+    game_folder_reason(root, out, cap, out_n, &overflow);
+    return overflow == 0 && *out_n >= 0 && *out_n < cap;
+#else
+    (void)root;
+    (void)out;
+    (void)cap;
+    (void)out_n;
+    return false;
+#endif
+}
+
+void odin_compare_unusable(const char* root, const std::string& cxx) {
+#if NSMBU_HAS_ODIN
+    char out[4096];
+    int n = 0;
+    int overflow = 0;
+    game_folder_reason(root, out, (int)sizeof out, &n, &overflow);
+    if (overflow || n < 0 || n >= (int)sizeof out)
+        return;
+    if (cxx.size() != (size_t)n || std::memcmp(cxx.data(), out, (size_t)n) != 0)
+        log_msg("[odin] DIFFER unusable_reason cpp=%zu odin=%d", cxx.size(), n);
+#else
+    (void)root;
+    (void)cxx;
+#endif
+}
+
+std::string unusable_reason(const std::string& root) {
+    if (env::ODIN_ONLY.enabled() && root.size() <= 4000) {
+        char out[4096];
+        int n = 0;
+        if (odin_take_unusable(root.c_str(), out, (int)sizeof out, &n))
+            return std::string(out, (size_t)n);
+    }
+    const std::string cxx = unusable_reason_cxx(root);
+    env::odin_only_note_fallback();
+    if (root.size() <= 4000 && env::ODIN.enabled())
+        odin_compare_unusable(root.c_str(), cxx);
+    return cxx;
 }
 
 [[noreturn]] void fail(const std::string& reason) { user_error::fail(reason); }
