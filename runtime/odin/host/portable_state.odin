@@ -239,6 +239,31 @@ pstate_hex :: proc(data: [^]u8, n: c.int, out: [^]u8, out_cap: c.int, out_n, fai
 	out_n^ = n * 2
 }
 
+@(export)
+pstate_clean :: proc(text: [^]u8, n: c.int, out: [^]u8, out_cap: c.int, out_n, fail: ^c.int) {
+	if fail != nil {
+		fail^ = 0
+	}
+	if out_n != nil {
+		out_n^ = 0
+	}
+	if fail == nil || out_n == nil || out == nil || n < 0 || int(n) > 4096 || int(out_cap) < 128 || (n > 0 && text == nil) {
+		if fail != nil {
+			fail^ = 1
+		}
+		return
+	}
+	count := 0
+	for i in 0 ..< int(n) {
+		c := text[i]
+		if c >= 0x20 && c != 0x7F && count < 128 {
+			out[count] = c
+			count += 1
+		}
+	}
+	out_n^ = c.int(count)
+}
+
 line_put :: proc(dst: [^]u8, cap: int, text: string) -> bool {
 	if dst == nil || len(text) + 1 > cap {
 		return false

@@ -97,12 +97,23 @@ bool unhex(const std::string& s, std::vector<uint8_t>& out) {
     return cxx;
 }
 
-std::string clean(const std::string& v) {
+std::string clean_cxx(const std::string& v) {
     std::string s;
     for (unsigned char c : v)
         if (c >= 0x20 && c != 0x7F) s += (char)c;
     if (s.size() > kMaxText) s.resize(kMaxText);
     return s;
+}
+std::string clean(const std::string& v) {
+    if (env::ODIN_ONLY.enabled() && v.size() <= 4096) {
+        std::string out;
+        if (odin_take_clean(v.data(), v.size(), out)) return out;
+    }
+    const std::string cxx = clean_cxx(v);
+    env::odin_only_note_fallback();
+    if (v.size() <= 4096 && env::ODIN.enabled())
+        odin_compare_clean(v.data(), v.size(), cxx);
+    return cxx;
 }
 std::string trim(const std::string& s) {
     size_t a = s.find_first_not_of(" \t\r"), b = s.find_last_not_of(" \t\r");

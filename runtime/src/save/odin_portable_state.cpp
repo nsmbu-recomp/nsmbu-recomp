@@ -22,6 +22,7 @@ extern "C" void pstate_unhex(const char* text, int n, uint8_t* out, int out_cap,
 extern "C" void pstate_parse_floats(const char* text, int n, int count, float* out, int* ok, int* fail);
 extern "C" void pstate_parse_int(const char* text, int n, long long* out, int* ok, int* fail);
 extern "C" void pstate_hex(const uint8_t* data, int n, uint8_t* out, int out_cap, int* out_n, int* fail);
+extern "C" void pstate_clean(const char* text, int n, char* out, int out_cap, int* out_n, int* fail);
 #endif
 
 static bool lines_span(const uint8_t*& p, const uint8_t* end, std::string& out) {
@@ -130,6 +131,42 @@ static bool parse_floats_decode(const char* text, size_t n, float* out, int coun
 #else
     (void)text; (void)n; (void)out; (void)count; (void)ok;
     return false;
+#endif
+}
+
+static bool clean_decode(const char* text, size_t n, std::string& out) {
+#if NSMBU_HAS_ODIN
+    if (n > 4096) return false;
+    char buf[128];
+    int got = 0, fail = 0;
+    pstate_clean(n ? text : "", (int)n, buf, (int)sizeof buf, &got, &fail);
+    if (fail || got < 0 || got > (int)sizeof buf) return false;
+    out.assign(buf, (size_t)got);
+    return true;
+#else
+    (void)text; (void)n; (void)out;
+    return false;
+#endif
+}
+
+bool pstate::odin_take_clean(const char* text, size_t n, std::string& out) {
+#if NSMBU_HAS_ODIN
+    if (!clean_decode(text, n, out)) return false;
+    odin_only_log("clean");
+    return true;
+#else
+    (void)text; (void)n; (void)out;
+    return false;
+#endif
+}
+
+void pstate::odin_compare_clean(const char* text, size_t n, const std::string& cxx) {
+#if NSMBU_HAS_ODIN
+    std::string odin;
+    if (!clean_decode(text, n, odin)) return;
+    if (odin != cxx) log_msg("[odin] DIFFER clean cpp=%zu odin=%zu", cxx.size(), odin.size());
+#else
+    (void)text; (void)n; (void)cxx;
 #endif
 }
 

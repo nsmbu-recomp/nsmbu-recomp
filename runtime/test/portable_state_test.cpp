@@ -377,6 +377,11 @@ int main() {
 
     CHECK(crc32("123456789", 9) == 0xCBF43926u);
 
+    State named = s;
+    named.player_name = std::string(1, '\x01') + std::string(200, 'B') + std::string(1, '\x7f');
+    std::string cleaned = write(named, why);
+    CHECK(cleaned.find("player_name = " + std::string(128, 'B') + "\n") != std::string::npos);
+
     for (int odin_pass = 0; odin_pass < 2; ++odin_pass) {
     if (odin_pass == 0) {
         put_env_odin();
@@ -459,6 +464,7 @@ int main() {
     {
         std::string w;
         CHECK(write(s, w) == text);
+        CHECK(write(named, w) == cleaned);
         check_odin_logs(odin_pass);
     }
     g_logs.clear();
