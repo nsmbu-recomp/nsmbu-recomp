@@ -1,6 +1,7 @@
 
 #include "save/portable_state.h"
 
+#include "core/odin_log.h"
 #include <cstdio>
 #include <cstring>
 #include <locale>
@@ -108,8 +109,8 @@ void be32(uint8_t* p, uint32_t v) {
 }
 uint32_t rd32(const uint8_t* p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; }
 
-bool lines_of(const std::string& text, std::vector<std::pair<std::string, std::string>>& kv, std::string& body,
-              std::string& checksum, std::string& why) {
+bool lines_of_cxx(const std::string& text, std::vector<std::pair<std::string, std::string>>& kv, std::string& body,
+                  std::string& checksum, std::string& why) {
     if (text.size() > kMaxFileSize) {
         why = "file is larger than " + std::to_string(kMaxFileSize / 1024) + " KB";
         return false;
@@ -146,6 +147,18 @@ bool lines_of(const std::string& text, std::vector<std::pair<std::string, std::s
     }
     why = "no checksum (file is truncated?)";
     return false;
+}
+bool lines_of(const std::string& text, std::vector<std::pair<std::string, std::string>>& kv, std::string& body,
+              std::string& checksum, std::string& why) {
+    if (env::ODIN_ONLY.enabled()) {
+        bool ok = false;
+        if (odin_take_lines(text.data(), text.size(), why, body, checksum, kv, &ok)) return ok;
+    }
+    const bool cxx = lines_of_cxx(text, kv, body, checksum, why);
+    env::odin_only_note_fallback();
+    if (env::ODIN.enabled())
+        odin_compare_lines(text.data(), text.size(), cxx, why, body, checksum, kv);
+    return cxx;
 }
 
 }

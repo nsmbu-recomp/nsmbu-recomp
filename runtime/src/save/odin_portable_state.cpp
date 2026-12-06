@@ -17,7 +17,46 @@ extern "C" void pstate_seal_nsmbu_savedata(uint8_t* block, size_t n);
 extern "C" bool pstate_nsmbu_savedata_ok(const uint8_t* data, size_t n);
 extern "C" bool pstate_blob_check(const char* text, char* why, size_t why_cap);
 extern "C" void pstate_savedata_ok(const uint8_t* block, size_t n, int* out);
+extern "C" void pstate_lines(const char* text, int n, int* body_n, char* why, int why_cap, char* ck, int ck_cap, int* pair_n, uint8_t* blob, int blob_cap, int* ok, int* fail);
 #endif
+
+static bool lines_span(const uint8_t*& p, const uint8_t* end, std::string& out) {
+    if (end - p < 4) return false;
+    const uint32_t n = (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
+    p += 4;
+    if (n > (uint32_t)(end - p)) return false;
+    out.assign(reinterpret_cast<const char*>(p), n);
+    p += n;
+    return true;
+}
+
+static bool lines_decode(const char* text, size_t n, std::string& why, std::string& body, std::string& checksum,
+                         std::vector<std::pair<std::string, std::string>>& kv, bool* ok) {
+#if NSMBU_HAS_ODIN
+    if (!ok) return false;
+    char why_buf[256] = {}, ck_buf[256] = {};
+    int body_n = 0, pair_n = 0, good = 0, fail = 0;
+    std::vector<uint8_t> blob(128 * 1024);
+    pstate_lines(n ? text : "", (int)n, &body_n, why_buf, (int)sizeof why_buf, ck_buf, (int)sizeof ck_buf, &pair_n, blob.data(), (int)blob.size(), &good, &fail);
+    if (fail || body_n < 0 || body_n > (int)n || pair_n < 0 || pair_n > 256) return false;
+    why = why_buf;
+    checksum = ck_buf;
+    body.assign(n ? text : "", (size_t)body_n);
+    kv.clear();
+    const uint8_t* p = blob.data();
+    const uint8_t* end = p + blob.size();
+    for (int i = 0; i < pair_n; ++i) {
+        std::string key, value;
+        if (!lines_span(p, end, key) || !lines_span(p, end, value)) return false;
+        kv.push_back({key, value});
+    }
+    *ok = good != 0;
+    return true;
+#else
+    (void)text; (void)n; (void)why; (void)body; (void)checksum; (void)kv; (void)ok;
+    return false;
+#endif
+}
 
 bool pstate::odin_take_crc32(const void* data, size_t n, uint32_t crc, uint32_t* out) {
 #if NSMBU_HAS_ODIN
@@ -56,6 +95,32 @@ bool pstate::odin_take_savedata_ok(const uint8_t* data, size_t n, int* out) {
     (void)n;
     (void)out;
     return false;
+#endif
+}
+
+bool pstate::odin_take_lines(const char* text, size_t n, std::string& why, std::string& body, std::string& checksum,
+                             std::vector<std::pair<std::string, std::string>>& kv, bool* ok) {
+#if NSMBU_HAS_ODIN
+    if (!lines_decode(text, n, why, body, checksum, kv, ok)) return false;
+    odin_only_log("lines_of");
+    return true;
+#else
+    (void)text; (void)n; (void)why; (void)body; (void)checksum; (void)kv; (void)ok;
+    return false;
+#endif
+}
+
+void pstate::odin_compare_lines(const char* text, size_t n, bool cxx, const std::string& why, const std::string& body,
+                                const std::string& checksum, const std::vector<std::pair<std::string, std::string>>& kv) {
+#if NSMBU_HAS_ODIN
+    std::string odin_why, odin_body, odin_ck;
+    std::vector<std::pair<std::string, std::string>> odin_kv;
+    bool ok = false;
+    if (!lines_decode(text, n, odin_why, odin_body, odin_ck, odin_kv, &ok)) return;
+    if (ok != cxx || odin_why != why || odin_body != body || odin_ck != checksum || odin_kv != kv)
+        log_msg("[odin] DIFFER lines_of cpp=%d odin=%d", cxx ? 1 : 0, ok ? 1 : 0);
+#else
+    (void)text; (void)n; (void)cxx; (void)why; (void)body; (void)checksum; (void)kv;
 #endif
 }
 

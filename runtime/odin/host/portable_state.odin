@@ -85,6 +85,166 @@ pstate_savedata_ok :: proc(block: [^]u8, n: c.size_t, out: ^c.int) {
 	out^ = 1 if match else 0
 }
 
+line_put :: proc(dst: [^]u8, cap: int, text: string) -> bool {
+	if dst == nil || len(text) + 1 > cap {
+		return false
+	}
+	raw := ([^]u8)(cast(uintptr)cast(rawptr)raw_data(text))
+	for i in 0 ..< len(text) {
+		dst[i] = raw[i]
+	}
+	dst[len(text)] = 0
+	return true
+}
+
+line_trim :: proc(text: [^]u8, lo, hi: int) -> (int, int) {
+	a := lo
+	b := hi
+	for a < b {
+		c := text[a]
+		if c != ' ' && c != '\t' && c != '\r' {
+			break
+		}
+		a += 1
+	}
+	for b > a {
+		c := text[b - 1]
+		if c != ' ' && c != '\t' && c != '\r' {
+			break
+		}
+		b -= 1
+	}
+	return a, b
+}
+
+line_store :: proc(blob: [^]u8, at: ^int, cap: int, text: [^]u8, lo, hi: int) -> bool {
+	n := hi - lo
+	if n < 0 || at^ > cap - 4 - n {
+		return false
+	}
+	blob[at^] = u8(n)
+	blob[at^ + 1] = u8(n >> 8)
+	blob[at^ + 2] = u8(n >> 16)
+	blob[at^ + 3] = u8(n >> 24)
+	at^ += 4
+	for i in 0 ..< n {
+		blob[at^ + i] = text[lo + i]
+	}
+	at^ += n
+	return true
+}
+
+@(export)
+pstate_lines :: proc(text: [^]u8, n: c.int, body_n: ^c.int, why: [^]u8, why_cap: c.int, ck: [^]u8, ck_cap: c.int, pair_n: ^c.int, blob: [^]u8, blob_cap: c.int, ok, fail: ^c.int) {
+	if fail != nil {
+		fail^ = 0
+	}
+	if ok != nil {
+		ok^ = 0
+	}
+	if body_n != nil {
+		body_n^ = 0
+	}
+	if pair_n != nil {
+		pair_n^ = 0
+	}
+	if fail == nil || ok == nil || body_n == nil || pair_n == nil || why == nil || ck == nil || why_cap < 64 || ck_cap < 2 || n < 0 || (n > 0 && text == nil) || (blob_cap > 0 && blob == nil) {
+		if fail != nil {
+			fail^ = 1
+		}
+		return
+	}
+	if n > 128 * 1024 {
+		if !line_put(why, int(why_cap), "file is larger than 128 KB") {
+			fail^ = 1
+		}
+		return
+	}
+	at := 0
+	pairs := 0
+	used := 0
+	for at < int(n) {
+		end := at
+		for end < int(n) && text[end] != '\n' {
+			end += 1
+		}
+		start := at
+		next := end + 1
+		if end - at > 128 * 1024 {
+			pair_n^ = c.int(pairs)
+			if !line_put(why, int(why_cap), "line too long") {
+				fail^ = 1
+			}
+			return
+		}
+		lo, hi := line_trim(text, at, end)
+		at = next
+		if lo == hi || text[lo] == '#' {
+			continue
+		}
+		eq := lo
+		for eq < hi && text[eq] != '=' {
+			eq += 1
+		}
+		if eq == hi {
+			pair_n^ = c.int(pairs)
+			if !line_put(why, int(why_cap), "not a portable save state (line without '=')") {
+				fail^ = 1
+			}
+			return
+		}
+		k0, k1 := line_trim(text, lo, eq)
+		v0, v1 := line_trim(text, eq + 1, hi)
+		key_is_checksum := k1 - k0 == 8
+		if key_is_checksum {
+			mark := "checksum"
+			raw := ([^]u8)(cast(uintptr)cast(rawptr)raw_data(mark))
+			for i in 0 ..< 8 {
+				if text[k0 + i] != raw[i] {
+					key_is_checksum = false
+				}
+			}
+		}
+		if key_is_checksum {
+			if v1 - v0 + 1 > int(ck_cap) {
+				fail^ = 1
+				return
+			}
+			for i in 0 ..< v1 - v0 {
+				ck[i] = text[v0 + i]
+			}
+			ck[v1 - v0] = 0
+			body_n^ = c.int(start)
+			pair_n^ = c.int(pairs)
+			rest := at
+			if rest > int(n) {
+				rest = int(n)
+			}
+			r0, r1 := line_trim(text, rest, int(n))
+			if r0 != r1 {
+				if !line_put(why, int(why_cap), "data after the checksum") {
+					fail^ = 1
+				}
+				return
+			}
+			ok^ = 1
+			if !line_put(why, int(why_cap), "") {
+				fail^ = 1
+			}
+			return
+		}
+		if pairs >= 256 || !line_store(blob, &used, int(blob_cap), text, k0, k1) || !line_store(blob, &used, int(blob_cap), text, v0, v1) {
+			fail^ = 1
+			return
+		}
+		pairs += 1
+	}
+	pair_n^ = c.int(pairs)
+	if !line_put(why, int(why_cap), "no checksum (file is truncated?)") {
+		fail^ = 1
+	}
+}
+
 @(private = "file")
 nsmbu_seal_crc :: proc(block: [^]u8, offset: int, payload: int) {
 	crc := pstate_crc32(block[offset:], c.size_t(payload), 0)

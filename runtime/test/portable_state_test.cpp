@@ -455,6 +455,14 @@ int main() {
         CHECK(!blob_check(t, w));
         check_odin_logs(odin_pass);
     }
+    g_logs.clear();
+    {
+        State back;
+        std::string w;
+        CHECK(read(text, back, w));
+        CHECK(!read(text.substr(0, text.size() / 2), back, w));
+        check_odin_logs(odin_pass);
+    }
 #if NSMBU_HAS_ODIN
     if (odin_pass == 1) {
         CHECK(!g_logs.empty());

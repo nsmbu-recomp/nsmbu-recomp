@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace pstate {
@@ -92,6 +93,10 @@ void odin_compare_seal_savedata(const uint8_t* before, size_t before_n, const ui
 void seal_savedata(std::vector<uint8_t>& block);
 bool odin_take_savedata_ok(const uint8_t* data, size_t n, int* out);
 void odin_compare_savedata_ok(const uint8_t* data, size_t n, int cxx);
+bool odin_take_lines(const char* text, size_t n, std::string& why, std::string& body, std::string& checksum,
+                     std::vector<std::pair<std::string, std::string>>& kv, bool* ok);
+void odin_compare_lines(const char* text, size_t n, bool cxx, const std::string& why, const std::string& body,
+                        const std::string& checksum, const std::vector<std::pair<std::string, std::string>>& kv);
 bool savedata_checksum_ok(const std::vector<uint8_t>& block);
 
 bool odin_take_seal_nsmbu_savedata(std::vector<uint8_t>& block);
