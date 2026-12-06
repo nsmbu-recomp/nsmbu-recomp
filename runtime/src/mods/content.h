@@ -20,6 +20,8 @@ struct Definition {
 
 Definition parse_definition(const std::string& text);
 
+json::Value content_manifest_value(const std::filesystem::path& stage, const std::string& folder_name, const std::filesystem::path& content_dir, const Definition& def, const std::string& mapped, const std::string& ignored);
+
 std::string pack_language(const std::string& filename);
 
 void set_game_root(const std::filesystem::path& game);

@@ -309,6 +309,7 @@ These packages keep the C++ result until `NSMBU_ODIN_ONLY=1`. `NSMBU_ODIN=1` log
 | `is_semver` | `mod_content_fs_test` |
 | `parse_definition` | `mod_content_fs_test` |
 | `id_ok` | `mod_content_fs_test` |
+| `content_manifest_value` | `mod_content_fs_test` |
 | `inspect_bytes` | `save_preview_test` |
 | `driver_version` | `report_header_test` |
 | `os_release_pretty_name` | `report_header_test` |

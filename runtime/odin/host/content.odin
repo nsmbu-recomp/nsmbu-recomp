@@ -524,3 +524,291 @@ content_parse_definition :: proc(text: [^]u8, n: c.int, title_id: [^]u8, title_n
 		}
 	}
 }
+
+content_put :: proc(dst: [^]u8, at, cap: int, msg: string) -> int {
+	if at < 0 || at + len(msg) > cap {
+		return -1
+	}
+	if len(msg) == 0 {
+		return at
+	}
+	raw := ([^]u8)(cast(uintptr)cast(rawptr)raw_data(msg))
+	for i in 0 ..< len(msg) {
+		dst[at + i] = raw[i]
+	}
+	return at + len(msg)
+}
+
+content_put_bytes :: proc(dst: [^]u8, at, cap: int, src: [^]u8, a, b: int) -> int {
+	n := b - a
+	if at < 0 || n < 0 || src == nil && n > 0 || at + n > cap {
+		return -1
+	}
+	for i in 0 ..< n {
+		dst[at + i] = src[a + i]
+	}
+	return at + n
+}
+
+content_stem :: proc(text: [^]u8, n: int) -> (a, b: int) {
+	end := n
+	for end > 0 && text[end - 1] == '/' {
+		end -= 1
+	}
+	start := end
+	for start > 0 && text[start - 1] != '/' {
+		start -= 1
+	}
+	dot := -1
+	for i in start ..< end {
+		if text[i] == '.' {
+			dot = i
+		}
+	}
+	if dot > start {
+		end = dot
+	}
+	return start, end
+}
+
+content_parts :: proc(text: [^]u8, n: int, starts, ends: [^]int, cap: int, count: ^int, abs: ^bool) -> bool {
+	count^ = 0
+	abs^ = false
+	if n > 0 && text != nil && text[0] == '/' {
+		abs^ = true
+	}
+	i := 0
+	for i < n {
+		if text[i] == '/' {
+			i += 1
+			continue
+		}
+		start := i
+		for i < n && text[i] != '/' {
+			i += 1
+		}
+		if count^ >= cap {
+			return false
+		}
+		starts[count^] = start
+		ends[count^] = i
+		count^ += 1
+	}
+	return true
+}
+
+content_part_eq :: proc(a: [^]u8, as, ae: int, b: [^]u8, bs, be: int) -> bool {
+	if ae - as != be - bs {
+		return false
+	}
+	for i in 0 ..< ae - as {
+		if a[as + i] != b[bs + i] {
+			return false
+		}
+	}
+	return true
+}
+
+@(export)
+content_manifest :: proc(stage: [^]u8, stage_n: c.int, folder: [^]u8, folder_n: c.int, dir: [^]u8, dir_n: c.int, def_name: [^]u8, def_name_n: c.int, def_desc: [^]u8, def_desc_n: c.int, def_ver: [^]u8, def_ver_n: c.int, mapped: [^]u8, mapped_n: c.int, ignored: [^]u8, ignored_n: c.int, name: [^]u8, name_cap: c.int, name_out: ^c.int, id: [^]u8, id_cap: c.int, id_out: ^c.int, ver: [^]u8, ver_cap: c.int, ver_out: ^c.int, desc: [^]u8, desc_cap: c.int, desc_out: ^c.int, rel: [^]u8, rel_cap: c.int, rel_out: ^c.int, err: [^]u8, err_cap: c.int, err_out, fail: ^c.int) {
+	if fail != nil {
+		fail^ = 0
+	}
+	if name_out != nil {
+		name_out^ = 0
+	}
+	if id_out != nil {
+		id_out^ = 0
+	}
+	if ver_out != nil {
+		ver_out^ = 0
+	}
+	if desc_out != nil {
+		desc_out^ = 0
+	}
+	if rel_out != nil {
+		rel_out^ = 0
+	}
+	if err_out != nil {
+		err_out^ = 0
+	}
+	if fail == nil || name_out == nil || id_out == nil || ver_out == nil || desc_out == nil || rel_out == nil || err_out == nil || stage_n < 0 || folder_n < 0 || dir_n < 0 || def_name_n < 0 || def_desc_n < 0 || def_ver_n < 0 || mapped_n < 0 || ignored_n < 0 || int(stage_n) > 4096 || int(folder_n) > 4096 || int(dir_n) > 4096 || int(def_name_n) > 4096 || int(def_desc_n) > 4096 || int(def_ver_n) > 4096 || int(mapped_n) > 4096 || int(ignored_n) > 4096 {
+		if fail != nil {
+			fail^ = 1
+		}
+		return
+	}
+	blank: [1]u8
+	stage_b: [^]u8 = cast([^]u8)&blank[0]
+	if stage_n > 0 {
+		stage_b = stage
+	}
+	folder_b: [^]u8 = cast([^]u8)&blank[0]
+	if folder_n > 0 {
+		folder_b = folder
+	}
+	dir_b: [^]u8 = cast([^]u8)&blank[0]
+	if dir_n > 0 {
+		dir_b = dir
+	}
+	sa, sb := content_stem(folder_b, int(folder_n))
+	use_name := def_name_n > 0
+	na := 0
+	nb := int(def_name_n)
+	name_src := def_name
+	if !use_name {
+		na = sa
+		nb = sb
+		name_src = folder_b
+	}
+	if nb - na <= 0 {
+		content_err(err, err_cap, err_out, fail, "Missing mod name")
+		return
+	}
+	if nb - na > 128 {
+		nb = na + 128
+	}
+	if !content_copy(name_src, na, nb, name, name_cap, name_out, fail) {
+		return
+	}
+	stem_same := sb - sa == int(folder_n)
+	if stem_same {
+		for i in 0 ..< int(folder_n) {
+			if folder_b[sa + i] != folder_b[i] {
+				stem_same = false
+			}
+		}
+	}
+	id_hit: c.int = 0
+	id_fail: c.int = 0
+	content_id_ok(folder_b, folder_n, &id_hit, &id_fail)
+	if id_fail != 0 {
+		fail^ = 1
+		return
+	}
+	if !stem_same || id_hit == 0 {
+		slug_buf: [56]u8
+		slug_n: c.int = 0
+		slug_fail: c.int = 0
+		content_slug(name, name_out^, cast([^]u8)&slug_buf[0], 56, &slug_n, &slug_fail)
+		if slug_fail != 0 || slug_n < 0 {
+			fail^ = 1
+			return
+		}
+		if slug_n == 0 {
+			content_err(err, err_cap, err_out, fail, "Missing mod name")
+			return
+		}
+		at := content_put(id, 0, int(id_cap), "content.")
+		at = content_put_bytes(id, at, int(id_cap), &slug_buf[0], 0, int(slug_n))
+		if at < 0 {
+			fail^ = 1
+			return
+		}
+		id_out^ = c.int(at)
+	} else if !content_copy(folder_b, 0, int(folder_n), id, id_cap, id_out, fail) {
+		return
+	}
+	ver_hit: c.int = 0
+	ver_fail: c.int = 0
+	ver_src := &blank[0]
+	if def_ver_n > 0 {
+		ver_src = def_ver
+	}
+	if def_ver_n > 0 {
+		content_is_semver(ver_src, def_ver_n, &ver_hit, &ver_fail)
+		if ver_fail != 0 {
+			fail^ = 1
+			return
+		}
+	}
+	if def_ver_n > 0 && ver_hit != 0 {
+		if !content_copy(ver_src, 0, int(def_ver_n), ver, ver_cap, ver_out, fail) {
+			return
+		}
+	} else {
+		fallback := "1.0.0"
+		if !content_copy(([^]u8)(cast(uintptr)cast(rawptr)raw_data(fallback)), 0, len(fallback), ver, ver_cap, ver_out, fail) {
+			return
+		}
+	}
+	body: [16384]u8
+	at := 0
+	if def_desc_n > 0 {
+		at = content_put_bytes(&body[0], at, len(body), def_desc, 0, int(def_desc_n))
+	}
+	if def_ver_n > 0 && ver_hit == 0 {
+		if at > 0 {
+			at = content_put(&body[0], at, len(body), " ")
+		}
+		at = content_put(&body[0], at, len(body), "Cemu pack version ")
+		at = content_put_bytes(&body[0], at, len(body), ver_src, 0, int(def_ver_n))
+		at = content_put(&body[0], at, len(body), ".")
+	}
+	if at == 0 {
+		at = content_put(&body[0], at, len(body), "Imported local content replacement. Requires restart. Model and archive compatibility must be checked in game.")
+	}
+	if mapped_n > 0 {
+		at = content_put(&body[0], at, len(body), " Loose files placed at: ")
+		at = content_put_bytes(&body[0], at, len(body), mapped, 0, int(mapped_n))
+		at = content_put(&body[0], at, len(body), ".")
+	}
+	if ignored_n > 0 {
+		at = content_put(&body[0], at, len(body), " Not used: ")
+		at = content_put_bytes(&body[0], at, len(body), ignored, 0, int(ignored_n))
+		at = content_put(&body[0], at, len(body), ".")
+	}
+	if at < 0 || !content_copy(&body[0], 0, at, desc, desc_cap, desc_out, fail) {
+		if at < 0 && fail^ == 0 {
+			fail^ = 1
+		}
+		return
+	}
+	ss: [32]int
+	se: [32]int
+	ds: [32]int
+	de: [32]int
+	sc: int
+	dc: int
+	sabs: bool
+	dabs: bool
+	if !content_parts(stage_b, int(stage_n), cast([^]int)&ss[0], cast([^]int)&se[0], 32, &sc, &sabs) || !content_parts(dir_b, int(dir_n), cast([^]int)&ds[0], cast([^]int)&de[0], 32, &dc, &dabs) {
+		fail^ = 1
+		return
+	}
+	if sabs != dabs {
+		rel_out^ = 0
+		return
+	}
+	common := 0
+	for common < sc && common < dc && content_part_eq(stage_b, ss[common], se[common], dir_b, ds[common], de[common]) {
+		common += 1
+	}
+	rel_buf: [4096]u8
+	rat := 0
+	if common == sc && common == dc {
+		rat = content_put(&rel_buf[0], rat, len(rel_buf), ".")
+	} else {
+		first := true
+		for up in common ..< sc {
+			if !first {
+				rat = content_put(&rel_buf[0], rat, len(rel_buf), "/")
+			}
+			first = false
+			rat = content_put(&rel_buf[0], rat, len(rel_buf), "..")
+		}
+		for i in common ..< dc {
+			if !first {
+				rat = content_put(&rel_buf[0], rat, len(rel_buf), "/")
+			}
+			first = false
+			rat = content_put_bytes(&rel_buf[0], rat, len(rel_buf), dir_b, ds[i], de[i])
+		}
+	}
+	if rat < 0 || !content_copy(&rel_buf[0], 0, rat, rel, rel_cap, rel_out, fail) {
+		if rat < 0 && fail^ == 0 {
+			fail^ = 1
+		}
+		return
+	}
+}

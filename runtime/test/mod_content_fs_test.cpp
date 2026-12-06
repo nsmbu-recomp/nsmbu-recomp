@@ -50,6 +50,7 @@ std::string read(uint32_t handle,uint32_t count){auto n=call("coreinit:FSReadFil
 void close(uint32_t handle){assert(call("coreinit:FSCloseFile",{0,0,handle})==0);}
 std::string text(const fs::path& p){std::ifstream in(p);return {std::istreambuf_iterator<char>(in),{}};}
 std::string rules_error(const char* text){try{mods::content::parse_definition(text);}catch(const std::runtime_error& e){return e.what();}return {};}
+std::string rules_error_manifest(const mods::content::Definition& def){try{mods::content::content_manifest_value("/mods/stage","!!","/mods/stage/x",def,"","");}catch(const std::runtime_error& e){return e.what();}return {};}
 int main(int argc,char** argv){
  assert(argc==2);bool on=std::string(argv[1])=="on";assert(on||std::string(argv[1])=="off");
  setenv(env::ODIN.name(),"1",1);unsetenv(env::ODIN_ONLY.name());g_logs.clear();
@@ -79,6 +80,25 @@ int main(int argc,char** argv){
  assert(mods::content::id_ok(std::string(64,'a')));
  assert(!mods::content::id_ok(std::string(65,'a')));
  {
+  mods::content::Definition def;
+  def.version="2.0.1";
+  auto manifest=mods::content::content_manifest_value("/mods/stage","good_id","/mods/stage/content/pack",def,"content/a","");
+  assert(manifest["id"].string()=="good_id");
+  assert(manifest["name"].string()=="good_id");
+  assert(manifest["version"].string()=="2.0.1");
+  assert(manifest["content_dir"].string()=="content/pack");
+  assert(manifest["description"].string()=="Imported local content replacement. Requires restart. Model and archive compatibility must be checked in game. Loose files placed at: content/a.");
+  def.name="Hello World";def.description="Note";def.version="beta";
+  manifest=mods::content::content_manifest_value("/mods/stage","Hello World","/mods/other",def,"","meta");
+  assert(manifest["id"].string()=="content.hello-world");
+  assert(manifest["name"].string()=="Hello World");
+  assert(manifest["version"].string()=="1.0.0");
+  assert(manifest["content_dir"].string()=="../other");
+  assert(manifest["description"].string()=="Note Cemu pack version beta. Not used: meta.");
+  def={};def.name="!!";
+  assert(rules_error_manifest(def)=="Missing mod name");
+ }
+ {
   auto rules=mods::content::parse_definition(std::string("# comment\n\n[Definition]\nname = \"Hello\"\ndescription = World\nversion = 1.2.3\ntitleids = ")+g_guest_build_title_id+"\n");
   assert(rules.name=="Hello");
   assert(rules.description=="World");
@@ -102,6 +122,13 @@ int main(int argc,char** argv){
  assert(!mods::content::is_semver("1.2."));
  assert(mods::content::id_ok("content.hello"));
  assert(!mods::content::id_ok("a b"));
+ {
+  mods::content::Definition def;def.name="Dir Name";
+  auto manifest=mods::content::content_manifest_value("/mods/stage","dir/file.txt","/mods/stage",def,"","");
+  assert(manifest["name"].string()=="Dir Name");
+  assert(manifest["id"].string()=="content.dir-name");
+  assert(manifest["content_dir"].string()==".");
+ }
  {
   auto rules=mods::content::parse_definition("[Definition]\nname=\" Hello \"\n");
   assert(rules.name==" Hello ");

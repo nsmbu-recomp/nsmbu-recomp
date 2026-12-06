@@ -79,7 +79,7 @@ bool under_ignored(const fs::path& root,const fs::path& path){
     for(const auto& part:rel){auto name=lower(part.string());if(name=="meta")return true;}
     return false;
 }
-json::Value content_manifest_value(const fs::path& stage,const std::string& folder_name,const fs::path& content_dir,const Definition& def,const std::string& mapped,const std::string& ignored){
+json::Value content_manifest_value_cxx(const fs::path& stage,const std::string& folder_name,const fs::path& content_dir,const Definition& def,const std::string& mapped,const std::string& ignored){
     auto name=def.name.empty()?fs::path(folder_name).stem().string():def.name;
     require(!name.empty(),"Missing mod name");if(name.size()>128)name.resize(128);
     std::string id=folder_name;
@@ -135,6 +135,7 @@ extern "C" void content_pack_language(const char* text, int n, char* out, int ou
 extern "C" void content_slug(const char* text, int n, char* out, int out_cap, int* out_n, int* fail);
 extern "C" void content_is_semver(const char* text, int n, int* out, int* fail);
 extern "C" void content_id_ok(const char* text, int n, int* out, int* fail);
+extern "C" void content_manifest(const char* stage, int stage_n, const char* folder, int folder_n, const char* dir, int dir_n, const char* def_name, int def_name_n, const char* def_desc, int def_desc_n, const char* def_ver, int def_ver_n, const char* mapped, int mapped_n, const char* ignored, int ignored_n, char* name, int name_cap, int* name_n, char* id, int id_cap, int* id_n, char* ver, int ver_cap, int* ver_n, char* desc, int desc_cap, int* desc_n, char* rel, int rel_cap, int* rel_n, char* err, int err_cap, int* err_n, int* fail);
 extern "C" void content_parse_definition(const char* text, int n, const char* title_id, int title_n, const char* title_name, int name_n, char* name, int name_cap, int* name_out, char* desc, int desc_cap, int* desc_out, char* ver, int ver_cap, int* ver_out, char* ids, int ids_cap, int* ids_out, char* err, int err_cap, int* err_out, int* fail);
 #endif
 
@@ -383,6 +384,97 @@ Definition parse_definition(const std::string& text) {
     }
     env::odin_only_note_fallback();
     if (text.size() <= 16384 && env::ODIN.enabled()) odin_compare_parse_definition(text, cxx, cxx_err, threw);
+    if (threw) throw std::runtime_error(cxx_err);
+    return cxx;
+}
+
+struct ManifestFields { std::string name, id, version, description, content_dir; };
+
+static bool manifest_in_range(const fs::path& stage, const std::string& folder, const fs::path& dir, const Definition& def, const std::string& mapped, const std::string& ignored) {
+    return stage.string().size() <= 4096 && folder.size() <= 4096 && dir.string().size() <= 4096 && def.name.size() <= 4096 && def.description.size() <= 4096 && def.version.size() <= 4096 && mapped.size() <= 4096 && ignored.size() <= 4096;
+}
+
+static json::Value manifest_object(const ManifestFields& f) {
+    json::Value m;
+    m["format_version"] = 2;
+    m["id"] = f.id;
+    m["name"] = f.name;
+    m["version"] = f.version;
+    m["game_id"] = "nsmbu-usa";
+    m["kind"] = "content";
+    m["minimum_manager_version"] = "1.0.0";
+    m["content_dir"] = f.content_dir;
+    m["description"] = f.description;
+    return m;
+}
+
+static bool manifest_decode(const fs::path& stage, const std::string& folder, const fs::path& dir, const Definition& def, const std::string& mapped, const std::string& ignored, ManifestFields& out, std::string& err) {
+#if NSMBU_HAS_ODIN
+    if (!manifest_in_range(stage, folder, dir, def, mapped, ignored)) return false;
+    char name[129], id[128], ver[4096], desc[16384], rel[4096], why[64];
+    int name_n = 0, id_n = 0, ver_n = 0, desc_n = 0, rel_n = 0, why_n = 0, fail = 0;
+    const std::string stage_s = stage.string(), dir_s = dir.string();
+    content_manifest(stage_s.data(), (int)stage_s.size(), folder.data(), (int)folder.size(), dir_s.data(), (int)dir_s.size(), def.name.data(), (int)def.name.size(), def.description.data(), (int)def.description.size(), def.version.data(), (int)def.version.size(), mapped.data(), (int)mapped.size(), ignored.data(), (int)ignored.size(), name, (int)sizeof name, &name_n, id, (int)sizeof id, &id_n, ver, (int)sizeof ver, &ver_n, desc, (int)sizeof desc, &desc_n, rel, (int)sizeof rel, &rel_n, why, (int)sizeof why, &why_n, &fail);
+    if (fail || name_n < 0 || id_n < 0 || ver_n < 0 || desc_n < 0 || rel_n < 0 || why_n < 0) return false;
+    if (name_n >= (int)sizeof name || id_n >= (int)sizeof id || ver_n >= (int)sizeof ver || desc_n >= (int)sizeof desc || rel_n >= (int)sizeof rel || why_n >= (int)sizeof why) return false;
+    err.assign(why, (size_t)why_n);
+    out.name.assign(name, (size_t)name_n);
+    out.id.assign(id, (size_t)id_n);
+    out.version.assign(ver, (size_t)ver_n);
+    out.description.assign(desc, (size_t)desc_n);
+    out.content_dir.assign(rel, (size_t)rel_n);
+    return true;
+#else
+    (void)stage; (void)folder; (void)dir; (void)def; (void)mapped; (void)ignored; (void)out; (void)err;
+    return false;
+#endif
+}
+
+bool odin_take_content_manifest_value(const fs::path& stage, const std::string& folder, const fs::path& dir, const Definition& def, const std::string& mapped, const std::string& ignored, json::Value& out, std::string& err) {
+#if NSMBU_HAS_ODIN
+    ManifestFields fields;
+    if (!manifest_decode(stage, folder, dir, def, mapped, ignored, fields, err)) return false;
+    if (err.empty()) out = manifest_object(fields);
+    odin_only_log("content_manifest_value");
+    return true;
+#else
+    (void)stage; (void)folder; (void)dir; (void)def; (void)mapped; (void)ignored; (void)out; (void)err;
+    return false;
+#endif
+}
+
+void odin_compare_content_manifest_value(const fs::path& stage, const std::string& folder, const fs::path& dir, const Definition& def, const std::string& mapped, const std::string& ignored, const json::Value& cxx, const std::string& cxx_err, bool threw) {
+#if NSMBU_HAS_ODIN
+    ManifestFields fields;
+    std::string err;
+    if (!manifest_decode(stage, folder, dir, def, mapped, ignored, fields, err)) return;
+    const bool odin_threw = !err.empty();
+    if (odin_threw != threw || (threw && err != cxx_err) || (!threw && json::dump(manifest_object(fields)) != json::dump(cxx))) log_msg("[odin] DIFFER content_manifest_value");
+#else
+    (void)stage; (void)folder; (void)dir; (void)def; (void)mapped; (void)ignored; (void)cxx; (void)cxx_err; (void)threw;
+#endif
+}
+
+json::Value content_manifest_value(const fs::path& stage, const std::string& folder_name, const fs::path& content_dir, const Definition& def, const std::string& mapped, const std::string& ignored) {
+    if (env::ODIN_ONLY.enabled() && manifest_in_range(stage, folder_name, content_dir, def, mapped, ignored)) {
+        json::Value out;
+        std::string err;
+        if (odin_take_content_manifest_value(stage, folder_name, content_dir, def, mapped, ignored, out, err)) {
+            if (!err.empty()) throw std::runtime_error(err);
+            return out;
+        }
+    }
+    bool threw = false;
+    std::string cxx_err;
+    json::Value cxx;
+    try {
+        cxx = content_manifest_value_cxx(stage, folder_name, content_dir, def, mapped, ignored);
+    } catch (const std::runtime_error& e) {
+        threw = true;
+        cxx_err = e.what();
+    }
+    env::odin_only_note_fallback();
+    if (manifest_in_range(stage, folder_name, content_dir, def, mapped, ignored) && env::ODIN.enabled()) odin_compare_content_manifest_value(stage, folder_name, content_dir, def, mapped, ignored, cxx, cxx_err, threw);
     if (threw) throw std::runtime_error(cxx_err);
     return cxx;
 }
