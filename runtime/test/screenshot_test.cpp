@@ -31,13 +31,17 @@ bool get(const char*, std::string&) { return false; }
 void set(const char*, const std::string&) {}
 void reload_settings() {}
 }
+static std::vector<std::string> g_logs;
 void log_msg(const char* fmt, ...) {
+    char stored[512];
     va_list ap;
     va_start(ap, fmt);
-    vfprintf(stdout, fmt, ap);
+    vsnprintf(stored, sizeof stored, fmt, ap);
     va_end(ap);
-    fputc('\n', stdout);
+    g_logs.emplace_back(stored);
+    std::fprintf(stderr, "%s\n", stored);
 }
+namespace screenshot { std::vector<uint64_t> scripted_frames(); }
 
 static uint32_t be32(const uint8_t* p) { return uint32_t(p[0]) << 24 | uint32_t(p[1]) << 16 | uint32_t(p[2]) << 8 | p[3]; }
 
@@ -98,6 +102,8 @@ static bool read_png(const std::string& path, uint32_t& w, uint32_t& h, std::vec
 }
 
 int main() {
+    unsetenv(env::ODIN.name());
+    unsetenv(env::ODIN_ONLY.name());
     namespace fs = std::filesystem;
     const fs::path dir = fs::temp_directory_path() / ("nsmbu_screenshot_test_" + std::to_string(time(nullptr)));
     fs::create_directories(dir);
@@ -108,6 +114,30 @@ int main() {
     setenv(env::SCREENSHOT_DIR.name(), dir.string().c_str(), 1);
     setenv(env::TEST_SCREENSHOT.name(), "7,9", 1);
 #endif
+    setenv(env::ODIN.name(), "1", 1);
+    g_logs.clear();
+    {
+        const std::vector<uint64_t> frames = screenshot::scripted_frames();
+        CHECK(frames.size() == 2 && frames[0] == 7 && frames[1] == 9);
+    }
+    CHECK(g_logs.empty());
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    g_logs.clear();
+    {
+        const std::vector<uint64_t> frames = screenshot::scripted_frames();
+        CHECK(frames.size() == 2 && frames[0] == 7 && frames[1] == 9);
+    }
+#if NSMBU_HAS_ODIN
+    CHECK(!g_logs.empty());
+    for (const std::string& line : g_logs)
+        CHECK(line.compare(0, 12, "[odin] ONLY ") == 0);
+    CHECK(env::odin_only_fallback_count() == 0);
+#else
+    CHECK(g_logs.empty());
+#endif
+    unsetenv(env::ODIN_ONLY.name());
 
     const uint32_t W = 301, H = 77;
     const size_t stride = W * 4 + 12;

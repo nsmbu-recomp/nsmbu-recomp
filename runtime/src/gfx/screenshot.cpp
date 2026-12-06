@@ -25,6 +25,7 @@
 #include "save/savestate.h"
 
 #include "core/env.h"
+#include "core/odin_log.h"
 namespace screenshot {
 namespace {
 
@@ -52,7 +53,7 @@ std::condition_variable& g_cv_done = *new std::condition_variable;
 bool g_worker = false;
 constexpr size_t kMaxQueued = 6;
 
-std::vector<uint64_t> scripted_frames() {
+std::vector<uint64_t> scripted_frames_cxx() {
     std::vector<uint64_t> v;
     if (const char* e = env::TEST_SCREENSHOT())
         for (const char* p = e; *p;) {
@@ -252,6 +253,63 @@ void note_swap(uint64_t frame) {
     g_interval_n = (g_interval_n + 1) % 6;
     (void)frame;
 }
+}
+
+#if NSMBU_HAS_ODIN
+extern "C" void screenshot_scripted(const char* text, uint64_t* out, int* count, int* overflow);
+#endif
+
+bool odin_take_scripted(const char* text, uint64_t* out, int* count) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("scripted_frames");
+    if (!count)
+        return false;
+    int overflow = 0;
+    screenshot_scripted(text, out, count, &overflow);
+    return overflow == 0 && *count >= 0 && *count <= 64;
+#else
+    (void)text;
+    (void)out;
+    (void)count;
+    return false;
+#endif
+}
+
+void odin_compare_scripted(const char* text, const std::vector<uint64_t>& cxx) {
+#if NSMBU_HAS_ODIN
+    if (cxx.size() > 64)
+        return;
+    uint64_t out[64] = {};
+    int count = 0;
+    int overflow = 0;
+    screenshot_scripted(text, out, &count, &overflow);
+    if (overflow || count < 0 || count > 64)
+        return;
+    bool same = count == (int)cxx.size();
+    for (int i = 0; same && i < count; ++i)
+        same = out[i] == cxx[i];
+    if (!same)
+        log_msg("[odin] DIFFER scripted_frames count=%d odin=%d", (int)cxx.size(), count);
+#else
+    (void)text;
+    (void)cxx;
+#endif
+}
+
+std::vector<uint64_t> scripted_frames() {
+    const char* text = env::TEST_SCREENSHOT();
+    const bool fits = text == nullptr || std::strlen(text) <= 4096;
+    if (env::ODIN_ONLY.enabled() && fits) {
+        uint64_t out[64] = {};
+        int count = 0;
+        if (odin_take_scripted(text, out, &count))
+            return {out, out + count};
+    }
+    const std::vector<uint64_t> cxx = scripted_frames_cxx();
+    env::odin_only_note_fallback();
+    if (fits && env::ODIN.enabled())
+        odin_compare_scripted(text, cxx);
+    return cxx;
 }
 
 bool take(uint64_t frame, std::string& tv, std::string& gamepad) {

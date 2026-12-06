@@ -360,10 +360,11 @@ nsmbu_link_odin_unit(user_folder_probe "${CMAKE_SOURCE_DIR}/runtime/src/input/od
 target_compile_options(user_folder_probe PRIVATE -UNDEBUG)
 
 add_executable(screenshot_test runtime/test/screenshot_test.cpp runtime/src/gfx/screenshot.cpp runtime/src/input/input_map.cpp runtime/src/core/env.cpp)
-target_include_directories(screenshot_test PRIVATE runtime/src runtime/include)
+target_include_directories(screenshot_test PRIVATE runtime/src runtime/include ${CMAKE_SOURCE_DIR}/vendor/xxHash)
 target_compile_options(screenshot_test PRIVATE -UNDEBUG)
 target_link_libraries(screenshot_test PRIVATE ZLIB::ZLIB Threads::Threads)
 nsmbu_link_odin_unit(screenshot_test "${CMAKE_SOURCE_DIR}/runtime/src/input/odin_input_map.cpp")
+target_sources(screenshot_test PRIVATE "${CMAKE_SOURCE_DIR}/runtime/src/core/odin_env.cpp" "${CMAKE_SOURCE_DIR}/runtime/src/gfx/vulkan/odin_shader_disk_cache.cpp")
 
 add_executable(rtl_text_test runtime/test/rtl_text_test.cpp runtime/src/text/rtl_text.cpp)
 target_include_directories(rtl_text_test PRIVATE runtime/src ${CMAKE_SOURCE_DIR}/vendor/xxHash)
