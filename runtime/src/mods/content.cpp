@@ -134,6 +134,7 @@ bool known_pack(const std::string& filename){
 }
 #if NSMBU_HAS_ODIN
 extern "C" void content_known_pack(const char* text, int n, int* out, int* fail);
+extern "C" void content_pack_language(const char* text, int n, char* out, int out_cap, int* out_n, int* fail);
 #endif
 
 bool odin_take_known_pack(const char* text, size_t n, int* out) {
@@ -161,10 +162,58 @@ void odin_compare_known_pack(const char* text, size_t n, bool cxx) {
 #endif
 }
 
-std::string pack_language(const std::string& filename){
+static bool pack_language_decode(const char* text, size_t n, std::string& out) {
+#if NSMBU_HAS_ODIN
+    if (n > 4096) return false;
+    char buf[32];
+    int got = 0, fail = 0;
+    content_pack_language(n ? text : "", (int)n, buf, (int)sizeof buf, &got, &fail);
+    if (fail || got < 0 || got >= (int)sizeof buf) return false;
+    out.assign(buf, (size_t)got);
+    return true;
+#else
+    (void)text; (void)n; (void)out;
+    return false;
+#endif
+}
+
+bool odin_take_pack_language(const char* text, size_t n, std::string& out) {
+#if NSMBU_HAS_ODIN
+    if (!pack_language_decode(text, n, out)) return false;
+    odin_only_log("pack_language");
+    return true;
+#else
+    (void)text; (void)n; (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_pack_language(const char* text, size_t n, const std::string& cxx) {
+#if NSMBU_HAS_ODIN
+    std::string odin;
+    if (!pack_language_decode(text, n, odin)) return;
+    if (odin != cxx) log_msg("[odin] DIFFER pack_language cpp=%s odin=%s", cxx.c_str(), odin.c_str());
+#else
+    (void)text; (void)n; (void)cxx;
+#endif
+}
+
+std::string pack_language_cxx(const std::string& filename){
     auto name=lower(filename);
     for(auto known:kLanguagePacks)if(name==known)return name.substr(15,name.size()-15-5);
     return {};
+}
+bool odin_take_pack_language(const char* text, size_t n, std::string& out);
+void odin_compare_pack_language(const char* text, size_t n, const std::string& cxx);
+std::string pack_language(const std::string& filename){
+    if(env::ODIN_ONLY.enabled()&&filename.size()<=4096){
+        std::string out;
+        if(odin_take_pack_language(filename.data(),filename.size(),out))return out;
+    }
+    const std::string cxx=pack_language_cxx(filename);
+    env::odin_only_note_fallback();
+    if(filename.size()<=4096&&env::ODIN.enabled())odin_compare_pack_language(filename.data(),filename.size(),cxx);
+    return cxx;
 }
 namespace {
 fs::path game_root;

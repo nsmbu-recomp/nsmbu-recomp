@@ -55,10 +55,17 @@ int main(int argc,char** argv){
  assert(mods::content::known_pack("SZS_Permanent0.pack"));
  assert(!mods::content::known_pack("other.pack"));
  assert(!mods::content::known_pack(""));
+ assert(mods::content::pack_language("permanent_2d_USEnglish.pack")=="english");
+ assert(mods::content::pack_language("permanent_2d_JPJapanese.pack")=="japanese");
+ assert(mods::content::pack_language("permanent_2d_EUGerman.pack")=="german");
+ assert(mods::content::pack_language("Permanent_3D.pack").empty());
+ assert(mods::content::pack_language("").empty());
  assert(g_logs.empty());
  unsetenv(env::ODIN.name());setenv(env::ODIN_ONLY.name(),"1",1);env::odin_only_fallback_count()=0;g_logs.clear();
  assert(mods::content::known_pack("First_SZS_Permanent.pack"));
  assert(!mods::content::known_pack("nope.pack"));
+ assert(mods::content::pack_language("permanent_2d_EUItalian.pack")=="italian");
+ assert(mods::content::pack_language("other.pack").empty());
 #if NSMBU_HAS_ODIN
  assert(!g_logs.empty());
  for(const auto& line:g_logs)assert(line.compare(0,12,"[odin] ONLY ")==0);
