@@ -31,7 +31,7 @@ std::string slug_cxx(std::string name){
     if(name.size()>55)name.resize(55);
     return name;
 }
-bool is_semver(const std::string& s){
+bool is_semver_cxx(const std::string& s){
     size_t p=0;
     for(int part=0;part<3;part++){
         size_t end=part==2?s.size():s.find('.',p);
@@ -136,6 +136,7 @@ bool known_pack(const std::string& filename){
 extern "C" void content_known_pack(const char* text, int n, int* out, int* fail);
 extern "C" void content_pack_language(const char* text, int n, char* out, int out_cap, int* out_n, int* fail);
 extern "C" void content_slug(const char* text, int n, char* out, int out_cap, int* out_n, int* fail);
+extern "C" void content_is_semver(const char* text, int n, int* out, int* fail);
 #endif
 
 bool odin_take_known_pack(const char* text, size_t n, int* out) {
@@ -165,6 +166,42 @@ void odin_compare_known_pack(const char* text, size_t n, bool cxx) {
 
 bool odin_take_slug(const char* text, size_t n, std::string& out);
 void odin_compare_slug(const char* text, size_t n, const std::string& cxx);
+
+bool odin_take_is_semver(const char* text, size_t n, int* out);
+void odin_compare_is_semver(const char* text, size_t n, bool cxx);
+
+static bool is_semver_decode(const char* text, size_t n, int* out) {
+#if NSMBU_HAS_ODIN
+    if (!out || n > 4096) return false;
+    int fail = 0;
+    content_is_semver(n ? text : "", (int)n, out, &fail);
+    return !fail;
+#else
+    (void)text; (void)n; (void)out;
+    return false;
+#endif
+}
+
+bool odin_take_is_semver(const char* text, size_t n, int* out) {
+#if NSMBU_HAS_ODIN
+    if (!is_semver_decode(text, n, out)) return false;
+    odin_only_log("is_semver");
+    return true;
+#else
+    (void)text; (void)n; (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_is_semver(const char* text, size_t n, bool cxx) {
+#if NSMBU_HAS_ODIN
+    int out = 0;
+    if (!is_semver_decode(text, n, &out)) return;
+    if ((out != 0) != cxx) log_msg("[odin] DIFFER is_semver cpp=%d odin=%d", cxx ? 1 : 0, out);
+#else
+    (void)text; (void)n; (void)cxx;
+#endif
+}
 
 static bool slug_decode(const char* text, size_t n, std::string& out) {
 #if NSMBU_HAS_ODIN
@@ -245,6 +282,16 @@ std::string pack_language_cxx(const std::string& filename){
 }
 bool odin_take_pack_language(const char* text, size_t n, std::string& out);
 void odin_compare_pack_language(const char* text, size_t n, const std::string& cxx);
+bool is_semver(const std::string& text){
+    if(env::ODIN_ONLY.enabled()&&text.size()<=4096){
+        int out=0;
+        if(odin_take_is_semver(text.data(),text.size(),&out))return out!=0;
+    }
+    const bool cxx=is_semver_cxx(text);
+    env::odin_only_note_fallback();
+    if(text.size()<=4096&&env::ODIN.enabled())odin_compare_is_semver(text.data(),text.size(),cxx);
+    return cxx;
+}
 std::string slug(std::string name){
     if(env::ODIN_ONLY.enabled()&&name.size()<=4096){
         std::string out;

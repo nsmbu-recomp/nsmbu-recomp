@@ -161,3 +161,57 @@ content_slug :: proc(text: [^]u8, n: c.int, out: [^]u8, out_cap: c.int, out_n, f
 	}
 	out_n^ = c.int(length)
 }
+
+@(export)
+content_is_semver :: proc(text: [^]u8, n: c.int, out, fail: ^c.int) {
+	if fail != nil {
+		fail^ = 0
+	}
+	if out != nil {
+		out^ = 0
+	}
+	if fail == nil || out == nil || n < 0 || int(n) > 4096 || (n > 0 && text == nil) {
+		if fail != nil {
+			fail^ = 1
+		}
+		return
+	}
+	p := 0
+	for part in 0 ..< 3 {
+		end := int(n)
+		if part < 2 {
+			end = int(n)
+			found := false
+			for i in p ..< int(n) {
+				if text[i] == '.' {
+					end = i
+					found = true
+					break
+				}
+			}
+			if !found {
+				out^ = 0
+				return
+			}
+		}
+		if end <= p {
+			out^ = 0
+			return
+		}
+		for j in p ..< end {
+			c := text[j]
+			if c < '0' || c > '9' {
+				out^ = 0
+				return
+			}
+		}
+		if part < 2 {
+			p = end + 1
+		} else {
+			hit := end == int(n)
+			out^ = 1 if hit else 0
+			return
+		}
+	}
+	out^ = 0
+}

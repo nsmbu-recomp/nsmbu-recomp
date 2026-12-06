@@ -64,6 +64,11 @@ int main(int argc,char** argv){
  assert(mods::content::slug("---A---")=="a");
  assert(mods::content::slug(std::string(60,'B'))==std::string(55,'b'));
  assert(mods::content::slug("").empty());
+ assert(mods::content::is_semver("1.0.0"));
+ assert(mods::content::is_semver("01.2.3"));
+ assert(!mods::content::is_semver("1.0"));
+ assert(!mods::content::is_semver("1.2.3.4"));
+ assert(!mods::content::is_semver(""));
  assert(g_logs.empty());
  unsetenv(env::ODIN.name());setenv(env::ODIN_ONLY.name(),"1",1);env::odin_only_fallback_count()=0;g_logs.clear();
  assert(mods::content::known_pack("First_SZS_Permanent.pack"));
@@ -72,6 +77,8 @@ int main(int argc,char** argv){
  assert(mods::content::pack_language("other.pack").empty());
  assert(mods::content::slug("Foo.Bar")=="foo-bar");
  assert(mods::content::slug("---")=="");
+ assert(mods::content::is_semver("10.20.30"));
+ assert(!mods::content::is_semver("1.2."));
 #if NSMBU_HAS_ODIN
  assert(!g_logs.empty());
  for(const auto& line:g_logs)assert(line.compare(0,12,"[odin] ONLY ")==0);
