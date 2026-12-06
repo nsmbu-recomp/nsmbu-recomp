@@ -1,4 +1,6 @@
 #pragma once
+#include "core/env.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -71,7 +73,7 @@ struct FrameHistory {
         return line[(line_i + point) % kGraphPoints];
     }
 
-    float graph_ms(int point, double now) const {
+    float graph_ms_cxx(int point, double now) const {
         if (point < 0 || point >= kGraphPoints || count <= 0) return 0;
         const double step = bucket_sec();
         const double t0 = now - kWindowSec + point * step;
@@ -82,6 +84,22 @@ struct FrameHistory {
             if (s.t >= t0 && s.t < t1) peak = std::max(peak, s.ms);
         }
         return peak;
+    }
+
+    bool odin_take_graph_ms(int point, double now, float* out) const;
+    void odin_compare_graph_ms(int point, double now, float cxx) const;
+
+    float graph_ms(int point, double now) const {
+        if (env::ODIN_ONLY.enabled()) {
+            float odin = 0;
+            if (odin_take_graph_ms(point, now, &odin))
+                return odin;
+        }
+        const float cxx = graph_ms_cxx(point, now);
+        env::odin_only_note_fallback();
+        if (env::ODIN.enabled())
+            odin_compare_graph_ms(point, now, cxx);
+        return cxx;
     }
 
     static float percentile_ms(const float* ms, int n, float p) {

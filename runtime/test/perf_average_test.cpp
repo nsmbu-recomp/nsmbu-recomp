@@ -2,9 +2,27 @@
 #include "overlay/android_telemetry.h"
 #include <cassert>
 #include <cmath>
+#include <cstdarg>
+#include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <string>
+#include <vector>
+
+static std::vector<std::string> logs;
+void log_msg(const char* fmt, ...) {
+    char buf[512];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(buf, sizeof buf, fmt, ap);
+    va_end(ap);
+    logs.emplace_back(buf);
+    std::fprintf(stderr, "%s\n", buf);
+}
 int main() {
+    unsetenv(env::ODIN.name());
+    unsetenv(env::ODIN_ONLY.name());
     overlay::PerfAverage a;
     a.sample(0, 100, 50, 0, 0, 30, 1);
     a.sample(2, 160, 110, 0, 0, 30, 1);
@@ -37,6 +55,27 @@ int main() {
     h.compute(1.2, avg_ms, worst, fps, logic_rate, low1);
     assert(low1 > 19.9f && low1 < 20.1f);
     assert(h.graph_ms(overlay::FrameHistory::kGraphPoints - 1, 1.2) > 49.0f);
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    assert(h.graph_ms(overlay::FrameHistory::kGraphPoints - 1, 1.2) > 49.0f);
+    overlay::FrameHistory empty;
+    assert(empty.graph_ms(0, 1.0) == 0);
+    assert(h.graph_ms(-1, 1.2) == 0);
+    assert(logs.empty());
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    logs.clear();
+    assert(h.graph_ms(overlay::FrameHistory::kGraphPoints - 1, 1.2) > 49.0f);
+#if NSMBU_HAS_ODIN
+    assert(!logs.empty());
+    for (const std::string& line : logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(logs.empty());
+#endif
+    unsetenv(env::ODIN_ONLY.name());
     h.reset();
     for (int i = 0; i < 119; ++i) h.push(1.0 + i * 0.001, 16.0f, 1);
     h.push(2.0, 50.0f, 1);
