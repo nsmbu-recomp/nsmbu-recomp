@@ -82,7 +82,7 @@ struct Prepared {std::vector<PreparedRule> rules;std::map<ShaderKey,PreparedShad
 std::atomic<bool> present{false},shader_present{false},is_vulkan{false};Prepared active;
 struct Diagnostics {unsigned applied=0,rejected=0;std::string reason;};
 std::mutex diagnostics_mutex;std::map<std::string,Diagnostics> diagnostics;
-std::string expand(const std::string& source,const std::map<std::string,double>& vars){
+std::string expand_cxx(const std::string& source,const std::map<std::string,double>& vars){
     std::string result;bool line=false,block=false;
     for(size_t i=0;i<source.size();){
         if(line){auto end=source.find('\n',i);if(end==std::string::npos){result.append(source,i,std::string::npos);break;}result.append(source,i,end-i+1);i=end+1;line=false;continue;}
@@ -94,6 +94,76 @@ std::string expand(const std::string& source,const std::map<std::string,double>&
         std::ostringstream value;value<<std::setprecision(17)<<it->second;auto text=value.str();if(text.find_first_of(".eE")==std::string::npos)text+=".0";result+="("+text+")";
     }
     auto version=result.find("#version");require(version!=std::string::npos,"Cemu shader has no GLSL version");auto end=result.find('\n',version);require(end!=std::string::npos,"Invalid shader version");result.replace(version,end-version,"#version 450\n#ifndef VULKAN\n#define VULKAN 1\n#endif");return result;
+}
+#if NSMBU_HAS_ODIN
+extern "C" void cemu_expand(const char* src, int src_n, const char* const* names, const char* const* values, int nvars, char* out, int out_cap, int* out_n, int* fail);
+#endif
+static std::string expand_format(double value) {
+    std::ostringstream text;
+    text << std::setprecision(17) << value;
+    auto out = text.str();
+    if (out.find_first_of(".eE") == std::string::npos) out += ".0";
+    return out;
+}
+static bool expand_fit(const std::string& source, const std::map<std::string, double>& vars) {
+    if (source.size() > 16384 || vars.size() > 32) return false;
+    for (const auto& [name, value] : vars) {
+        if (name.size() > 63 || expand_format(value).size() > 63) return false;
+    }
+    return true;
+}
+static bool odin_call_expand(const std::string& source, const std::map<std::string, double>& vars, std::string* out) {
+#if NSMBU_HAS_ODIN
+    if (!out || !expand_fit(source, vars)) return false;
+    const char* names[32] = {};
+    const char* values[32] = {};
+    std::string formatted[32];
+    int n = 0;
+    for (const auto& [name, value] : vars) {
+        formatted[n] = expand_format(value);
+        names[n] = name.c_str();
+        values[n] = formatted[n].c_str();
+        ++n;
+    }
+    char text[65536];
+    int out_n = 0, fail = 0;
+    cemu_expand(source.data(), (int)source.size(), names, values, n, text, (int)sizeof text, &out_n, &fail);
+    if (fail || out_n < 0 || out_n > (int)sizeof text) return false;
+    out->assign(text, text + out_n);
+    return true;
+#else
+    (void)source; (void)vars; (void)out;
+    return false;
+#endif
+}
+static bool odin_take_expand(const std::string& source, const std::map<std::string, double>& vars, std::string* out) {
+#if NSMBU_HAS_ODIN
+    if (!odin_call_expand(source, vars, out)) return false;
+    odin_only_log("expand");
+    return true;
+#else
+    (void)source; (void)vars; (void)out;
+    return false;
+#endif
+}
+static void odin_compare_expand(const std::string& source, const std::map<std::string, double>& vars, const std::string& cxx) {
+#if NSMBU_HAS_ODIN
+    std::string odin;
+    if (!odin_call_expand(source, vars, &odin)) return;
+    if (odin != cxx) log_msg("[odin] DIFFER expand cpp=%zu odin=%zu", cxx.size(), odin.size());
+#else
+    (void)source; (void)vars; (void)cxx;
+#endif
+}
+std::string expand(const std::string& source,const std::map<std::string,double>& vars){
+    if (env::ODIN_ONLY.enabled() && expand_fit(source, vars)) {
+        std::string odin;
+        if (odin_take_expand(source, vars, &odin)) return odin;
+    }
+    const std::string cxx = expand_cxx(source, vars);
+    env::odin_only_note_fallback();
+    if (expand_fit(source, vars) && env::ODIN.enabled()) odin_compare_expand(source, vars, cxx);
+    return cxx;
 }
 Prepared prepare(const std::vector<Selection>& selections){
     Prepared out;

@@ -216,6 +216,30 @@ int main(int argc,char** argv) {
 #endif
         unsetenv(env::ODIN_ONLY.name());
     }
+    cemu::deactivate();
+    {
+        setenv(env::ODIN.name(), "1", 1);
+        logs.clear();
+        cemu::activate({{"shader", shaderPack, config}});
+        assert(cemu::shader_source(1, 2, false) == expanded);
+        assert(logs.empty());
+        unsetenv(env::ODIN.name());
+        cemu::deactivate();
+        setenv(env::ODIN_ONLY.name(), "1", 1);
+        env::odin_only_fallback_count() = 0;
+        logs.clear();
+        cemu::activate({{"shader", shaderPack, config}});
+        assert(cemu::shader_source(1, 2, false) == expanded);
+#if NSMBU_HAS_ODIN
+        assert(!logs.empty());
+        for (const std::string& line : logs)
+            assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+        assert(env::odin_only_fallback_count() == 0);
+#else
+        assert(logs.empty());
+#endif
+        unsetenv(env::ODIN_ONLY.name());
+    }
     rejects([&]{cemu::activate({});});
 
     std::vector<uint32_t> spirv={0x07230203,0x10000,0,10,0,

@@ -462,3 +462,208 @@ cemu_shader_text :: proc(enabled: c.int, base, aux: u64, vertex, n: c.int, bases
 		return
 	}
 }
+
+cemu_push :: proc(out: [^]u8, n: ^int, cap: int, src: [^]u8, count: int) -> bool {
+	if count < 0 || n^ > cap - count {
+		return false
+	}
+	for i in 0 ..< count {
+		out[n^ + i] = src[i]
+	}
+	n^ += count
+	return true
+}
+
+cemu_name_eq :: proc(text: [^]u8, at, n: int, name: cstring) -> bool {
+	if name == nil {
+		return false
+	}
+	raw := ([^]u8)(cast(uintptr)cast(rawptr)name)
+	i := 0
+	for at + i < n && raw[i] != 0 {
+		if text[at + i] != raw[i] {
+			return false
+		}
+		i += 1
+	}
+	return at + i == n && raw[i] == 0
+}
+
+@(export)
+cemu_expand :: proc(src: [^]u8, src_n: c.int, names, values: [^]cstring, nvars: c.int, out: [^]u8, out_cap: c.int, out_n, fail: ^c.int) {
+	if fail != nil {
+		fail^ = 0
+	}
+	if out_n != nil {
+		out_n^ = 0
+	}
+	if fail == nil || out_n == nil || out == nil || src_n < 0 || out_cap < 1 || nvars < 0 || nvars > 32 || (src_n > 0 && src == nil) || (nvars > 0 && (names == nil || values == nil)) {
+		if fail != nil {
+			fail^ = 1
+		}
+		return
+	}
+	n := 0
+	line := false
+	block := false
+	i := 0
+	for i < int(src_n) {
+		if line {
+			end := i
+			for end < int(src_n) && src[end] != '\n' {
+				end += 1
+			}
+			count := end - i
+			if end < int(src_n) {
+				count += 1
+			}
+			if !cemu_push(out, &n, int(out_cap), cemu_slot(src, 1, i), count) {
+				fail^ = 1
+				return
+			}
+			if end >= int(src_n) {
+				i = int(src_n)
+				break
+			}
+			i = end + 1
+			line = false
+			continue
+		}
+		if block {
+			end := i
+			found := false
+			for end + 1 < int(src_n) {
+				if src[end] == '*' && src[end + 1] == '/' {
+					found = true
+					break
+				}
+				end += 1
+			}
+			if !found {
+				fail^ = 1
+				return
+			}
+			if !cemu_push(out, &n, int(out_cap), cemu_slot(src, 1, i), end + 2 - i) {
+				fail^ = 1
+				return
+			}
+			i = end + 2
+			block = false
+			continue
+		}
+		if i + 1 < int(src_n) && src[i] == '/' && src[i + 1] == '/' {
+			line = true
+			continue
+		}
+		if i + 1 < int(src_n) && src[i] == '/' && src[i + 1] == '*' {
+			if !cemu_push(out, &n, int(out_cap), cemu_slot(src, 1, i), 2) {
+				fail^ = 1
+				return
+			}
+			i += 2
+			block = true
+			continue
+		}
+		if src[i] != '$' {
+			if !cemu_push(out, &n, int(out_cap), cemu_slot(src, 1, i), 1) {
+				fail^ = 1
+				return
+			}
+			i += 1
+			continue
+		}
+		start := i
+		i += 1
+		for i < int(src_n) {
+			c := src[i]
+			digit := c >= '0' && c <= '9'
+			upper := c >= 'A' && c <= 'Z'
+			lower := c >= 'a' && c <= 'z'
+			if !(digit || upper || lower || c == '_') {
+				break
+			}
+			i += 1
+		}
+		value: cstring = nil
+		for v in 0 ..< int(nvars) {
+			if cemu_name_eq(src, start, i, names[v]) {
+				value = values[v]
+				break
+			}
+		}
+		if value == nil {
+			fail^ = 1
+			return
+		}
+		raw := ([^]u8)(cast(uintptr)cast(rawptr)value)
+		paren := [2]u8{'(', ')'}
+		if !cemu_push(out, &n, int(out_cap), raw_data(paren[:1]), 1) {
+			fail^ = 1
+			return
+		}
+		vn := 0
+		for raw[vn] != 0 {
+			vn += 1
+		}
+		if !cemu_push(out, &n, int(out_cap), raw, vn) || !cemu_push(out, &n, int(out_cap), raw_data(paren[1:2]), 1) {
+			fail^ = 1
+			return
+		}
+	}
+	version := -1
+	mark := [8]u8{'#', 'v', 'e', 'r', 's', 'i', 'o', 'n'}
+	if n >= 8 {
+		for p in 0 ..= n - 8 {
+			same := true
+			for k in 0 ..< 8 {
+				if out[p + k] != mark[k] {
+					same = false
+				}
+			}
+			if same {
+				version = p
+				break
+			}
+		}
+	}
+	if version < 0 {
+		fail^ = 1
+		return
+	}
+	end := version
+	for end < n && out[end] != '\n' {
+		end += 1
+	}
+	if end >= n {
+		fail^ = 1
+		return
+	}
+	header := "#version 450\n#ifndef VULKAN\n#define VULKAN 1\n#endif"
+	header_n := len(header)
+	span := end - version
+	next := n - span + header_n
+	if next > int(out_cap) || next < 0 {
+		fail^ = 1
+		return
+	}
+	if header_n != span {
+		if header_n > span {
+			shift := header_n - span
+			p := n - 1
+			for p >= end {
+				out[p + shift] = out[p]
+				p -= 1
+			}
+		} else {
+			drop := span - header_n
+			for p in end ..< n {
+				out[p - drop] = out[p]
+			}
+		}
+	}
+	raw_header := ([^]u8)(cast(uintptr)cast(rawptr)raw_data(header))
+	for k in 0 ..< header_n {
+		out[version + k] = raw_header[k]
+	}
+	out_n^ = c.int(next)
+}
