@@ -74,7 +74,7 @@ void validate_rules_file(const fs::path& path){
     require(rules.find("[texture")==std::string::npos&&rules.find("[control")==std::string::npos&&rules.find("[preset")==std::string::npos,"Cemu texture/control/preset rules require an adapter; this import supports file-only packs");
     parse_definition(text);
 }
-bool under_ignored(const fs::path& root,const fs::path& path){
+bool under_ignored_cxx(const fs::path& root,const fs::path& path){
     auto rel=path.lexically_relative(root);
     for(const auto& part:rel){auto name=lower(part.string());if(name=="meta")return true;}
     return false;
@@ -136,6 +136,7 @@ extern "C" void content_slug(const char* text, int n, char* out, int out_cap, in
 extern "C" void content_is_semver(const char* text, int n, int* out, int* fail);
 extern "C" void content_id_ok(const char* text, int n, int* out, int* fail);
 extern "C" void content_manifest(const char* stage, int stage_n, const char* folder, int folder_n, const char* dir, int dir_n, const char* def_name, int def_name_n, const char* def_desc, int def_desc_n, const char* def_ver, int def_ver_n, const char* mapped, int mapped_n, const char* ignored, int ignored_n, char* name, int name_cap, int* name_n, char* id, int id_cap, int* id_n, char* ver, int ver_cap, int* ver_n, char* desc, int desc_cap, int* desc_n, char* rel, int rel_cap, int* rel_n, char* err, int err_cap, int* err_n, int* fail);
+extern "C" void content_under_ignored(const char* root, int root_n, const char* path, int path_n, int* out, int* fail);
 extern "C" void content_parse_definition(const char* text, int n, const char* title_id, int title_n, const char* title_name, int name_n, char* name, int name_cap, int* name_out, char* desc, int desc_cap, int* desc_out, char* ver, int ver_cap, int* ver_out, char* ids, int ids_cap, int* ids_out, char* err, int err_cap, int* err_out, int* fail);
 #endif
 
@@ -453,6 +454,51 @@ void odin_compare_content_manifest_value(const fs::path& stage, const std::strin
 #else
     (void)stage; (void)folder; (void)dir; (void)def; (void)mapped; (void)ignored; (void)cxx; (void)cxx_err; (void)threw;
 #endif
+}
+
+static bool under_ignored_decode(const fs::path& root, const fs::path& path, int* out) {
+#if NSMBU_HAS_ODIN
+    if (!out || root.string().size() > 4096 || path.string().size() > 4096) return false;
+    int fail = 0;
+    const std::string root_s = root.string(), path_s = path.string();
+    content_under_ignored(root_s.data(), (int)root_s.size(), path_s.data(), (int)path_s.size(), out, &fail);
+    return !fail;
+#else
+    (void)root; (void)path; (void)out;
+    return false;
+#endif
+}
+
+bool odin_take_under_ignored(const fs::path& root, const fs::path& path, int* out) {
+#if NSMBU_HAS_ODIN
+    if (!under_ignored_decode(root, path, out)) return false;
+    odin_only_log("under_ignored");
+    return true;
+#else
+    (void)root; (void)path; (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_under_ignored(const fs::path& root, const fs::path& path, bool cxx) {
+#if NSMBU_HAS_ODIN
+    int out = 0;
+    if (!under_ignored_decode(root, path, &out)) return;
+    if ((out != 0) != cxx) log_msg("[odin] DIFFER under_ignored cpp=%d odin=%d", cxx ? 1 : 0, out);
+#else
+    (void)root; (void)path; (void)cxx;
+#endif
+}
+
+bool under_ignored(const fs::path& root, const fs::path& path) {
+    if (env::ODIN_ONLY.enabled() && root.string().size() <= 4096 && path.string().size() <= 4096) {
+        int out = 0;
+        if (odin_take_under_ignored(root, path, &out)) return out != 0;
+    }
+    const bool cxx = under_ignored_cxx(root, path);
+    env::odin_only_note_fallback();
+    if (root.string().size() <= 4096 && path.string().size() <= 4096 && env::ODIN.enabled()) odin_compare_under_ignored(root, path, cxx);
+    return cxx;
 }
 
 json::Value content_manifest_value(const fs::path& stage, const std::string& folder_name, const fs::path& content_dir, const Definition& def, const std::string& mapped, const std::string& ignored) {

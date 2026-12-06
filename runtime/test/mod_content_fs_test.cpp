@@ -79,6 +79,11 @@ int main(int argc,char** argv){
  assert(!mods::content::id_ok(""));
  assert(mods::content::id_ok(std::string(64,'a')));
  assert(!mods::content::id_ok(std::string(65,'a')));
+ assert(mods::content::under_ignored("/pack","/pack/meta/file"));
+ assert(mods::content::under_ignored("/pack","/pack/META/a"));
+ assert(!mods::content::under_ignored("/pack","/pack/content/file"));
+ assert(!mods::content::under_ignored("/pack/meta","/pack/meta"));
+ assert(mods::content::under_ignored("/pack","/other/meta"));
  {
   mods::content::Definition def;
   def.version="2.0.1";
@@ -122,6 +127,8 @@ int main(int argc,char** argv){
  assert(!mods::content::is_semver("1.2."));
  assert(mods::content::id_ok("content.hello"));
  assert(!mods::content::id_ok("a b"));
+ assert(mods::content::under_ignored("/pack/content","/pack/content/Meta/x"));
+ assert(!mods::content::under_ignored("/pack","/pack/metadata"));
  {
   mods::content::Definition def;def.name="Dir Name";
   auto manifest=mods::content::content_manifest_value("/mods/stage","dir/file.txt","/mods/stage",def,"","");

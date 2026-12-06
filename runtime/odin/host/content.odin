@@ -812,3 +812,72 @@ content_manifest :: proc(stage: [^]u8, stage_n: c.int, folder: [^]u8, folder_n: 
 		return
 	}
 }
+
+@(export)
+content_under_ignored :: proc(root: [^]u8, root_n: c.int, path: [^]u8, path_n: c.int, out, fail: ^c.int) {
+	if fail != nil {
+		fail^ = 0
+	}
+	if out != nil {
+		out^ = 0
+	}
+	if fail == nil || out == nil || root_n < 0 || path_n < 0 || int(root_n) > 4096 || int(path_n) > 4096 || (root_n > 0 && root == nil) || (path_n > 0 && path == nil) {
+		if fail != nil {
+			fail^ = 1
+		}
+		return
+	}
+	blank: [1]u8
+	root_b: [^]u8 = cast([^]u8)&blank[0]
+	path_b: [^]u8 = cast([^]u8)&blank[0]
+	if root_n > 0 {
+		root_b = root
+	}
+	if path_n > 0 {
+		path_b = path
+	}
+	rs: [32]int
+	re: [32]int
+	ps: [32]int
+	pe: [32]int
+	rc: int
+	pc: int
+	rabs: bool
+	pabs: bool
+	if !content_parts(root_b, int(root_n), cast([^]int)&rs[0], cast([^]int)&re[0], 32, &rc, &rabs) || !content_parts(path_b, int(path_n), cast([^]int)&ps[0], cast([^]int)&pe[0], 32, &pc, &pabs) {
+		fail^ = 1
+		return
+	}
+	if rabs != pabs {
+		out^ = 0
+		return
+	}
+	common := 0
+	for common < rc && common < pc && content_part_eq(root_b, rs[common], re[common], path_b, ps[common], pe[common]) {
+		common += 1
+	}
+	for i in common ..< pc {
+		a := ps[i]
+		b := pe[i]
+		if b - a != 4 {
+			continue
+		}
+		meta := "meta"
+		raw := ([^]u8)(cast(uintptr)cast(rawptr)raw_data(meta))
+		match := true
+		for k in 0 ..< 4 {
+			c := path_b[a + k]
+			if c >= 'A' && c <= 'Z' {
+				c += 'a' - 'A'
+			}
+			if c != raw[k] {
+				match = false
+			}
+		}
+		if match {
+			out^ = 1
+			return
+		}
+	}
+	out^ = 0
+}
