@@ -277,6 +277,7 @@ These packages keep the C++ result until `NSMBU_ODIN_ONLY=1`. `NSMBU_ODIN=1` log
 | `unusable_reason` | `game_folder_test` |
 | `poll_controller` | `screenshot_test` |
 | `options` | `mod_cemu_test` |
+| `texture_extent` | `mod_cemu_test` |
 | `guest_code_valid` | `guest_addr_test` |
 | `guest_shift` | `guest_addr_test` |
 | `guest_code_range_ok` | `guest_addr_test` |

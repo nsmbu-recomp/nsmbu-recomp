@@ -323,11 +323,85 @@ bool vulkan(){return is_vulkan.load(std::memory_order_acquire);}
 bool legacy_pixel_uniforms(uint64_t base){if(!has_shaders())return false;for(const auto& [key,shader]:active.shaders)if(std::get<0>(key)==base&&!std::get<2>(key)&&shader.source.find("uf_fragCoordScale")!=std::string::npos)return true;return false;}
 float aspect_ratio(){return present.load(std::memory_order_acquire)&&(!active.aspect_shaders||vulkan())?active.aspect:0;}
 bool has_shaders(){return shader_present.load(std::memory_order_acquire)&&vulkan();}
-bool texture_extent(uint32_t width,uint32_t height,uint32_t format,uint32_t depth,uint32_t tile,uint32_t& ow,uint32_t& oh){
+bool texture_extent_cxx(uint32_t width,uint32_t height,uint32_t format,uint32_t depth,uint32_t tile,uint32_t& ow,uint32_t& oh){
     if(!present.load(std::memory_order_acquire))return false;
     for(const auto& r:active.rules){if(r.shaders&&!vulkan())continue;if(r.width&&r.width!=width)continue;if(r.height&&r.height!=height)continue;if(r.depth&&r.depth!=depth)continue;if(!r.formats.empty()&&std::find(r.formats.begin(),r.formats.end(),format)==r.formats.end())continue;if(!r.tiles.empty()&&std::find(r.tiles.begin(),r.tiles.end(),tile)==r.tiles.end())continue;ow=r.out_width?r.out_width:width;oh=r.out_height?r.out_height:height;
         if(env::TEST_CEMU_TRACE()){thread_local std::set<std::tuple<std::string,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t>> seen;if(seen.emplace(r.owner,width,height,format,ow,oh).second)std::fprintf(stderr,"[cemu-pack] %s target %ux%u format %x -> %ux%u\n",r.owner.c_str(),width,height,format,ow,oh);}
         return true;}return false;
+}
+#if NSMBU_HAS_ODIN
+extern "C" void cemu_extent(int present, int vulkan, uint32_t width, uint32_t height, uint32_t format, uint32_t depth, uint32_t tile, int n, const int* shaders, const uint32_t* rw, const uint32_t* rh, const uint32_t* rd, const uint32_t* row, const uint32_t* roh, const int* format_n, const uint32_t* formats, const int* tile_n, const uint32_t* tiles, int* hit, uint32_t* ow, uint32_t* oh, int* index, int* fail);
+#endif
+static bool extent_fit() {
+    if (active.rules.size() > 64) return false;
+    for (const auto& rule : active.rules)
+        if (rule.formats.size() > 64 || rule.tiles.size() > 64) return false;
+    return true;
+}
+static void extent_trace(size_t index, uint32_t width, uint32_t height, uint32_t format, uint32_t ow, uint32_t oh) {
+    if (!env::TEST_CEMU_TRACE() || index >= active.rules.size()) return;
+    const auto& owner = active.rules[index].owner;
+    thread_local std::set<std::tuple<std::string, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t>> seen;
+    if (seen.emplace(owner, width, height, format, ow, oh).second)
+        std::fprintf(stderr, "[cemu-pack] %s target %ux%u format %x -> %ux%u\n", owner.c_str(), width, height, format, ow, oh);
+}
+static bool odin_call_extent(uint32_t width, uint32_t height, uint32_t format, uint32_t depth, uint32_t tile, int* hit, uint32_t* ow, uint32_t* oh, int* index) {
+#if NSMBU_HAS_ODIN
+    if (!hit || !ow || !oh || !index || !extent_fit()) return false;
+    int shaders[64] = {}, format_n[64] = {}, tile_n[64] = {}, fail = 0;
+    uint32_t rw[64] = {}, rh[64] = {}, rd[64] = {}, row[64] = {}, roh[64] = {}, formats[64 * 64] = {}, tiles[64 * 64] = {};
+    for (size_t i = 0; i < active.rules.size(); ++i) {
+        const auto& rule = active.rules[i];
+        shaders[i] = rule.shaders ? 1 : 0;
+        rw[i] = rule.width; rh[i] = rule.height; rd[i] = rule.depth; row[i] = rule.out_width; roh[i] = rule.out_height;
+        format_n[i] = (int)rule.formats.size();
+        tile_n[i] = (int)rule.tiles.size();
+        for (size_t f = 0; f < rule.formats.size(); ++f) formats[i * 64 + f] = rule.formats[f];
+        for (size_t t = 0; t < rule.tiles.size(); ++t) tiles[i * 64 + t] = rule.tiles[t];
+    }
+    cemu_extent(present.load(std::memory_order_acquire) ? 1 : 0, vulkan() ? 1 : 0, width, height, format, depth, tile, (int)active.rules.size(), shaders, rw, rh, rd, row, roh, format_n, formats, tile_n, tiles, hit, ow, oh, index, &fail);
+    return !fail;
+#else
+    (void)width; (void)height; (void)format; (void)depth; (void)tile; (void)hit; (void)ow; (void)oh; (void)index;
+    return false;
+#endif
+}
+static bool odin_take_extent(uint32_t width, uint32_t height, uint32_t format, uint32_t depth, uint32_t tile, int* hit, uint32_t* ow, uint32_t* oh, int* index) {
+#if NSMBU_HAS_ODIN
+    if (!odin_call_extent(width, height, format, depth, tile, hit, ow, oh, index)) return false;
+    odin_only_log("texture_extent");
+    return true;
+#else
+    (void)width; (void)height; (void)format; (void)depth; (void)tile; (void)hit; (void)ow; (void)oh; (void)index;
+    return false;
+#endif
+}
+static void odin_compare_extent(uint32_t width, uint32_t height, uint32_t format, uint32_t depth, uint32_t tile, int cxx_hit, uint32_t cxx_w, uint32_t cxx_h) {
+#if NSMBU_HAS_ODIN
+    int hit = 0, index = -1;
+    uint32_t ow = 0, oh = 0;
+    if (!odin_call_extent(width, height, format, depth, tile, &hit, &ow, &oh, &index)) return;
+    if (hit != cxx_hit || (hit && (ow != cxx_w || oh != cxx_h)))
+        log_msg("[odin] DIFFER texture_extent %ux%u format %x cpp=%d:%ux%u odin=%d:%ux%u", width, height, format, cxx_hit, cxx_w, cxx_h, hit, ow, oh);
+#else
+    (void)width; (void)height; (void)format; (void)depth; (void)tile; (void)cxx_hit; (void)cxx_w; (void)cxx_h;
+#endif
+}
+bool texture_extent(uint32_t width,uint32_t height,uint32_t format,uint32_t depth,uint32_t tile,uint32_t& ow,uint32_t& oh){
+    if (env::ODIN_ONLY.enabled() && extent_fit()) {
+        int hit = 0, index = -1;
+        uint32_t now = 0, noh = 0;
+        if (odin_take_extent(width, height, format, depth, tile, &hit, &now, &noh, &index)) {
+            if (hit) { ow = now; oh = noh; extent_trace((size_t)index, width, height, format, ow, oh); }
+            return hit != 0;
+        }
+    }
+    const uint32_t before_w = ow, before_h = oh;
+    const bool cxx = texture_extent_cxx(width, height, format, depth, tile, ow, oh);
+    env::odin_only_note_fallback();
+    if (extent_fit() && env::ODIN.enabled())
+        odin_compare_extent(width, height, format, depth, tile, cxx ? 1 : 0, cxx ? ow : before_w, cxx ? oh : before_h);
+    return cxx;
 }
 void report_shader(uint64_t base,uint64_t aux,bool vertex,bool accepted,const std::string& reason){
     auto it=active.shaders.find({base,aux,vertex});if(it==active.shaders.end())return;

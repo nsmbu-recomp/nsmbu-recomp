@@ -159,6 +159,36 @@ int main(int argc,char** argv) {
     cemu::set_vulkan(false);assert(!cemu::texture_extent(1920,1080,0x80e,1,0,w,h));assert(cemu::shader_source(1,2,false).empty());
     cemu::set_vulkan(true);assert(cemu::texture_extent(1920,1080,0x80e,1,0,w,h)&&w==3840&&h==2160);
     assert(!cemu::texture_extent(1920,1080,0x19,1,0,w,h));
+    {
+        setenv(env::ODIN.name(), "1", 1);
+        logs.clear();
+        cemu::set_vulkan(false);
+        uint32_t sw = 1, sh = 1;
+        assert(!cemu::texture_extent(1920, 1080, 0x80e, 1, 0, sw, sh));
+        assert(sw == 1 && sh == 1);
+        cemu::set_vulkan(true);
+        assert(cemu::texture_extent(1920, 1080, 0x80e, 1, 0, sw, sh) && sw == 3840 && sh == 2160);
+        assert(!cemu::texture_extent(1920, 1080, 0x19, 1, 0, sw, sh));
+        assert(sw == 3840 && sh == 2160);
+        assert(!cemu::texture_extent(1280, 720, 0x80e, 1, 4, sw, sh));
+        assert(logs.empty());
+        unsetenv(env::ODIN.name());
+        setenv(env::ODIN_ONLY.name(), "1", 1);
+        env::odin_only_fallback_count() = 0;
+        logs.clear();
+        sw = 0;
+        sh = 0;
+        assert(cemu::texture_extent(1920, 1080, 0x80e, 1, 4, sw, sh) && sw == 3840 && sh == 2160);
+#if NSMBU_HAS_ODIN
+        assert(!logs.empty());
+        for (const std::string& line : logs)
+            assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+        assert(env::odin_only_fallback_count() == 0);
+#else
+        assert(logs.empty());
+#endif
+        unsetenv(env::ODIN_ONLY.name());
+    }
     auto expanded=cemu::shader_source(1,2,false);assert(expanded.find("#define VULKAN 1")!=std::string::npos&&expanded.find("float x=(2.0)")!=std::string::npos);
     assert(cemu::shader_source(1,3,false).empty());
     rejects([&]{cemu::activate({});});

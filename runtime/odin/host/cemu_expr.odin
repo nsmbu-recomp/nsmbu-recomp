@@ -350,3 +350,76 @@ cemu_options :: proc(cats, pcats, pnames: [^]u8, cat_n, preset_n, stride: c.int,
 	}
 	out_n^ = cat_n
 }
+
+@(export)
+cemu_extent :: proc(present, vulkan: c.int, width, height, format, depth, tile: u32, n: c.int, shaders: [^]c.int, rw, rh, rd, row, roh: [^]u32, format_n: [^]c.int, formats: [^]u32, tile_n: [^]c.int, tiles: [^]u32, hit: ^c.int, ow, oh: ^u32, index, fail: ^c.int) {
+	if fail != nil {
+		fail^ = 0
+	}
+	if hit != nil {
+		hit^ = 0
+	}
+	if index != nil {
+		index^ = -1
+	}
+	if fail == nil || hit == nil || ow == nil || oh == nil || index == nil || n < 0 || n > 64 {
+		if fail != nil {
+			fail^ = 1
+		}
+		return
+	}
+	if n > 0 && (shaders == nil || rw == nil || rh == nil || rd == nil || row == nil || roh == nil || format_n == nil || formats == nil || tile_n == nil || tiles == nil) {
+		fail^ = 1
+		return
+	}
+	if present == 0 {
+		return
+	}
+	for i in 0 ..< int(n) {
+		if shaders[i] != 0 && vulkan == 0 {
+			continue
+		}
+		if rw[i] != 0 && rw[i] != width {
+			continue
+		}
+		if rh[i] != 0 && rh[i] != height {
+			continue
+		}
+		if rd[i] != 0 && rd[i] != depth {
+			continue
+		}
+		if format_n[i] < 0 || format_n[i] > 64 || tile_n[i] < 0 || tile_n[i] > 64 {
+			fail^ = 1
+			return
+		}
+		if format_n[i] > 0 {
+			ok := false
+			for f in 0 ..< int(format_n[i]) {
+				if formats[i * 64 + f] == format {
+					ok = true
+				}
+			}
+			if !ok {
+				continue
+			}
+		}
+		if tile_n[i] > 0 {
+			ok := false
+			for t in 0 ..< int(tile_n[i]) {
+				if tiles[i * 64 + t] == tile {
+					ok = true
+				}
+			}
+			if !ok {
+				continue
+			}
+		}
+		use_w := row[i] == 0
+		use_h := roh[i] == 0
+		ow^ = width if use_w else row[i]
+		oh^ = height if use_h else roh[i]
+		hit^ = 1
+		index^ = c.int(i)
+		return
+	}
+}
