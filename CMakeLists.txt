@@ -336,8 +336,13 @@ add_executable(input_map_test runtime/test/input_map_test.cpp runtime/src/input/
 target_include_directories(input_map_test PRIVATE runtime/src)
 nsmbu_link_odin_unit(input_map_test "${CMAKE_SOURCE_DIR}/runtime/src/input/odin_input_map.cpp")
 add_executable(controller_shortcuts_test runtime/test/controller_shortcuts_test.cpp runtime/src/input/input_map.cpp runtime/src/core/env.cpp)
-target_include_directories(controller_shortcuts_test PRIVATE runtime/src)
+target_include_directories(controller_shortcuts_test PRIVATE runtime/src ${CMAKE_SOURCE_DIR}/vendor/xxHash)
+target_link_libraries(controller_shortcuts_test PRIVATE ZLIB::ZLIB)
 nsmbu_link_odin_unit(controller_shortcuts_test "${CMAKE_SOURCE_DIR}/runtime/src/input/odin_input_map.cpp")
+target_sources(controller_shortcuts_test PRIVATE
+    "${CMAKE_SOURCE_DIR}/runtime/src/overlay/odin_controller_shortcuts.cpp"
+    "${CMAKE_SOURCE_DIR}/runtime/src/core/odin_env.cpp"
+    "${CMAKE_SOURCE_DIR}/runtime/src/gfx/vulkan/odin_shader_disk_cache.cpp")
 target_compile_options(controller_shortcuts_test PRIVATE -UNDEBUG)
 add_executable(gamepad_nav_test runtime/test/gamepad_nav_test.cpp)
 target_include_directories(gamepad_nav_test PRIVATE runtime/src)

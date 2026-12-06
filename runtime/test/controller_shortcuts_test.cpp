@@ -1,10 +1,26 @@
+#include "core/env.h"
 #include "overlay/controller_shortcuts.h"
 #include "input/input_map.h"
 #include "platform/keycodes.h"
 
+#include <cassert>
+#include <cstdarg>
 #include <cstdio>
+#include <cstdlib>
+#include <string>
+#include <vector>
 
-void log_msg(const char*, ...) {}
+static std::vector<std::string> logs;
+
+void log_msg(const char* fmt, ...) {
+    char buf[512];
+    va_list ap;
+    va_start(ap, fmt);
+    std::vsnprintf(buf, sizeof buf, fmt, ap);
+    va_end(ap);
+    logs.emplace_back(buf);
+    std::fprintf(stderr, "%s\n", buf);
+}
 
 static int g_pass = 0, g_fail = 0;
 
@@ -38,5 +54,37 @@ int main() {
     check(!keyboard_start_select(m, keys), "tab is not bubble");
 
     std::printf("controller_shortcuts_test: %d passed, %d failed\n", g_pass, g_fail);
-    return g_fail ? 1 : 0;
+    if (g_fail)
+        return 1;
+
+    const bool pairs[5][4] = {
+        {false, false, false, false},
+        {true, true, false, false},
+        {true, true, true, true},
+        {true, true, true, false},
+        {true, false, false, false},
+    };
+    const bool want[5] = {false, true, false, true, false};
+    unsetenv(env::ODIN.name());
+    unsetenv(env::ODIN_ONLY.name());
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    for (int i = 0; i < 5; i++)
+        assert(overlay_shortcuts::combo_edge(pairs[i][0], pairs[i][1], pairs[i][2], pairs[i][3]) == want[i]);
+    assert(logs.empty());
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    logs.clear();
+    for (int i = 0; i < 5; i++)
+        assert(overlay_shortcuts::combo_edge(pairs[i][0], pairs[i][1], pairs[i][2], pairs[i][3]) == want[i]);
+#if NSMBU_HAS_ODIN
+    assert(!logs.empty());
+    for (const std::string& line : logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(logs.empty());
+#endif
+    return 0;
 }
