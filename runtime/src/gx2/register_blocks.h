@@ -1,11 +1,27 @@
 
 #pragma once
+#include "core/env.h"
+#include "core/odin_log.h"
 #include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstring>
 #include <vector>
 
+namespace gx2 {
+namespace block_detail {
+using Pred = bool (*)(uint32_t, uint32_t, uint32_t, void*);
+inline thread_local Pred pred = nullptr;
+inline thread_local void* user = nullptr;
+}
+}
+extern "C" inline int gx2_block_relevant(uint32_t index, uint32_t reg, uint32_t shadow) {
+    auto fn = gx2::block_detail::pred;
+    return fn && fn(index, reg, shadow, gx2::block_detail::user) ? 1 : 0;
+}
+#if NSMBU_HAS_ODIN
+extern "C" void gx2_restore(uint32_t* regs, const uint32_t* shadow, const uint32_t* blocks, int nblocks, int block_words, int total_words, int* changed, int* fail);
+#endif
 namespace gx2 {
 template <size_t Words, size_t BlockWords = 256>
 class RegisterBlocks {
@@ -25,7 +41,7 @@ public:
     }
 
     template <class Relevant>
-    bool restore(uint32_t* regs, const uint32_t* shadow, Relevant relevant) const {
+    bool restore_cxx(uint32_t* regs, const uint32_t* shadow, Relevant relevant) const {
         bool shader = false;
         for (size_t b : blocks) {
             size_t first = b * BlockWords, n = std::min(BlockWords, Words - first);
@@ -36,6 +52,48 @@ public:
             memcpy(regs + first, shadow + first, n * sizeof(uint32_t));
         }
         return shader;
+    }
+    template <class Relevant>
+    bool odin_call_restore(uint32_t* regs, const uint32_t* shadow, Relevant* relevant, int* changed) const {
+#if NSMBU_HAS_ODIN
+        if (!regs || !shadow || !changed || blocks.size() > 1024 || Words > 0x7fffffff || BlockWords > 0x7fffffff) return false;
+        auto thunk = [](uint32_t index, uint32_t old, uint32_t value, void* user) {
+            return (*static_cast<Relevant*>(user))(index, old, value);
+        };
+        block_detail::pred = thunk;
+        block_detail::user = relevant;
+        int fail = 0;
+        gx2_restore(regs, shadow, blocks.empty() ? nullptr : blocks.data(), (int)blocks.size(), (int)BlockWords, (int)Words, changed, &fail);
+        block_detail::pred = nullptr;
+        block_detail::user = nullptr;
+        (void)gx2_block_relevant;
+        return !fail;
+#else
+        (void)regs; (void)shadow; (void)relevant; (void)changed;
+        return false;
+#endif
+    }
+    template <class Relevant>
+    bool restore(uint32_t* regs, const uint32_t* shadow, Relevant relevant) const {
+        if (env::ODIN_ONLY.enabled() && regs && shadow && blocks.size() <= 1024) {
+            int changed = 0;
+            if (odin_call_restore(regs, shadow, &relevant, &changed)) {
+                odin_only_log("restore");
+                return changed != 0;
+            }
+        }
+        const bool watch = regs && shadow && blocks.size() <= 1024 && env::ODIN.enabled();
+        std::vector<uint32_t> copy;
+        if (watch) copy.assign(regs, regs + Words);
+        const bool cxx = restore_cxx(regs, shadow, relevant);
+        env::odin_only_note_fallback();
+        if (watch) {
+            int changed = 0;
+            if (odin_call_restore(copy.data(), shadow, &relevant, &changed) &&
+                (changed != (cxx ? 1 : 0) || memcmp(copy.data(), regs, Words * sizeof(uint32_t)) != 0))
+                log_msg("[odin] DIFFER restore cpp=%d odin=%d", cxx ? 1 : 0, changed);
+        }
+        return cxx;
     }
 };
 }

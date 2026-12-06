@@ -1,7 +1,21 @@
 #include "gx2/register_blocks.h"
 #include <cassert>
+#include <cstdarg>
 #include <cstdio>
 #include <random>
+#include <string>
+#include <vector>
+
+static std::vector<std::string> logs;
+void log_msg(const char* fmt, ...) {
+    char buf[512];
+    va_list ap;
+    va_start(ap, fmt);
+    std::vsnprintf(buf, sizeof buf, fmt, ap);
+    va_end(ap);
+    logs.emplace_back(buf);
+    std::fprintf(stderr, "%s\n", buf);
+}
 
 int main() {
     constexpr size_t words = 65536, primitive = 0x2256;
@@ -49,6 +63,47 @@ int main() {
         }
         assert(regs == baseline);
         assert(contexts == full);
+    }
+    {
+        gx2::RegisterBlocks<words> one;
+        std::vector<uint32_t> live(words), saved(words);
+        auto relevant = [](uint32_t r, uint32_t, uint32_t) { return r % 4 == 0; };
+        one.touch(0, 10);
+        live[0] = 1;
+        saved[0] = 2;
+        live[1] = 5;
+        saved[1] = 9;
+        live[1000] = 7;
+        saved[1000] = 8;
+        setenv(env::ODIN.name(), "1", 1);
+        logs.clear();
+        assert(one.restore(live.data(), saved.data(), relevant));
+        assert(live[0] == 2 && live[1] == 9 && live[1000] == 7);
+        assert(!one.restore(live.data(), saved.data(), relevant));
+        one.touch(256, 1);
+        live[257] = 3;
+        saved[257] = 4;
+        assert(!one.restore(live.data(), saved.data(), relevant));
+        assert(live[257] == 4 && live[1000] == 7);
+        assert(logs.empty());
+        unsetenv(env::ODIN.name());
+        setenv(env::ODIN_ONLY.name(), "1", 1);
+        env::odin_only_fallback_count() = 0;
+        logs.clear();
+        live[0] = 1;
+        saved[0] = 2;
+        one.touch(0, 1);
+        assert(one.restore(live.data(), saved.data(), relevant));
+        assert(live[0] == 2);
+#if NSMBU_HAS_ODIN
+        assert(!logs.empty());
+        for (const std::string& line : logs)
+            assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+        assert(env::odin_only_fallback_count() == 0);
+#else
+        assert(logs.empty());
+#endif
+        unsetenv(env::ODIN_ONLY.name());
     }
     puts("20000 random register write/setup/switch/load sequences match full-copy reference");
 }
