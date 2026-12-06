@@ -1,4 +1,6 @@
 #pragma once
+#include "core/env.h"
+
 #include <cstdint>
 #include <string>
 
@@ -11,7 +13,7 @@ inline std::string with_stick_axes(std::string mapping) {
     return mapping + "leftx:a0,lefty:a1,rightx:a2,righty:a3,lefttrigger:a4,righttrigger:a5,";
 }
 
-inline std::string mapping(uint16_t vendor, uint16_t product, const std::string& original) {
+inline std::string mapping_cxx(uint16_t vendor, uint16_t product, const std::string& original) {
     if (!ayaneo(vendor)) return original;
     if (product != 0x0111) return with_stick_axes(original);
     const auto first = original.find(',');
@@ -28,5 +30,22 @@ inline std::string mapping(uint16_t vendor, uint16_t product, const std::string&
         start = end + 1;
     }
     return with_stick_axes(result + "a:b1,b:b0,x:b3,y:b2,face:bayx,");
+}
+
+bool odin_take_mapping(uint16_t vendor, uint16_t product, const char* original, char* out, int cap, int* out_n);
+void odin_compare_mapping(uint16_t vendor, uint16_t product, const char* original, const std::string& cxx);
+
+inline std::string mapping(uint16_t vendor, uint16_t product, const std::string& original) {
+    if (env::ODIN_ONLY.enabled()) {
+        char buf[4096];
+        int n = -1;
+        if (odin_take_mapping(vendor, product, original.c_str(), buf, (int)sizeof buf, &n))
+            return std::string(buf, (size_t)n);
+    }
+    const std::string cxx = mapping_cxx(vendor, product, original);
+    env::odin_only_note_fallback();
+    if (env::ODIN.enabled())
+        odin_compare_mapping(vendor, product, original.c_str(), cxx);
+    return cxx;
 }
 }
