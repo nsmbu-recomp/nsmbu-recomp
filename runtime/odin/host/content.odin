@@ -216,6 +216,35 @@ content_is_semver :: proc(text: [^]u8, n: c.int, out, fail: ^c.int) {
 	out^ = 0
 }
 
+@(export)
+content_id_ok :: proc(text: [^]u8, n: c.int, out, fail: ^c.int) {
+	if fail != nil {
+		fail^ = 0
+	}
+	if out != nil {
+		out^ = 0
+	}
+	if fail == nil || out == nil || n < 0 || int(n) > 4096 || (n > 0 && text == nil) {
+		if fail != nil {
+			fail^ = 1
+		}
+		return
+	}
+	if n == 0 || int(n) > 64 || text[0] == '.' {
+		out^ = 0
+		return
+	}
+	for i in 0 ..< int(n) {
+		c := text[i]
+		ok := (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.'
+		if !ok {
+			out^ = 0
+			return
+		}
+	}
+	out^ = 1
+}
+
 content_copy :: proc(src: [^]u8, a, b: int, dst: [^]u8, cap: c.int, n, fail: ^c.int) -> bool {
 	length := b - a
 	if length < 0 || dst == nil || n == nil || length >= int(cap) {

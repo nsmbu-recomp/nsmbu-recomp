@@ -72,6 +72,12 @@ int main(int argc,char** argv){
  assert(!mods::content::is_semver("1.0"));
  assert(!mods::content::is_semver("1.2.3.4"));
  assert(!mods::content::is_semver(""));
+ assert(mods::content::id_ok("a_b-c.1"));
+ assert(!mods::content::id_ok(".hidden"));
+ assert(!mods::content::id_ok("Hello"));
+ assert(!mods::content::id_ok(""));
+ assert(mods::content::id_ok(std::string(64,'a')));
+ assert(!mods::content::id_ok(std::string(65,'a')));
  {
   auto rules=mods::content::parse_definition(std::string("# comment\n\n[Definition]\nname = \"Hello\"\ndescription = World\nversion = 1.2.3\ntitleids = ")+g_guest_build_title_id+"\n");
   assert(rules.name=="Hello");
@@ -94,6 +100,8 @@ int main(int argc,char** argv){
  assert(mods::content::slug("---")=="");
  assert(mods::content::is_semver("10.20.30"));
  assert(!mods::content::is_semver("1.2."));
+ assert(mods::content::id_ok("content.hello"));
+ assert(!mods::content::id_ok("a b"));
  {
   auto rules=mods::content::parse_definition("[Definition]\nname=\" Hello \"\n");
   assert(rules.name==" Hello ");

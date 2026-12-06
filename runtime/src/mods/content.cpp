@@ -23,7 +23,7 @@ void require(bool ok,const char* reason){if(!ok)throw std::runtime_error(reason)
 void require(bool ok,const std::string& reason){if(!ok)throw std::runtime_error(reason);}
 std::string trim(std::string s){auto a=s.find_first_not_of(" \t\r\n");if(a==std::string::npos)return {};return s.substr(a,s.find_last_not_of(" \t\r\n")-a+1);}
 std::string unquote(std::string s){s=trim(s);if(s.size()>=2&&s.front()=='"'&&s.back()=='"')s=s.substr(1,s.size()-2);return s;}
-bool id_ok(const std::string& s){return !s.empty()&&s.size()<=64&&s[0]!='.'&&std::all_of(s.begin(),s.end(),[](unsigned char c){return (c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='_'||c=='-'||c=='.';});}
+bool id_ok_cxx(const std::string& s){return !s.empty()&&s.size()<=64&&s[0]!='.'&&std::all_of(s.begin(),s.end(),[](unsigned char c){return (c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='_'||c=='-'||c=='.';});}
 std::string slug_cxx(std::string name){
     name=lower(name);for(char& c:name)if(!((c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='-'||c=='_'))c='-';
     while(!name.empty()&&name.front()=='-')name.erase(name.begin());
@@ -134,6 +134,7 @@ extern "C" void content_known_pack(const char* text, int n, int* out, int* fail)
 extern "C" void content_pack_language(const char* text, int n, char* out, int out_cap, int* out_n, int* fail);
 extern "C" void content_slug(const char* text, int n, char* out, int out_cap, int* out_n, int* fail);
 extern "C" void content_is_semver(const char* text, int n, int* out, int* fail);
+extern "C" void content_id_ok(const char* text, int n, int* out, int* fail);
 extern "C" void content_parse_definition(const char* text, int n, const char* title_id, int title_n, const char* title_name, int name_n, char* name, int name_cap, int* name_out, char* desc, int desc_cap, int* desc_out, char* ver, int ver_cap, int* ver_out, char* ids, int ids_cap, int* ids_out, char* err, int err_cap, int* err_out, int* fail);
 #endif
 
@@ -164,6 +165,42 @@ void odin_compare_known_pack(const char* text, size_t n, bool cxx) {
 
 bool odin_take_slug(const char* text, size_t n, std::string& out);
 void odin_compare_slug(const char* text, size_t n, const std::string& cxx);
+
+bool odin_take_id_ok(const char* text, size_t n, int* out);
+void odin_compare_id_ok(const char* text, size_t n, bool cxx);
+
+static bool id_ok_decode(const char* text, size_t n, int* out) {
+#if NSMBU_HAS_ODIN
+    if (!out || n > 4096) return false;
+    int fail = 0;
+    content_id_ok(n ? text : "", (int)n, out, &fail);
+    return !fail;
+#else
+    (void)text; (void)n; (void)out;
+    return false;
+#endif
+}
+
+bool odin_take_id_ok(const char* text, size_t n, int* out) {
+#if NSMBU_HAS_ODIN
+    if (!id_ok_decode(text, n, out)) return false;
+    odin_only_log("id_ok");
+    return true;
+#else
+    (void)text; (void)n; (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_id_ok(const char* text, size_t n, bool cxx) {
+#if NSMBU_HAS_ODIN
+    int out = 0;
+    if (!id_ok_decode(text, n, &out)) return;
+    if ((out != 0) != cxx) log_msg("[odin] DIFFER id_ok cpp=%d odin=%d", cxx ? 1 : 0, out);
+#else
+    (void)text; (void)n; (void)cxx;
+#endif
+}
 
 bool odin_take_is_semver(const char* text, size_t n, int* out);
 void odin_compare_is_semver(const char* text, size_t n, bool cxx);
@@ -350,6 +387,16 @@ Definition parse_definition(const std::string& text) {
     return cxx;
 }
 
+bool id_ok(const std::string& text){
+    if(env::ODIN_ONLY.enabled()&&text.size()<=4096){
+        int out=0;
+        if(odin_take_id_ok(text.data(),text.size(),&out))return out!=0;
+    }
+    const bool cxx=id_ok_cxx(text);
+    env::odin_only_note_fallback();
+    if(text.size()<=4096&&env::ODIN.enabled())odin_compare_id_ok(text.data(),text.size(),cxx);
+    return cxx;
+}
 bool is_semver(const std::string& text){
     if(env::ODIN_ONLY.enabled()&&text.size()<=4096){
         int out=0;

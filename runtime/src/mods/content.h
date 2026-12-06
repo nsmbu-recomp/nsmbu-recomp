@@ -12,6 +12,8 @@ std::string slug(std::string name);
 
 bool is_semver(const std::string& text);
 
+bool id_ok(const std::string& text);
+
 struct Definition {
     std::string name, description, version, titleids;
 };
