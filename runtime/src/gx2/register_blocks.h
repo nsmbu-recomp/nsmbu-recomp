@@ -21,6 +21,7 @@ extern "C" inline int gx2_block_relevant(uint32_t index, uint32_t reg, uint32_t 
 }
 #if NSMBU_HAS_ODIN
 extern "C" void gx2_restore(uint32_t* regs, const uint32_t* shadow, const uint32_t* blocks, int nblocks, int block_words, int total_words, int* changed, int* fail);
+extern "C" void gx2_touch(const uint8_t* touched, int nblocks, int first, int count, int block_words, int total, uint32_t* out_ids, int* out_n, int* fail);
 #endif
 namespace gx2 {
 template <size_t Words, size_t BlockWords = 256>
@@ -28,13 +29,62 @@ class RegisterBlocks {
     std::array<bool, (Words + BlockWords - 1) / BlockWords> touched{};
     std::vector<uint32_t> blocks;
 public:
-    [[gnu::always_inline]] void touch(size_t first, size_t count) {
+    [[gnu::always_inline]] void touch_cxx(size_t first, size_t count) {
         if (!count || first >= Words || count > Words - first) return;
         const size_t b0 = first / BlockWords;
         const size_t b1 = (first + count - 1) / BlockWords;
         if (b0 == b1 && touched[b0]) return;
         for (size_t b = b0; b <= b1; ++b)
             if (!touched[b]) { touched[b] = true; blocks.push_back(uint32_t(b)); }
+    }
+    bool touch_fit(size_t first, size_t count) const {
+        return touched.size() <= 1024 && first <= 0x7fffffff && count <= 0x7fffffff && Words <= 0x7fffffff && BlockWords > 0 && BlockWords <= 0x7fffffff;
+    }
+    bool odin_call_touch(size_t first, size_t count, const uint8_t* flags, uint32_t* ids, int* n) const {
+#if NSMBU_HAS_ODIN
+        if (!flags || !ids || !n || !touch_fit(first, count)) return false;
+        int fail = 0;
+        gx2_touch(flags, (int)touched.size(), (int)first, (int)count, (int)BlockWords, (int)Words, ids, n, &fail);
+        return !fail && *n >= 0 && *n <= (int)touched.size();
+#else
+        (void)first; (void)count; (void)flags; (void)ids; (void)n;
+        return false;
+#endif
+    }
+    void touch_flags(uint8_t* flags) const {
+        for (size_t i = 0; i < touched.size(); ++i) flags[i] = touched[i] ? 1 : 0;
+    }
+    void touch(size_t first, size_t count) {
+        uint8_t flags[1024];
+        const bool fit = touch_fit(first, count);
+        if (fit) touch_flags(flags);
+        if (env::ODIN_ONLY.enabled() && fit) {
+            uint32_t ids[1024];
+            int n = 0;
+            if (odin_call_touch(first, count, flags, ids, &n)) {
+                odin_only_log("touch");
+                for (int i = 0; i < n; ++i) {
+                    const uint32_t b = ids[i];
+                    if (b >= touched.size() || touched[b]) continue;
+                    touched[b] = true;
+                    blocks.push_back(b);
+                }
+                return;
+            }
+        }
+        const size_t old = blocks.size();
+        touch_cxx(first, count);
+        env::odin_only_note_fallback();
+        if (fit && env::ODIN.enabled()) {
+            uint32_t ids[1024];
+            int n = 0;
+            if (odin_call_touch(first, count, flags, ids, &n)) {
+                const int added = (int)(blocks.size() - old);
+                if (n != added) log_msg("[odin] DIFFER touch added cpp=%d odin=%d", added, n);
+                else for (int i = 0; i < n; ++i)
+                    if (ids[i] != blocks[old + i]) log_msg("[odin] DIFFER touch block %d", i);
+            }
+        }
     }
     void include(const uint32_t* regs) {
         for (size_t i = 0; i < Words; ++i) if (regs[i]) touch(i, 1);

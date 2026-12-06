@@ -59,3 +59,40 @@ gx2_restore :: proc(regs, shadow: [^]u32, blocks: [^]u32, nblocks, block_words, 
 	hit := shader
 	changed^ = 1 if hit else 0
 }
+
+@(export)
+gx2_touch :: proc(touched: [^]u8, nblocks, first, count, block_words, total: c.int, out_ids: [^]u32, out_n, fail: ^c.int) {
+	if fail != nil {
+		fail^ = 0
+	}
+	if out_n != nil {
+		out_n^ = 0
+	}
+	if fail == nil || out_n == nil || out_ids == nil || nblocks < 0 || nblocks > 1024 || block_words <= 0 || total <= 0 || (nblocks > 0 && touched == nil) {
+		if fail != nil {
+			fail^ = 1
+		}
+		return
+	}
+	if count <= 0 || first < 0 || first >= total || count > total - first {
+		return
+	}
+	b0 := int(first) / int(block_words)
+	b1 := (int(first) + int(count) - 1) / int(block_words)
+	if b0 < 0 || b1 < 0 || b1 >= int(nblocks) {
+		fail^ = 1
+		return
+	}
+	if b0 == b1 && touched[b0] != 0 {
+		return
+	}
+	n := 0
+	for b in b0 ..= b1 {
+		if touched[b] != 0 {
+			continue
+		}
+		out_ids[n] = u32(b)
+		n += 1
+	}
+	out_n^ = c.int(n)
+}

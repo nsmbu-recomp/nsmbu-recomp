@@ -68,6 +68,16 @@ int main() {
         gx2::RegisterBlocks<words> one;
         std::vector<uint32_t> live(words), saved(words);
         auto relevant = [](uint32_t r, uint32_t, uint32_t) { return r % 4 == 0; };
+        setenv(env::ODIN.name(), "1", 1);
+        logs.clear();
+        {
+            gx2::RegisterBlocks<words> span;
+            span.touch(250, 20);
+            span.touch(250, 20);
+            span.touch(0, 0);
+            span.touch(words, 1);
+        }
+        assert(logs.empty());
         one.touch(0, 10);
         live[0] = 1;
         saved[0] = 2;
@@ -75,8 +85,7 @@ int main() {
         saved[1] = 9;
         live[1000] = 7;
         saved[1000] = 8;
-        setenv(env::ODIN.name(), "1", 1);
-        logs.clear();
+        assert(logs.empty());
         assert(one.restore(live.data(), saved.data(), relevant));
         assert(live[0] == 2 && live[1] == 9 && live[1000] == 7);
         assert(!one.restore(live.data(), saved.data(), relevant));
