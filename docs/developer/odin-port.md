@@ -270,6 +270,7 @@ These packages keep the C++ result until `NSMBU_ODIN_ONLY=1`. `NSMBU_ODIN=1` log
 | `compute` | `perf_average_test` |
 | `sample` | `perf_average_test` |
 | `percentile_ms` | `perf_average_test` |
+| `read` | `perf_average_test` |
 | `guest_code_valid` | `guest_addr_test` |
 | `guest_shift` | `guest_addr_test` |
 | `guest_code_range_ok` | `guest_addr_test` |

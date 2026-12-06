@@ -207,5 +207,30 @@ int main() {
     std::ofstream(root / "class/kgsl/kgsl-3d0/gpubusy") << "25 0";
     telemetry.read(root);
     assert(telemetry.busy == -1);
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    std::ofstream(root / "class/kgsl/kgsl-3d0/gpubusy") << "25 100";
+    telemetry.read(root);
+    assert(telemetry.busy == 25);
+    std::ofstream(root / "class/kgsl/kgsl-3d0/gpubusy") << "25 0";
+    telemetry.read(root);
+    assert(telemetry.busy == -1);
+    assert(logs.empty());
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    logs.clear();
+    std::ofstream(root / "class/kgsl/kgsl-3d0/gpubusy") << "25 100";
+    telemetry.read(root);
+#if NSMBU_HAS_ODIN
+    assert(telemetry.busy == 25);
+    assert(!logs.empty());
+    for (const std::string& line : logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(logs.empty());
+#endif
+    unsetenv(env::ODIN_ONLY.name());
     std::filesystem::remove_all(root);
 }

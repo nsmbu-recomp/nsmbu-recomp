@@ -1,4 +1,5 @@
 #include "overlay/perf_average.h"
+#include "overlay/android_telemetry.h"
 
 #include "core/odin_log.h"
 
@@ -12,6 +13,7 @@ extern "C" void perf_line_ms(const float* line, int line_i, int point, float* ou
 extern "C" void perf_history_compute(const double* times, const float* ms, const uint32_t* logic, int start, int count, double now, float* avg, float* worst, float* fps, float* low1, double* logic_rate);
 extern "C" void perf_sample(int started, double since, double fps, double logic, uint64_t first_frames, uint64_t first_steps, uint64_t last_frames, uint64_t last_steps, int renderer, int mode, int target, float scale, double now, uint64_t frames, uint64_t steps, int api, int rate_mode, int rate, float resolution, int* out_started, double* out_since, double* out_fps, double* out_logic, uint64_t* out_first_frames, uint64_t* out_first_steps, uint64_t* out_last_frames, uint64_t* out_last_steps, int* out_renderer, int* out_mode, int* out_target, float* out_scale);
 extern "C" void perf_percentile_ms(const float* ms, int n, float p, float* out);
+extern "C" void android_read(const char* root, double* busy, char* names, double* values, int* count, int* overflow);
 #endif
 
 namespace overlay {
@@ -240,6 +242,51 @@ void FrameHistory::odin_compare_percentile(const float* ms, int n, float p, floa
     (void)n;
     (void)p;
     (void)cxx;
+#endif
+}
+
+bool AndroidTelemetry::odin_take_read(const char* root, double* busy, char names[][80], double* values, int* count) const {
+#if NSMBU_HAS_ODIN
+    odin_only_log("read");
+    if (!root || !busy || !names || !values || !count)
+        return false;
+    int overflow = 0;
+    android_read(root, busy, &names[0][0], values, count, &overflow);
+    return overflow == 0 && *count >= 0 && *count <= 8;
+#else
+    (void)root;
+    (void)busy;
+    (void)names;
+    (void)values;
+    (void)count;
+    return false;
+#endif
+}
+
+void AndroidTelemetry::odin_compare_read(const char* root, double busy, const std::vector<std::pair<std::string, double>>& temperatures) const {
+#if NSMBU_HAS_ODIN
+    if (!root)
+        return;
+    double odin_busy = -1;
+    char names[8][80] = {};
+    double values[8] = {};
+    int count = 0;
+    int overflow = 0;
+    android_read(root, &odin_busy, &names[0][0], values, &count, &overflow);
+    if (overflow || count < 0 || count > 8)
+        return;
+    const auto near = [](double a, double b) {
+        return (std::isnan(a) && std::isnan(b)) || std::fabs(a - b) <= 1e-5;
+    };
+    bool same = near(busy, odin_busy) && count == (int)temperatures.size();
+    for (int i = 0; same && i < count; ++i)
+        same = temperatures[i].first == names[i] && near(temperatures[i].second, values[i]);
+    if (!same)
+        log_msg("[odin] DIFFER read busy=%.6f odin=%.6f temps=%d odin_temps=%d", busy, odin_busy, (int)temperatures.size(), count);
+#else
+    (void)root;
+    (void)busy;
+    (void)temperatures;
 #endif
 }
 

@@ -1,6 +1,9 @@
 #pragma once
+#include "core/env.h"
+
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -15,7 +18,7 @@ struct AndroidTelemetry {
         bool ok = fscanf(f, "%lf", &value) == 1 && std::isfinite(value);
         fclose(f); return ok;
     }
-    void read(const std::filesystem::path& root = "/sys") {
+    void read_cxx(const std::filesystem::path& root) {
         busy = -1; temperatures.clear();
 
         auto kgsl = root / "class/kgsl/kgsl-3d0/gpubusy";
@@ -48,6 +51,30 @@ struct AndroidTelemetry {
                 temperatures.emplace_back(name, value / 1000);
             if (temperatures.size() == 8) break;
         }
+    }
+
+    bool odin_take_read(const char* root, double* busy, char names[][80], double* values, int* count) const;
+    void odin_compare_read(const char* root, double busy, const std::vector<std::pair<std::string, double>>& temperatures) const;
+
+    void read(const std::filesystem::path& root = "/sys") {
+        const std::string text = root.string();
+        if (env::ODIN_ONLY.enabled() && text.size() <= 4000) {
+            double next = -1;
+            char names[8][80] = {};
+            double values[8] = {};
+            int count = 0;
+            if (odin_take_read(text.c_str(), &next, names, values, &count)) {
+                busy = next;
+                temperatures.clear();
+                for (int i = 0; i < count && i < 8; ++i)
+                    temperatures.emplace_back(names[i], values[i]);
+                return;
+            }
+        }
+        read_cxx(root);
+        env::odin_only_note_fallback();
+        if (text.size() <= 4000 && env::ODIN.enabled())
+            odin_compare_read(text.c_str(), busy, temperatures);
     }
 };
 }
