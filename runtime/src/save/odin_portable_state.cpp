@@ -16,6 +16,7 @@ extern "C" void pstate_seal_savedata(uint8_t* block, size_t n);
 extern "C" void pstate_seal_nsmbu_savedata(uint8_t* block, size_t n);
 extern "C" bool pstate_nsmbu_savedata_ok(const uint8_t* data, size_t n);
 extern "C" bool pstate_blob_check(const char* text, char* why, size_t why_cap);
+extern "C" void pstate_savedata_ok(const uint8_t* block, size_t n, int* out);
 #endif
 
 bool pstate::odin_take_crc32(const void* data, size_t n, uint32_t crc, uint32_t* out) {
@@ -41,6 +42,32 @@ bool pstate::odin_take_seal_savedata(std::vector<uint8_t>& block) {
 #else
     (void)block;
     return false;
+#endif
+}
+
+bool pstate::odin_take_savedata_ok(const uint8_t* data, size_t n, int* out) {
+#if NSMBU_HAS_ODIN
+    if (!out) return false;
+    odin_only_log("savedata_checksum_ok");
+    pstate_savedata_ok(data, n, out);
+    return true;
+#else
+    (void)data;
+    (void)n;
+    (void)out;
+    return false;
+#endif
+}
+
+void pstate::odin_compare_savedata_ok(const uint8_t* data, size_t n, int cxx) {
+#if NSMBU_HAS_ODIN
+    int odin = 0;
+    pstate_savedata_ok(data, n, &odin);
+    if (odin != cxx) log_msg("[odin] DIFFER savedata_checksum_ok cpp=%d odin=%d", cxx, odin);
+#else
+    (void)data;
+    (void)n;
+    (void)cxx;
 #endif
 }
 

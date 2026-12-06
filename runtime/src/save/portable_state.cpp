@@ -197,11 +197,22 @@ void seal_savedata(std::vector<uint8_t>& block) {
                               block.empty() ? nullptr : block.data(), block.size());
 }
 
-bool savedata_checksum_ok(const std::vector<uint8_t>& block) {
+bool savedata_checksum_ok_cxx(const std::vector<uint8_t>& block) {
     if (block.size() != kSaveDataSize) return false;
     uint32_t s, c;
     save_checksum(block.data(), s, c);
     return rd32(&block[kSaveChecksumAt]) == s && rd32(&block[kSaveChecksumAt + 4]) == c;
+}
+bool savedata_checksum_ok(const std::vector<uint8_t>& block) {
+    const uint8_t* data = block.empty() ? nullptr : block.data();
+    if (env::ODIN_ONLY.enabled()) {
+        int odin = 0;
+        if (odin_take_savedata_ok(data, block.size(), &odin)) return odin != 0;
+    }
+    const bool cxx = savedata_checksum_ok_cxx(block);
+    env::odin_only_note_fallback();
+    if (env::ODIN.enabled()) odin_compare_savedata_ok(data, block.size(), cxx ? 1 : 0);
+    return cxx;
 }
 
 bool block_crc_ok(const uint8_t* block, size_t payload) {

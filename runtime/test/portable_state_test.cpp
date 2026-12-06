@@ -406,6 +406,9 @@ int main() {
         std::vector<uint8_t> block(kSaveDataSize);
         for (size_t i = 0; i < kSaveDataUsed; i++) block[i] = (uint8_t)(i * 7 + 3);
         seal_savedata(block);
+        CHECK(savedata_checksum_ok(block));
+        block[0] ^= 1;
+        CHECK(!savedata_checksum_ok(block));
         check_odin_logs(odin_pass);
     }
     {
@@ -413,6 +416,7 @@ int main() {
         const std::vector<uint8_t> expected = block;
         seal_savedata(block);
         CHECK(block == expected);
+        CHECK(!savedata_checksum_ok(block));
         check_odin_logs(odin_pass);
     }
 

@@ -90,6 +90,8 @@ void save_checksum(const uint8_t* block, uint32_t& sum, uint32_t& complement);
 bool odin_take_seal_savedata(std::vector<uint8_t>& block);
 void odin_compare_seal_savedata(const uint8_t* before, size_t before_n, const uint8_t* after, size_t after_n);
 void seal_savedata(std::vector<uint8_t>& block);
+bool odin_take_savedata_ok(const uint8_t* data, size_t n, int* out);
+void odin_compare_savedata_ok(const uint8_t* data, size_t n, int cxx);
 bool savedata_checksum_ok(const std::vector<uint8_t>& block);
 
 bool odin_take_seal_nsmbu_savedata(std::vector<uint8_t>& block);
