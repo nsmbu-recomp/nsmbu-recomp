@@ -84,6 +84,7 @@ HLE(padscore, KPADReadEx) {
     const int player = player_for_channel(chan);
     TRACE("[pad] KPADReadEx(%u, %08X, %u) connected=%d", chan, st, count, connected(chan));
     if (!connected(chan) || !st || (int32_t)count <= 0) {
+        remote_set_spin(chan, false);
         if (err) st32(err, (uint32_t)(connected(chan) ? kKpadErrNone : kKpadErrNoController));
         ret(c, 0);
         return;
@@ -96,6 +97,7 @@ HLE(padscore, KPADReadEx) {
     last_p[chan] = p;
     if (!repeat && player == 0) motion::right_stick(p.rx, p.ry);
     const bool remote = kpad_is_remote();
+    remote_set_spin(chan, remote && remote_spin_button(p.buttons));
     uint32_t hold = remote ? remote_buttons(p.buttons, p.lx, p.ly) : pro_buttons(p.buttons);
     const uint32_t pressed = hold & ~last[chan];
     const uint32_t released = last[chan] & ~hold;

@@ -31,6 +31,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- Spin works from a shoulder button when the controller acts as a Wii Remote.
+- Run keys dash when the game uses a Wii Remote.
+  The original disc has no Pro Controller, so that setting uses a Wii Remote.
 - Sharing a key with the other button for the same action no longer turns that row orange.
   Orange still means the key is also used for a different action.
 - The second player uses the controller SDL already knows, instead of a second Windows entry with a guessed button map (#98).
