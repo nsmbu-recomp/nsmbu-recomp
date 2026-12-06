@@ -287,6 +287,7 @@ These packages keep the C++ result until `NSMBU_ODIN_ONLY=1`. `NSMBU_ODIN=1` log
 | `guest_shift` | `guest_addr_test` |
 | `guest_code_range_ok` | `guest_addr_test` |
 | `guest_data_valid` | `guest_addr_test` |
+| `read_full_state_header` | `full_state_header_test` |
 | `restored_pro_controller` | `full_state_header_test` |
 | `controller_label` | `full_state_header_test` |
 | `parse_bffnt` | `game_font_test` |

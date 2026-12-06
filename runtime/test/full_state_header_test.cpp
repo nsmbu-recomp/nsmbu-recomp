@@ -55,6 +55,72 @@ int main() {
     std::string why;
     assert(!ss::read_full_state_header(file, h, why));
     fclose(file);
+    {
+        auto write_header = [](ss::FullStateHeader in, size_t n) {
+            FILE* f = tmpfile();
+            assert(f);
+            assert(fwrite(&in, n, 1, f) == 1);
+            fputc(0x42, f);
+            rewind(f);
+            return f;
+        };
+        setenv(env::ODIN.name(), "1", 1);
+        logs.clear();
+        ss::FullStateHeader in{};
+        memcpy(in.magic, "NSMBUSAV", 8);
+        in.version = 1;
+        in.header_size = ss::kLegacyHeaderSize;
+        in.controller = 2;
+        FILE* f = write_header(in, ss::kLegacyHeaderSize);
+        ss::FullStateHeader loaded{};
+        std::string reason;
+        assert(ss::read_full_state_header(f, loaded, reason) && loaded.controller == 0 && reason.empty());
+        assert(fgetc(f) == 0x42);
+        fclose(f);
+        in.header_size = sizeof in;
+        in.controller = 2;
+        f = write_header(in, sizeof in);
+        assert(ss::read_full_state_header(f, loaded, reason) && loaded.controller == 2 && reason.empty());
+        assert(fgetc(f) == 0x42);
+        fclose(f);
+        f = write_header(in, ss::kLegacyHeaderSize);
+        assert(!ss::read_full_state_header(f, loaded, reason) && reason == "truncated save state header");
+        fclose(f);
+        memcpy(in.magic, "BADSTATE", 8);
+        in.header_size = ss::kLegacyHeaderSize;
+        f = write_header(in, ss::kLegacyHeaderSize);
+        assert(!ss::read_full_state_header(f, loaded, reason) && reason == "not a save state");
+        fclose(f);
+        memcpy(in.magic, "NSMBUSAV", 8);
+        in.header_size = 50;
+        f = write_header(in, ss::kLegacyHeaderSize);
+        assert(!ss::read_full_state_header(f, loaded, reason) && reason == "saved by another version");
+        fclose(f);
+        in.header_size = sizeof in;
+        in.controller = 4;
+        f = write_header(in, sizeof in);
+        assert(!ss::read_full_state_header(f, loaded, reason) && reason == "invalid controller mode");
+        assert(fgetc(f) == 0x42);
+        fclose(f);
+        assert(logs.empty());
+        unsetenv(env::ODIN.name());
+        setenv(env::ODIN_ONLY.name(), "1", 1);
+        env::odin_only_fallback_count() = 0;
+        logs.clear();
+        in.controller = 2;
+        f = write_header(in, sizeof in);
+        assert(ss::read_full_state_header(f, loaded, reason) && loaded.controller == 2);
+        fclose(f);
+#if NSMBU_HAS_ODIN
+        assert(!logs.empty());
+        for (const std::string& line : logs)
+            assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+        assert(env::odin_only_fallback_count() == 0);
+#else
+        assert(logs.empty());
+#endif
+        unsetenv(env::ODIN_ONLY.name());
+    }
     const int modes[] = {-1, 0, 1, 2, 3, 4};
     bool saved[12];
     int n = 0;
