@@ -94,6 +94,22 @@ int main() {
         saved[257] = 4;
         assert(!one.restore(live.data(), saved.data(), relevant));
         assert(live[257] == 4 && live[1000] == 7);
+        {
+            gx2::RegisterBlocks<words> inc;
+            std::vector<uint32_t> file(words), cur(words), prev(words);
+            file[1] = 1;
+            file[1000] = 9;
+            inc.include(file.data());
+            inc.include(file.data());
+            cur[1] = 3;
+            prev[1] = 6;
+            cur[1000] = 4;
+            prev[1000] = 8;
+            cur[2000] = 1;
+            prev[2000] = 2;
+            assert(inc.restore(cur.data(), prev.data(), relevant));
+            assert(cur[1] == 6 && cur[1000] == 8 && cur[2000] == 1);
+        }
         assert(logs.empty());
         unsetenv(env::ODIN.name());
         setenv(env::ODIN_ONLY.name(), "1", 1);
@@ -104,6 +120,18 @@ int main() {
         one.touch(0, 1);
         assert(one.restore(live.data(), saved.data(), relevant));
         assert(live[0] == 2);
+        {
+            gx2::RegisterBlocks<words> inc;
+            std::vector<uint32_t> file(words), cur(words), prev(words);
+            file[1000] = 1;
+            inc.include(file.data());
+            cur[1000] = 4;
+            prev[1000] = 8;
+            cur[4] = 1;
+            prev[4] = 2;
+            assert(inc.restore(cur.data(), prev.data(), relevant));
+            assert(cur[1000] == 8 && cur[4] == 1);
+        }
 #if NSMBU_HAS_ODIN
         assert(!logs.empty());
         for (const std::string& line : logs)

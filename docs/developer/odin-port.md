@@ -282,6 +282,7 @@ These packages keep the C++ result until `NSMBU_ODIN_ONLY=1`. `NSMBU_ODIN=1` log
 | `expand` | `mod_cemu_test` |
 | `restore` | `register_blocks_test` |
 | `touch` | `register_blocks_test` |
+| `include` | `register_blocks_test` |
 | `guest_code_valid` | `guest_addr_test` |
 | `guest_shift` | `guest_addr_test` |
 | `guest_code_range_ok` | `guest_addr_test` |

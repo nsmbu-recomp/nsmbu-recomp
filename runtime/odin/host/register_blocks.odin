@@ -96,3 +96,41 @@ gx2_touch :: proc(touched: [^]u8, nblocks, first, count, block_words, total: c.i
 	}
 	out_n^ = c.int(n)
 }
+
+@(export)
+gx2_include :: proc(words: [^]u32, nwords: c.int, touched: [^]u8, nblocks, block_words: c.int, out_ids: [^]u32, out_n, fail: ^c.int) {
+	if fail != nil {
+		fail^ = 0
+	}
+	if out_n != nil {
+		out_n^ = 0
+	}
+	if fail == nil || out_n == nil || out_ids == nil || words == nil || nwords <= 0 || nwords > 65536 || nblocks < 0 || nblocks > 1024 || block_words <= 0 || (nblocks > 0 && touched == nil) {
+		if fail != nil {
+			fail^ = 1
+		}
+		return
+	}
+	seen := [1024]u8{}
+	for i in 0 ..< int(nblocks) {
+		seen[i] = touched[i]
+	}
+	n := 0
+	for i in 0 ..< int(nwords) {
+		if words[i] == 0 {
+			continue
+		}
+		b := i / int(block_words)
+		if b < 0 || b >= int(nblocks) {
+			fail^ = 1
+			return
+		}
+		if seen[b] != 0 {
+			continue
+		}
+		seen[b] = 1
+		out_ids[n] = u32(b)
+		n += 1
+	}
+	out_n^ = c.int(n)
+}

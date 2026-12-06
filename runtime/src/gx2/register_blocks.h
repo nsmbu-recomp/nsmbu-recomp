@@ -22,6 +22,7 @@ extern "C" inline int gx2_block_relevant(uint32_t index, uint32_t reg, uint32_t 
 #if NSMBU_HAS_ODIN
 extern "C" void gx2_restore(uint32_t* regs, const uint32_t* shadow, const uint32_t* blocks, int nblocks, int block_words, int total_words, int* changed, int* fail);
 extern "C" void gx2_touch(const uint8_t* touched, int nblocks, int first, int count, int block_words, int total, uint32_t* out_ids, int* out_n, int* fail);
+extern "C" void gx2_include(const uint32_t* words, int nwords, const uint8_t* touched, int nblocks, int block_words, uint32_t* out_ids, int* out_n, int* fail);
 #endif
 namespace gx2 {
 template <size_t Words, size_t BlockWords = 256>
@@ -55,10 +56,12 @@ public:
         for (size_t i = 0; i < touched.size(); ++i) flags[i] = touched[i] ? 1 : 0;
     }
     void touch(size_t first, size_t count) {
+        const bool only = env::ODIN_ONLY.enabled();
+        const bool watch = env::ODIN.enabled();
+        const bool fit = (only || watch) && touch_fit(first, count);
         uint8_t flags[1024];
-        const bool fit = touch_fit(first, count);
         if (fit) touch_flags(flags);
-        if (env::ODIN_ONLY.enabled() && fit) {
+        if (only && fit) {
             uint32_t ids[1024];
             int n = 0;
             if (odin_call_touch(first, count, flags, ids, &n)) {
@@ -75,7 +78,7 @@ public:
         const size_t old = blocks.size();
         touch_cxx(first, count);
         env::odin_only_note_fallback();
-        if (fit && env::ODIN.enabled()) {
+        if (fit && watch) {
             uint32_t ids[1024];
             int n = 0;
             if (odin_call_touch(first, count, flags, ids, &n)) {
@@ -86,8 +89,57 @@ public:
             }
         }
     }
+    void include_cxx(const uint32_t* regs) {
+        for (size_t i = 0; i < Words; ++i) if (regs[i]) touch_cxx(i, 1);
+    }
+    bool include_fit() const {
+        return regs_fit() && touched.size() <= 1024 && BlockWords > 0 && BlockWords <= 0x7fffffff;
+    }
+    bool regs_fit() const { return Words > 0 && Words <= 65536; }
+    bool odin_call_include(const uint32_t* regs, const uint8_t* flags, uint32_t* ids, int* n) const {
+#if NSMBU_HAS_ODIN
+        if (!regs || !flags || !ids || !n || !include_fit()) return false;
+        int fail = 0;
+        gx2_include(regs, (int)Words, flags, (int)touched.size(), (int)BlockWords, ids, n, &fail);
+        return !fail && *n >= 0 && *n <= (int)touched.size();
+#else
+        (void)regs; (void)flags; (void)ids; (void)n;
+        return false;
+#endif
+    }
     void include(const uint32_t* regs) {
-        for (size_t i = 0; i < Words; ++i) if (regs[i]) touch(i, 1);
+        const bool only = env::ODIN_ONLY.enabled();
+        const bool watch = env::ODIN.enabled();
+        const bool fit = regs && (only || watch) && include_fit();
+        uint8_t flags[1024];
+        if (fit) touch_flags(flags);
+        if (only && fit) {
+            uint32_t ids[1024];
+            int n = 0;
+            if (odin_call_include(regs, flags, ids, &n)) {
+                odin_only_log("include");
+                for (int i = 0; i < n; ++i) {
+                    const uint32_t b = ids[i];
+                    if (b >= touched.size() || touched[b]) continue;
+                    touched[b] = true;
+                    blocks.push_back(b);
+                }
+                return;
+            }
+        }
+        const size_t old = blocks.size();
+        include_cxx(regs);
+        env::odin_only_note_fallback();
+        if (fit && watch) {
+            uint32_t ids[1024];
+            int n = 0;
+            if (odin_call_include(regs, flags, ids, &n)) {
+                const int added = (int)(blocks.size() - old);
+                if (n != added) log_msg("[odin] DIFFER include added cpp=%d odin=%d", added, n);
+                else for (int i = 0; i < n; ++i)
+                    if (ids[i] != blocks[old + i]) log_msg("[odin] DIFFER include block %d", i);
+            }
+        }
     }
 
     template <class Relevant>
