@@ -31,6 +31,7 @@ struct Info {
 Info inspect_bytes(const uint8_t* data, size_t n);
 Info inspect_file(const std::string& path);
 Info inspect_dir(const std::string& save_dir);
+std::string play_time(uint32_t seconds);
 std::string summary(const Info& info);
 
 }

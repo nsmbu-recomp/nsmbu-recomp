@@ -21,6 +21,29 @@ save_copy :: proc(out: [^]u8, cap: int, head, extra: [^]u8) -> bool {
 	return true
 }
 
+@(export)
+save_play_time :: proc(seconds: c.uint, out: [^]u8, out_cap: c.int, out_n, fail: ^c.int) {
+	if fail != nil {
+		fail^ = 0
+	}
+	if out_n != nil {
+		out_n^ = 0
+	}
+	if fail == nil || out_n == nil || out == nil || out_cap < 32 {
+		if fail != nil {
+			fail^ = 1
+		}
+		return
+	}
+	save_time(seconds, out)
+	n := int(libc.strlen(cast(cstring)cast(rawptr)out))
+	if n < 0 || n >= int(out_cap) {
+		fail^ = 1
+		return
+	}
+	out_n^ = c.int(n)
+}
+
 save_time :: proc(seconds: c.uint, buf: [^]u8) {
 	if seconds >= 3600 {
 		libc.snprintf(buf, 32, "%uh %um", seconds / 3600, (seconds % 3600) / 60)

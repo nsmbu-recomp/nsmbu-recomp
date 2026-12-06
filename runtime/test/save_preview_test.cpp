@@ -156,12 +156,20 @@ int main() {
     logs.clear();
     for (int i = 0; i < 6; i++)
         assert(save_preview::summary(cases[i]) == saved[i]);
+    assert(save_preview::play_time(3661) == "1h 1m");
+    assert(save_preview::play_time(3600) == "1h 0m");
+    assert(save_preview::play_time(90) == "1m 30s");
+    assert(save_preview::play_time(60) == "1m 0s");
+    assert(save_preview::play_time(15) == "15s");
+    assert(save_preview::play_time(0) == "0s");
     assert(logs.empty());
     unsetenv(env::ODIN.name());
     setenv(env::ODIN_ONLY.name(), "1", 1);
     env::odin_only_fallback_count() = 0;
     logs.clear();
     assert(save_preview::summary(cases[3]) == saved[3]);
+    assert(save_preview::play_time(3661) == "1h 1m");
+    assert(save_preview::play_time(0) == "0s");
 #if NSMBU_HAS_ODIN
     assert(!logs.empty());
     for (const std::string& line : logs)

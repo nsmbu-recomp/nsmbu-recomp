@@ -8,6 +8,7 @@ void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 
 #if NSMBU_HAS_ODIN
 extern "C" void save_inspect_bytes(const uint8_t* data, size_t size, uint32_t* out);
+extern "C" void save_play_time(uint32_t seconds, char* out, int out_cap, int* out_n, int* fail);
 extern "C" void save_summary(int present, int readable, uint8_t v0, uint8_t v1, uint8_t v2, uint8_t last_file,
                              int used_files, int used, uint8_t lives, uint8_t coins, uint8_t world, int courses,
                              uint32_t play_seconds, char* out, size_t cap, int* mode);
@@ -90,6 +91,44 @@ void odin_compare_inspect_bytes(const uint8_t* data, size_t n, const Info& cxx) 
 #else
     (void)data;
     (void)n;
+    (void)cxx;
+#endif
+}
+
+static bool play_time_decode(uint32_t seconds, std::string& out) {
+#if NSMBU_HAS_ODIN
+    char buf[32];
+    int got = 0, fail = 0;
+    save_play_time(seconds, buf, (int)sizeof buf, &got, &fail);
+    if (fail || got < 0 || got >= (int)sizeof buf) return false;
+    out.assign(buf, (size_t)got);
+    return true;
+#else
+    (void)seconds;
+    (void)out;
+    return false;
+#endif
+}
+
+bool odin_take_play_time(uint32_t seconds, std::string& out) {
+#if NSMBU_HAS_ODIN
+    if (!play_time_decode(seconds, out)) return false;
+    odin_only_log("play_time");
+    return true;
+#else
+    (void)seconds;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_play_time(uint32_t seconds, const char* cxx) {
+#if NSMBU_HAS_ODIN
+    std::string odin;
+    if (!play_time_decode(seconds, odin)) return;
+    if (!cxx || odin != cxx) log_msg("[odin] DIFFER play_time cpp=%s odin=%s", cxx ? cxx : "", odin.c_str());
+#else
+    (void)seconds;
     (void)cxx;
 #endif
 }

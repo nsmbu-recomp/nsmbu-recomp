@@ -302,6 +302,7 @@ These packages keep the C++ result until `NSMBU_ODIN_ONLY=1`. `NSMBU_ODIN=1` log
 | `controller_label` | `full_state_header_test` |
 | `parse_bffnt` | `game_font_test` |
 | `summary` | `save_preview_test` |
+| `play_time` | `save_preview_test` |
 | `inspect_bytes` | `save_preview_test` |
 | `driver_version` | `report_header_test` |
 | `os_release_pretty_name` | `report_header_test` |

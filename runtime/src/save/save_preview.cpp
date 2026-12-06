@@ -44,7 +44,7 @@ FileInfo active_record(const uint8_t* data, size_t file) {
     return view_record(main);
 }
 
-std::string play_time(uint32_t seconds) {
+std::string play_time_cxx(uint32_t seconds) {
     char buf[32];
     if (seconds >= 3600)
         snprintf(buf, sizeof buf, "%uh %um", seconds / 3600, (seconds % 3600) / 60);
@@ -124,6 +124,20 @@ Info inspect_file(const std::string& path) {
 Info inspect_dir(const std::string& save_dir) {
     if (save_dir.empty()) return {};
     return inspect_file(save_dir + "/common/rp_savedata.dat");
+}
+
+bool odin_take_play_time(uint32_t seconds, std::string& out);
+void odin_compare_play_time(uint32_t seconds, const char* cxx);
+
+std::string play_time(uint32_t seconds) {
+    if (env::ODIN_ONLY.enabled()) {
+        std::string out;
+        if (odin_take_play_time(seconds, out)) return out;
+    }
+    const std::string cxx = play_time_cxx(seconds);
+    env::odin_only_note_fallback();
+    if (env::ODIN.enabled()) odin_compare_play_time(seconds, cxx.c_str());
+    return cxx;
 }
 
 bool odin_take_summary(const Info& info, char* out, size_t cap);
