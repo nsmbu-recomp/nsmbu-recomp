@@ -1,5 +1,8 @@
 #include "perf_metrics.h"
+
+#include "core/env.h"
 #include "gfx/render_prof.h"
+
 #include <atomic>
 #include <cstdio>
 #include <mutex>
@@ -95,9 +98,26 @@ void shader_recomp(double ms) {
     data.shader_recomp.add(ms);
 }
 Snapshot snapshot() { std::lock_guard<std::mutex> lock(mutex); return data; }
-std::string format(const Snapshot& s) {
+std::string format_cxx(const Snapshot& s) {
     return "Game CPU: " + time(s.game) + "\nRender CPU: " + time(s.render) +
         "\nGPU interval: " + time(s.gpu) + "\nShader recomp: " + time(s.shader_recomp) + "\n";
+}
+
+bool odin_take_format(const Snapshot& s, char* out, int cap, int* out_n);
+void odin_compare_format(const Snapshot& s, const std::string& cxx);
+
+std::string format(const Snapshot& s) {
+    if (env::ODIN_ONLY.enabled()) {
+        char buf[512];
+        int n = -1;
+        if (odin_take_format(s, buf, (int)sizeof buf, &n))
+            return std::string(buf, (size_t)n);
+    }
+    const std::string cxx = format_cxx(s);
+    env::odin_only_note_fallback();
+    if (env::ODIN.enabled())
+        odin_compare_format(s, cxx);
+    return cxx;
 }
 std::string summary() { return format(snapshot()); }
 void timestamp_read(uint64_t age) {

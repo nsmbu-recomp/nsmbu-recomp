@@ -1,8 +1,27 @@
+#include "core/env.h"
 #include "perf_metrics.h"
+
 #include <cassert>
+#include <cstdarg>
+#include <cstdio>
+#include <cstdlib>
 #include <limits>
+#include <string>
 #include <thread>
 #include <iostream>
+#include <vector>
+
+static std::vector<std::string> logs;
+
+void log_msg(const char* fmt, ...) {
+    char buf[1024];
+    va_list ap;
+    va_start(ap, fmt);
+    std::vsnprintf(buf, sizeof buf, fmt, ap);
+    va_end(ap);
+    logs.emplace_back(buf);
+    std::fprintf(stderr, "%s\n", buf);
+}
 static uint64_t cpu = 1000000, reads = 0;
 namespace rprof { uint64_t thread_cpu_ns() { ++reads; return cpu; } }
 int main() {
@@ -72,5 +91,45 @@ int main() {
     perf::game_frame(); perf::render_frame(); assert(perf::gpu_begin(80) == 0);
     assert(perf::counters().cpu_reads == before.cpu_reads);
     assert(perf::counters().gpu_submissions == before.gpu_submissions);
+    unsetenv(env::ODIN.name());
+    unsetenv(env::ODIN_ONLY.name());
+    perf::Snapshot filled;
+    filled.game.count = 1;
+    filled.game.current = 3;
+    filled.game.total = 3;
+    filled.render.count = 1;
+    filled.render.current = 5;
+    filled.render.total = 5;
+    filled.gpu.count = 2;
+    filled.gpu.current = 7;
+    filled.gpu.total = 10;
+    filled.shader_recomp.count = 1;
+    filled.shader_recomp.current = 2.5;
+    filled.shader_recomp.total = 2.5;
+    const std::string want = perf::format(filled);
+    assert(want.find("Game CPU: 3.00 ms (avg 3.00)") != std::string::npos);
+    assert(want.find("Render CPU: 5.00 ms (avg 5.00)") != std::string::npos);
+    assert(want.find("GPU interval: 7.00 ms (avg 5.00)") != std::string::npos);
+    assert(want.find("Shader recomp: 2.50 ms (avg 2.50)") != std::string::npos);
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    const std::string empty = perf::format({});
+    assert(empty.find("GPU interval: n/a") != std::string::npos);
+    assert(empty.find("Shader recomp: n/a") != std::string::npos);
+    assert(perf::format(filled) == want);
+    assert(logs.empty());
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    logs.clear();
+    assert(perf::format(filled) == want);
+#if NSMBU_HAS_ODIN
+    assert(!logs.empty());
+    for (const std::string& line : logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(logs.empty());
+#endif
     std::cout << "perf_metrics: formatting, rolling averages, deferred GPU sums, reactivation, hidden counters PASS\n";
 }
