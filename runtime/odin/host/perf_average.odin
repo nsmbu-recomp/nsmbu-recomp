@@ -130,3 +130,68 @@ perf_history_compute :: proc(times: [^]f64, ms: [^]f32, logic: [^]u32, start, co
 		low1^ = f32(1000) / p99
 	}
 }
+
+@(export)
+perf_sample :: proc(started: c.int, since, fps, logic: f64, first_frames, first_steps, last_frames, last_steps: u64, renderer, mode, target: c.int, scale: f32, now: f64, frames, steps: u64, api, rate_mode, rate: c.int, resolution: f32, out_started: ^c.int, out_since, out_fps, out_logic: ^f64, out_first_frames, out_first_steps, out_last_frames, out_last_steps: ^u64, out_renderer, out_mode, out_target: ^c.int, out_scale: ^f32) {
+	restart := started == 0 || api != renderer || rate_mode != mode || rate != target || resolution != scale || frames < last_frames || steps < last_steps || now < since
+	next_fps := fps
+	next_logic := logic
+	next_since := since
+	next_first_frames := first_frames
+	next_first_steps := first_steps
+	next_renderer := renderer
+	next_mode := mode
+	next_target := target
+	next_scale := scale
+	next_started: c.int = 1
+	if restart {
+		next_since = now
+		next_first_frames = frames
+		next_first_steps = steps
+		next_renderer = api
+		next_mode = rate_mode
+		next_target = rate
+		next_scale = resolution
+		next_fps = 0
+		next_logic = 0
+	} else if now > since {
+		next_fps = f64(frames - first_frames) / (now - since)
+		next_logic = f64(steps - first_steps) / (now - since)
+	}
+	if out_started != nil {
+		out_started^ = next_started
+	}
+	if out_since != nil {
+		out_since^ = next_since
+	}
+	if out_fps != nil {
+		out_fps^ = next_fps
+	}
+	if out_logic != nil {
+		out_logic^ = next_logic
+	}
+	if out_first_frames != nil {
+		out_first_frames^ = next_first_frames
+	}
+	if out_first_steps != nil {
+		out_first_steps^ = next_first_steps
+	}
+	if out_last_frames != nil {
+		out_last_frames^ = frames
+	}
+	if out_last_steps != nil {
+		out_last_steps^ = steps
+	}
+	if out_renderer != nil {
+		out_renderer^ = next_renderer
+	}
+	if out_mode != nil {
+		out_mode^ = next_mode
+	}
+	if out_target != nil {
+		out_target^ = next_target
+	}
+	if out_scale != nil {
+		out_scale^ = next_scale
+	}
+}

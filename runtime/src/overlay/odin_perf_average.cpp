@@ -10,6 +10,7 @@ void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 extern "C" void perf_graph_ms(const double* times, const float* ms, int start, int count, int point, double now, float* out);
 extern "C" void perf_line_ms(const float* line, int line_i, int point, float* out);
 extern "C" void perf_history_compute(const double* times, const float* ms, const uint32_t* logic, int start, int count, double now, float* avg, float* worst, float* fps, float* low1, double* logic_rate);
+extern "C" void perf_sample(int started, double since, double fps, double logic, uint64_t first_frames, uint64_t first_steps, uint64_t last_frames, uint64_t last_steps, int renderer, int mode, int target, float scale, double now, uint64_t frames, uint64_t steps, int api, int rate_mode, int rate, float resolution, int* out_started, double* out_since, double* out_fps, double* out_logic, uint64_t* out_first_frames, uint64_t* out_first_steps, uint64_t* out_last_frames, uint64_t* out_last_steps, int* out_renderer, int* out_mode, int* out_target, float* out_scale);
 #endif
 
 namespace overlay {
@@ -139,6 +140,72 @@ void FrameHistory::odin_compare_compute(double now, float avg_ms, float worst_ms
     (void)fps;
     (void)logic_rate;
     (void)low1_fps;
+#endif
+}
+
+bool PerfAverage::odin_take_sample(double now, uint64_t frames, uint64_t steps, int api, int rate_mode, int rate, float resolution, int* out_started, double* out_since, double* out_fps, double* out_logic, uint64_t* out_first_frames, uint64_t* out_first_steps, uint64_t* out_last_frames, uint64_t* out_last_steps, int* out_renderer, int* out_mode, int* out_target, float* out_scale) const {
+#if NSMBU_HAS_ODIN
+    odin_only_log("sample");
+    if (!out_started || !out_since || !out_fps || !out_logic || !out_first_frames || !out_first_steps || !out_last_frames || !out_last_steps || !out_renderer || !out_mode || !out_target || !out_scale)
+        return false;
+    perf_sample(started ? 1 : 0, since, fps, logic, first_frames, first_steps, last_frames, last_steps, renderer, mode, target, scale, now, frames, steps, api, rate_mode, rate, resolution, out_started, out_since, out_fps, out_logic, out_first_frames, out_first_steps, out_last_frames, out_last_steps, out_renderer, out_mode, out_target, out_scale);
+    return true;
+#else
+    (void)now;
+    (void)frames;
+    (void)steps;
+    (void)api;
+    (void)rate_mode;
+    (void)rate;
+    (void)resolution;
+    (void)out_started;
+    (void)out_since;
+    (void)out_fps;
+    (void)out_logic;
+    (void)out_first_frames;
+    (void)out_first_steps;
+    (void)out_last_frames;
+    (void)out_last_steps;
+    (void)out_renderer;
+    (void)out_mode;
+    (void)out_target;
+    (void)out_scale;
+    return false;
+#endif
+}
+
+void PerfAverage::odin_compare_sample(bool started0, double since0, double fps0, double logic0, uint64_t first_frames0, uint64_t first_steps0, uint64_t last_frames0, uint64_t last_steps0, int renderer0, int mode0, int target0, float scale0, double now, uint64_t frames, uint64_t steps, int api, int rate_mode, int rate, float resolution) const {
+#if NSMBU_HAS_ODIN
+    int out_started = 0, out_renderer = 0, out_mode = 0, out_target = 0;
+    double out_since = 0, out_fps = 0, out_logic = 0;
+    uint64_t out_first_frames = 0, out_first_steps = 0, out_last_frames = 0, out_last_steps = 0;
+    float out_scale = 0;
+    perf_sample(started0 ? 1 : 0, since0, fps0, logic0, first_frames0, first_steps0, last_frames0, last_steps0, renderer0, mode0, target0, scale0, now, frames, steps, api, rate_mode, rate, resolution, &out_started, &out_since, &out_fps, &out_logic, &out_first_frames, &out_first_steps, &out_last_frames, &out_last_steps, &out_renderer, &out_mode, &out_target, &out_scale);
+    const auto near = [](double a, double b) {
+        return (std::isnan(a) && std::isnan(b)) || std::fabs(a - b) <= 1e-5;
+    };
+    if ((started ? 1 : 0) != out_started || !near(since, out_since) || !near(fps, out_fps) || !near(logic, out_logic) || first_frames != out_first_frames || first_steps != out_first_steps || last_frames != out_last_frames || last_steps != out_last_steps || renderer != out_renderer || mode != out_mode || target != out_target || !near(scale, out_scale))
+        log_msg("[odin] DIFFER sample now=%.6f cpp_fps=%.6f odin_fps=%.6f cpp_logic=%.6f odin_logic=%.6f", now, fps, out_fps, logic, out_logic);
+#else
+    (void)started0;
+    (void)since0;
+    (void)fps0;
+    (void)logic0;
+    (void)first_frames0;
+    (void)first_steps0;
+    (void)last_frames0;
+    (void)last_steps0;
+    (void)renderer0;
+    (void)mode0;
+    (void)target0;
+    (void)scale0;
+    (void)now;
+    (void)frames;
+    (void)steps;
+    (void)api;
+    (void)rate_mode;
+    (void)rate;
+    (void)resolution;
 #endif
 }
 

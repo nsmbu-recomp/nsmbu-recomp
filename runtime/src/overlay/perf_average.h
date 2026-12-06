@@ -224,7 +224,7 @@ struct PerfAverage {
     int renderer = 0, mode = 0, target = 0;
     float scale = 0;
     void reset() { started = false; fps = logic = 0; }
-    void sample(double now, uint64_t frames, uint64_t steps, int api, int rate_mode, int rate, float resolution) {
+    void sample_cxx(double now, uint64_t frames, uint64_t steps, int api, int rate_mode, int rate, float resolution) {
         if (!started || api != renderer || rate_mode != mode || rate != target || resolution != scale ||
             frames < last_frames || steps < last_steps || now < since) {
             started = true;
@@ -242,6 +242,42 @@ struct PerfAverage {
         }
         last_frames = frames;
         last_steps = steps;
+    }
+
+    bool odin_take_sample(double now, uint64_t frames, uint64_t steps, int api, int rate_mode, int rate, float resolution, int* out_started, double* out_since, double* out_fps, double* out_logic, uint64_t* out_first_frames, uint64_t* out_first_steps, uint64_t* out_last_frames, uint64_t* out_last_steps, int* out_renderer, int* out_mode, int* out_target, float* out_scale) const;
+    void odin_compare_sample(bool started0, double since0, double fps0, double logic0, uint64_t first_frames0, uint64_t first_steps0, uint64_t last_frames0, uint64_t last_steps0, int renderer0, int mode0, int target0, float scale0, double now, uint64_t frames, uint64_t steps, int api, int rate_mode, int rate, float resolution) const;
+
+    void sample(double now, uint64_t frames, uint64_t steps, int api, int rate_mode, int rate, float resolution) {
+        if (env::ODIN_ONLY.enabled()) {
+            int out_started = 0, out_renderer = 0, out_mode = 0, out_target = 0;
+            double out_since = 0, out_fps = 0, out_logic = 0;
+            uint64_t out_first_frames = 0, out_first_steps = 0, out_last_frames = 0, out_last_steps = 0;
+            float out_scale = 0;
+            if (odin_take_sample(now, frames, steps, api, rate_mode, rate, resolution, &out_started, &out_since, &out_fps, &out_logic, &out_first_frames, &out_first_steps, &out_last_frames, &out_last_steps, &out_renderer, &out_mode, &out_target, &out_scale)) {
+                started = out_started != 0;
+                since = out_since;
+                fps = out_fps;
+                logic = out_logic;
+                first_frames = out_first_frames;
+                first_steps = out_first_steps;
+                last_frames = out_last_frames;
+                last_steps = out_last_steps;
+                renderer = out_renderer;
+                mode = out_mode;
+                target = out_target;
+                scale = out_scale;
+                return;
+            }
+        }
+        const bool started0 = started;
+        const double since0 = since, fps0 = fps, logic0 = logic;
+        const uint64_t first_frames0 = first_frames, first_steps0 = first_steps, last_frames0 = last_frames, last_steps0 = last_steps;
+        const int renderer0 = renderer, mode0 = mode, target0 = target;
+        const float scale0 = scale;
+        sample_cxx(now, frames, steps, api, rate_mode, rate, resolution);
+        env::odin_only_note_fallback();
+        if (env::ODIN.enabled())
+            odin_compare_sample(started0, since0, fps0, logic0, first_frames0, first_steps0, last_frames0, last_steps0, renderer0, mode0, target0, scale0, now, frames, steps, api, rate_mode, rate, resolution);
     }
 };
 }
