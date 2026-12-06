@@ -59,6 +59,22 @@ inline bool keyboard_start_select(const input_map::Mapping& m, const bool keys[2
     return cxx;
 }
 
-inline bool settings_controller_press(bool home_edge, bool r3_edge) { return home_edge || r3_edge; }
+inline bool settings_controller_press_cxx(bool home_edge, bool r3_edge) { return home_edge || r3_edge; }
+
+bool odin_take_settings_press(bool home_edge, bool r3_edge, int* out);
+void odin_compare_settings_press(bool home_edge, bool r3_edge, int cxx);
+
+inline bool settings_controller_press(bool home_edge, bool r3_edge) {
+    if (env::ODIN_ONLY.enabled()) {
+        int odin = 0;
+        if (odin_take_settings_press(home_edge, r3_edge, &odin))
+            return odin != 0;
+    }
+    env::odin_only_note_fallback();
+    const bool cxx = settings_controller_press_cxx(home_edge, r3_edge);
+    if (env::ODIN.enabled())
+        odin_compare_settings_press(home_edge, r3_edge, cxx ? 1 : 0);
+    return cxx;
+}
 
 }

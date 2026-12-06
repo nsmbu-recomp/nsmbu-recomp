@@ -116,5 +116,28 @@ int main() {
 #else
     assert(logs.empty());
 #endif
+    unsetenv(env::ODIN_ONLY.name());
+
+    const bool press[4][2] = {{false, false}, {true, false}, {false, true}, {true, true}};
+    const bool press_want[4] = {false, true, true, true};
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    for (int i = 0; i < 4; i++)
+        assert(overlay_shortcuts::settings_controller_press(press[i][0], press[i][1]) == press_want[i]);
+    assert(logs.empty());
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    logs.clear();
+    for (int i = 0; i < 4; i++)
+        assert(overlay_shortcuts::settings_controller_press(press[i][0], press[i][1]) == press_want[i]);
+#if NSMBU_HAS_ODIN
+    assert(!logs.empty());
+    for (const std::string& line : logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(logs.empty());
+#endif
     return 0;
 }

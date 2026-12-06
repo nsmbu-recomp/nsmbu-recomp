@@ -28,6 +28,15 @@ shortcut_start_select :: proc(table: [^]c.int, actions, per, plus, minus: c.int,
 }
 
 @(export)
+shortcut_settings_press :: proc(home_edge, r3_edge: c.int, out: ^c.int) {
+	if out == nil {
+		return
+	}
+	on := home_edge != 0 || r3_edge != 0
+	out^ = 1 if on else 0
+}
+
+@(export)
 shortcut_combo_edge :: proc(a, b, prev_a, prev_b: c.int, out: ^c.int) {
 	if out == nil {
 		return

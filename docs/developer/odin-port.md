@@ -254,6 +254,7 @@ These packages keep the C++ result until `NSMBU_ODIN_ONLY=1`. `NSMBU_ODIN=1` log
 | `mapping` | `android_controller_test` |
 | `combo_edge` | `controller_shortcuts_test` |
 | `keyboard_start_select` | `controller_shortcuts_test` |
+| `settings_controller_press` | `controller_shortcuts_test` |
 | `guest_code_valid` | `guest_addr_test` |
 | `guest_shift` | `guest_addr_test` |
 | `guest_code_range_ok` | `guest_addr_test` |
