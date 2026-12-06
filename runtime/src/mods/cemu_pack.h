@@ -1,4 +1,5 @@
 #pragma once
+#include "core/env.h"
 #include "mod_json.h"
 #include <cctype>
 #include <cstdint>
@@ -8,7 +9,7 @@
 #include <vector>
 namespace mods::cemu {
 
-inline bool targets_title(const std::string& titleids,const std::string& title) {
+inline bool targets_title_cxx(const std::string& titleids,const std::string& title) {
     std::string want;for(char c:title)want+=(char)std::tolower((unsigned char)c);
     size_t start=0;
     while(start<=titleids.size()) {
@@ -18,6 +19,20 @@ inline bool targets_title(const std::string& titleids,const std::string& title) 
         start=end+1;
     }
     return false;
+}
+bool odin_take_targets_title(const char* titleids, const char* title, int* out);
+void odin_compare_targets_title(const char* titleids, const char* title, int cxx);
+inline bool targets_title(const std::string& titleids,const std::string& title) {
+    if (env::ODIN_ONLY.enabled()) {
+        int odin = 0;
+        if (odin_take_targets_title(titleids.c_str(), title.c_str(), &odin))
+            return odin != 0;
+    }
+    const bool cxx = targets_title_cxx(titleids, title);
+    env::odin_only_note_fallback();
+    if (env::ODIN.enabled())
+        odin_compare_targets_title(titleids.c_str(), title.c_str(), cxx ? 1 : 0);
+    return cxx;
 }
 struct Preset {std::string name,category;std::map<std::string,std::string> variables;};
 struct TextureRule {std::map<std::string,std::string> fields;};

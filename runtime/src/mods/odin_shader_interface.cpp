@@ -7,10 +7,40 @@
 void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 
 #if NSMBU_HAS_ODIN
+extern "C" void cemu_targets_title(const char* titleids, const char* title, int* out);
 extern "C" void cemu_pixel_inputs(const char* source, const char* const* values, char* out, int cap, int* out_n);
 #endif
 
 namespace mods::cemu {
+
+bool odin_take_targets_title(const char* titleids, const char* title, int* out) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("targets_title");
+    if (!out)
+        return false;
+    cemu_targets_title(titleids, title, out);
+    return true;
+#else
+    (void)titleids;
+    (void)title;
+    (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_targets_title(const char* titleids, const char* title, int cxx) {
+#if NSMBU_HAS_ODIN
+    int odin = 0;
+    cemu_targets_title(titleids, title, &odin);
+    if (cxx != odin)
+        log_msg("[odin] DIFFER targets_title ids=%s title=%s cpp=%d odin=%d", titleids ? titleids : "(nil)",
+                title ? title : "(nil)", cxx, odin);
+#else
+    (void)titleids;
+    (void)title;
+    (void)cxx;
+#endif
+}
 
 bool odin_take_pixel_inputs(const char* source, const char* const values[32], char* out, int cap, int* out_n) {
 #if NSMBU_HAS_ODIN

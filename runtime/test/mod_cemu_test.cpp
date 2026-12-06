@@ -45,6 +45,43 @@ int main(int argc,char** argv) {
     assert(cemu::targets_title("0005000010101c00,0005000010101d00,0005000010101e00",usa));
     assert(cemu::targets_title(" \"0005000010101dAA\",0005000010101e00\r",eu)&&!cemu::targets_title("0005000010101c00",usa));
     assert(!cemu::targets_title("",usa)&&!cemu::targets_title("00050000101435",usa));
+    const char* usa_id = "0005000010101d00";
+    const char* eu_id = "0005000010101e00";
+    const char* lists[] = {
+        "0005000010101d00",
+        "0005000010101e00",
+        "0005000010101c00, 0005000010101d00 ,0005000010101e00",
+        "0005000010101c00,0005000010101d00,0005000010101e00",
+        " \"0005000010101dAA\",0005000010101e00\r",
+        "0005000010101c00",
+        "",
+        "00050000101435",
+    };
+    const bool usa_want[] = {true, false, true, true, false, false, false, false};
+    const bool eu_want[] = {false, true, true, true, true, false, false, false};
+    unsetenv(env::ODIN.name());
+    unsetenv(env::ODIN_ONLY.name());
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    for (int i = 0; i < 8; i++) {
+        assert(cemu::targets_title(lists[i], usa_id) == usa_want[i]);
+        assert(cemu::targets_title(lists[i], eu_id) == eu_want[i]);
+    }
+    assert(logs.empty());
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    logs.clear();
+    assert(cemu::targets_title(lists[2], eu_id));
+#if NSMBU_HAS_ODIN
+    assert(!logs.empty());
+    for (const std::string& line : logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(logs.empty());
+#endif
+    unsetenv(env::ODIN_ONLY.name());
     assert(cemu::expression("max(2, $width / 2) + floor(1.9)",{{"$width",8}})==5);
     assert(cemu::expression("0x80e",{})==2062);
     rejects([]{cemu::expression("1/0",{});});rejects([]{cemu::expression("$missing",{});});

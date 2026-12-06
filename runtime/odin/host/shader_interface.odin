@@ -65,6 +65,83 @@ pixel_qualifier :: proc(raw: [^]u8, at, length: int) -> bool {
 	return pixel_same(raw, at, length, "flat") || pixel_same(raw, at, length, "noperspective") || pixel_same(raw, at, length, "smooth") || pixel_same(raw, at, length, "centroid")
 }
 
+cemu_lower :: proc(ch: u8) -> u8 {
+	if ch >= 'A' && ch <= 'Z' {
+		return ch + 32
+	}
+	return ch
+}
+
+cemu_skip_id :: proc(ch: u8) -> bool {
+	return ch == ' ' || ch == '\t' || ch == '\r' || ch == '"'
+}
+
+@(export)
+cemu_targets_title :: proc(titleids, title: cstring, out: ^c.int) {
+	if out == nil {
+		return
+	}
+	out^ = 0
+	want: [64]u8
+	want_n := 0
+	if title != nil {
+		raw := ([^]u8)(cast(uintptr)cast(rawptr)title)
+		for raw[want_n] != 0 {
+			if want_n >= len(want) {
+				return
+			}
+			want[want_n] = cemu_lower(raw[want_n])
+			want_n += 1
+		}
+	}
+	ids: [^]u8 = nil
+	ids_n := 0
+	if titleids != nil {
+		ids = ([^]u8)(cast(uintptr)cast(rawptr)titleids)
+		for ids[ids_n] != 0 {
+			ids_n += 1
+		}
+	}
+	start := 0
+	for start <= ids_n {
+		end := ids_n
+		for i in start ..< ids_n {
+			if ids[i] == ',' {
+				end = i
+				break
+			}
+		}
+		id: [64]u8
+		id_n := 0
+		overflow := false
+		for i in start ..< end {
+			if cemu_skip_id(ids[i]) {
+				continue
+			}
+			if id_n >= len(id) {
+				overflow = true
+				break
+			}
+			id[id_n] = cemu_lower(ids[i])
+			id_n += 1
+		}
+		if !overflow && id_n > 0 && id_n == want_n {
+			same := true
+			for i in 0 ..< id_n {
+				if id[i] != want[i] {
+					same = false
+					break
+				}
+			}
+			if same {
+				out^ = 1
+				return
+			}
+		}
+		start = end + 1
+	}
+}
+
 @(export)
 cemu_pixel_inputs :: proc(source: cstring, values: [^]cstring, out: [^]u8, cap: c.int, out_n: ^c.int) {
 	if out_n != nil {
