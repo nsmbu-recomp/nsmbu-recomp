@@ -32,8 +32,8 @@ static void test_defaults() {
     Mapping m = Mapping::defaults();
 
     struct { int code; uint32_t bit; } old[] = {
-        {kVK_ANSI_K, input::kA}, {kVK_Space, input::kA}, {kVK_ANSI_J, input::kB}, {kVK_ANSI_L, input::kX},
-        {kVK_Shift, input::kY}, {kVK_ANSI_Q, input::kL}, {kVK_ANSI_E, input::kR},
+        {kVK_ANSI_K, input::kA}, {kVK_Space, input::kA}, {kVK_ANSI_J, input::kB}, {kVK_Shift, input::kX},
+        {kVK_ANSI_Q, input::kL}, {kVK_ANSI_E, input::kR},
         {kVK_Control, input::kZR}, {kVK_Return, input::kPlus}, {kVK_ANSI_H, input::kHome},
         {kVK_ANSI_1, input::kUp}, {kVK_ANSI_2, input::kDown}, {kVK_ANSI_3, input::kLeft}, {kVK_ANSI_4, input::kRight},
         {kVK_ANSI_X, input::kStickL}, {kVK_ANSI_V, input::kStickR},
@@ -48,6 +48,7 @@ static void test_defaults() {
     s = press(m, {kVK_UpArrow, kVK_RightArrow});
     CHECK(s.rx == 1 && s.ry == 1);
     CHECK(press(m, {kVK_ANSI_Z}).buttons == 0);
+    CHECK(press(m, {kVK_ANSI_L}).buttons == 0);
     CHECK(press(m, {kVK_Tab}).buttons == 0);
 
     CHECK(m.keys[kScreenshot][0] == kVK_F10 && m.pad[kScreenshot] == kPadNone);
@@ -62,9 +63,9 @@ static void test_defaults() {
 
     float v[kPadCount] = {};
     v[kPadA] = 1;
-    CHECK(controller_state(m, v).buttons == input::kB);
-    v[kPadA] = 0; v[kPadB] = 1;
     CHECK(controller_state(m, v).buttons == input::kA);
+    v[kPadA] = 0; v[kPadB] = 1;
+    CHECK(controller_state(m, v).buttons == input::kB);
     v[kPadB] = 0; v[kPadLT] = 0.4f;
     CHECK(controller_state(m, v).buttons == 0);
     v[kPadLT] = 0.8f;
@@ -77,9 +78,9 @@ static void test_defaults() {
 static void test_face_layout() {
     Mapping m = Mapping::defaults();
 
-    CHECK(face_layout(m) == FaceLayout::kPosition);
-    CHECK(m.pad[kA] == kPadB && m.pad[kB] == kPadA && m.pad[kX] == kPadY && m.pad[kY] == kPadX);
-    CHECK(face_input(kA) == kPadB && face_input(kB) == kPadA);
+    CHECK(face_layout(m) == FaceLayout::kCustom);
+    CHECK(m.pad[kA] == kPadA && m.pad[kB] == kPadB && m.pad[kX] == kPadY && m.pad[kY] == kPadX);
+    CHECK(face_input(kA) == kPadA && face_input(kB) == kPadB);
 
     apply_face_layout(m, FaceLayout::kLabels);
     CHECK(face_layout(m) == FaceLayout::kLabels);
@@ -146,7 +147,7 @@ static void test_conflicts() {
     CHECK(key_users(m, kVK_ANSI_K).size() == 2);
     CHECK(press(m, {kVK_ANSI_K}).buttons == (input::kA | input::kB));
     auto p = pad_users(m, kPadA);
-    CHECK(p.size() == 1 && p[0] == kB);
+    CHECK(p.size() == 1 && p[0] == kA);
     CHECK(pad_users(m, kPadNone).empty());
 }
 
@@ -184,7 +185,7 @@ static void test_json_partial_and_bad() {
     CHECK(r.keys[kA][0] == kVK_ANSI_J && r.keys[kA][1] == kNoKey);
     CHECK(r.keys[kB][0] == kVK_ANSI_K && r.keys[kB][1] == kVK_Space);
     CHECK(r.keys[kX] == Mapping::defaults().keys[kX]);
-    CHECK(r.pad[kHome] == kPadNone && r.pad[kA] == kPadB);
+    CHECK(r.pad[kHome] == kPadNone && r.pad[kA] == kPadA);
     CHECK(r.deadzone == 0 && !r.invert_camera_y);
     // unknown names and app shortcuts are dropped with a warning, the rest still loads
     CHECK(from_json(R"({"keyboard": {"A": ["F12", "K"], "Jump": ["J"], "B": ["Bogus"]}, "options": {"stick_deadzone": 5}})", r, &err));
@@ -368,7 +369,7 @@ static void test_conflict_helpers() {
     m.keys[kZR][1] = kVK_ANSI_K;  // K is also Jump
     CHECK(has_conflict(m, kZR) && has_conflict(m, kA) && !has_conflict(m, kB));
     CHECK(conflict_count(m) == 1);
-    m.keys[kX][1] = kVK_Shift;  // the other Run button already uses Left Shift
+    m.keys[kY][0] = kVK_Shift;  // the other Run button uses the same key as the primary Run key
     CHECK(!has_conflict(m, kX) && !has_conflict(m, kY) && conflict_count(m) == 1);
     m.pad[kX] = m.pad[kY];  // both Run buttons on one controller button
     CHECK(!has_conflict(m, kX) && !has_conflict(m, kY));
@@ -402,7 +403,7 @@ static void test_touch_face() {
         }
     }
     Mapping m = Mapping::defaults();
-    CHECK(touch_face::buttons(1, m) == 1u << 1);
+    CHECK(touch_face::buttons(1, m) == 1u << 0);
     apply_face_layout(m, FaceLayout::kLabels);
     CHECK(touch_face::buttons(1, m) == 1u << 0);
     m.pad[kA] = kPadLT;

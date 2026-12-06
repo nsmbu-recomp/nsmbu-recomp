@@ -19,6 +19,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
+- Jump uses the south button by default.
+  Left Shift is the Run key.
+  A saved control file keeps its old keys until you reset controls.
 - Draws that share everything but a few shader values are drawn together.
 - The window composite does less GPU work when opaque quads cover it.
 - On Mali and PowerVR, a draw that uses fewer colour targets stays in the open pass.
