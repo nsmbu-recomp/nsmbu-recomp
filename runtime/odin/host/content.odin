@@ -913,3 +913,41 @@ content_trim :: proc(text: [^]u8, n: c.int, out: [^]u8, out_cap: c.int, out_n, f
 	}
 	out_n^ = c.int(b - a)
 }
+
+@(export)
+content_unquote :: proc(text: [^]u8, n: c.int, out: [^]u8, out_cap: c.int, out_n, fail: ^c.int) {
+	if fail != nil {
+		fail^ = 0
+	}
+	if out_n != nil {
+		out_n^ = 0
+	}
+	if fail == nil || out_n == nil || out == nil || n < 0 || int(n) > 4096 || (n > 0 && text == nil) {
+		if fail != nil {
+			fail^ = 1
+		}
+		return
+	}
+	tmp: [4096]u8
+	got: c.int = 0
+	inner: c.int = 0
+	content_trim(text, n, cast([^]u8)&tmp[0], 4097, &got, &inner)
+	if inner != 0 || got < 0 || int(got) > len(tmp) {
+		fail^ = 1
+		return
+	}
+	a := 0
+	b := int(got)
+	if b - a >= 2 && tmp[a] == '"' && tmp[b - 1] == '"' {
+		a += 1
+		b -= 1
+	}
+	if b - a >= int(out_cap) {
+		fail^ = 1
+		return
+	}
+	for i in 0 ..< b - a {
+		out[i] = tmp[a + i]
+	}
+	out_n^ = c.int(b - a)
+}

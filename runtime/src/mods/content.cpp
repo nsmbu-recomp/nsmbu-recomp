@@ -22,7 +22,7 @@ std::string lower(std::string s){for(char& c:s)if(c>='A'&&c<='Z')c+= 'a'-'A';ret
 void require(bool ok,const char* reason){if(!ok)throw std::runtime_error(reason);}
 void require(bool ok,const std::string& reason){if(!ok)throw std::runtime_error(reason);}
 std::string trim_cxx(std::string s){auto a=s.find_first_not_of(" \t\r\n");if(a==std::string::npos)return {};return s.substr(a,s.find_last_not_of(" \t\r\n")-a+1);}
-std::string unquote(std::string s){s=trim(s);if(s.size()>=2&&s.front()=='"'&&s.back()=='"')s=s.substr(1,s.size()-2);return s;}
+std::string unquote_cxx(std::string s){s=trim_cxx(std::move(s));if(s.size()>=2&&s.front()=='"'&&s.back()=='"')s=s.substr(1,s.size()-2);return s;}
 bool id_ok_cxx(const std::string& s){return !s.empty()&&s.size()<=64&&s[0]!='.'&&std::all_of(s.begin(),s.end(),[](unsigned char c){return (c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='_'||c=='-'||c=='.';});}
 std::string slug_cxx(std::string name){
     name=lower(name);for(char& c:name)if(!((c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='-'||c=='_'))c='-';
@@ -138,6 +138,7 @@ extern "C" void content_id_ok(const char* text, int n, int* out, int* fail);
 extern "C" void content_manifest(const char* stage, int stage_n, const char* folder, int folder_n, const char* dir, int dir_n, const char* def_name, int def_name_n, const char* def_desc, int def_desc_n, const char* def_ver, int def_ver_n, const char* mapped, int mapped_n, const char* ignored, int ignored_n, char* name, int name_cap, int* name_n, char* id, int id_cap, int* id_n, char* ver, int ver_cap, int* ver_n, char* desc, int desc_cap, int* desc_n, char* rel, int rel_cap, int* rel_n, char* err, int err_cap, int* err_n, int* fail);
 extern "C" void content_under_ignored(const char* root, int root_n, const char* path, int path_n, int* out, int* fail);
 extern "C" void content_trim(const char* text, int n, char* out, int out_cap, int* out_n, int* fail);
+extern "C" void content_unquote(const char* text, int n, char* out, int out_cap, int* out_n, int* fail);
 extern "C" void content_parse_definition(const char* text, int n, const char* title_id, int title_n, const char* title_name, int name_n, char* name, int name_cap, int* name_out, char* desc, int desc_cap, int* desc_out, char* ver, int ver_cap, int* ver_out, char* ids, int ids_cap, int* ids_out, char* err, int err_cap, int* err_out, int* fail);
 #endif
 
@@ -525,6 +526,53 @@ void odin_compare_trim(const char* text, size_t n, const std::string& cxx) {
 #else
     (void)text; (void)n; (void)cxx;
 #endif
+}
+
+static bool unquote_decode(const char* text, size_t n, std::string& out) {
+#if NSMBU_HAS_ODIN
+    if (n > 4096) return false;
+    char buf[4096];
+    int got = 0, fail = 0;
+    content_unquote(n ? text : "", (int)n, buf, (int)sizeof buf, &got, &fail);
+    if (fail || got < 0 || got >= (int)sizeof buf) return false;
+    out.assign(buf, (size_t)got);
+    return true;
+#else
+    (void)text; (void)n; (void)out;
+    return false;
+#endif
+}
+
+bool odin_take_unquote(const char* text, size_t n, std::string& out) {
+#if NSMBU_HAS_ODIN
+    if (!unquote_decode(text, n, out)) return false;
+    odin_only_log("unquote");
+    return true;
+#else
+    (void)text; (void)n; (void)out;
+    return false;
+#endif
+}
+
+void odin_compare_unquote(const char* text, size_t n, const std::string& cxx) {
+#if NSMBU_HAS_ODIN
+    std::string odin;
+    if (!unquote_decode(text, n, odin)) return;
+    if (odin != cxx) log_msg("[odin] DIFFER unquote");
+#else
+    (void)text; (void)n; (void)cxx;
+#endif
+}
+
+std::string unquote(std::string text) {
+    if (env::ODIN_ONLY.enabled() && text.size() <= 4096) {
+        std::string out;
+        if (odin_take_unquote(text.data(), text.size(), out)) return out;
+    }
+    const std::string cxx = unquote_cxx(text);
+    env::odin_only_note_fallback();
+    if (text.size() <= 4096 && env::ODIN.enabled()) odin_compare_unquote(text.data(), text.size(), cxx);
+    return cxx;
 }
 
 std::string trim(std::string text) {

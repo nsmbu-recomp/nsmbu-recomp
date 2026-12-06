@@ -86,6 +86,10 @@ int main(int argc,char** argv){
  assert(mods::content::trim("  hello \t")=="hello");
  assert(mods::content::trim("\r\n").empty());
  assert(mods::content::trim("  a\nb  ")=="a\nb");
+ assert(mods::content::unquote("  \"Hello\"  ")=="Hello");
+ assert(mods::content::unquote("\" Hello \"")==" Hello ");
+ assert(mods::content::unquote("Hello")=="Hello");
+ assert(mods::content::unquote("\"")=="\"");
  assert(mods::content::under_ignored("/pack","/other/meta"));
  {
   mods::content::Definition def;
@@ -133,6 +137,8 @@ int main(int argc,char** argv){
  assert(mods::content::under_ignored("/pack/content","/pack/content/Meta/x"));
  assert(!mods::content::under_ignored("/pack","/pack/metadata"));
  assert(mods::content::trim(" \tName\r")=="Name");
+ assert(mods::content::unquote("\"ab\"")=="ab");
+ assert(mods::content::unquote("\"Hello")=="\"Hello");
  {
   mods::content::Definition def;def.name="Dir Name";
   auto manifest=mods::content::content_manifest_value("/mods/stage","dir/file.txt","/mods/stage",def,"","");

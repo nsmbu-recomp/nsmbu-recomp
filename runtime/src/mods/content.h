@@ -26,6 +26,8 @@ bool under_ignored(const std::filesystem::path& root, const std::filesystem::pat
 
 std::string trim(std::string text);
 
+std::string unquote(std::string text);
+
 std::string pack_language(const std::string& filename);
 
 void set_game_root(const std::filesystem::path& game);
