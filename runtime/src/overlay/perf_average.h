@@ -130,7 +130,7 @@ struct FrameHistory {
         return sorted[idx];
     }
 
-    void compute(double now, float& avg_ms, float& worst_ms, float& fps, double& logic_rate, float& low1_fps) const {
+    void compute_cxx(double now, float& avg_ms, float& worst_ms, float& fps, double& logic_rate, float& low1_fps) const {
         avg_ms = worst_ms = fps = low1_fps = 0;
         logic_rate = 0;
         if (count <= 0) return;
@@ -166,6 +166,28 @@ struct FrameHistory {
         }
         const float p99 = percentile_ms(scratch, scratch_n, 0.99f);
         if (p99 > 0) low1_fps = 1000.0f / p99;
+    }
+
+    bool odin_take_compute(double now, float* avg_ms, float* worst_ms, float* fps, double* logic_rate, float* low1_fps) const;
+    void odin_compare_compute(double now, float avg_ms, float worst_ms, float fps, double logic_rate, float low1_fps) const;
+
+    void compute(double now, float& avg_ms, float& worst_ms, float& fps, double& logic_rate, float& low1_fps) const {
+        if (env::ODIN_ONLY.enabled()) {
+            float avg = 0, worst = 0, rate = 0, low1 = 0;
+            double logic = 0;
+            if (odin_take_compute(now, &avg, &worst, &rate, &logic, &low1)) {
+                avg_ms = avg;
+                worst_ms = worst;
+                fps = rate;
+                logic_rate = logic;
+                low1_fps = low1;
+                return;
+            }
+        }
+        compute_cxx(now, avg_ms, worst_ms, fps, logic_rate, low1_fps);
+        env::odin_only_note_fallback();
+        if (env::ODIN.enabled())
+            odin_compare_compute(now, avg_ms, worst_ms, fps, logic_rate, low1_fps);
     }
 };
 

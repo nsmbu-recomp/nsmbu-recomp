@@ -102,6 +102,42 @@ int main() {
     assert(logs.empty());
 #endif
     unsetenv(env::ODIN_ONLY.name());
+    {
+        overlay::FrameHistory paced;
+        for (int i = 0; i < 120; ++i)
+            paced.push(1.0 + i * (overlay::FrameHistory::kWindowSec / 120.0), 1000.0f / 60.0f, 1);
+        overlay::FrameHistory ten;
+        for (int i = 0; i < 10; ++i)
+            ten.push(1.1 + i * 0.01, 50.0f, 1);
+        float avg2 = 0, worst2 = 0, fps2 = 0, low2 = 0;
+        double logic2 = 0;
+        setenv(env::ODIN.name(), "1", 1);
+        logs.clear();
+        paced.compute(3.0, avg2, worst2, fps2, logic2, low2);
+        assert(fps2 > 59.9f && fps2 < 60.1f);
+        assert(logic2 > 59.9 && logic2 < 60.1);
+        ten.compute(1.2, avg2, worst2, fps2, logic2, low2);
+        assert(low2 > 19.9f && low2 < 20.1f);
+        overlay::FrameHistory none;
+        none.compute(1.0, avg2, worst2, fps2, logic2, low2);
+        assert(avg2 == 0 && worst2 == 0 && fps2 == 0 && logic2 == 0 && low2 == 0);
+        assert(logs.empty());
+        unsetenv(env::ODIN.name());
+        setenv(env::ODIN_ONLY.name(), "1", 1);
+        env::odin_only_fallback_count() = 0;
+        logs.clear();
+        paced.compute(3.0, avg2, worst2, fps2, logic2, low2);
+#if NSMBU_HAS_ODIN
+        assert(fps2 > 59.9f && fps2 < 60.1f);
+        assert(!logs.empty());
+        for (const std::string& line : logs)
+            assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+        assert(env::odin_only_fallback_count() == 0);
+#else
+        assert(logs.empty());
+#endif
+        unsetenv(env::ODIN_ONLY.name());
+    }
     a.reset();
     assert(!a.started);
     auto root = std::filesystem::temp_directory_path() / "nsmbu-telemetry-test";
