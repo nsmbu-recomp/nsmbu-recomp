@@ -23,6 +23,11 @@
 025CF020  # course HUD helper: AreaTask is null during course teardown
 024E25F4  # light field copy: a null-page optional pointer is absent
 024E29B8  # light teardown on course exit: return when the object is in the null page
+@029B00D8  # ZoomHio::getZoomHioData: a null-page object must not be loaded
+@029A9A48  # zoom data lookup: a null-page child reads as a clear flag
+@029ACB5C  # zoom update caller: same flag at arg+0x10
+@029B03C4  # zoom update: same flag on the pointer passed into the update
+@029B03C8  # zoom update: a null-page ZoomHioData reads as zoom type 0
 024EFE58  # ModelFFL::drawOpa: skip while the Mii shader program is null
 024F009C  # ModelFFL::drawXlu: skip while the Mii shader program is null
 029C52CC  # ApplicationFramework::procCalc_: start a frame; an in-between pass skips the task-tree logic
