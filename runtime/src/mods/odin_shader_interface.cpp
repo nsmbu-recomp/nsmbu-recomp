@@ -8,10 +8,54 @@ void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 
 #if NSMBU_HAS_ODIN
 extern "C" void cemu_targets_title(const char* titleids, const char* title, int* out);
+extern "C" void cemu_expression(const char* text, int text_n, const char* const* names, const double* vals, int nvars,
+                               double* out, int* ok);
 extern "C" void cemu_pixel_inputs(const char* source, const char* const* values, char* out, int cap, int* out_n);
 #endif
 
 namespace mods::cemu {
+
+bool odin_take_expression(const char* text, int text_n, const char* const* names, const double* vals, int nvars, double* out,
+                          int* ok) {
+#if NSMBU_HAS_ODIN
+    odin_only_log("expression");
+    if (!out || !ok)
+        return false;
+    cemu_expression(text, text_n, names, vals, nvars, out, ok);
+    return true;
+#else
+    (void)text;
+    (void)text_n;
+    (void)names;
+    (void)vals;
+    (void)nvars;
+    (void)out;
+    (void)ok;
+    return false;
+#endif
+}
+
+void odin_compare_expression(const char* text, int text_n, const char* const* names, const double* vals, int nvars,
+                             int cxx_ok, double cxx) {
+#if NSMBU_HAS_ODIN
+    double odin = 0;
+    int ok = 0;
+    cemu_expression(text, text_n, names, vals, nvars, &odin, &ok);
+    const bool nan = cxx != cxx && odin != odin;
+    const double gap = cxx > odin ? cxx - odin : odin - cxx;
+    if (cxx_ok != ok || (cxx_ok && ok && !nan && gap > 1e-5))
+        log_msg("[odin] DIFFER expression text=%s cpp_ok=%d odin_ok=%d cpp=%.6f odin=%.6f", text ? text : "(nil)", cxx_ok,
+                ok, cxx, odin);
+#else
+    (void)text;
+    (void)text_n;
+    (void)names;
+    (void)vals;
+    (void)nvars;
+    (void)cxx_ok;
+    (void)cxx;
+#endif
+}
 
 bool odin_take_targets_title(const char* titleids, const char* title, int* out) {
 #if NSMBU_HAS_ODIN

@@ -113,7 +113,40 @@ Prepared prepare(const std::vector<Selection>& selections){
     return out;
 }
 }
-double expression(const std::string& text,const std::map<std::string,double>& vars){require(text.size()<=4096,"Oversized Cemu expression");Expr parser{text,vars};auto value=parser.sum();parser.space();require(parser.pos==text.size(),"Unsupported Cemu expression operator");return value;}
+bool odin_take_expression(const char* text, int text_n, const char* const* names, const double* vals, int nvars, double* out, int* ok);
+void odin_compare_expression(const char* text, int text_n, const char* const* names, const double* vals, int nvars, int cxx_ok, double cxx);
+
+double expression_cxx(const std::string& text,const std::map<std::string,double>& vars){require(text.size()<=4096,"Oversized Cemu expression");Expr parser{text,vars};auto value=parser.sum();parser.space();require(parser.pos==text.size(),"Unsupported Cemu expression operator");return value;}
+
+double expression(const std::string& text,const std::map<std::string,double>& vars){
+    const char* names[64];
+    double vals[64];
+    int nvars=0;
+    bool packed=text.size()<=4096;
+    if(packed){
+        for(const auto& item:vars){
+            if(nvars==64){packed=false;break;}
+            names[nvars]=item.first.c_str();
+            vals[nvars]=item.second;
+            ++nvars;
+        }
+    }
+    if(env::ODIN_ONLY.enabled()&&packed){
+        double odin=0;int ok=0;
+        if(odin_take_expression(text.c_str(),(int)text.size(),names,vals,nvars,&odin,&ok)){
+            if(!ok)throw std::runtime_error("Cemu expression");
+            return odin;
+        }
+    }
+    try{
+        const double cxx=expression_cxx(text,vars);
+        if(packed&&env::ODIN.enabled())odin_compare_expression(text.c_str(),(int)text.size(),names,vals,nvars,1,cxx);
+        return cxx;
+    }catch(const std::exception&){
+        if(packed&&env::ODIN.enabled())odin_compare_expression(text.c_str(),(int)text.size(),names,vals,nvars,0,0);
+        throw;
+    }
+}
 Pack parse(const fs::path& folder){
     Pack pack;auto sections=ini(read(folder/"rules.txt"));bool definition=false;
     for(const auto& section:sections){auto field=[&](const char* key){auto it=section.fields.find(key);return it==section.fields.end()?std::string{}:unquote(it->second);};

@@ -85,6 +85,36 @@ int main(int argc,char** argv) {
     assert(cemu::expression("max(2, $width / 2) + floor(1.9)",{{"$width",8}})==5);
     assert(cemu::expression("0x80e",{})==2062);
     rejects([]{cemu::expression("1/0",{});});rejects([]{cemu::expression("$missing",{});});
+    {
+        const std::map<std::string, double> width{{"$width", 8}};
+        unsetenv(env::ODIN.name());
+        unsetenv(env::ODIN_ONLY.name());
+        setenv(env::ODIN.name(), "1", 1);
+        logs.clear();
+        assert(cemu::expression("max(2, $width / 2) + floor(1.9)", width) == 5);
+        assert(cemu::expression("0x80e", {}) == 2062);
+        bool bad = false;
+        try { cemu::expression("1/0", {}); } catch (...) { bad = true; }
+        assert(bad);
+        bad = false;
+        try { cemu::expression("$missing", {}); } catch (...) { bad = true; }
+        assert(bad);
+        assert(logs.empty());
+        unsetenv(env::ODIN.name());
+        setenv(env::ODIN_ONLY.name(), "1", 1);
+        env::odin_only_fallback_count() = 0;
+        logs.clear();
+        assert(cemu::expression("0x80e", {}) == 2062);
+#if NSMBU_HAS_ODIN
+        assert(!logs.empty());
+        for (const std::string& line : logs)
+            assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+        assert(env::odin_only_fallback_count() == 0);
+#else
+        assert(logs.empty());
+#endif
+        unsetenv(env::ODIN_ONLY.name());
+    }
     auto root=fs::temp_directory_path()/"nsmbu-cemu-unit-tests";fs::create_directories(root);
     auto write=[&](const std::string& text){std::ofstream(root/"rules.txt")<<text;};
     std::string definition="[Definition]\nname = Test\ntitleIds = 0005000010101d00\nversion = 4\n";
