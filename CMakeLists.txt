@@ -612,7 +612,12 @@ if(WIN32 AND NSMBU_SDL_HOST)
   endif()
 endif()
 add_executable(mod_cemu_test runtime/test/mod_cemu_test.cpp runtime/src/mods/cemu_pack.cpp runtime/src/core/guest_addr_identity.c runtime/src/core/env.cpp)
-target_include_directories(mod_cemu_test PRIVATE runtime/src runtime/include)
+target_include_directories(mod_cemu_test PRIVATE runtime/src runtime/include ${CMAKE_SOURCE_DIR}/vendor/xxHash)
+target_link_libraries(mod_cemu_test PRIVATE ZLIB::ZLIB)
+nsmbu_link_odin_unit(mod_cemu_test "${CMAKE_SOURCE_DIR}/runtime/src/mods/odin_shader_interface.cpp")
+target_sources(mod_cemu_test PRIVATE
+    "${CMAKE_SOURCE_DIR}/runtime/src/core/odin_env.cpp"
+    "${CMAKE_SOURCE_DIR}/runtime/src/gfx/vulkan/odin_shader_disk_cache.cpp")
 target_compile_options(mod_cemu_test PRIVATE -UNDEBUG)
 add_test(NAME mod_cemu COMMAND mod_cemu_test)
 add_test(NAME portable_state COMMAND portable_state_test)

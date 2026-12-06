@@ -1,4 +1,6 @@
 #pragma once
+#include "core/env.h"
+
 #include <cctype>
 #include <cstdint>
 #include <map>
@@ -62,7 +64,7 @@ inline std::map<std::string,std::string> shader_interface(const std::vector<uint
     return result;
 }
 
-inline std::string const_pixel_inputs(std::string source,const char* const (&values)[32]) {
+inline std::string const_pixel_inputs_cxx(std::string source,const char* const (&values)[32]) {
     auto ident=[](char c){return std::isalnum((unsigned char)c)||c=='_';};
     auto space=[&](size_t& at){while(at<source.size()&&std::isspace((unsigned char)source[at]))at++;};
     auto word=[&](size_t& at){size_t begin=at;while(at<source.size()&&ident(source[at]))at++;return source.substr(begin,at-begin);};
@@ -92,6 +94,22 @@ inline std::string const_pixel_inputs(std::string source,const char* const (&val
         source.replace(start,at+1-start,constant);
     }
     return source;
+}
+bool odin_take_pixel_inputs(const char* source, const char* const values[32], char* out, int cap, int* out_n);
+void odin_compare_pixel_inputs(const char* source, const char* const values[32], const std::string& cxx);
+inline std::string const_pixel_inputs(std::string source,const char* const (&values)[32]) {
+    if (env::ODIN_ONLY.enabled()) {
+        char buf[4096];
+        int n = -1;
+        if (source.size() < sizeof buf &&
+            odin_take_pixel_inputs(source.c_str(), values, buf, (int)sizeof buf, &n))
+            return std::string(buf, (size_t)n);
+    }
+    const std::string cxx = const_pixel_inputs_cxx(source, values);
+    env::odin_only_note_fallback();
+    if (env::ODIN.enabled())
+        odin_compare_pixel_inputs(source.c_str(), values, cxx);
+    return cxx;
 }
 inline bool compatible_shader_interface(const std::vector<uint32_t>& original,const std::vector<uint32_t>& replacement,std::string& error) {
     try {

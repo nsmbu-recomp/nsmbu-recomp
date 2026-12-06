@@ -1,10 +1,29 @@
+#include "core/env.h"
 #include "mods/cemu_pack.h"
 #include "mods/shader_interface.h"
+
 #include <cassert>
 #include <cmath>
+#include <cstdarg>
+#include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <string>
+#include <vector>
+
+static std::vector<std::string> logs;
+
+void log_msg(const char* fmt, ...) {
+    char buf[512];
+    va_list ap;
+    va_start(ap, fmt);
+    std::vsnprintf(buf, sizeof buf, fmt, ap);
+    va_end(ap);
+    logs.emplace_back(buf);
+    std::fprintf(stderr, "%s\n", buf);
+}
 namespace fs=std::filesystem;
 using namespace mods;
 template<class F> void rejects(F f){bool rejected=false;try{f();}catch(const std::exception&){rejected=true;}assert(rejected);}
@@ -74,5 +93,27 @@ int main(int argc,char** argv) {
     assert(pixel.find("layout(location = 12) out vec4 color;")!=std::string::npos);
     assert(pixel.find("layout(location = 1, component = 0) in vec4 other;")!=std::string::npos);
     assert(pixel.find("layout(location = 1) in vec2 uv;")!=std::string::npos);
+    const char* pixel_source =
+        "layout(location = 0) in vec4 passParameterSem0;\nlayout(location=1) noperspective in vec4 passParameterSem3;\n"
+        "layout( location = 12 ) flat in vec4 tint;\nlayout(location = 12) out vec4 color;\nlayout(location = 1, component = 0) in vec4 other;\n// layout(location = 1) in vec2 uv;\n";
+    unsetenv(env::ODIN.name());
+    unsetenv(env::ODIN_ONLY.name());
+    setenv(env::ODIN.name(), "1", 1);
+    logs.clear();
+    assert(cemu::const_pixel_inputs(pixel_source, unfed) == pixel);
+    assert(logs.empty());
+    unsetenv(env::ODIN.name());
+    setenv(env::ODIN_ONLY.name(), "1", 1);
+    env::odin_only_fallback_count() = 0;
+    logs.clear();
+    assert(cemu::const_pixel_inputs(pixel_source, unfed) == pixel);
+#if NSMBU_HAS_ODIN
+    assert(!logs.empty());
+    for (const std::string& line : logs)
+        assert(line.compare(0, 12, "[odin] ONLY ") == 0);
+    assert(env::odin_only_fallback_count() == 0);
+#else
+    assert(logs.empty());
+#endif
     fs::remove_all(root);std::cout<<"Cemu rules, presets, conflicts, backend guard, shader layouts and unfed pixel inputs passed\n";
 }
