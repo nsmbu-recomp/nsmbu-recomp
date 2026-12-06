@@ -55,7 +55,7 @@ int nib(char c) {
     if (c >= 'A' && c <= 'F') return c - 'A' + 10;
     return -1;
 }
-bool unhex(const std::string& s, std::vector<uint8_t>& out) {
+bool unhex_cxx(const std::string& s, std::vector<uint8_t>& out) {
     if (s.size() % 2) return false;
     out.resize(s.size() / 2);
     for (size_t i = 0; i < out.size(); i++) {
@@ -64,6 +64,26 @@ bool unhex(const std::string& s, std::vector<uint8_t>& out) {
         out[i] = (uint8_t)(a << 4 | b);
     }
     return true;
+}
+bool unhex(const std::string& s, std::vector<uint8_t>& out) {
+    if (env::ODIN_ONLY.enabled() && s.size() <= 262144) {
+        std::vector<uint8_t> bytes;
+        int mode = 1;
+        if (odin_take_unhex(s.data(), s.size(), bytes, &mode)) {
+            if (mode == 0) {
+                out.swap(bytes);
+                return true;
+            }
+            if (mode == 2) out.swap(bytes);
+            return false;
+        }
+    }
+    const std::vector<uint8_t> before = out;
+    const bool cxx = unhex_cxx(s, out);
+    env::odin_only_note_fallback();
+    if (s.size() <= 262144 && env::ODIN.enabled())
+        odin_compare_unhex(s.data(), s.size(), before, cxx, out);
+    return cxx;
 }
 
 std::string clean(const std::string& v) {

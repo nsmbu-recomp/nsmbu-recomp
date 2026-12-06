@@ -85,6 +85,62 @@ pstate_savedata_ok :: proc(block: [^]u8, n: c.size_t, out: ^c.int) {
 	out^ = 1 if match else 0
 }
 
+unhex_nib :: proc(c: u8) -> int {
+	if c >= '0' && c <= '9' {
+		return int(c - '0')
+	}
+	if c >= 'a' && c <= 'f' {
+		return int(c - 'a' + 10)
+	}
+	if c >= 'A' && c <= 'F' {
+		return int(c - 'A' + 10)
+	}
+	return -1
+}
+
+@(export)
+pstate_unhex :: proc(text: [^]u8, n: c.int, out: [^]u8, out_cap: c.int, out_n, mode, fail: ^c.int) {
+	if fail != nil {
+		fail^ = 0
+	}
+	if mode != nil {
+		mode^ = 1
+	}
+	if out_n != nil {
+		out_n^ = 0
+	}
+	if fail == nil || mode == nil || out_n == nil || n < 0 || out_cap < 0 || (n > 0 && text == nil) {
+		if fail != nil {
+			fail^ = 1
+		}
+		return
+	}
+	if int(n) > 262144 || int(n) / 2 > int(out_cap) {
+		fail^ = 1
+		return
+	}
+	if int(n) % 2 != 0 {
+		mode^ = 1
+		return
+	}
+	bytes := int(n) / 2
+	for i in 0 ..< bytes {
+		out[i] = 0
+	}
+	for i in 0 ..< bytes {
+		a := unhex_nib(text[2 * i])
+		b := unhex_nib(text[2 * i + 1])
+		if a < 0 || b < 0 {
+			out_n^ = c.int(bytes)
+			mode^ = 2
+			return
+		}
+		out[i] = u8(a << 4 | b)
+	}
+	out_n^ = c.int(bytes)
+	mode^ = 0
+}
+
 line_put :: proc(dst: [^]u8, cap: int, text: string) -> bool {
 	if dst == nil || len(text) + 1 > cap {
 		return false

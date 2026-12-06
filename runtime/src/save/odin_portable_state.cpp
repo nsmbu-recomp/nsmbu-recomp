@@ -18,6 +18,7 @@ extern "C" bool pstate_nsmbu_savedata_ok(const uint8_t* data, size_t n);
 extern "C" bool pstate_blob_check(const char* text, char* why, size_t why_cap);
 extern "C" void pstate_savedata_ok(const uint8_t* block, size_t n, int* out);
 extern "C" void pstate_lines(const char* text, int n, int* body_n, char* why, int why_cap, char* ck, int ck_cap, int* pair_n, uint8_t* blob, int blob_cap, int* ok, int* fail);
+extern "C" void pstate_unhex(const char* text, int n, uint8_t* out, int out_cap, int* out_n, int* mode, int* fail);
 #endif
 
 static bool lines_span(const uint8_t*& p, const uint8_t* end, std::string& out) {
@@ -95,6 +96,47 @@ bool pstate::odin_take_savedata_ok(const uint8_t* data, size_t n, int* out) {
     (void)n;
     (void)out;
     return false;
+#endif
+}
+
+static bool unhex_decode(const char* text, size_t n, std::vector<uint8_t>& bytes, int* mode) {
+#if NSMBU_HAS_ODIN
+    if (!mode || n > 262144) return false;
+    std::vector<uint8_t> out(n / 2 + 1);
+    int got = 0, fail = 0;
+    pstate_unhex(n ? text : "", (int)n, out.data(), (int)out.size(), &got, mode, &fail);
+    if (fail || got < 0 || got > (int)out.size()) return false;
+    bytes.assign(out.begin(), out.begin() + got);
+    return true;
+#else
+    (void)text; (void)n; (void)bytes; (void)mode;
+    return false;
+#endif
+}
+
+bool pstate::odin_take_unhex(const char* text, size_t n, std::vector<uint8_t>& bytes, int* mode) {
+#if NSMBU_HAS_ODIN
+    if (!unhex_decode(text, n, bytes, mode)) return false;
+    odin_only_log("unhex");
+    return true;
+#else
+    (void)text; (void)n; (void)bytes; (void)mode;
+    return false;
+#endif
+}
+
+void pstate::odin_compare_unhex(const char* text, size_t n, const std::vector<uint8_t>& before, bool cxx, const std::vector<uint8_t>& after) {
+#if NSMBU_HAS_ODIN
+    std::vector<uint8_t> bytes;
+    int mode = 1;
+    if (!unhex_decode(text, n, bytes, &mode)) return;
+    std::vector<uint8_t> odin = before;
+    const bool ok = mode == 0;
+    if (mode == 0 || mode == 2) odin.swap(bytes);
+    if (ok != cxx || odin != after)
+        log_msg("[odin] DIFFER unhex cpp=%d odin=%d", cxx ? 1 : 0, ok ? 1 : 0);
+#else
+    (void)text; (void)n; (void)before; (void)cxx; (void)after;
 #endif
 }
 
