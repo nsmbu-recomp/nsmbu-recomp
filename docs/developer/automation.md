@@ -27,7 +27,7 @@ Scene moves stay inside the case through `Session` helpers (`goto`, `leave`, `st
 `nsmbu test --list` prints the case names and summaries (the live list).
 `nsmbu test opened-course` runs one case.
 `--show` leaves the game window on screen and runs one case at a time.
-Each case uses `.tmp/playtest/<name>/` for its save and log file, so `nsmbu/save` stays unread.
+Each case keeps its own save and log file, so `nsmbu/save` stays unread.
 Shader cache and settings stay in the shared `nsmbu/` userdata.
 
 Issue links that the cases cover:
@@ -97,18 +97,18 @@ A second bench waits until that game is gone.
 `nsmbu bench --list` prints the names.
 `nsmbu bench load-overworld` presses A through the title and the save file, then loads the world map.
 The window stays up until six `[prof]` windows have been recorded on the map.
-The trace is `.tmp/bench/load-overworld/trace.json`.
+The run records a render trace for that bench.
 `nsmbu bench overworld` uses the same presses, then ignores the title, the save file, and the first eight map windows while the map fills in.
 The score is the next six windows.
-The trace is `.tmp/bench/overworld/trace.json`.
-The run copies `nsmbu/save` and the display settings, and reuses a shader cache under `.tmp/bench/user`.
+That run records its own render trace.
+The run copies `nsmbu/save` and the display settings, and reuses a shader cache for that bench.
 It refuses to start while `nsmbu open` or any other `nsmbu` process is up.
 
 ## Scripted boots
 
 Headless boots use `nsmbu scripted <name>` from the repo root (wraps `tools/run/scripted-run.sh`).
-The script copies `nsmbu/save` into `.tmp/<name>/save`, then starts `build/debug/nsmbu` (or another build dir if present) with that save.
-Frame dumps land in `.tmp/<name>/` as `frame_<n>.png`.
+The script copies `nsmbu/save` into that run's save directory, then starts `build/debug/nsmbu` (or another build dir if present) with that save.
+Frame dumps land in the run directory as `frame_<n>.png`.
 The repo `nsmbu/save` stays unread by the game.
 
 ### Steps
@@ -118,11 +118,11 @@ The repo `nsmbu/save` stays unread by the game.
    Set `NSMBU_PRESS` and `NSMBU_STICK` when the boot must press buttons.
    `NSMBU_RES_SCALE` defaults to 1.
 2. Run `nsmbu scripted <name>` from the repo root.
-   The run is done when the process exits and each dumped `frame_<n>.png` is in `.tmp/<name>`.
+   The run is done when the process exits and each dumped `frame_<n>.png` is in the run directory.
 3. Read one dumped frame.
    Continue only when that frame is the scene you mean.
 4. For a shake check, dump the same consecutive frames at scale 1 and at scale 2.
-   Run `python3 tools/frames/flicker.py FIRST LAST .tmp/<name>`.
+   Run `python3 tools/frames/flicker.py FIRST LAST DIR` with `DIR` set to the run directory.
    The check is done when both scales have a result and you have looked at one frame from each.
 
 ### Environment the script sets
@@ -131,14 +131,14 @@ The repo `nsmbu/save` stays unread by the game.
 
 | Variable | Value | Role |
 | --- | --- | --- |
-| `NSMBU_USER_DIR` | `.tmp/<name>/user` unless already set | Settings and controls are copied from the repo userdata tree; the shader cache starts empty |
+| `NSMBU_USER_DIR` | that run's `user` directory unless already set | Settings and controls are copied from the repo userdata tree; the shader cache starts empty |
 | `NSMBU_HIDDEN_WINDOWS` | `1` | Keeps game windows off screen |
 | `NSMBU_NO_HOST_INPUT` | `1` | Ignores keyboard, mouse, and gamepad; scripted input only |
 | `NSMBU_VK_PRESENT_MODE` | `immediate` | Uncapped present for faster boots |
 | `NSMBU_NO_AUDIO` | `1` | Skips opening an audio output device |
 | `NSMBU_RES_SCALE` | `1` unless already set | Internal resolution scale (0.5–4) |
 
-The binary also receives `--game` set to `game/` and `--save .tmp/<name>/save`.
+The binary also receives `--game` set to `game/` and `--save` set to that run's save directory.
 That `game/` folder has no `red-pro2.rpx`, so the process exits before the first frame.
 A hidden boot that must draw uses `build/debug/nsmbu --game game/usa-1.3.0`.
 
@@ -225,9 +225,9 @@ It prints the first differing step.
 The exit status is 0 for identical runs, 1 for a difference, and 2 when a run never reached the scene.
 
 ```
-ALIGN=CourseTask nsmbu scenario .tmp/runs/a NSMBU_PRESS='1800-1820:8000'
-ALIGN=CourseTask nsmbu scenario .tmp/runs/b NSMBU_PRESS='1800-1820:8000'
-nsmbu compare-runs .tmp/runs/a .tmp/runs/b --scene CourseTask
+ALIGN=CourseTask nsmbu scenario OUT_A NSMBU_PRESS='1800-1820:8000'
+ALIGN=CourseTask nsmbu scenario OUT_B NSMBU_PRESS='1800-1820:8000'
+nsmbu compare-runs OUT_A OUT_B --scene CourseTask
 ```
 
 With `NSMBU_TEST_FIXED_SEED=1` (the runner default) `NSMBU_PRESS`, `NSMBU_KEYS`, `NSMBU_STICK`, `NSMBU_RSTICK`, and `NSMBU_DUMP_FRAMES` count from the align scene.
@@ -261,10 +261,11 @@ Without either one, settings and the shader cache come from `~/.config/nsmbu`.
 
 On a 165 Hz debug boot from `nsmbu/save` (file 0 on the Acorn Plains map), 200 frames between pulses is enough.
 The slower 800-frame list in the scripted example above is for walking into a course.
+`LOG` is the log file for this boot.
 
 ```bash
 NSMBU_USER_DIR="$PWD/nsmbu" \
-NSMBU_LOG_FILE="$PWD/.tmp/repro/map.log" \
+NSMBU_LOG_FILE="$LOG" \
 NSMBU_PRESS='600-620:8000,800-820:8000,1000-1020:8000,1200-1220:8000,1400-1420:8000,1600-1620:8000,1800-1820:8000,2000-2020:8000,2200-2220:8000,2400-2420:8000' \
 NSMBU_EXIT_AT_FRAME=5600 \
 NSMBU_PROFILE=1 NSMBU_VK_STATS=1 NSMBU_NO_AUDIO=1 NSMBU_INTERP_PASS_STATS=1 \
@@ -305,23 +306,22 @@ NSMBU_HIDDEN_WINDOWS=1 NSMBU_NO_HOST_INPUT=1 NSMBU_VK_PRESENT_MODE=immediate \
 NSMBU_NO_AUDIO=1 NSMBU_RES_SCALE=1 NSMBU_ASPECT=21:9 \
 NSMBU_PRESS='860-880:8000' \
 NSMBU_DUMP_FRAMES=1000 NSMBU_EXIT_AT_FRAME=1040 \
-./build/debug/nsmbu --game "$PWD/game/usa-1.3.0" --save "$PWD/.tmp/file-select/save"
+./build/debug/nsmbu --game "$PWD/game/usa-1.3.0" --save "$SAVE"
 ```
 
-Copy `nsmbu/save` into `.tmp/file-select/save` first.
+Copy `nsmbu/save` into `$SAVE` first.
 Done when `frame_1000.png` is the file-select menu.
 A menu check should enter `FileSelect` directly instead of waiting out this title.
 
 ### Other boots
 
 - `nsmbu test replay-1-1` is the 1-1 course measurement.
-  The log is `.tmp/playtest/replay-1-1/nsmbu.log`.
+  The case log is that measurement.
   The baseline notes are in [performance.md](performance.md).
 - `nsmbu status` is the live scene line.
   `scene=CourseSelect` with `map=1` is the world map.
 - `NSMBU_LOG_FILE=0` skips the log file.
   Any other path replaces `nsmbu/logs/nsmbu.log`.
-  Profile logs belong under `.tmp/`.
 
 ## Related test aids
 
@@ -342,7 +342,7 @@ These are separate from `scripted-run.sh` and appear in benches and device check
 Each of those cases opens the `course=` pack, sets `NSMBU_REPLAY_INPUT` to that file, and copies `nsmbu/shadercache` into the case user folder when it exists.
 `replay-bug-1` opens `2-1` with the intro skip, quits with `leave`, and requires the map player to stand on `W201`.
 The run passes when the log reports `player state matched`.
-`[prof]` lines in `.tmp/playtest/<name>/nsmbu.log` are the course measurement.
+`[prof]` lines in the case log are the course measurement.
 The case uses the debug build, fast forward, immediate present, and resolution scale 1.
 The window stays off screen unless you pass `--show`.
 

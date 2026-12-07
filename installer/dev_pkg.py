@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a local release-shaped package under .tmp/ so nsmbu-setup can install for real.
+"""Build a local release-shaped package in the system temp directory so nsmbu-setup can install for real.
 
 Needs a Ninja Release build (package.py reads the link line with `ninja -t commands`).
 Default build dir is build/release (override with NSMBU_INSTALLER_BUILD).
@@ -11,10 +11,11 @@ import platform
 import shutil
 import subprocess
 import sys
+import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUILD = os.path.abspath(os.environ.get("NSMBU_INSTALLER_BUILD", os.path.join(ROOT, "build", "release")))
-OUT = os.path.join(ROOT, ".tmp", "installer-out")
+OUT = os.path.join(tempfile.gettempdir(), "nsmbu-recomp", "installer-out")
 
 
 def cmake_compiler(build):

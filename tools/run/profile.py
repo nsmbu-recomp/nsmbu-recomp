@@ -8,11 +8,12 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import devdata
 import game_versions as gv
 import slot
+import tmpdir
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 LOAD_FRAME = 700
 EXIT_FRAME = 1100
-LOG = os.path.join(ROOT, ".tmp", "repro", "nsmbu.log")
+LOG = tmpdir.path("repro", "nsmbu.log")
 
 PROFILE_ENV = {
     "NSMBU_NO_AUDIO": "1",

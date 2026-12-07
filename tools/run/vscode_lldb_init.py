@@ -8,6 +8,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools", "lib"))
 
 import devdata
 import game_versions as gv
+import tmpdir
 
 LAUNCH_DEBUG_ENV = {
     "NSMBU_PROFILE": "1",
@@ -38,9 +39,8 @@ def main():
         for key, value in LAUNCH_DEBUG_ENV.items():
             if key not in env:
                 child_env[key] = value
-    tmp = os.path.join(ROOT, ".tmp")
-    os.makedirs(tmp, exist_ok=True)
-    out = os.path.join(tmp, "vscode_lldb.lldb")
+    out = tmpdir.ide_file("vscode_lldb.lldb")
+    os.makedirs(os.path.dirname(out), exist_ok=True)
     run_args = ["--game", game, "--save", save]
     lines = [
         f"target create {sh_quote(exe)}",

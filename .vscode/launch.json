@@ -7,8 +7,13 @@
             "request": "launch",
             "preLaunchTask": "nsmbu: vscode lldb init",
             "launchCommands": [
-                "command source ${workspaceFolder}/.tmp/vscode_lldb.lldb"
+                "command source /tmp/nsmbu-recomp/vscode_lldb.lldb"
             ],
+            "windows": {
+                "launchCommands": [
+                    "command source ${env:TEMP}/nsmbu-recomp/vscode_lldb.lldb"
+                ]
+            },
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal"
         },
@@ -18,8 +23,13 @@
             "request": "launch",
             "preLaunchTask": "nsmbu: vscode lldb init (no debug env)",
             "launchCommands": [
-                "command source ${workspaceFolder}/.tmp/vscode_lldb.lldb"
+                "command source /tmp/nsmbu-recomp/vscode_lldb.lldb"
             ],
+            "windows": {
+                "launchCommands": [
+                    "command source ${env:TEMP}/nsmbu-recomp/vscode_lldb.lldb"
+                ]
+            },
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal"
         },

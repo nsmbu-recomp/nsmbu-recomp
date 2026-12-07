@@ -5,7 +5,6 @@ Measurements from this port. Profile with the steps below.
 ## How to profile
 
 A full course measurement is `nsmbu test replay-1-1`.
-The log is `.tmp/playtest/replay-1-1/nsmbu.log`.
 That case plays `tools/replay/1-1.replay` on the debug build in fast forward, with immediate present and resolution scale 1.
 Pass `--show` to leave the window on screen.
 It passes when the log contains `player state matched`.
@@ -26,10 +25,10 @@ nsmbu build --release
 nsmbu profile
 ```
 
-`nsmbu profile` writes `.tmp/repro/nsmbu.log`.
+`nsmbu profile` prints the log path.
 Pass a slot (`nsmbu profile 1`), or `--exit-at`, `--load-at`, or `--log`.
 
-Read `[prof]`, `[vulkan perf]`, and `[gx2] frame` in `.tmp/repro/nsmbu.log`.
+Read `[prof]`, `[vulkan perf]`, and `[gx2] frame` in that log.
 A missing live thread logs `does not exist yet`.
 Load at a later TV frame.
 An exited thread in the save is ignored.
@@ -46,19 +45,19 @@ Game sampler (built in):
 - Turn on with `NSMBU_GAME_SAMPLE=120`.
   `SIGUSR2` prints a report.
 - You get a per-PC histogram and a per-thread table in the game log.
-- The log is `nsmbu/logs/*.log` or `.tmp/repro/nsmbu.log`.
+- The log is `nsmbu/logs/*.log`, or the file named by `NSMBU_LOG_FILE`.
 
 `perf` (external):
 
 - Turn on with `nsmbu perf`.
 - You get full stacks over every thread.
-- Artifacts land in `.tmp/perf/`.
+- The command prints the sample file and the reports.
 
 World-map profiles use the debug boot in [automation.md](automation.md).
 `nsmbu scripted` changes present mode and resolution, so it is the wrong boot for a settings-matched map profile.
 
 `nsmbu perf` runs the fixed 1-1 scene under `perf record`.
-It writes `.tmp/perf/nsmbu.data`, `game.log`, `report.txt`, and `report_flat.txt`.
+It writes `nsmbu.data`, `game.log`, `report.txt`, and `report_flat.txt` in one directory.
 Attach to a live session with `nsmbu perf --attach PID --seconds 30`.
 It asks for sudo and sets `perf_event_paranoid` to 1 when the kernel refuses sampling (per boot).
 
@@ -70,7 +69,7 @@ Steady 60 fps holds ~59.9 swaps/s.
 A `[game sample]` report counts `pc - binary_base` of the built `nsmbu` binary (usually `build/debug/nsmbu`), CPU-time sampled.
 The thread table at the bottom gives the busy share per game thread (`GX2 render` about 60-70%, `game` about 20% is normal).
 
-`.tmp/perf/nsmbu.data` resolves against the binary by build ID.
+`nsmbu.data` resolves against the binary by build ID.
 Keep that binary unchanged until the data is read.
 
 Name in-binary sample rows with `grep` on the log offset against `recomp/headers_names.txt` and the rules in [names.md](names.md).
@@ -130,19 +129,19 @@ Checks, also not measured:
 - Dumped frames: not compared.
 - Old wide-key cache on the narrow key: not replayed.
 
-Commands for a Mac, from the repo root. Create the cache parent first.
+Commands for a Mac, from the repo root.
 `NSMBU_SHADER_CACHE` must be the file path.
 
 ```sh
-mkdir -p .tmp/shader-key/wide-11 .tmp/shader-key/narrow-11
-NSMBU_SHADER_CACHE=$PWD/.tmp/shader-key/wide-11/shaders.bin \
+NSMBU_SHADER_CACHE=$WIDE \
 NSMBU_MTL_WIDE_SHADER_KEYS=1 NSMBU_HEADSTART=0 NSMBU_SYNC_SHADERS=1 \
 NSMBU_STATE_LOAD_AT=700:1 NSMBU_EXIT_AT_FRAME=1100 NSMBU_DUMP_FRAMES=1000 \
 NSMBU_RENDERER_RUNTIME=metal \
   nsmbu scripted shader-key-wide-11
 ```
 
-Repeat with the cache path `.tmp/shader-key/narrow-11/shaders.bin` and without `NSMBU_MTL_WIDE_SHADER_KEYS`.
+`$WIDE` is the wide-key cache file.
+Repeat with a second cache file and without `NSMBU_MTL_WIDE_SHADER_KEYS`.
 Repeat both for the world map with the same press path and the same dump frames.
 For the verify run, add `NSMBU_MTL_SHADER_KEY_VERIFY=1` on the narrow 1-1 cache.
 For the old cache, copy the wide-key `shaders.bin` to a new file and start the narrow key on that file.
@@ -157,7 +156,7 @@ Each side had an empty `NSMBU_VK_SHADER_CACHE` directory and an empty `NSMBU_VK_
 `NSMBU_RES_SCALE=1`, hidden windows, audio off. Present cap on this machine is 144 fps.
 Off is `NSMBU_BG_SHADERS=0`. Fast is `NSMBU_BG_SHADERS=fast`.
 Both processes crashed with signal 11 at guest `02644620` after the frame 840 report, so the window stops there.
-Logs: `.tmp/measure/shaders-off/nsmbu.log` and `.tmp/measure/shaders-fast/nsmbu.log`.
+Each side wrote its own log.
 
 File select, still on the 15 title shaders:
 
@@ -311,7 +310,7 @@ Single-level surfaces that rewrite every frame still hash in full. `ctest` `writ
 Linux, Intel Arc B580, i5-12600KF (Alder Lake hybrid).
 `nsmbu perf` on the fixed 1-1 scene (`nsmbu/states/slot1.bin`, TV frame 700, exit 1100, 25 s
 `perf record` at 997 Hz, `-e cycles:u`, DWARF stacks).
-Artifacts: `.tmp/perf/before/` (pre-change) and `.tmp/perf/after/` (with the fixes below);
+The pre-change record and the record with the fixes below were kept apart;
 `build/nsmbu` was unchanged between each record and `perf report`.
 
 `perf` on hybrid Intel CPUs records both `cpu_atom/cycles/u` and `cpu_core/cycles/u`.
@@ -488,7 +487,7 @@ A 1 ms `SIGPROF` leaf sampler on the thread CPU clock, attached with `LD_PRELOAD
 That is CPU headroom, not frames, on this machine.
 
 `nsmbu recomp` writes the reload count to `report.txt`; recompile the same tree with `NSMBU_RECOMP_NONLEAF_LIVE=0` for the baseline.
-A build with the pass on must still pass `nsmbu test replay-1-1` (`player state matched` in `.tmp/playtest/replay-1-1/nsmbu.log`).
+A build with the pass on must still pass `nsmbu test replay-1-1` (`player state matched` in the case log).
 `python3 -m unittest recomp/test_leaflocal.py` covers the transform itself.
 
 Three things mislead while measuring this.

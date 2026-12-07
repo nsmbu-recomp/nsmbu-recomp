@@ -30,7 +30,7 @@ A runtime-only edit compiles the changed `.cpp` and links.
 
 `--mcp` is compiled into the debug executable only.
 A release build does not contain the server.
-The process listens on `127.0.0.1` and writes the URL to `.tmp/mcp.url`.
+The process listens on `127.0.0.1`. The log line `[mcp]` names the URL.
 There is no token.
 The game starts muted (`NSMBU_NO_AUDIO=1`).
 One game.

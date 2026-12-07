@@ -16,6 +16,7 @@ import builds
 import dev_game_icon
 import game_versions as gv
 import slot
+import tmpdir
 
 def default_build_dir(release, no_debug):
     if release or no_debug:
@@ -46,7 +47,6 @@ def gcc_install_flags(libdir):
 
 def clang_pair(libdir):
     cxx_flags = gcc_install_flags(libdir)
-    os.makedirs(os.path.join(ROOT, ".tmp"), exist_ok=True)
     for base in ("clang-19", "clang-18", "clang-17", "clang"):
         cc = shutil.which(base)
         if not cc:
@@ -57,7 +57,7 @@ def clang_pair(libdir):
             cxx = shutil.which(base.replace("clang", "clang++", 1))
         if not cxx:
             continue
-        with tempfile.TemporaryDirectory(dir=os.path.join(ROOT, ".tmp")) as tmp:
+        with tempfile.TemporaryDirectory() as tmp:
             src = os.path.join(tmp, "t.cpp")
             exe = os.path.join(tmp, "t")
             with open(src, "w", encoding="utf-8") as handle:
@@ -86,7 +86,7 @@ def link_compile_commands(build_dir):
     src = os.path.join(build_dir, "compile_commands.json")
     if not os.path.isfile(src):
         return
-    tmp = os.path.join(ROOT, ".tmp")
+    tmp = tmpdir.path()
     os.makedirs(tmp, exist_ok=True)
     dst = os.path.join(tmp, "compile_commands.json")
     if os.path.lexists(dst):

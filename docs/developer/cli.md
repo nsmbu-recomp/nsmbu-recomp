@@ -44,7 +44,7 @@ Debug builds only.
 A release build has no MCP server, and `--mcp` prints that it is not in that build.
 The debug server listens on `127.0.0.1` only and sets `NSMBU_NO_AUDIO=1`.
 There is no token.
-The log line `[mcp]` names the URL, and `.tmp/mcp.url` holds that same URL.
+The log line `[mcp]` names the URL.
 `POST /mcp` with no `Authorization` header.
 The host must be `127.0.0.1`, `localhost`, or `[::1]`.
 
@@ -84,7 +84,7 @@ A file with no `course=` line needs a course token such as `1-1`.
 `just record door 1-1` opens course `1-1` and stores that name in the file's `course=` line.
 `just record 1-1` writes `tools/replay/1-1.replay` and opens course `1-1`.
 The game replaces that file when the course starts.
-A path that contains a directory, such as `.tmp/door.replay`, writes that path.
+A path that contains a directory writes that path.
 Other words go to `tools/run/launch.py`, as in `just record door 1-1 -- --mcp`.
 `just replay NAME` plays the file.
 

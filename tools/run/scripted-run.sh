@@ -15,9 +15,11 @@ if [ ! -d "$save_src" ]; then
     echo "missing $root/nsmbu/save; run: just launch once, or copy a save there" >&2
     exit 2
 fi
-run="$root/.tmp/$name"
+base="${TMPDIR:-${TEMP:-${TMP:-/tmp}}}"
+run="$base/nsmbu-recomp/$name"
 rm -rf "$run"
 mkdir -p "$run/save" "$run/user"
+echo "run $run"
 cp -a "$save_src/." "$run/save/"
 for file in settings.ini controls.json; do
     if [ -f "$user/$file" ]; then

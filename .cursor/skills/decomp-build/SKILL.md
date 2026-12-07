@@ -19,8 +19,8 @@ The build is in the tree.
 ## Run
 
 1. Refresh the list.
-   `python3 tools/decomp_build/gen.py --out .tmp/decomp-kept --drop tools/decomp_build/drop.txt`
-   Done when `.tmp/decomp-kept/decomp_hooks.txt` exists.
+   `python3 tools/decomp_build/gen.py --out OUT --drop tools/decomp_build/drop.txt`
+   Done when `OUT/decomp_hooks.txt` exists.
 
 2. Translate the USA game into `build/gen-decomp`.
    Pass that list to `recomp/recomp.py --decomp-hooks`.

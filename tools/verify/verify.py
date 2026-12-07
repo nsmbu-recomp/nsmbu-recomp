@@ -14,14 +14,17 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
+sys.path.insert(0, os.path.join(ROOT, "tools", "lib"))
+import tmpdir
 FP = ["-ffp-contract=off", "-fno-fast-math", "-fno-strict-aliasing", "-fwrapv"]
+_third = tmpdir.path()
 INC = [
     "-Iruntime/include",
     "-Itools/verify/include",
     "-Itools/decomp_build/include",
-    "-I.tmp/sead/engine/library/include",
-    "-I.tmp/sead/packages/agl/include",
-    "-I.tmp/sead/packages/nw_ptcl/library/include",
+    "-I" + os.path.join(_third, "sead/engine/library/include"),
+    "-I" + os.path.join(_third, "sead/packages/agl/include"),
+    "-I" + os.path.join(_third, "sead/packages/nw_ptcl/library/include"),
     "-Ivendor/decomp/include",
 ]
 GUEST = ["-include", "tools/decomp_build/host_prefix.h"]

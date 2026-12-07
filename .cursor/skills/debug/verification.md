@@ -113,7 +113,7 @@ Registered cases (run `--list` for summaries):
 - `replay-bug-1` — intro skip into 2-1, then quit onto `W201`
 - `widescreen-map-ui`, `widescreen-title` — 21:9 UI (skipped in `nsmbu test` until screenshot/replay timing is stable)
 
-Each case uses `.tmp/playtest/<name>/` for save, log, and userdata (`NSMBU_USER_DIR` under that folder).
+Each case keeps its own save, log, and userdata, so `nsmbu/save` stays unread.
 
 Playtests are **not** in GitHub CI (no game dump in CI).
 Agents with a local dump are the main line for game regressions.
@@ -129,7 +129,7 @@ Issue coverage outside playtests (see `docs/developer/automation.md`):
 ### Short scene boots (`scenes` skill)
 
 Recipes in `.agents/skills/scenes/references/*.md`.
-Boot, poll `nsmbu wait` / `nsmbu status`, save `nsmbu screenshot .tmp/repro/…`.
+Boot, poll `nsmbu wait` / `nsmbu status`, and save a screenshot with `nsmbu screenshot`.
 Checks that must keep passing belong in a `PlayCase`, not a one-off boot.
 
 ### Live look (while writing a case)
@@ -141,7 +141,7 @@ Close it with `session_close` before a scripted boot.
 ### Scripted boots
 
 `tools/run/scripted-run.sh` reads `NSMBU_EXIT_AT_FRAME`, `NSMBU_DUMP_FRAMES`, `NSMBU_PRESS`, and related vars.
-Frame PNGs land in `.tmp/<name>/`.
+Frame PNGs land in the run directory.
 Flicker checks: `python3 tools/frames/flicker.py`.
 
 ### Course replay playtests
@@ -149,7 +149,7 @@ Flicker checks: `python3 tools/frames/flicker.py`.
 `NSMBU_REPLAY_INPUT` plays the pad logs in `tools/replay/`.
 `replay-bug-1` opens `2-1` with the intro skip, quits with `leave`, and checks the map player stands on `W201`.
 The case passes on a position match.
-`[prof]` in `.tmp/playtest/<name>/nsmbu.log` is the course measurement.
+`[prof]` in the case log is the course measurement.
 See `docs/developer/automation.md`.
 
 ### Performance bench
@@ -159,7 +159,7 @@ nsmbu bench --list
 nsmbu bench load-overworld
 ```
 
-Visible window; trace under `.tmp/bench/…`.
+Visible window. The score line is the result.
 Not a pass/fail regression harness like `nsmbu test`.
 
 ### Build and dump maintenance

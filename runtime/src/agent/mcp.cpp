@@ -33,6 +33,13 @@ int g_port = 0;
 
 constexpr int kPort0 = 47616;
 
+std::filesystem::path temp_dir() {
+    std::filesystem::path dir = std::filesystem::temp_directory_path() / "nsmbu-recomp";
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    return dir;
+}
+
 std::string b64(const std::string& raw) {
     static const char* tbl = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     std::string out;
@@ -174,7 +181,7 @@ mods::json::Value run_tool(const std::string& name, const mods::json::Value& arg
     }
     if (name == "screenshot") {
         std::string path = args.get("path").string();
-        if (path.empty()) path = ".tmp/mcp-shot.png";
+        if (path.empty()) path = (temp_dir() / "mcp-shot.png").string();
         req.object["cmd"] = "screenshot";
         req.object["path"] = path;
         const mods::json::Value reply = call_game(std::move(req), 30000);
@@ -447,10 +454,8 @@ void thread_main() {
         g_listen = -1;
         return;
     }
-    std::error_code ec;
-    std::filesystem::create_directories(".tmp", ec);
     {
-        std::ofstream url(".tmp/mcp.url", std::ios::trunc);
+        std::ofstream url((temp_dir() / "mcp.url").string(), std::ios::trunc);
         url << "http://127.0.0.1:" << g_port << "/mcp\n";
     }
     LOG("[mcp] http://127.0.0.1:%d/mcp", g_port);

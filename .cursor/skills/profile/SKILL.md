@@ -38,7 +38,7 @@ Run the course scene again with the timestamp flag:
 nsmbu profile --vk-gpu-timestamps
 ```
 
-Read `[vulkan GPU timestamps] submission interval sum` in `.tmp/repro/nsmbu.log`.
+Read `[vulkan GPU timestamps] submission interval sum` in the profile log.
 That number is the summed submission interval per frame.
 It can include queue stalls.
 `unsupported` or `all-zero/emulated timing UNUSABLE` means this device cannot time the GPU.
@@ -62,5 +62,5 @@ Done when that score line has been printed.
 ## One name from the printout
 
 Follow the phase, symbol, or GPU scope named in those lines.
-Open `.tmp/repro/nsmbu.log` or `.tmp/perf/report.txt` for that name.
+Open the profile log or the perf report for that name.
 A check that the recorded 1-1 path still matches is `nsmbu test replay-1-1`.

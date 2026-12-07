@@ -66,12 +66,10 @@ If the data folder is not writable, it falls back to:
 In a source checkout the current run log is `nsmbu/logs/nsmbu.log`.
 The previous run is `nsmbu/logs/nsmbu-previous.log`.
 Crash dumps in that folder are `crash-YYYYMMDD-HHMMSS.log`.
-Issue attachments download into `.tmp/issues/`.
-
 Guest `lr`, `ctr`, call-chain, and aux values in a crash log are addresses of the **running** build.
 USA 1.3.0 is the identity: those code addresses are already the canonical ids in [builds.md](../developer/builds.md).
 
-1. Save the log under `.tmp/issues/`.
+1. Save the log.
 2. Read the `[boot] game version` line.
    The name in parentheses is the build (`USA`, `USA_V0`, `EU`, `EU_V0`, `NSMBU_NSLU_USA`, `NSMBU_NSLU_EU`), next to the title id and title version.
 3. Load that build from `recomp/builds.py` with `by_name`, or with `by_title_version` when you have the title id and title version.
@@ -82,5 +80,5 @@ USA 1.3.0 is the identity: those code addresses are already the canonical ids in
 
 `NSMBU_USER_DIR` (set by the `nsmbu` CLI to `<repo>/nsmbu`) moves settings and the logs folder with it.
 `portable.txt` next to the game binary wins over `NSMBU_USER_DIR` and keeps logs under that release's `nsmbu/logs`.
-Profile and replay tools may set `NSMBU_LOG_FILE` to a path under `.tmp/` (see [performance.md](../developer/performance.md) and [automation.md](../developer/automation.md)).
+Profile and replay tools may set `NSMBU_LOG_FILE` (see [performance.md](../developer/performance.md) and [automation.md](../developer/automation.md)).
 Those paths are for local measurement, not for player bug reports.

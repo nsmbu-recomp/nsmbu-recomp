@@ -36,8 +36,8 @@ class RecordPlan(unittest.TestCase):
         self.assertEqual(env["NSMBU_RECORD_COURSE"], "1-1")
 
     def test_explicit_path(self):
-        args, env, path = record.plan([".tmp/door.replay", "2-1"])
-        self.assertEqual(path, os.path.join(ROOT, ".tmp", "door.replay"))
+        args, env, path = record.plan(["a/door.replay", "2-1"])
+        self.assertEqual(path, os.path.join(ROOT, "a", "door.replay"))
         self.assertEqual(args, ["2-1"])
         self.assertEqual(env["NSMBU_RECORD_COURSE"], "2-1")
 

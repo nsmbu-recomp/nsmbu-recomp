@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Record a perf CPU profile of the game.
 
-The samples land in .tmp/perf/nsmbu.data with a readable report next to it.
-Send .tmp/perf/nsmbu.data, .tmp/perf/report.txt and .tmp/perf/report_flat.txt.
+The samples land in nsmbu.data with a readable report next to it.
+Send nsmbu.data, report.txt, and report_flat.txt.
 
 usage:
   python3 tools/run/perf.py [--seconds N] [profile.py options...]
@@ -24,7 +24,10 @@ import sys
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-OUT = os.path.join(ROOT, ".tmp", "perf")
+sys.path.insert(0, os.path.join(ROOT, "tools", "lib"))
+import tmpdir
+
+OUT = tmpdir.path("perf")
 DATA = os.path.join(OUT, "nsmbu.data")
 GAME_LOG = os.path.join(OUT, "game.log")
 RATE = 997
@@ -129,6 +132,7 @@ def write_reports():
     with open(os.path.join(OUT, "report_flat.txt"), "w") as f:
         f.write(flat)
     lines = [line for line in flat.splitlines() if line.startswith("     ") and "%" in line]
+    print("[perf] out %s" % OUT, flush=True)
     print("[perf] top rows:")
     for line in lines[:25]:
         print("  " + line)

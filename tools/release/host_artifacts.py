@@ -10,12 +10,14 @@ import subprocess
 import sys
 import tarfile
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+sys.path.insert(0, os.path.join(ROOT, "tools", "lib"))
+import tmpdir
 TOOLCHAINS_JSON = os.path.join(ROOT, "installer", "toolchains.json")
 BUILD_DIR = os.path.join(ROOT, "build", "release-upload")
 INSTALLER_DIR = os.path.join(ROOT, "build", "installer")
-STAGE_OUT = os.path.join(ROOT, ".tmp", "installer-package-out")
+STAGE_OUT = tmpdir.path("installer-package-out")
 GEN_STUB = os.path.join(BUILD_DIR, "gen-stub")
-CACHE = os.path.join(ROOT, ".tmp", "release")
+CACHE = tmpdir.path("release")
 SRC_CACHE = os.path.join(CACHE, "src")
 STAMPS = os.path.join(CACHE, "stamps")
 ZBIN = os.path.join(CACHE, "zbin")
@@ -454,7 +456,7 @@ def main():
 
     run_build(version, sdl_prefix, vulkan_root, vulkan_lib)
 
-    os.makedirs(os.path.join(ROOT, ".tmp"), exist_ok=True)
+    os.makedirs(os.path.dirname(STAGE_OUT), exist_ok=True)
     if os.path.isdir(STAGE_OUT):
         shutil.rmtree(STAGE_OUT)
     os.makedirs(STAGE_OUT, exist_ok=True)

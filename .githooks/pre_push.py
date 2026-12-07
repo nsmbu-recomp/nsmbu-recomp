@@ -13,10 +13,12 @@ def repo_root():
 
 ROOT = repo_root()
 sys.path.insert(0, os.path.join(ROOT, "tools", "build"))
+sys.path.insert(0, os.path.join(ROOT, "tools", "lib"))
 import build
+import tmpdir
 
 ZERO = "0" * 40
-WORKTREE = os.path.join(ROOT, ".tmp", "pre-push-check")
+WORKTREE = tmpdir.path("pre-push-check")
 REQUIRED_TESTS = (
     "build_coverage",
     "screenshot",

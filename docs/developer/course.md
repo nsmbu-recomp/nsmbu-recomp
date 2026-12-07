@@ -130,7 +130,7 @@ The loading card needs the pending course, not the save's current course.
 That state is in [Opening a course](#opening-a-course).
 You cannot pass a slot and a course pack on one launch.
 
-`nsmbu profile` runs `build/debug/nsmbu` with the fixed-scene profile env (`NSMBU_NO_AUDIO`, profile and Vulkan stats, slow-swap log, log file under `.tmp/repro/`).
+`nsmbu profile` runs `build/debug/nsmbu` with the fixed-scene profile env (`NSMBU_NO_AUDIO`, profile and Vulkan stats, slow-swap log) and prints the log path.
 Default load is slot 2 at TV frame 700; the run stops at TV frame 1100.
 Pass a slot number, or `--exit-at`, `--load-at`, or `--log`.
 Use a Release binary (`nsmbu build --release`) for hitch checks.

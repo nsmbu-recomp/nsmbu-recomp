@@ -41,7 +41,6 @@ headstart.bin
 *.tsv
 # local coordination board
 /task.md
-/.tmp/
 
 # iOS build output
 runtime/ios/build/
