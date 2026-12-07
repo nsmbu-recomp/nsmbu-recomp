@@ -6,11 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-07
+
 ### Added
 
 - Controllers can act as a Wii Remote.
   The original game disc uses that for every player after the first (#98).
-- Setup stops a raw .iso or .wud when that file is the size of a known disc and is not one of those copies.
+- Setup stops a raw .iso or .wud that is the size of a known disc but is not a copy of that disc.
 - A mod that the launcher turns on is on when the game starts.
 - The on-screen controls have a Settings button at the top of the screen.
 - On Android, the first Play compiles shaders for that device before the game starts (#83).
@@ -22,33 +24,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Jump uses the south button by default.
   Left Shift is the Run key.
   A saved control file keeps its old keys until you reset controls.
-- Draws that share everything but a few shader values are drawn together.
-- The window composite does less GPU work when opaque quads cover it.
-- On Mali and PowerVR, a draw that uses fewer colour targets stays in the open pass.
-- On Mac, a depth-writing shader still draws when the pass has no depth buffer.
+- Pictures that use the same settings are drawn together, so each frame does less work.
+- Solid shapes that cover the window take less graphics work.
+- On Mali and PowerVR, each frame does less graphics work.
 - A frame that finishes just after its screen refresh is shown then.
   It no longer waits for the next refresh.
 - On Android, a 60 fps frame that is ready early waits so the pictures stay evenly spaced.
-- On Mac, the shader cache keeps one translation for the states that change the shader.
-  The first start compiles fewer copies of the same program.
+- On Mac, the first start compiles fewer copies of the same shader.
 
 ### Fixed
 
-- The world map no longer closes when course zoom data points into the null page (#102).
-- File select no longer closes when a content mod leaves out a layout part (#101).
+- The world map stays open when course zoom data is missing (#102).
+- File select stays open when a content mod leaves out a layout part (#101).
 - Spin works from a shoulder button when the controller acts as a Wii Remote.
 - Run keys dash when the game uses a Wii Remote.
   The original disc has no Pro Controller, so that setting uses a Wii Remote.
 - Sharing a key with the other button for the same action no longer turns that row orange.
   Orange still means the key is also used for a different action.
-- The second player uses the controller SDL already knows, instead of a second Windows entry with a guessed button map (#98).
+- On Windows, player 2 uses the controller that was already found, instead of a second entry with a guessed button map (#98).
   Closing Settings returns that controller to the game menus.
-- Back in Settings closes an open list. Settings stays open.
-- The left stick moves you by how far you push it.
-  A stick push stays off the D-pad (#98).
+- Back in Settings closes an open list.
+  Settings stays open.
+- The left stick moves you by how far you push it (#98).
 - A controller still drives the GamePad when that screen is off (#98).
 - A second controller uses the same directions and face buttons as the first (#98).
 - On the original USA and Europe discs, a second controller's directions and face buttons match the GamePad (#98).
+- On Mac, a picture that writes depth still appears when that frame has no depth buffer.
 
 ## [0.12.0] - 2026-11-29
 
@@ -709,7 +710,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - The TV and GamePad present together on one vsync.
 
-[Unreleased]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.11.1...v0.12.0
 [0.11.1]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.10.1...v0.11.0
