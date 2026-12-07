@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Setup continues when a New Super Mario Bros. U + New Super Luigi U pack is given an extra Luigi U folder.
+  That pack already includes Luigi U, so the extra folder is left unused.
+
 ## [0.13.0] - 2026-12-07
 
 ### Added

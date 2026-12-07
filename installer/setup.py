@@ -1244,6 +1244,26 @@ def apply_update_to(dst, update_dir):
         shutil.copytree(src, os.path.join(dst, name), dirs_exist_ok=True)
 
 DLC_DIRNAME = "dlc"
+LUIGI_ALREADY_INCLUDED = ("This pack already includes New Super Luigi U, so the extra folder is left unused.")
+
+def pack_includes_luigi(title_id):
+    """True for an NSMBU + NSLU pack. That title already contains Luigi U."""
+    build = SUPPORTED_BUILDS.get((title_id or "").lower())
+    return bool(build and build.name.startswith("NSMBU_NSLU"))
+
+def take_dlc_dir(path, game_title_id):
+    """(folder, skipped, note) for an optional Luigi U folder.
+
+    A combo pack already includes New Super Luigi U, so an extra folder is left unused.
+    Raises SetupError when `path` is not a Luigi U add-on for a game that needs one.
+    """
+    if pack_includes_luigi(game_title_id):
+        return None, True, LUIGI_ALREADY_INCLUDED if path else None
+    if not path:
+        return None, False, None
+    path = os.path.abspath(path)
+    check_dlc_folder(path, game_title_id)
+    return path, False, None
 
 def aoc_title_for(game_title_id):
     """Add-on title id for a base game title, or None."""
@@ -1341,11 +1361,14 @@ def get_dlc_dir(image, game_title_id, ui, args):
     if getattr(args, "dlc_skipped", False):
         return None
     path = getattr(args, "dlc_dir", None) or find_sidecar_dlc(image)
-    if path:
-        path = os.path.abspath(path)
-        check_dlc_folder(path, game_title_id)
-        say("  OK: New Super Luigi U in %s" % path)
-        return path
+    folder, skipped, note = take_dlc_dir(path, game_title_id)
+    if note:
+        say("  " + note)
+    if skipped:
+        return None
+    if folder:
+        say("  OK: New Super Luigi U in %s" % folder)
+        return folder
     if not ui.interactive:
         return None
     if not ui.yesno("Add the optional New Super Luigi U folder?", default=False):
@@ -2784,18 +2807,17 @@ def gui_main(args):
                 return fail(req, "wrong_update", str(e)[0].upper() + str(e)[1:])
             update_dir = os.path.abspath(update_dir)
         if "dlc_dir" in req and not req.get("dlc_dir"):
-            dlc_dir, dlc_skipped = None, True
+            raw, explicit_skip = None, True
         else:
-            dlc_dir = req.get("dlc_dir") if "dlc_dir" in req else find_sidecar_dlc(image)
-            dlc_skipped = False
-        if dlc_dir:
-            try:
-                check_dlc_folder(dlc_dir, info.get("title_id", ""))
-            except SetupError as e:
-                return fail(req, "wrong_dlc", str(e)[0].upper() + str(e)[1:])
-            dlc_dir = os.path.abspath(dlc_dir)
+            raw = req.get("dlc_dir") if "dlc_dir" in req else find_sidecar_dlc(image)
+            explicit_skip = False
+        try:
+            dlc_dir, pack_skip, dlc_note = take_dlc_dir(raw, info.get("title_id", ""))
+        except SetupError as e:
+            return fail(req, "wrong_dlc", str(e)[0].upper() + str(e)[1:])
+        dlc_skipped = explicit_skip or pack_skip
         session.update(keys=keys, info=info, image=image, update_dir=update_dir,
-                       dlc_dir=dlc_dir, dlc_skipped=dlc_skipped)
+                       dlc_dir=dlc_dir, dlc_skipped=dlc_skipped, dlc_note=dlc_note)
         ident = image_identity(image, None, None, session["update_dir"])
         tid = info.get("title_id", "")
         ident.setdefault("title_id", tid)
@@ -2812,6 +2834,9 @@ def gui_main(args):
         if not update_dir:
             ident["message"] = (ident.get("message") or "") + (
                 " No update folder (optional): the base disc will be used if its RPX is known.")
+        if session.get("dlc_note"):
+            say("  " + session["dlc_note"])
+            ident["message"] = ((ident.get("message") or "") + " " + session["dlc_note"]).strip()
         reply(req, update_dir=session["update_dir"] or "", dlc_dir=session["dlc_dir"] or "", **ident)
 
     def do_install(req):
@@ -2828,14 +2853,17 @@ def gui_main(args):
         elif kind == "archive":
             source = ("archive", req.get("path") or "")
         elif kind == "folder":
+            tid = game_folder_title(req.get("path") or "") or ""
             if "dlc_dir" in req and not req.get("dlc_dir"):
                 ctx.args.dlc_dir, ctx.args.dlc_skipped = None, True
-            elif req.get("dlc_dir"):
+            elif "dlc_dir" in req:
                 try:
-                    check_dlc_folder(req["dlc_dir"], game_folder_title(req.get("path") or "") or "")
+                    folder, skipped, note = take_dlc_dir(req["dlc_dir"], tid)
                 except SetupError as e:
                     return fail(req, "wrong_dlc", str(e)[0].upper() + str(e)[1:])
-                ctx.args.dlc_dir, ctx.args.dlc_skipped = os.path.abspath(req["dlc_dir"]), False
+                if note:
+                    say("  " + note)
+                ctx.args.dlc_dir, ctx.args.dlc_skipped = folder, skipped
             source = ("folder", req.get("path") or "")
         elif kind == "installed":
             source = ("installed", ctx.game_dir)

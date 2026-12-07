@@ -527,6 +527,25 @@ class DlcFolder(unittest.TestCase):
             with self.assertRaisesRegex(setup.SetupError, "not the New Super Luigi U add-on"):
                 setup.check_dlc_folder(d, "0005000010101d00")
 
+    def test_combo_pack_leaves_an_extra_folder_unused(self):
+        with tempfile.TemporaryDirectory() as d:
+            nested = os.path.join(d, "pack", "pack")
+            os.makedirs(nested)
+            args = argparse.Namespace(dlc_dir=nested, dlc_skipped=False)
+            with mock.patch.object(setup, "say") as say:
+                got = setup.get_dlc_dir(os.path.join(d, "pack"), "000500001014b700", setup.UI(False), args)
+            self.assertIsNone(got)
+            text = " ".join(c.args[0] for c in say.call_args_list)
+            self.assertIn(setup.LUIGI_ALREADY_INCLUDED, text)
+            folder, skipped, note = setup.take_dlc_dir(nested, "000500001014b800")
+            self.assertEqual((folder, skipped, note), (None, True, setup.LUIGI_ALREADY_INCLUDED))
+
+    def test_base_disc_still_rejects_a_bad_luigi_folder(self):
+        with tempfile.TemporaryDirectory() as d:
+            args = argparse.Namespace(dlc_dir=d, dlc_skipped=False)
+            with self.assertRaisesRegex(setup.SetupError, "not a New Super Luigi U folder"):
+                setup.get_dlc_dir(d, "0005000010101d00", setup.UI(False), args)
+
     def test_sidecar(self):
         with tempfile.TemporaryDirectory() as d:
             image = os.path.join(d, "game.wux")
