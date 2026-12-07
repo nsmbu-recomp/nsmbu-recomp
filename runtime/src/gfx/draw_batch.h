@@ -15,12 +15,12 @@ struct Batch {
     uint32_t blocks = 0;
     uint32_t addrs[kMaxPieces][16];
 };
-extern thread_local const Batch* t_current;
+inline thread_local const Batch* t_current = nullptr;
 inline const Batch*& current() { return t_current; }
-extern thread_local bool t_consumed;
+inline thread_local bool t_consumed = false;
 inline bool& consumed() { return t_consumed; }
 using CanHold = bool (*)(const uint32_t* regs);
-extern CanHold g_canHold;
+inline CanHold g_canHold = nullptr;
 inline CanHold& can_hold() { return g_canHold; }
 
 inline bool env_on(const char* name) {

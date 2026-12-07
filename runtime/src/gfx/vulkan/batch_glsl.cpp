@@ -5,7 +5,6 @@
 // Changes for ZeldaWWHDRecomp: none.
 // A vertex shader's batched variant: batch_glsl.h.
 #include "batch_glsl.h"
-#include "gfx/draw_batch.h"
 
 #include <algorithm>
 #include <cctype>
@@ -148,9 +147,3 @@ bool rewrite(const std::string& glsl, Variant& v, uint32_t maxRange, std::string
 }
 
 }  // namespace gfxvk::vk::batch
-
-namespace draw_batch {
-thread_local const Batch* t_current = nullptr;
-thread_local bool t_consumed = false;
-CanHold g_canHold = nullptr;
-}
