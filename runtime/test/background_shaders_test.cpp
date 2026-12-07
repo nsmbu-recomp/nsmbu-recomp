@@ -12,8 +12,12 @@
 #include <vector>
 
 static void set_env(const char* key, const char* value) {
+#ifdef _WIN32
+    _putenv_s(key, value ? value : "");
+#else
     if (value) setenv(key, value, 1);
     else unsetenv(key);
+#endif
 }
 
 static std::vector<std::string> logs;
