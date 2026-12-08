@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- In a menu, the south button accepts and the east button goes back on the GamePad, Pro Controller, and Wii Remote.
+  East does not also accept, including on a second controller.
+  On a Wii Remote, east jumps in a level, and Run still dashes.
+- Controls lists Back. The default keys are J and Esc, so keyboard menus can go back.
+  A saved key is kept. When Back has no keys, they become J and Esc.
+  When the second key is empty, it becomes Esc.
 - Setup continues when a New Super Mario Bros. U + New Super Luigi U pack is given an extra Luigi U folder.
   That pack already includes Luigi U, so the extra folder is left unused.
 

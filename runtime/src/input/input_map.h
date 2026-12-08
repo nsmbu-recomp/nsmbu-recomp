@@ -69,6 +69,7 @@ int face_input(int action);
 // The physical button for this action in the position layout, ignoring the player's binding.
 int position_pad(int action);
 // Outside a course, the usual face buttons, D-pad, left stick, and Start also drive the menu actions.
+// South accepts and east goes back. A face button already used for the other action stays as bound.
 void set_menu_navigation(bool on);
 bool menu_navigation();
 
@@ -76,7 +77,7 @@ std::vector<int> key_users(const Mapping& m, int code, int except = -1);
 std::vector<int> pad_users(const Mapping& m, int pad, int except = -1);
 
 // Two actions clash when one input would do two different things.
-// The other button for the same action (the second Run, Jump, or Spin button, or the D-pad
+// The other button for the same action (the second Run or Spin button, or the D-pad
 // direction matching a stick) is not a clash. Two rows the controls list shows still clash.
 bool actions_clash(int a, int b);
 

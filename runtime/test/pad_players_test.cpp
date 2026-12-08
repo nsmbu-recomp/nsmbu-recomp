@@ -26,6 +26,12 @@ int main() {
     assert(pro_button_hold(0x4) == 0x28);
     assert(pro_button_hold(0x20) == 0x28);
     assert(pro_button_hold(0x2004) == 0x29);
+    assert(menu_back_hold(0x1040, false) == 0x1040);
+    assert(menu_back_hold(0x1040, true) == 0x1000);
+    assert(menu_back_hold(0x840, true) == 0x840);
+    assert(menu_back_hold(0x1840, true) == 0x1840);
+    assert(menu_back_hold(0x1090, true) == 0x1090);
+    assert(menu_back_hold(0x40, true) == 0x40);
 
     assert(pro_analog_dirs(0, 0) == 0);
     assert(pro_analog_dirs(0.4f, 0.4f) == 0);
@@ -41,7 +47,12 @@ int main() {
     assert(remote_buttons(input::kRight) == 0x0004);
     assert(remote_buttons(input::kPlus) == 0x0010);
     assert(remote_buttons(input::kA) == 0x0100);
-    assert(remote_buttons(input::kB) == 0x0200);
+    assert(remote_buttons(input::kB) == 0x0100);
+    assert(remote_buttons(input::kA | input::kB) == 0x0100);
+    assert(remote_buttons(input::kB, true) == 0x0200);
+    assert(remote_buttons(input::kA, true) == 0x0100);
+    assert(remote_buttons(input::kB | input::kX) == (0x0100 | 0x0200));
+    assert(remote_buttons(input::kB | input::kX, true) == 0x0200);
     assert(remote_buttons(input::kX) == 0x0200);
     assert(remote_buttons(input::kY) == 0x0200);
     assert(remote_buttons(input::kX | input::kY) == 0x0200);

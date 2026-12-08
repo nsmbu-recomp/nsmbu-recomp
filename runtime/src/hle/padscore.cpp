@@ -6,6 +6,7 @@
 #include "hle/pad_players.h"
 #include "hle/remote_hold.h"
 #include "input/input.h"
+#include "input/input_map.h"
 #include "../input/motion/motion.h"
 #include "input/rumble.h"
 #include "../mods/pad_inject.h"
@@ -98,7 +99,8 @@ HLE(padscore, KPADReadEx) {
     if (!repeat && player == 0) motion::right_stick(p.rx, p.ry);
     const bool remote = kpad_is_remote();
     remote_set_spin(chan, remote && remote_spin_button(p.buttons));
-    uint32_t hold = remote ? remote_buttons(p.buttons, p.lx, p.ly) : pro_buttons(p.buttons);
+    uint32_t hold = remote ? remote_buttons(p.buttons, p.lx, p.ly, input_map::menu_navigation())
+                           : pro_buttons(p.buttons);
     const uint32_t pressed = hold & ~last[chan];
     const uint32_t released = last[chan] & ~hold;
     memset(mem::ptr(st), 0, 0xF0);

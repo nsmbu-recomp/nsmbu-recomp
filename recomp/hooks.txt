@@ -61,4 +61,5 @@
 025A4B98  # CourseSelectMenu::execute: keep that grid and open settings from the new button
 0250ECAC  # InputMgr::Controller::getTilt: the tilt bindings set the platform angle, and the center is level
 @02512088  # SysController::calcRemote_URCC_: add the L and shoulder bits the Pro style table leaves clear
+@029f3b24  # ControllerWrapper: in a menu, Back drops the shared Jump bit so east does not accept
 @02512DB0  # SysController shake check: a Spin button sets the shake bit

@@ -32,7 +32,7 @@ static void test_defaults() {
     Mapping m = Mapping::defaults();
 
     struct { int code; uint32_t bit; } old[] = {
-        {kVK_ANSI_K, input::kA}, {kVK_Space, input::kA}, {kVK_ANSI_J, input::kB}, {kVK_Shift, input::kX},
+        {kVK_ANSI_K, input::kA}, {kVK_Space, input::kA}, {kVK_ANSI_J, input::kB}, {kVK_Escape, input::kB}, {kVK_Shift, input::kX},
         {kVK_ANSI_Q, input::kL}, {kVK_ANSI_E, input::kR},
         {kVK_Control, input::kZR}, {kVK_Return, input::kPlus}, {kVK_ANSI_H, input::kHome},
         {kVK_ANSI_1, input::kUp}, {kVK_ANSI_2, input::kDown}, {kVK_ANSI_3, input::kLeft}, {kVK_ANSI_4, input::kRight},
@@ -57,7 +57,7 @@ static void test_defaults() {
 
     for (int a = 0; a < kActionCount; a++)
         for (int k : m.keys[a]) {
-            CHECK(k == kNoKey || !reserved_key(k));
+            CHECK(k == kNoKey || !reserved_key(k) || (a == kB && k == kVK_Escape));
             CHECK(k == kNoKey || key_users(m, k, a).empty());
         }
 
@@ -191,8 +191,17 @@ static void test_json_partial_and_bad() {
     CHECK(from_json(R"({"keyboard": {"A": ["F12", "K"], "Jump": ["J"], "B": ["Bogus"]}, "options": {"stick_deadzone": 5}})", r, &err));
     CHECK(!err.empty());
     CHECK(r.keys[kA][0] == kVK_ANSI_K && r.keys[kA][1] == kNoKey);
-    CHECK(r.keys[kB][0] == kNoKey);
+    CHECK(r.keys[kB][0] == kVK_ANSI_J && r.keys[kB][1] == kVK_Escape);
     CHECK(r.deadzone == 0.9f);  // clamped
+    CHECK(from_json(R"({"keyboard": {"B": []}})", r, &err) && err.empty());
+    CHECK(r.keys[kB][0] == kVK_ANSI_J && r.keys[kB][1] == kVK_Escape);
+    CHECK(r.pad[kB] == Mapping::defaults().pad[kB]);
+    CHECK(from_json(R"({"keyboard": {"B": ["J"]}})", r, &err) && err.empty());
+    CHECK(r.keys[kB][0] == kVK_ANSI_J && r.keys[kB][1] == kVK_Escape);
+    CHECK(from_json(R"({"keyboard": {"B": "L"}})", r, &err) && err.empty());
+    CHECK(r.keys[kB][0] == kVK_ANSI_L && r.keys[kB][1] == kVK_Escape);
+    CHECK(from_json(R"({"keyboard": {"B": ["K", "Space"]}})", r, &err) && err.empty());
+    CHECK(r.keys[kB][0] == kVK_ANSI_K && r.keys[kB][1] == kVK_Space);
     // syntax errors fail and leave the output alone
     Mapping before = r;
     CHECK(!from_json("{\"keyboard\": {\"A\": [\"K\"}", r, &err) && !err.empty());
@@ -366,6 +375,11 @@ static void test_conflict_helpers() {
     Mapping m = Mapping::defaults();
     CHECK(conflict_count(m) == 0);
     for (int a = 0; a < kActionCount; a++) CHECK(!has_conflict(m, a));
+    CHECK(std::string(action_label(kB)) == "Back");
+    m.keys[kB][0] = kVK_ANSI_K;
+    CHECK(has_conflict(m, kA) && has_conflict(m, kB));
+    m.keys[kB][0] = Mapping::defaults().keys[kB][0];
+    CHECK(!has_conflict(m, kA) && !has_conflict(m, kB));
     m.keys[kZR][1] = kVK_ANSI_K;  // K is also Jump
     CHECK(has_conflict(m, kZR) && has_conflict(m, kA) && !has_conflict(m, kB));
     CHECK(conflict_count(m) == 1);
@@ -435,20 +449,34 @@ static void test_stick_stays_analog() {
 
 static void test_menu_fallback() {
     Mapping m = Mapping::defaults();
-    m.pad[kA] = kPadNone;
     float v[kPadCount] = {};
-    v[position_pad(kA)] = 1;
+    set_menu_navigation(true);
+    v[kPadA] = 1;
+    CHECK(controller_state(m, v).buttons == input::kA);
+    v[kPadA] = 0;
+    v[kPadB] = 1;
+    CHECK(controller_state(m, v).buttons == input::kB);
     set_menu_navigation(false);
+    CHECK(controller_state(m, v).buttons == input::kB);
+
+    m.pad[kA] = kPadNone;
+    v[kPadB] = 0;
+    v[kPadA] = 1;
     CHECK((controller_state(m, v).buttons & input::kA) == 0);
     set_menu_navigation(true);
-    CHECK(controller_state(m, v).buttons & input::kA);
+    CHECK(controller_state(m, v).buttons == input::kA);
+    v[kPadA] = 0;
+    v[kPadB] = 1;
+    CHECK((controller_state(m, v).buttons & input::kA) == 0);
+    CHECK(controller_state(m, v).buttons == input::kB);
+
     m.pad[kA] = kPadLB;
+    v[kPadB] = 0;
+    v[kPadA] = 1;
     set_menu_navigation(false);
-    v[position_pad(kA)] = 1;
-    v[kPadLB] = 0;
     CHECK((controller_state(m, v).buttons & input::kA) == 0);
     set_menu_navigation(true);
-    CHECK(controller_state(m, v).buttons & input::kA);
+    CHECK(controller_state(m, v).buttons == input::kA);
     set_menu_navigation(false);
 }
 

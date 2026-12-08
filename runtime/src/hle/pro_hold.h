@@ -21,6 +21,16 @@ inline uint32_t pro_button_hold(uint32_t s) {
 // It copies them onto the movement directions and marks that movement analog.
 // The D-pad already owns 0x00010000, 0x00020000, 0x00040000, and 0x00080000.
 // A stick push must not set those bits.
+// The Pro and GamePad style tables set Jump (0x40) from A and from B.
+// Decide (0x800) is A only, and Back (0x1000) is B only.
+// A menu that accepts on Jump then treats east as accept.
+// In a menu, a hold that is Back and not Decide drops Jump, so east goes back.
+// In a level the hold is left alone, so east still jumps.
+inline uint32_t menu_back_hold(uint32_t hold, bool menu) {
+    if (menu && (hold & 0x1000) && !(hold & 0x800)) hold &= ~0x40u;
+    return hold;
+}
+
 inline uint32_t pro_analog_dirs(float x, float y) {
     uint32_t r = 0;
     if (y >= 0.5f) r |= 0x00100000;

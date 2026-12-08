@@ -1,6 +1,7 @@
 
 
 #include "input/input.h"
+#include "input/input_map.h"
 #include "input/motion/motion.h"
 #include "core/runtime.h"
 #include "hle/pro_hold.h"
@@ -14,6 +15,14 @@ extern "C" void site_02512DB0(Cpu* c) {
     const uint32_t id = ld32(self + 0x168);
     if (!remote_spin_held(id)) return;
     st32(self + 0x10c, remote_with_shake(ld32(self + 0x10c), true));
+}
+
+// ControllerWrapper reads the style-table hold here. Drop Jump on a Back press
+// before that read, so a menu does not treat east as accept.
+extern "C" void site_029F3B24(Cpu* c) {
+    uint32_t ctrl = c->r[7];
+    if (!ctrl) return;
+    st32(ctrl + 0x10c, menu_back_hold(ld32(ctrl + 0x10c), input_map::menu_navigation()));
 }
 
 extern "C" void site_02512088(Cpu* c) {

@@ -467,12 +467,19 @@ void read_controller() {
 void feed_gamepad(ImGuiIO& io, bool enabled, bool mouse_used) {
     std::copy(std::begin(U.prev), std::end(U.prev), std::begin(U.nav_prev));
     std::copy(std::begin(U.values), std::end(U.values), std::begin(U.nav_values));
-    // The bound confirm button and the position-layout button both navigate, so clearing a binding cannot trap the menu.
+    // South accepts and east goes back, including when that binding was cleared.
+    // A button already used for the other face action is left alone.
+    const input_map::Mapping menu_face = input_map::Mapping::defaults();
+    const input_map::Mapping cur = input_map::current();
     for (int i = 0; i < 4; i++) {
         const int action = input_map::kA + i;
         const int bound = input_map::face_input(action);
-        const int physical = input_map::position_pad(action);
-        if (bound <= 0 || physical <= 0) continue;
+        const int physical = menu_face.pad[action];
+        if (bound <= 0 || physical <= 0 || bound == physical) continue;
+        bool owned = false;
+        for (int j = 0; j < 4; j++)
+            if (j != i && cur.pad[input_map::kA + j] == physical) owned = true;
+        if (owned) continue;
         if (U.values[physical] > U.nav_values[bound]) U.nav_values[bound] = U.values[physical];
         if (U.prev[physical] > U.nav_prev[bound]) U.nav_prev[bound] = U.prev[physical];
     }
@@ -1615,6 +1622,7 @@ void gyro_section() {
 
 void controls_list(input_map::Mapping& m, bool keys) {
     using input_map::kA;
+    using input_map::kB;
     using input_map::kX;
     using input_map::kL;
     using input_map::kPlus;
@@ -1637,10 +1645,11 @@ void controls_list(input_map::Mapping& m, bool keys) {
           {"Crouch", {kLDown}, 1}},
          4},
         {"Actions",
-         {{"Jump", {kA}, 1, "The other jump button still jumps. In a menu, this one accepts and the other goes back."},
+         {{"Jump", {kA}, 1, "In a menu, this button accepts."},
+          {"Back", {kB}, 1, "In a menu, this button goes back. In a level, it still jumps."},
           {"Run", {kX}, 1, "The other run button still runs."},
           {"Spin", {kL}, 1, "The other shoulder buttons still spin."}},
-         3},
+         4},
         {"Misc",
          {{"Pause", {kPlus}, 1},
           {"Settings", {kHome}, 1},
@@ -2082,7 +2091,7 @@ void exit_popup() {
     const ImVec2 center = ImGui::GetMainViewport()->GetCenter();
     ImGui::SetNextWindowPos(center, ImGuiCond_Always, ImVec2(0.5f, 0.5f));
     if (!ImGui::BeginPopupModal("Leave controls?###leave-controls", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
-    ImGui::TextUnformatted("A jump button has nothing set. Leave anyway?");
+    ImGui::TextUnformatted("Jump or Back has nothing set. Leave anyway?");
     const bool armed = !U.popup_block;
     U.popup_block = false;
     ImGui::SetKeyboardFocusHere();

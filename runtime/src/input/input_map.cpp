@@ -23,7 +23,7 @@ namespace input_map {
 namespace {
 struct ActionInfo { const char* id; const char* label; uint32_t bit; };
 const ActionInfo kActions[kActionCount] = {
-    {"A", "Jump", input::kA}, {"B", "Jump", input::kB},
+    {"A", "Jump", input::kA}, {"B", "Back", input::kB},
     {"X", "Run", input::kX}, {"Y", "Run", input::kY},
     {"L", "Spin", input::kL}, {"R", "Spin", input::kR},
     {"ZL", "Spin", input::kZL}, {"ZR", "Spin", input::kZR},
@@ -170,7 +170,7 @@ Mapping Mapping::defaults() {
     for (auto& k : m.keys) k.fill(kNoKey);
     m.pad.fill(kPadNone);
     auto key = [&](int a, int k0, int k1 = kNoKey) { m.keys[a] = {k0, k1}; };
-    key(kA, kVK_ANSI_K, kVK_Space); key(kB, kVK_ANSI_J); key(kX, kVK_Shift);
+    key(kA, kVK_ANSI_K, kVK_Space); key(kB, kVK_ANSI_J, kVK_Escape); key(kX, kVK_Shift);
     key(kL, kVK_ANSI_Q); key(kR, kVK_ANSI_E); key(kZR, kVK_Control);
     key(kPlus, kVK_Return); key(kHome, kVK_ANSI_H);
     key(kDUp, kVK_ANSI_1); key(kDDown, kVK_ANSI_2); key(kDLeft, kVK_ANSI_3); key(kDRight, kVK_ANSI_4);
@@ -225,7 +225,7 @@ int face_input(int action) {
     if (action < kA || action > kY) return kPadNone;
     const int p = current().pad[action];
     if (p != kPadNone) return p;
-    return kFaceByPosition[action - kA];
+    return Mapping::defaults().pad[action];
 }
 
 int position_pad(int action) {
@@ -261,7 +261,7 @@ namespace {
 // Actions drawn as their own row in the controls list. Keep this in step with controls_list.
 bool control_listed(int a) {
     switch (a) {
-    case kA: case kX: case kL: case kPlus: case kHome: case kStickRClick: case kScreenshot:
+    case kA: case kB: case kX: case kL: case kPlus: case kHome: case kStickRClick: case kScreenshot:
     case kLUp: case kLDown: case kLLeft: case kLRight:
     case kRUp: case kRDown: case kRLeft: case kRRight:
         return true;
@@ -385,7 +385,20 @@ input::PadState controller_state(const Mapping& m, const float values[kPadCount]
         if (physical <= kPadNone || physical >= kPadCount) return;
         if (values[physical] > 0.5f && action_bit(action)) s.buttons |= action_bit(action);
     };
-    for (int a = kA; a <= kY; a++) fallback(a, position_pad(a));
+    // South accepts and east goes back, matching the default face buttons.
+    // A button already bound to a different face action keeps that binding only.
+    const Mapping menu_face = Mapping::defaults();
+    auto face_owner = [&](int physical) {
+        for (int a = kA; a <= kY; a++)
+            if (m.pad[a] == physical) return a;
+        return -1;
+    };
+    for (int a = kA; a <= kY; a++) {
+        const int physical = menu_face.pad[a];
+        const int owner = face_owner(physical);
+        if (owner >= 0 && owner != a) continue;
+        fallback(a, physical);
+    }
     fallback(kPlus, kPadMenu);
     fallback(kDUp, kPadDUp);
     fallback(kDDown, kPadDDown);
@@ -602,7 +615,8 @@ void mapping_from_json(const Json& root, Mapping& out, std::string& warn) {
                 if (e->type != Json::Str) continue;
                 int k = key_from_id(e->s);
                 if (k == kNoKey) { warn += "unknown key \"" + e->s + "\"; "; continue; }
-                if (reserved_key(k)) { warn += "key \"" + e->s + "\" is an app shortcut; "; continue; }
+                // Esc cancels a rebind, and it is also the second Back key, so a saved file may keep it.
+                if (reserved_key(k) && k != kVK_Escape) { warn += "key \"" + e->s + "\" is an app shortcut; "; continue; }
                 if (slot < kKeysPerAction) m.keys[a][slot++] = k;
             }
         }
@@ -625,6 +639,12 @@ void mapping_from_json(const Json& root, Mapping& out, std::string& warn) {
     }
     for (int& k : m.keys[kMinus])
         if (k == kVK_Tab) k = kNoKey;
+    // Keyboard has no menu fallback. An empty Back cannot leave a menu, so put the default keys back.
+    // A key that is already set stays. The controller button is left as saved.
+    if (m.keys[kB][0] == kNoKey && m.keys[kB][1] == kNoKey)
+        m.keys[kB][0] = kVK_ANSI_J;
+    if (m.keys[kB][1] == kNoKey && m.keys[kB][0] != kVK_Escape)
+        m.keys[kB][1] = kVK_Escape;
     out = m;
 }
 
