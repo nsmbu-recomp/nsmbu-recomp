@@ -27,8 +27,8 @@ Triage GitHub issues on this repo. Read the `pr-comments` skill before you post 
 4. If a required field is missing, ask only for those fields and add `needs more info`.
    Name each field. For a log, use the path in the form and the logs doc it links.
    Ask for those fields instead of a save state (`slotN.bin`).
-   Post with `gh issue comment`.
-   Done when GitHub returns the comment URL and the label is on the issue.
+   Show the full comment and wait for approval, as `AGENTS.md` requires, then post with `gh issue comment`.
+   Done when the user has approved, GitHub returns the comment URL, and the label is on the issue.
 
 5. Add every other label from `gh label list` that the report is missing.
    Use the label names exactly as listed. `bug` for a defect, `enhancement` for a request, `documentation` for docs, `performance` for speed, `Mac/IOS` for macOS or iOS.

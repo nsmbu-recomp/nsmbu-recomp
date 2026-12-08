@@ -22,3 +22,8 @@ If a dump is not on this machine, say which versions you could not run.
 
 Record every user-facing change only in the changelog (Skip developer-facing changes).
 When a change fixes a tracked issue, include its number in the entry (for example `#123`).
+
+## GitHub comments
+
+Show the full comment to the user.
+Post it only after the user approves that text.
