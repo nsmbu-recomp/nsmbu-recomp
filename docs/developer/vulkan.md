@@ -257,6 +257,8 @@ Vulkan 1.1 / 1.2 drivers that lack `VK_KHR_dynamic_rendering` use the same path 
 `NSMBU_VK_FORCE_RENDERPASS=0` keeps dynamic rendering where the driver has it, and refuses a GPU that does not.
 The startup log names the path, for example `render passes (driver rule: Intel Windows < 101.5000)`.
 Render-pass mode stores its pipeline cache in a separate file with a `-rp` suffix.
+Those same Intel Windows drivers also crash while creating the instanced batch shader, and the cheaper window shader can draw a black window (issue #104).
+Same-state draw runs and the cheaper composite stay off for that driver unless `NSMBU_VK_BATCH_RUNS=1` or `NSMBU_VK_PRESENT_TRIM=13`.
 
 ## CPU paths (on by default since 2026-10-07; formerly "opt-in CPU experiments")
 

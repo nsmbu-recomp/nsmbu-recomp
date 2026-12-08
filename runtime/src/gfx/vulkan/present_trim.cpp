@@ -1,4 +1,5 @@
 #include "present_trim.h"
+#include "rendering_path.h"
 #include "core/runtime.h"
 #include <cstdlib>
 
@@ -25,14 +26,24 @@ void main() {
 }  // namespace
 
 uint32_t mask() {
-    static const uint32_t m = [] {
-        const char* e = std::getenv("NSMBU_VK_PRESENT_TRIM");
-        const uint32_t all = kShader | kClear | kHidden;
-        const uint32_t v = e && *e ? uint32_t(std::max(0, std::atoi(e))) & all : all;
-        if (v == 0) LOG("[present trim] off (NSMBU_VK_PRESENT_TRIM=0)");
+    const char* e = std::getenv("NSMBU_VK_PRESENT_TRIM");
+    if (e && *e) {
+        static const uint32_t v = [] {
+            const uint32_t all = kShader | kClear | kHidden;
+            const uint32_t m = uint32_t(std::max(0, std::atoi(std::getenv("NSMBU_VK_PRESENT_TRIM")))) & all;
+            if (m == 0) LOG("[present trim] off (NSMBU_VK_PRESENT_TRIM=0)");
+            return m;
+        }();
         return v;
-    }();
-    return m;
+    }
+    if (intel_classic_active()) {
+        static const bool once = (LOG("[present trim] off (Intel Windows render passes; "
+                                       "NSMBU_VK_PRESENT_TRIM=13 turns it on)"),
+                                   true);
+        (void)once;
+        return 0;
+    }
+    return default_mask(false);
 }
 const char* plain_fragment_source() { return kPlain; }
 }  // namespace gfxvk::present_trim

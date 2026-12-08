@@ -31,4 +31,8 @@ int main() {
     caps.api = VK_API_VERSION_1_0;
     caps.khr = false;
     assert(choose_rendering_path(caps, 0x8086, hd520, true, nullptr).path == RenderingPath::None);
+    assert(intel_classic_driver(true, 0x8086, RenderingPath::RenderPass));
+    assert(!intel_classic_driver(true, 0x8086, RenderingPath::Core));
+    assert(!intel_classic_driver(false, 0x8086, RenderingPath::RenderPass));
+    assert(!intel_classic_driver(true, 0x10DE, RenderingPath::RenderPass));
 }

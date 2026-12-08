@@ -1,6 +1,7 @@
 #pragma once
 #include <vulkan/vulkan.h>
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <cstring>
 
@@ -42,6 +43,19 @@ inline RenderingChoice choose_rendering_path(RenderingCapabilities caps, uint32_
     if (forceOff) return {RenderingPath::None, "NSMBU_VK_FORCE_RENDERPASS=0 but dynamic rendering unavailable"};
     return {RenderingPath::RenderPass, "dynamic rendering unavailable"};
 }
+// Intel Windows drivers on classic render passes crash inside igvk64.dll when they
+// build the instanced batch shader, and the cheaper window shader can draw black.
+// A newer Intel driver that uses dynamic rendering is not in this set.
+inline bool intel_classic_driver(bool windows, uint32_t vendor, RenderingPath path) {
+    return windows && vendor == 0x8086u && path == RenderingPath::RenderPass;
+}
+inline std::atomic<bool>& intel_classic_flag() {
+    static std::atomic<bool> on{false};
+    return on;
+}
+inline bool intel_classic_active() { return intel_classic_flag().load(std::memory_order_relaxed); }
+inline void note_intel_classic(bool on) { intel_classic_flag().store(on, std::memory_order_relaxed); }
+
 inline const char* rendering_path_name(RenderingPath path) {
     switch (path) {
     case RenderingPath::Core: return "dynamic rendering (core)";

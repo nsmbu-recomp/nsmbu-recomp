@@ -31,6 +31,12 @@ inline bool runs_on() {
     static const bool on = env_on("NSMBU_VK_BATCH_RUNS");
     return on;
 }
+// An explicit NSMBU_VK_BATCH_RUNS value wins. Unset keeps runs off on an old Intel
+// Windows driver: its compiler crashes on the instanced vertex shader.
+inline bool runs_blocked(const char* env, bool classicIntel) {
+    if (env && *env) return false;
+    return classicIntel;
+}
 inline bool index_runs_on() {
     static const bool on = env_on("NSMBU_VK_INDEX_RUNS");
     return on;

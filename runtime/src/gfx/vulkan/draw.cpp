@@ -9,6 +9,7 @@
 #include "Cafe/HW/Latte/ISA/LatteReg.h"
 #include "Cafe/HW/Latte/ISA/RegDefines.h"
 #include "backend.h"
+#include "rendering_path.h"
 #include "pass.h"
 #include "buffer_cache.h"
 #include "gfx/render_prof.h"

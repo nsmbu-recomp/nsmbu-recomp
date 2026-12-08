@@ -2295,6 +2295,8 @@ static void init_device(std::vector<const char *> extensions,
                   unsuitable +
                   "\n\n" + kUpdateDriver);
   vkGetPhysicalDeviceProperties(R.physicalDevice, &R.properties);
+  note_intel_classic(intel_classic_driver(kWindows, R.properties.vendorID,
+                                          R.renderPasses ? RenderingPath::RenderPass : RenderingPath::Core));
   const uint32_t deviceApi = device_api_version(R.properties);
   LOG("[vulkan] device: %s (Vulkan %s, driver %s%s)", R.properties.deviceName,
       version_text(R.properties.apiVersion).c_str(), driver_version_text(R.properties).c_str(),

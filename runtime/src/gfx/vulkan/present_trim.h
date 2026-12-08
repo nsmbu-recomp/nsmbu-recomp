@@ -10,6 +10,11 @@
 namespace gfxvk::present_trim {
 enum : uint32_t { kShader = 1, kClear = 4, kHidden = 8 };
 uint32_t mask();
+// Unset keeps the cheaper composite off on an old Intel Windows driver (it can draw
+// black). An explicit NSMBU_VK_PRESENT_TRIM value is applied by mask() itself.
+inline uint32_t default_mask(bool classicIntel) {
+    return classicIntel ? 0u : (kShader | kClear | kHidden);
+}
 inline bool shader() { return mask() & kShader; }
 inline bool clear() { return mask() & kClear; }
 inline bool hidden() { return mask() & kHidden; }

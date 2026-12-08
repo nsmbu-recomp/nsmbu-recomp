@@ -1,5 +1,6 @@
 // Host checks for the renderer ports: batched vertex-shader text, a colour-target subset,
 // window-composite coverage, and stripping a Metal depth output.
+#include "gfx/draw_batch.h"
 #include "gfx/vulkan/batch_glsl.h"
 #include "gfx/vulkan/pass_reuse.h"
 #include "gfx/vulkan/present_trim.h"
@@ -66,6 +67,13 @@ static void test_cover() {
     check(!gfxvk::present_trim::covers({}, 100, 100), "nothing covers");
     check(gfxvk::present_trim::plain_params(0, 1, 1), "plain params");
     check(!gfxvk::present_trim::plain_params(1, 1, 1), "aa is not plain");
+    check(gfxvk::present_trim::default_mask(false) == (gfxvk::present_trim::kShader | gfxvk::present_trim::kClear | gfxvk::present_trim::kHidden),
+          "trim on");
+    check(gfxvk::present_trim::default_mask(true) == 0u, "trim off on classic Intel");
+    check(!draw_batch::runs_blocked(nullptr, false), "runs stay on");
+    check(draw_batch::runs_blocked(nullptr, true), "classic Intel blocks runs");
+    check(!draw_batch::runs_blocked("1", true), "explicit runs stay on");
+    check(!draw_batch::runs_blocked("0", false), "explicit off is not the classic block");
 }
 
 static void test_depth() {

@@ -10,8 +10,9 @@
 
 inline bool batch_runs_on() { return draw_batch::env_on("NSMBU_VK_BATCH_RUNS"); }
 inline bool batch_can_hold(const uint32_t* r) {
+    static const bool blocked = draw_batch::runs_blocked(std::getenv("NSMBU_VK_BATCH_RUNS"), intel_classic_active());
     const bool gs = r[REGADDR::VGT_GS_MODE] != 0;
-    const bool ok = batch_runs_on() && R.device && !gs;
+    const bool ok = batch_runs_on() && R.device && !gs && !blocked;
     static int logged = 0;
     if (!ok && logged < 4) {
         ++logged;
@@ -23,7 +24,10 @@ inline bool batch_can_hold(const uint32_t* r) {
 inline void batch_register() {
     static const bool registered = [] {
         draw_batch::can_hold() = batch_can_hold;
-        LOG("[vulkan batch] same-state runs %s (NSMBU_VK_BATCH_RUNS)", batch_runs_on() ? "on" : "off");
+        if (draw_batch::runs_blocked(std::getenv("NSMBU_VK_BATCH_RUNS"), intel_classic_active()))
+            LOG("[vulkan batch] same-state runs off (Intel Windows render passes; NSMBU_VK_BATCH_RUNS=1 turns them on)");
+        else
+            LOG("[vulkan batch] same-state runs %s (NSMBU_VK_BATCH_RUNS)", batch_runs_on() ? "on" : "off");
         return true;
     }();
     (void)registered;
