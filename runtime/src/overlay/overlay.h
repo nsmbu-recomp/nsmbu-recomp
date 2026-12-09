@@ -17,14 +17,11 @@ bool blocks_input();
 bool captures();
 
 bool alive();
-bool perf_shown();
-void set_perf_shown(bool on);
-bool perf_timing_shown();
-void set_perf_timing_shown(bool on);
-bool perf_presentation_shown();
-void set_perf_presentation_shown(bool on);
-bool perf_detail_shown();
-void set_perf_detail_shown(bool on);
+// Corner readout. Saved as perfOverlay: off, fps, or full.
+// An older on/off set of sections loads as full.
+enum class PerfMode : int { Off = 0, Fps = 1, Full = 2 };
+PerfMode perf_mode();
+void set_perf_mode(PerfMode mode);
 bool perf_overlay_active();
 
 enum Mods : int { kShift = 1, kCtrl = 2, kAlt = 4, kSuper = 8 };

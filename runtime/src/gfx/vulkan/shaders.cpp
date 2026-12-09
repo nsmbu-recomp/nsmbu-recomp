@@ -8,7 +8,6 @@
 #include "gfx/area_sample.h"
 #include "exact_state_memo.h"
 #include "gfx/render_prof.h"
-#include "perf_metrics.h"
 #include "Cafe/HW/Latte/Core/FetchShader.h"
 #include "Cafe/HW/Latte/Core/LatteShader.h"
 #include "Cafe/HW/Latte/ISA/RegDefines.h"
@@ -893,7 +892,6 @@ void collect_shader(Shader& shader, uint64_t frame) {
         ++stats.spirvCompiles;
         stats.spirvCompileNs += ns;
         stats.compileNs += ns;
-        perf::shader_recomp(double(ns) / 1e6);
     }
     initialize_disk_cache();
     remember_spirv(shader, frame);
@@ -1033,7 +1031,6 @@ Shader* translate(const uint32_t* regs, bool vertex, LatteFetchShader* fetch, ui
         }
     }
     stats.decompileNs += decompileNs;
-    perf::shader_recomp(double(decompileNs) / 1e6);
     shader->sourceId = shader_source_id(shader->glsl);
     shader->spirvKey = source_cache_key(shader->glsl, vertex);
     if (key_verify_rate()) {
@@ -1091,7 +1088,6 @@ Shader* translate(const uint32_t* regs, bool vertex, LatteFetchShader* fetch, ui
         ++stats.spirvCompiles;
         stats.spirvCompileNs += spirvNs;
         stats.compileNs += spirvNs;
-        perf::shader_recomp(double(spirvNs) / 1e6);
         remember_spirv(*shader, frame);
         assign_pipeline_module(*shader);
     }

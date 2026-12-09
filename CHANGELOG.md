@@ -13,6 +13,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Changed
 
 - The window title is only the game name. Version and region details are in Settings.
+- Display settings choose the performance readout: Off, FPS, or Full.
+  FPS shows only the frame rate. Full shows frame time, the graph, CPU and GPU, and per-frame waits.
+  Shader recompile time is no longer measured or shown.
 
 ### Fixed
 

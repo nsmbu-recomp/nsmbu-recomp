@@ -88,10 +88,7 @@ double now_s() { return std::chrono::duration<double>(clock::now().time_since_ep
 
 std::atomic<bool> g_open{false};
 std::atomic<int> g_tab_pub{0};
-std::atomic<bool> g_perf{false};
-std::atomic<bool> g_perf_timing{false};
-std::atomic<bool> g_perf_presentation{false};
-std::atomic<bool> g_perf_detail{false};
+std::atomic<int> g_perf_mode{(int)PerfMode::Off};
 PerfAverage g_average;
 std::atomic<float> g_density{1.0f};
 std::atomic<bool> g_wait_release{false};
@@ -1118,6 +1115,31 @@ void tab_display() {
         }
         note("A click (or touch) on the GamePad picture touches the GamePad screen.");
     }
+
+    heading("Performance overlay");
+    const int perf = (int)perf_mode();
+    if (radio("Off##perf", perf == (int)PerfMode::Off)) set_perf_mode(PerfMode::Off);
+    ImGui::SameLine();
+    if (radio("FPS##perf", perf == (int)PerfMode::Fps)) set_perf_mode(PerfMode::Fps);
+    ImGui::SameLine();
+    if (radio("Full##perf", perf == (int)PerfMode::Full)) set_perf_mode(PerfMode::Full);
+    note("FPS shows only the frame rate. Full adds frame time, the graph, CPU and GPU, and per-frame waits.");
+    if (ImGui::Button("Reset performance averages")) {
+        g_average.reset();
+        perf::reset();
+        U.frames.reset();
+    }
+    static double copiedAt = -10;
+    if (ImGui::Button("Copy performance report")) {
+        std::string report = performance_report();
+        hostui::post([report] { hostui::set_clipboard(report); });
+        copiedAt = ImGui::GetTime();
+    }
+    if (ImGui::GetTime() - copiedAt < 2.0) {
+        ImGui::SameLine();
+        ImGui::TextDisabled("Copied");
+    }
+    help("Where the renderer spends its time over the last few seconds, as text for a bug report");
 }
 
 void ask_restart(const char* why);
@@ -2139,32 +2161,7 @@ void restart_button(const char* why) {
 }
 
 void tab_debug() {
-    heading("Overlay");
     bool v;
-    heading("Performance overlay");
-    if (check("Output and logic", perf_shown(), &v)) set_perf_shown(v);
-    if (check("Frame graph and CPU/GPU", perf_timing_shown(), &v)) set_perf_timing_shown(v);
-    if (check("Window and presentation", perf_presentation_shown(), &v)) set_perf_presentation_shown(v);
-    if (check("Per-frame waits", perf_detail_shown(), &v)) set_perf_detail_shown(v);
-    help("Turn on any combination. Sections do not depend on each other.");
-    if (ImGui::Button("Reset performance averages")) {
-        g_average.reset();
-        perf::reset();
-        U.frames.reset();
-    }
-
-    static double copiedAt = -10;
-    if (ImGui::Button("Copy performance report")) {
-        std::string report = performance_report();
-        hostui::post([report] { hostui::set_clipboard(report); });
-        copiedAt = ImGui::GetTime();
-    }
-    if (ImGui::GetTime() - copiedAt < 2.0) {
-        ImGui::SameLine();
-        ImGui::TextDisabled("Copied");
-    }
-    help("Where the renderer spends its time over the last few seconds, as text for a bug report");
-
     heading("World map");
     if (check("Settings button on the start menu", map_menu::enabled(), &v)) {
         map_menu::set_enabled(v);
@@ -2246,7 +2243,6 @@ static const ImVec4 kPerfOutLabel(1.0f, 1.0f, 1.0f, 1.0f);
 static const ImVec4 kPerfGameCpuLabel(0.45f, 0.65f, 1.0f, 1.0f);
 static const ImVec4 kPerfRenderCpuLabel(0.55f, 0.75f, 1.0f, 1.0f);
 static const ImVec4 kPerfGpuLabel(0.45f, 0.95f, 0.55f, 1.0f);
-static const ImVec4 kPerfPresLabel(0.55f, 0.75f, 0.95f, 1.0f);
 static const ImVec4 kPerfWaitLabel(0.95f, 0.85f, 0.35f, 1.0f);
 static const ImVec4 kPerfValue(1.0f, 1.0f, 1.0f, 1.0f);
 
@@ -2324,42 +2320,6 @@ static void perf_metric_row(const char* label, const ImVec4& labelColor, const p
     if (!m.count) snprintf(buf, sizeof buf, "n/a");
     else snprintf(buf, sizeof buf, "%.2f ms  avg %.2f", m.current, m.average());
     perf_label_value(label, labelColor, buf);
-}
-
-static const char* tv_picture_label() {
-    const float cur = hostui::res_scale();
-    for (size_t i = 0; i < gfx::res_preset_count(); i++)
-        if (std::fabs(cur - gfx::kResPresets[i].scale) < 0.01f) return gfx::kResPresets[i].label;
-    static char buf[32];
-    snprintf(buf, sizeof buf, "%.2gx", cur);
-    return buf;
-}
-
-static const char* presentation_mode_label() {
-#ifdef NSMBU_HAS_VULKAN
-    if (render::vulkan()) {
-        static const char* const names[] = {"Vsync", "Low latency", "Immediate"};
-        const int m = gfxvk::present_mode();
-        if (m >= 0 && m < gfxvk::kPresentModes) return names[m];
-    }
-#endif
-    return "Vsync (Metal)";
-}
-
-static void perf_presentation_footer() {
-    ImGuiIO& io = ImGui::GetIO();
-    int ww = 0, wh = 0;
-    if (!hostui::window_size(ww, wh)) {
-        ww = (int)io.DisplaySize.x;
-        wh = (int)io.DisplaySize.y;
-    }
-    char buf[96];
-    snprintf(buf, sizeof buf, "%d x %d", ww, wh);
-    perf_label_value("Window", kPerfPresLabel, buf);
-    perf_label_value("TV picture", kPerfPresLabel, tv_picture_label());
-    perf_label_value("Frame pacing", kPerfPresLabel, interp::mode_name());
-    perf_label_value("Presentation", kPerfPresLabel, presentation_mode_label());
-    perf_label_value("Renderer", kPerfPresLabel, render::api_name(render::active()));
 }
 
 static float perf_graph_target_ms() {
@@ -2443,31 +2403,27 @@ void perf_window(bool menu_open) {
         shown.refresh_t0 = t;
     }
 
+    const bool fps_only = perf_mode() == PerfMode::Fps;
     ImGui::SetNextWindowPos(ImVec2(10, 10), ImGuiCond_Always);
     ImGui::SetNextWindowBgAlpha(0.80f);
-    ImGui::SetNextWindowSizeConstraints(ImVec2(330, 0), ImVec2(520, 10000));
+    if (!fps_only) ImGui::SetNextWindowSizeConstraints(ImVec2(330, 0), ImVec2(520, 10000));
     ImGuiWindowFlags fl = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings |
                           ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoInputs;
     if (ImGui::Begin("##perf", nullptr, fl)) {
-        if (perf_shown()) {
+        if (fps_only) {
+            ImGui::TextColored(kPerfValue, "%.1f FPS", shown.fps);
+        } else {
             const double avg_fps = shown.avg_ms > 0 ? 1000.0 / shown.avg_ms : 0;
             perf_output_row(shown.fps, shown.avg_ms, shown.worst, avg_fps, shown.low1, avg_fps > 0);
-        }
-
-        if (perf_timing_shown()) {
-            if (perf_shown()) ImGui::Spacing();
+            ImGui::Spacing();
             if (shown.slow && interp::mode() == 1 && !interp::paced_interpolation())
                 ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.3f, 1.0f), "Slow motion: %.1f of 60 logic steps/s. Turn on Keep game speed",
                                     shown.logic_rate);
-
-            if (perf_shown()) perf_logic_row(shown.logic);
+            perf_logic_row(shown.logic);
             perf_frame_graph();
-
             perf_metric_row("Game CPU", kPerfGameCpuLabel, shown.snap.game);
             perf_metric_row("Render CPU", kPerfRenderCpuLabel, shown.snap.render);
             perf_metric_row("GPU interval", kPerfGpuLabel, shown.snap.gpu);
-            perf_metric_row("Shader recomp", kPerfRenderCpuLabel, shown.snap.shader_recomp);
-
 #ifdef __ANDROID__
             static AndroidTelemetry telemetry;
             static double next_read = 0;
@@ -2488,17 +2444,9 @@ void perf_window(bool menu_open) {
 #endif
         }
 
-        if (perf_shown() && !perf_timing_shown()) perf_logic_row(shown.logic);
-
-        if (perf_presentation_shown()) {
-            if (perf_shown() || perf_timing_shown()) ImGui::Spacing();
-            perf_presentation_footer();
-        }
-
         rprof::Breakdown b;
-        if (perf_detail_shown() && rprof::latest_breakdown(b)) {
-            if (perf_shown() || perf_timing_shown() || perf_presentation_shown())
-                ImGui::Spacing();
+        if (!fps_only && rprof::latest_breakdown(b)) {
+            ImGui::Spacing();
             ImGui::SeparatorText("Per-frame waits");
             struct Row {
                 const char* name;
@@ -2740,32 +2688,13 @@ void set_open(bool open) {
 bool blocks_input() { return captures() || g_wait_release.load(std::memory_order_relaxed); }
 bool captures() { return is_open() || text_entry::active(); }
 bool alive() { return now_s() - g_last_frame.load(std::memory_order_relaxed) < 1.0; }
-bool perf_shown() { return g_perf.load(std::memory_order_relaxed); }
-void set_perf_shown(bool on) {
-    g_perf = on;
-    hostui::post([on] { hostui::set("perfOverlay", on ? "1" : "0"); });
+PerfMode perf_mode() { return (PerfMode)g_perf_mode.load(std::memory_order_relaxed); }
+void set_perf_mode(PerfMode mode) {
+    g_perf_mode.store((int)mode, std::memory_order_relaxed);
+    const char* saved = mode == PerfMode::Fps ? "fps" : mode == PerfMode::Full ? "full" : "off";
+    hostui::post([saved] { hostui::set("perfOverlay", saved); });
 }
-bool perf_timing_shown() { return g_perf_timing.load(std::memory_order_relaxed); }
-void set_perf_timing_shown(bool on) {
-    g_perf_timing = on;
-    hostui::post([on] {
-        hostui::set("perfTiming", on ? "1" : "0");
-        hostui::set("perfExtended", on ? "1" : "0");
-    });
-}
-bool perf_presentation_shown() { return g_perf_presentation.load(std::memory_order_relaxed); }
-void set_perf_presentation_shown(bool on) {
-    g_perf_presentation = on;
-    hostui::post([on] { hostui::set("perfPresentation", on ? "1" : "0"); });
-}
-bool perf_detail_shown() { return g_perf_detail.load(std::memory_order_relaxed); }
-void set_perf_detail_shown(bool on) {
-    g_perf_detail = on;
-    hostui::post([on] { hostui::set("perfDetail", on ? "1" : "0"); });
-}
-bool perf_overlay_active() {
-    return perf_shown() || perf_timing_shown() || perf_presentation_shown() || perf_detail_shown();
-}
+bool perf_overlay_active() { return perf_mode() != PerfMode::Off; }
 
 bool key(int code, bool down, bool repeat, int mods) {
     if (g_no_host_keys) return false;
@@ -2838,17 +2767,19 @@ ImDrawData* frame(float pw, float ph, void (*renderer_init)()) {
     if (!prefs_read) {
         prefs_read = true;
         std::string v;
-        if (hostui::get("perfOverlay", v)) g_perf = v == "1";
-        std::string timing;
-        if (hostui::get("perfTiming", timing))
-            g_perf_timing = timing == "1";
-        else if (hostui::get("perfExtended", timing)) {
-            g_perf_timing = timing == "1";
-            if (timing == "1") g_perf_presentation = true;
-        }
-        if (hostui::get("perfPresentation", v))
-            g_perf_presentation = v == "1";
-        if (hostui::get("perfDetail", v)) g_perf_detail = v == "1";
+        auto legacy_sections = [] {
+            std::string section;
+            if (hostui::get("perfTiming", section) && section == "1") return true;
+            if (hostui::get("perfExtended", section) && section == "1") return true;
+            if (hostui::get("perfPresentation", section) && section == "1") return true;
+            if (hostui::get("perfDetail", section) && section == "1") return true;
+            return false;
+        };
+        hostui::get("perfOverlay", v);
+        if (v == "fps") g_perf_mode = (int)PerfMode::Fps;
+        else if (v == "full") g_perf_mode = (int)PerfMode::Full;
+        else if (v == "off") g_perf_mode = (int)PerfMode::Off;
+        else if (v == "1" || legacy_sections()) g_perf_mode = (int)PerfMode::Full;
         if (!env::COLLISION_VIEWER.present() && hostui::get("collisionViewer", v))
             collision_wireframe::set_enabled(v == "1");
         if (hostui::get("mapMenuSettings", v)) map_menu::set_enabled(v == "1");
@@ -2894,7 +2825,7 @@ ImDrawData* frame(float pw, float ph, void (*renderer_init)()) {
             g_tab_pub.store(test.tab, std::memory_order_relaxed);
         }
         if (test.open) set_open(true);
-        if (test.perf) g_perf = true;
+        if (test.perf) g_perf_mode = (int)PerfMode::Full;
         LOG("[overlay] test switch: %s", env::TEST_OVERLAY());
     }
     {
@@ -2954,7 +2885,7 @@ ImDrawData* frame(float pw, float ph, void (*renderer_init)()) {
     const bool coll = collision_wireframe::enabled();
     map_menu::prepare(pw, ph, open);
     const bool menu_tile = map_menu::visible();
-    perf::set_demand(perf, open && U.tab == kGraphics);
+    perf::set_demand(perf_mode() == PerfMode::Full, open && U.tab == kDisplay);
 
     const std::string toast = open ? std::string() : ss::last_message();
     U.linearized = false;
