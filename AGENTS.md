@@ -3,8 +3,8 @@
 ## Rules
 
 - Never commit any game files to the repo they must always be gitignored.
-- A live game is one debug process. Start it with `python3 tools/run/cli.py open`. Close it with `python3 tools/run/cli.py close`.
-- Read the `cli` skill before other live commands.
+- A live game is one debug process. Drive it with `just scripting`.
+- Read the `game` skill before a live script.
 - For automated testing, run headless with `just scripted <name>` after setting `NSMBU_EXIT_AT_FRAME` (see `docs/developer/automation.md`).
 - Before a live check or a decompile, read the debug skill.
 - File a RecompLauncher player-reports zip with the sync-recomp-issues skill. Do not store those reports under `issues/reports`.

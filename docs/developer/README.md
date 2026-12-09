@@ -4,7 +4,7 @@ Notes for building, profiling, and changing the port.
 
 | Topic | Document |
 | --- | --- |
-| CLI | [cli.md](cli.md) |
+| Commands | [commands.md](commands.md) |
 | Automation, playtests, and boots | [automation.md](automation.md) |
 | `NSMBU_*` environment variables | [env.md](env.md) |
 | Frame rate and the in-between camera | [framerate.md](framerate.md) |

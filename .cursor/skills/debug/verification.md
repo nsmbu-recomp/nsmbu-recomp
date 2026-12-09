@@ -48,7 +48,7 @@ ctest --test-dir build/linux --output-on-failure
 The root `CMakeLists.txt` registers many tests: mods, input (`input_mapping`, issue #9), interpolation (`interp_picture`, `interp_joints`, `interp_pacing`), portable state, extract crypto, SDL host tests, Vulkan-only tests when enabled, and more.
 
 **Shortcut:** `python3 tools/build/build.py` for a warm debug link after runtime-only edits.
-See `docs/developer/cli.md` for when a recompile is required.
+See `docs/developer/commands.md` for when a recompile is required.
 
 ### Python tool tests (Linux CI, after `ctest`)
 
@@ -72,7 +72,7 @@ Logs must contain `[renderer smoke] PASS:` and must not show validation errors (
 
 ### CLI typecheck
 
-`docs/developer/cli.md` mentions `tsc --noEmit` for the CLI itself.
+`docs/developer/commands.md` mentions `tsc --noEmit` for the CLI itself.
 That is not wired into the `verify` skill or CI as a single mandatory agent step.
 
 ### Scripted run comparison
@@ -99,7 +99,7 @@ The active dump is the `game/active` file described in `game/README.md`.
 
 The TypeScript playtest runner is gone.
 Scripted checks use `tools/run/scripted-run.sh`.
-A live look uses the `cli` skill. `python3 tools/run/cli.py open` starts the muted debug game.
+A live look uses the `game` skill. `just scripting` runs the script.
 
 Registered cases (run `--list` for summaries):
 
@@ -134,9 +134,9 @@ Checks that must keep passing belong in a `PlayCase`, not a one-off boot.
 
 ### Live look (while writing a case)
 
-`python3 tools/run/cli.py open`, then `status`, `press`, `stick`, `screenshot`, and `close`.
+`just scripting` with `open()`, then `status()`, `press()`, `stick()`, `screenshot()`, and `close()`.
 One debug game.
-Close it with `python3 tools/run/cli.py close` before a scripted boot.
+Close it with `just scripting -c 'close()'` before a scripted boot.
 
 ### Scripted boots
 
@@ -272,5 +272,5 @@ The procedure is the `decomp-build` skill (`.cursor/skills/decomp-build/SKILL.md
 ## Related docs
 
 - [automation.md](../../../docs/developer/automation.md) — playtests, scripted boots, gametest compare
-- [cli.md](../../../docs/developer/cli.md) — full `nsmbu` command list
+- [commands.md](../../../docs/developer/commands.md) — full `nsmbu` command list
 - [env.md](../../../docs/developer/env.md) — `NSMBU_*` variables and interpolation checks

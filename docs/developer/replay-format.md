@@ -139,4 +139,4 @@ The left stick stays at `1 0`, which the recorder captured at the start.
 ## Related
 
 - [automation.md](automation.md) describes the `replay-1-1`, `replay-2-1`, and `replay-bug-1` playtests.
-- [cli.md](cli.md) lists `nsmbu test`.
+- [commands.md](commands.md) lists `nsmbu test`.

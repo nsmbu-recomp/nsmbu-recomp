@@ -1,4 +1,4 @@
-#include "agent/cli.h"
+#include "agent/listener.h"
 
 #include "agent/agent_ctl.h"
 #include "core/runtime.h"
@@ -22,7 +22,7 @@
 #include <unistd.h>
 #endif
 
-namespace agent_cli {
+namespace agent_listener {
 #ifndef NDEBUG
 namespace {
 

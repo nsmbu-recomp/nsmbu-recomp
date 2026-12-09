@@ -1,4 +1,4 @@
-# Common developer commands. tools/run/cli.py drives a debug game on 127.0.0.1.
+# Common developer commands. `just scripting` runs a script against a debug game on 127.0.0.1.
 
 default:
     @just --list
@@ -45,9 +45,10 @@ run-release *args:
 mcp *args:
     NSMBU_NO_AUDIO=1 python3 tools/run/launch.py {{ args }}
 
-# Live-game commands. Example: just cli status
-cli *args:
-    python3 tools/run/cli.py {{ args }}
+# Inline game script. A recipe can call it. Example: just scripting -c 'open(); print(status())'
+[positional-arguments]
+scripting *args:
+    python3 tools/run/scripting.py "$@"
 
 # Launch under gdb.
 gdb *args:

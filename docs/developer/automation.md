@@ -2,7 +2,7 @@
 
 The TypeScript `nsmbu` CLI is gone.
 A scripted boot is `tools/run/scripted-run.sh` with `NSMBU_EXIT_AT_FRAME` set.
-A live look uses the `cli` skill (`docs/developer/cli.md`). `python3 tools/run/cli.py open` starts the muted debug game.
+A live look uses the `game` skill (`docs/developer/commands.md`). `just scripting` runs the script.
 The sections below still name the old `nsmbu test` runner.
 Use them for the environment variables and the pass conditions, not as commands to run.
 

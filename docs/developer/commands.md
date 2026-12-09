@@ -2,7 +2,7 @@
 
 There is no TypeScript CLI and no `nsmbu` command on `PATH`.
 The game binary is the debug or release executable under `build/`.
-`python3 tools/run/cli.py` drives one debug game. `just cli` is the same command.
+`just scripting` runs one inline Python script against one debug game.
 
 ## Build and launch
 
@@ -21,7 +21,7 @@ just mcp --open 1-1
 `just decomp` starts `build/decomp-debug/nsmbu`.
 `python3 tools/run/launch.py --decomp` is the same command.
 `just mcp` sets `NSMBU_NO_AUDIO=1` and starts the debug game in the foreground.
-`python3 tools/run/cli.py open` starts that same game in the background.
+`open()` in that script starts that same game in the background.
 
 The same scripts, without `just`:
 
@@ -41,9 +41,9 @@ A warm build, same compilers and flags, can run `cmake --build build/debug` only
 
 ## Live game
 
-The command guide is `.cursor/skills/cli/SKILL.md`.
-`open` starts one muted debug game in the background.
-`close` quits it.
+The script guide is `.cursor/skills/game/SKILL.md`.
+`open()` starts one muted debug game in the background.
+`close()` quits it.
 A debug build listens on `127.0.0.1`.
 The log line `[agent]` names the URL.
 The listener is not built for Windows.

@@ -69,7 +69,7 @@ The Issues heading takes the label off after that release exists.
 ## Checks
 
 Done when `nsmbu test` and `nsmbu installer --no-open` have passed in the release worktree, or when `HEAD` there already contains `## [X.Y.Z]` and `git status` is clean.
-Read `docs/developer/cli.md` when a case fails.
+Read `docs/developer/commands.md` when a case fails.
 A failure from any other checkout, or from a binary that does not match `game/`, is a checkout mistake.
 Use the release worktree and rerun.
 Leave the setup window to the person at the machine.

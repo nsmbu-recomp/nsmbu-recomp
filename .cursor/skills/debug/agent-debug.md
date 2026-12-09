@@ -38,12 +38,12 @@ There is no `nsmbu scenario` command.
 ## 4. A live picture
 
 This loop can fail a live picture of a course, the world map, file select, or the pause menu.
-The live-control interface is the `cli` skill (`.cursor/skills/cli/SKILL.md`).
+The live-control interface is the `game` skill (`.cursor/skills/game/SKILL.md`).
 There is one live game.
-`open` starts it with no audio.
-`close` quits it.
+`open()` starts it with no audio.
+`close()` quits it.
 
 Do one action.
-Then run `status`.
-Then run `screenshot`.
-Read `scene=`, `course=`, and `map=` on the status line before you read the screenshot.
+Then call `status()`.
+Then call `screenshot()`.
+Read `scene`, `course`, and `map` before you read the screenshot.

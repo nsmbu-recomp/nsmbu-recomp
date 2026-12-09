@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-#include "agent/cli.h"
+#include "agent/listener.h"
 
 #ifndef _WIN32
 #include <unistd.h>
@@ -454,13 +454,13 @@ void expire_pad(uint64_t frame) {
 void init() {
 #ifndef NDEBUG
     g_active.store(true);
-    agent_cli::start();
+    agent_listener::start();
 #endif
 }
 
 void shutdown() {
     if (!g_active.load()) return;
-    agent_cli::stop();
+    agent_listener::stop();
     g_active.store(false);
 }
 

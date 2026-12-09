@@ -7,13 +7,13 @@ Players use a [release](README.md#install).
 
 Install CMake 3.20 or newer, Python 3, and Clang.
 Build and launch with `just build` and `just launch` (`just` lists every recipe).
-A live agent session uses the `cli` skill. `python3 tools/run/cli.py open` starts the muted debug game.
+A live agent session uses the `game` skill. `just scripting` runs the script.
 
 Put your dump in `game/`.
 The file layout is in [game/README.md](game/README.md).
 Initialize the build submodules before the first build: `git submodule update --init vendor/fmt vendor/imgui vendor/xxHash vendor/metal-cpp`.
 
-Build and launch are in [docs/developer/cli.md](docs/developer/cli.md).
+Build and launch are in [docs/developer/commands.md](docs/developer/commands.md).
 
 When `game/code/red-pro2.rpx` is newer than the generated code, the build runs the recompiler.
 When that file is absent, the build uses stubs so the tree can link.
