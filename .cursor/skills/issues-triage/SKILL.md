@@ -1,6 +1,6 @@
 ---
 name: issues-triage
-description: "Triage NSMBU GitHub issues. Close duplicates, ask for missing details, a retest more than two releases behind, and missing labels. Remove needs more info when the report is complete. Mark an unreleased fix fixed in dev and post the fixed-in-dev comment. Close a published fix, remove that label, and tell them to reopen if it still happens. Use for /issues-triage."
+description: "Triage NSMBU GitHub issues. Translate a non-English title and description into English and say an AI did so. Close duplicates, ask for gaps or a retest, set labels, mark an unreleased fix fixed in dev, and close a published fix. Use for /issues-triage."
 ---
 
 # Issue triage
@@ -29,28 +29,53 @@ If the issue state is closed, stop unless the workflow step says to close it.
    `gh label list`
    Done when you have the body, the comments, and the current labels.
 
-2. If another open issue reports the same defect, keep one issue and close the rest as duplicates.
+2. If the title or the description is not English, translate both into English and leave a separate comment.
+   IrishBruse only speaks English, so the title and the description on the issue are English.
+   The description is the issue body.
+   Translate the title and the reporter's prose. The English text says what the report says.
+   Leave each `###` form heading as written. The issue-reply checker matches those English headings.
+   Leave logs, code fences, URLs, version numbers, `[RL-...]` tokens, and file names as written.
+   When the title and the reporter's prose are already English, this step is done.
+   When a comment on the issue already says an AI translated the title and description, this step is done.
+   Show the English title, the English body, and the full comment, and wait for approval, as `AGENTS.md` requires.
+   Then `gh issue edit <n> --title <title> --body-file <file>` and `gh issue comment <n> --body-file <file>`.
+   This comment is only the translation notice. Later steps post their own comments.
+   Later steps in this run use the English title and description.
+
+   ```md
+   > [!NOTE]
+   > 🤖 **<model> responding on behalf of the user**
+
+   An AI translated this issue's title and description into English. IrishBruse only speaks English. The original text is still in the edit history.
+
+   <The same sentences in the language the report was written in.>
+   ```
+
+   Done when the title and description are English and `gh issue view <n>` shows this comment, or the issue was already English.
+
+3. If another open issue reports the same defect, keep one issue and close the rest as duplicates.
    List open issues with `gh issue list --state open --limit 1000`.
    Read likely matches with `gh issue view <n> --comments`.
    Two reports are the same defect when they describe the same failure mode in the same place, not merely the same broad topic.
    The canonical issue is the one with the most actionable detail in the body, comments, and attachments.
+   When an issue in the cluster has a title or description that is not English, run step 2 on it before you close it or keep it as canonical.
    Close every other issue in the cluster with `gh issue close <n> --duplicate-of <canonical>`.
    When you also post text on the duplicate, show the full comment and wait for approval, as `AGENTS.md` requires.
    Done when `gh issue view <n>` shows each duplicate closed and linked to the canonical issue.
    When the issue you are triaging was closed as a duplicate, stop.
    When the user asks to mark duplicates across open issues, run this step for every cluster before you stop.
 
-3. Read the form that matches the report.
+4. Read the form that matches the report.
    Forms are `.github/ISSUE_TEMPLATE/1-in-game-bug.yml`, `2-setup-or-other-bug.yml`, and `3-feature-request.yml`.
    A required field is missing when it is empty, `_No response_`, or too vague to act on (no version, no platform, no course, no log).
    Done when each required field is marked present or missing.
 
-4. If the issue number is in a published `## [X.Y.Z]` block, follow the Issues heading in the release skill for that version.
+5. If the issue number is in a published `## [X.Y.Z]` block, follow the Issues heading in the release skill for that version.
    A published release is `gh release view vX.Y.Z` with `isDraft` false.
    `## [Unreleased]` and a heading with no such release are not this step.
    Done when `gh issue view <n>` shows the issue closed and `fixed in dev` absent. Stop.
 
-5. If the report is already fixed on `main` and that fix is not in a published release, leave the issue open, add `fixed in dev` when it is missing, and post the fixed-in-dev comment when the issue does not already have one.
+6. If the report is already fixed on `main` and that fix is not in a published release, leave the issue open, add `fixed in dev` when it is missing, and post the fixed-in-dev comment when the issue does not already have one.
    Read `.cursor/skills/issues-triage/fixed-in-dev-comment.md`.
    The latest published release is `gh release list --exclude-pre-releases --limit 1`.
    The issue number is under `## [Unreleased]`, or under a `## [X.Y.Z]` heading newer than that release, or the user confirms the fix.
@@ -59,7 +84,7 @@ If the issue state is closed, stop unless the workflow step says to close it.
    When the comment is missing, show the full comment and wait for approval, as `AGENTS.md` requires, then `gh issue comment`.
    Done when `gh issue view <n>` shows the label, the issue is still open, and either the comment URL or the skip rule applies. Stop.
 
-6. If a defect is more than two releases behind, ask for a retest on the latest release.
+7. If a defect is more than two releases behind, ask for a retest on the latest release.
    The latest release is the first `## [x.y.z]` heading in `CHANGELOG.md`. Unreleased is not a release.
    The three newest of those headings are current enough. The fourth and older are more than two behind.
    A later comment that names a release replaces the version in the body.
@@ -74,13 +99,13 @@ If the issue state is closed, stop unless the workflow step says to close it.
    Show the full comment and wait for approval, as `AGENTS.md` requires, then post with `gh issue comment`.
    Done when the user has approved, GitHub returns the comment URL, and `gh issue view <n>` shows the label.
 
-7. If a required field is missing, and step 6 did not post, ask only for those fields and add `needs more info`.
+8. If a required field is missing, and step 7 did not post, ask only for those fields and add `needs more info`.
    Name each field. For a log, use the path in the form and in `docs/reporting.md`.
    Ask for those fields instead of a save state (`slotN.bin`).
    Show the full comment and wait for approval, as `AGENTS.md` requires, then post with `gh issue comment`.
    Done when the user has approved, GitHub returns the comment URL, and `gh issue view <n>` shows the label.
 
-8. If the issue has `needs more info`, and steps 6 and 7 did not post an ask this run, check whether any gap is still open.
+9. If the issue has `needs more info`, and steps 7 and 8 did not post an ask this run, check whether any gap is still open.
    Gaps are the **Common gaps** table in `docs/reporting.md`.
    Read the body and every comment for fields, logs, versions, and attachments a later reply added.
    To mirror the Action, merge anything a comment adds into the body text you check, then run:
@@ -88,16 +113,16 @@ If the issue state is closed, stop unless the workflow step says to close it.
    where `<event.json>` is `{"issue": …}` and `issue` is `gh issue view <n> --json title,body,labels`.
    When the JSON has `"needs_more_info": false`, remove the label.
    `gh issue edit <n> --remove-label "needs more info"`
-   Done when `gh issue view <n>` shows the label gone, or a gap from step 6 or 7 still requires it.
+   Done when `gh issue view <n>` shows the label gone, or a gap from step 7 or 8 still requires it.
 
-9. Add every other label from `gh label list` that the report is missing.
+10. Add every other label from `gh label list` that the report is missing.
    Use the label names exactly as listed. `bug` for a defect, `enhancement` for a request, `documentation` for docs, `performance` for speed, `Mac/IOS` for macOS or iOS.
    Done when `gh issue view <n>` shows those labels.
 
 ## No issue named
 
 Run `gh issue list --state open --limit 1000`.
-Triage the first issue that is an unclosed duplicate of another open issue (step 2), still has `needs more info` although the report is complete (step 8), has no type label, is missing a required field, is a defect more than two releases behind (step 6), is in a published release and still open (step 4), or is fixed on main without `fixed in dev` (step 5).
+Triage the first issue that has a title or description that is not English (step 2), is an unclosed duplicate of another open issue (step 3), still has `needs more info` although the report is complete (step 9), has no type label, is missing a required field, is a defect more than two releases behind (step 7), is in a published release and still open (step 5), or is fixed on main without `fixed in dev` (step 6).
 Open each candidate with `gh issue view <n> --comments` before you decide.
 Done when that issue is updated.
 
