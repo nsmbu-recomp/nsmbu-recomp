@@ -56,6 +56,7 @@ Closed-issue coverage outside playtests:
 - [#60](https://github.com/nsmbu-recomp/nsmbu-recomp/issues/60) and [#42](https://github.com/nsmbu-recomp/nsmbu-recomp/issues/42) old Intel title-screen path — `ctest -R rendering_path` (needs a Vulkan build).
 - [#63](https://github.com/nsmbu-recomp/nsmbu-recomp/issues/63) Vulkan 1.1 without dynamic rendering — the same `rendering_path` test.
 - [#64](https://github.com/nsmbu-recomp/nsmbu-recomp/issues/64) logic rate near 60 — playtest `logic-rate-120`.
+- [#110](https://github.com/nsmbu-recomp/nsmbu-recomp/issues/110) course graphics copy failure leaving a fence open — `ctest -R gx2_fence`.
 - [#82](https://github.com/nsmbu-recomp/nsmbu-recomp/issues/82) World 1 castle cannon null page — `ctest -R cannon_guard`.
   The issue is still open on GitHub.
   The changelog records the fix.

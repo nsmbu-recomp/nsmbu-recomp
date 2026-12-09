@@ -18,6 +18,7 @@
 #include "gx2.h"
 #include "gfx/frame_dump.h"
 #include "gx2_cmd.h"
+#include "gx2_fence.h"
 #include "gx2_regs.h"
 #define GX2_KNUMREGS_READY 1
 #include "register_class.h"
@@ -380,6 +381,16 @@ static void check_dl_race(uint32_t ea, uint32_t bytes) {
         }());
 }
 
+// A thrown command skips the rest of its batch. A fence in that tail is the
+// guest's wait, so complete it or the guest and this thread wait on each other.
+static void finish_aborted_fences(const uint32* words, uint32 count) {
+    const uint64_t done = max_fence_payload(words, count);
+    if (!done) return;
+    std::lock_guard<std::mutex> lk(g_q_mutex);
+    if (done > g_fence_done) g_fence_done = done;
+    g_q_done_cv.notify_all();
+}
+
 static void render_thread_main() {
     host::set_thread_name("GX2 render");
     host::boost_thread_priority();
@@ -433,9 +444,11 @@ static void render_thread_main() {
                         last = now;
                         LOG("[gx2] render thread exception: %s (frame work aborted)", e.what());
                     }
-                    render::wait_idle();
+                    try { render::wait_idle(); } catch (...) {}
+                    finish_aborted_fences(g_q_work.data(), (uint32)g_q_work.size());
                 } catch (...) {
-                    render::wait_idle();
+                    try { render::wait_idle(); } catch (...) {}
+                    finish_aborted_fences(g_q_work.data(), (uint32)g_q_work.size());
                     LOG("[gx2] render thread exception (frame work aborted)");
                 }
             });

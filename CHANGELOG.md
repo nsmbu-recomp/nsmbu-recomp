@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- The game no longer hangs or closes after a graphics copy fails during a course, including the Ludwig airship boss (#110).
 - Above 720p, cloud shadows stay smooth. The TV picture keeps more color detail for those surfaces (#69).
 - Setup downloads the compiler again when a saved copy has no compiler program.
   If that program is still missing, the error names it (#113, #121).
