@@ -1007,7 +1007,7 @@ class LongPaths(unittest.TestCase):
         self.addCleanup(lambda: shutil.rmtree(setup.longpath(top), ignore_errors=True))
         arc = os.path.join(top, "src.zip")
         with zipfile.ZipFile(arc, "w") as z:
-            z.writestr("llvm-mingw-test/bin/clang.exe", b"cc")
+            z.writestr("llvm-mingw-test/bin/x86_64-w64-mingw32-clang.exe", b"cc")
         sha = setup.file_sha256(arc)
         pins = {"toolchains": {"test-mingw": {"kind": "llvm-mingw", "url": "https://example.invalid/llvm-mingw-test.zip",
                                               "sha256": sha, "size": os.path.getsize(arc), "dir": "llvm-mingw-test"}}}
@@ -1028,8 +1028,8 @@ class LongPaths(unittest.TestCase):
             setup.get_toolchain("test-mingw", data1, setup.UI(False))
             setup.get_toolchain("test-mingw", data2, setup.UI(False))
         self.assertEqual(len(calls), 1)
-        cached = os.path.join(top, "cache", "llvm-mingw-test", "bin", "clang.exe")
-        copied = os.path.join(data2, "toolchain", "llvm-mingw-test", "bin", "clang.exe")
+        cached = os.path.join(top, "cache", "llvm-mingw-test", "bin", "x86_64-w64-mingw32-clang.exe")
+        copied = os.path.join(data2, "toolchain", "llvm-mingw-test", "bin", "x86_64-w64-mingw32-clang.exe")
         with open(cached, "rb") as f:
             self.assertEqual(f.read(), b"cc")
         with open(copied, "rb") as f:
