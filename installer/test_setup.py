@@ -801,6 +801,19 @@ class ShaderWarm(unittest.TestCase):
                 with self.assertRaisesRegex(setup.SetupError, "shader precompile"):
                     setup.precompile_shaders(exe, d, d)
 
+def capture_setup_log(test, directory):
+    saved = setup.LOG.f
+    path = os.path.join(directory, "setup.log")
+    setup.LOG.open(path)
+
+    def restore():
+        if setup.LOG.f is not None and setup.LOG.f is not saved:
+            setup.LOG.f.close()
+        setup.LOG.f = saved
+
+    test.addCleanup(restore)
+    return path
+
 class CompilerReady(unittest.TestCase):
     def test_marker_without_clang_is_not_ready(self):
         tc = {"kind": "llvm-mingw", "sha256": "abc", "dir": "llvm-mingw-test"}
@@ -832,8 +845,46 @@ class CompilerReady(unittest.TestCase):
                     handle.write("int x;\n")
             missing = os.path.join(d, "missing-clang.exe")
             tc = setup.Toolchain([missing], ["c++"], ["ar"])
+            log = capture_setup_log(self, d)
             with self.assertRaisesRegex(setup.SetupError, "missing-clang.exe"):
                 setup.compile_gamecode(tc, {"gamecode_cflags": []}, gen, os.path.join(d, "obj"), 1)
+            with open(log, encoding="utf-8") as handle:
+                text = handle.read()
+            self.assertIn("spawn failed:", text)
+            self.assertIn("program exists: no", text)
+            self.assertIn("program directory exists: yes", text)
+            self.assertIn("program name present: no", text)
+            self.assertIn("$ " + missing, text)
+
+    def test_compile_logs_a_start_failure_when_the_program_is_there(self):
+        with tempfile.TemporaryDirectory() as d:
+            gen = os.path.join(d, "gen")
+            os.makedirs(gen)
+            for name in ("code_0.c", "table.c", "imports.c"):
+                with open(os.path.join(gen, name), "w", encoding="utf-8") as handle:
+                    handle.write("int x;\n")
+            bindir = os.path.join(d, "bin")
+            os.makedirs(bindir)
+            clang = os.path.join(bindir, "x86_64-w64-mingw32-clang.exe")
+            with open(clang, "w", encoding="utf-8") as handle:
+                handle.write("x")
+            with open(os.path.join(bindir, "libc++.dll"), "w", encoding="utf-8") as handle:
+                handle.write("d")
+            tc = setup.Toolchain([clang], ["c++"], ["ar"])
+            err = FileNotFoundError(2, "The system cannot find the file specified")
+            err.winerror = 2
+            log = capture_setup_log(self, d)
+            with mock.patch.object(setup.subprocess, "run", side_effect=err):
+                with self.assertRaisesRegex(setup.SetupError, "x86_64-w64-mingw32-clang.exe"):
+                    setup.compile_gamecode(tc, {"gamecode_cflags": []}, gen, os.path.join(d, "obj"), 1)
+            with open(log, encoding="utf-8") as handle:
+                text = handle.read()
+            self.assertIn("program exists: yes", text)
+            self.assertIn("program size: 1", text)
+            self.assertIn("1 exe, 1 dll, program name present: yes", text)
+            self.assertIn("program directory exe: x86_64-w64-mingw32-clang.exe", text)
+            self.assertIn("winerror=2", text)
+            self.assertIn("filename=(empty)", text)
 
 
 class LongPaths(unittest.TestCase):
@@ -1078,10 +1129,18 @@ class LongPaths(unittest.TestCase):
                 os.makedirs(os.path.dirname(exe), exist_ok=True)
                 with open(exe, "w", encoding="utf-8") as handle:
                     handle.write("x")
+            log = capture_setup_log(self, d)
             tc = setup.get_toolchain("llvm-mingw-20260922-aarch64", d, setup.UI(False))
             self.assertEqual(os.path.basename(tc.cc[0]), "aarch64-w64-mingw32-clang.exe")
             tc = setup.get_toolchain("llvm-mingw-20260922", d, setup.UI(False))
             self.assertEqual(os.path.basename(tc.cxx[0]), "x86_64-w64-mingw32-clang++.exe")
+            with open(log, encoding="utf-8") as handle:
+                text = handle.read()
+            self.assertIn("compiler tree: " + d, text)
+            self.assertIn("aarch64-w64-mingw32-clang.exe exists=yes", text)
+            self.assertIn("x86_64-w64-mingw32-clang.exe exists=yes", text)
+            self.assertIn("compiler cache:", text)
+            self.assertIn("ready=no", text)
 
 class TranslationHooks(unittest.TestCase):
     """Setup translates the game by running recomp.py. A refused hook makes that process exit,

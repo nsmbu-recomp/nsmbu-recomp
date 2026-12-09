@@ -306,10 +306,57 @@ def human(n):
             return ("%d %s" % (n, unit)) if unit == "bytes" else ("%.1f %s" % (n, unit))
         n /= 1024.0
 
+def log_spawn_failure(program, exc):
+    """Record a failed program start.
+
+    Windows error 2 often leaves the file name empty. That happens when the program is missing, and
+    also when the program is there but a DLL beside it is not."""
+    path = program or ""
+    filename = getattr(exc, "filename", None)
+    LOG.write("spawn failed: %s" % plain_text(repr(exc)))
+    LOG.write("spawn: winerror=%s errno=%s filename=%s" % (
+        getattr(exc, "winerror", None), getattr(exc, "errno", None),
+        plain_path(filename) if filename else "(empty)"))
+    LOG.write("program: %s" % (plain_path(path) if path else "(empty)"))
+    exists = bool(path) and os.path.isfile(longpath(path))
+    LOG.write("program exists: %s" % ("yes" if exists else "no"))
+    if exists:
+        try:
+            LOG.write("program size: %d" % os.path.getsize(longpath(path)))
+        except OSError as err:
+            LOG.write("program size: %s" % err)
+    cwd = os.getcwd()
+    LOG.write("cwd: %s exists=%s" % (plain_path(cwd), "yes" if os.path.isdir(longpath(cwd)) else "no"))
+    parent = os.path.dirname(path) if path else ""
+    if not parent or not os.path.isdir(longpath(parent)):
+        LOG.write("program directory exists: no")
+        return
+    LOG.write("program directory exists: yes")
+    LOG.write("program directory: %s" % plain_path(parent))
+    try:
+        names = sorted(os.listdir(longpath(parent)))
+    except OSError as err:
+        LOG.write("program directory list: %s" % err)
+        return
+    base = os.path.basename(path)
+    dlls = [name for name in names if name.lower().endswith(".dll")]
+    exes = [name for name in names if name.lower().endswith(".exe")]
+    LOG.write("program directory: %d entries, %d exe, %d dll, program name present: %s" % (
+        len(names), len(exes), len(dlls), "yes" if base in names else "no"))
+    shown = exes[:30]
+    LOG.write("program directory exe: %s" % (", ".join(shown) if shown else "(none)"))
+    if len(exes) > len(shown):
+        LOG.write("program directory exe: %d more" % (len(exes) - len(shown)))
+
 def run_logged(cmd, cwd=None, env=None, what="command"):
     """Runs a command with its output going to the log; raises SetupError with the output tail."""
     LOG.write("$ " + " ".join(cmd))
-    p = subprocess.run(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    try:
+        p = subprocess.run(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    except FileNotFoundError as e:
+        log_spawn_failure(cmd[0] if cmd else "", e)
+        missing = e.filename or (cmd[0] if cmd else "")
+        raise SetupError("%s failed: the program is missing: %s" % (what, plain_path(str(missing))))
     out = p.stdout.decode("utf-8", "replace")
     LOG.write(out)
     if p.returncode != 0:
@@ -880,6 +927,13 @@ def get_toolchain(name, data_dir, ui):
                 f.write(tc["sha256"] + "\n")
             save_compiler_cache(tc, tdir)
     if kind == "llvm-mingw":
+        program = os.path.join(tdir, compiler_program(tc))
+        cache = compiler_cache_dir(tc)
+        LOG.write("compiler tree: %s" % plain_path(tdir))
+        LOG.write("compiler cache: %s ready=%s" % (
+            plain_path(cache), "yes" if toolchain_ready(cache, tc) else "no"))
+        LOG.write("compiler program: %s exists=%s" % (
+            plain_path(program), "yes" if os.path.isfile(longpath(program)) else "no"))
         require_llvm_mingw_programs(tc, tdir)
         return llvm_mingw_toolchain(tc, tdir)
     if kind == "zig":
@@ -1666,6 +1720,7 @@ def compile_gamecode(tc, manifest, gen_dir, obj_dir, jobs, cancel=None, progress
     done = [0]
     lock = threading.Lock()
     failures = []
+    spawn_logged = []
 
     def one(src):
         if cancel:
@@ -1675,6 +1730,11 @@ def compile_gamecode(tc, manifest, gen_dir, obj_dir, jobs, cancel=None, progress
         try:
             p = subprocess.run(cmd, env=tc.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         except FileNotFoundError as e:
+            with lock:
+                if not spawn_logged:
+                    spawn_logged.append(True)
+                    LOG.write("$ " + " ".join(cmd))
+                    log_spawn_failure(cmd[0] if cmd else "", e)
             missing = e.filename or (tc.cc[0] if tc.cc else "")
             raise SetupError("The compiler program is missing: %s" % plain_path(str(missing)))
         out = p.stdout.decode("utf-8", "replace")
