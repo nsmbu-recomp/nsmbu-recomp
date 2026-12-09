@@ -1,4 +1,4 @@
-#include "core/build_info.h"
+#include "app_title.h"
 #include "core/window_title.h"
 #include "guest_addr.h"
 
@@ -31,14 +31,9 @@ int main() {
     window_title::format_settings_banner(banner, sizeof banner);
     check(std::strstr(banner, g_guest_build_label) != nullptr, "settings banner game label");
     check(ascii_only(banner), "settings banner ascii");
-    check(std::strstr(buf, "New Super Mario Bros. U") != nullptr, "app name");
-    check(std::strstr(buf, game) != nullptr, "game label");
-    check(std::strstr(buf, "Europe") == nullptr && std::strstr(buf, "European") == nullptr, "no region prose");
+    check(std::strcmp(buf, app_title::kName) == 0, "window title is app name only");
+    check(std::strstr(buf, game) == nullptr, "no game label in window title");
     check(ascii_only(buf), "ascii only");
-    if (build::dev()) {
-        check(std::strstr(buf, " git") != nullptr, "local build label");
-        check(std::strchr(buf, '+') == nullptr, "no git describe suffix");
-    } else
-        check(std::strstr(buf, build::version()) != nullptr, "release version");
+    check(game[0] != 0, "game label helper");
     return failures ? 1 : 0;
 }

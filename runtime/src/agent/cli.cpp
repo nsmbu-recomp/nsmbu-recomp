@@ -1,4 +1,4 @@
-#include "agent/mcp.h"
+#include "agent/cli.h"
 
 #include "agent/agent_ctl.h"
 #include "core/runtime.h"
@@ -22,7 +22,7 @@
 #include <unistd.h>
 #endif
 
-namespace agent_mcp {
+namespace agent_cli {
 #ifndef NDEBUG
 namespace {
 

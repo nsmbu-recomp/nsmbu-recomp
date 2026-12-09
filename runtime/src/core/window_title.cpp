@@ -75,13 +75,12 @@ void format_game_label(char* out, size_t cap) {
 }
 
 void format_base(char* out, size_t cap) {
-    if (!out || !cap)
+    if (!out || cap <= 1) {
+        if (out && cap)
+            out[0] = 0;
         return;
-    char release[48];
-    char game[48];
-    release_label(release, sizeof release);
-    format_game_label(game, sizeof game);
-    std::snprintf(out, cap, "%s - %s - %s", app_title::kName, release, game);
+    }
+    std::snprintf(out, cap, "%s", app_title::kName);
 }
 
 }

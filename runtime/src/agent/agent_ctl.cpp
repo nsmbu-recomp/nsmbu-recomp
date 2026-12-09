@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-#include "agent/mcp.h"
+#include "agent/cli.h"
 
 #ifndef _WIN32
 #include <unistd.h>
@@ -454,13 +454,13 @@ void expire_pad(uint64_t frame) {
 void init() {
 #ifndef NDEBUG
     g_active.store(true);
-    agent_mcp::start();
+    agent_cli::start();
 #endif
 }
 
 void shutdown() {
     if (!g_active.load()) return;
-    agent_mcp::stop();
+    agent_cli::stop();
     g_active.store(false);
 }
 
