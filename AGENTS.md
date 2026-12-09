@@ -7,7 +7,7 @@
 - Read the `cli` skill before other live commands.
 - For automated testing, run headless with `just scripted <name>` after setting `NSMBU_EXIT_AT_FRAME` (see `docs/developer/automation.md`).
 - Before a live check or a decompile, read the debug skill.
-- Put github issues and recomplauncher issues into the `issues/<folder-per-issue>` folder using folder
+- Keep open GitHub issues in `issues/github/` with `just issues`. File a RecompLauncher player-reports zip with the sync-recomp-issues skill. Do not store those reports under `issues/reports`.
 
 ## Versions
 
