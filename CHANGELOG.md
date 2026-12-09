@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   Shader recompile time is no longer measured or shown.
 - Settings, Debug, Logs can record performance, graphics, input, audio, or stalls.
   These logs slow the game and the log file grows quickly. Turn the box off after you save the log.
+- The log lists every saved setting when the game starts. The log records each later change.
 
 ### Fixed
 

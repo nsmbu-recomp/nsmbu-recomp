@@ -161,7 +161,10 @@ void load_locked() {
     if (g_loaded) return;
     g_loaded = true;
     std::string p = path();
-    if (p.empty()) return;
+    if (p.empty()) {
+        LOG("[settings] no saved settings");
+        return;
+    }
     std::ifstream in(p);
     std::string line;
     while (std::getline(in, line)) {
@@ -178,6 +181,20 @@ void load_locked() {
         std::string key = trim(line.substr(0, eq));
         if (!key.empty()) g_values[key] = trim(line.substr(eq + 1));
     }
+    if (g_values.empty()) {
+        LOG("[settings] no saved settings");
+        return;
+    }
+    LOG("[settings] %zu saved", g_values.size());
+    for (const auto& [key, value] : g_values) LOG("[settings] %s=%s", key.c_str(), value.c_str());
+}
+bool store_locked(const std::string& key, const std::string& value) {
+    auto it = g_values.find(key);
+    if (it != g_values.end() && it->second == value) return false;
+    if (it == g_values.end()) LOG("[settings] %s=%s", key.c_str(), value.c_str());
+    else LOG("[settings] %s: %s -> %s", key.c_str(), it->second.c_str(), value.c_str());
+    g_values[key] = value;
+    return true;
 }
 void save_locked() {
     std::string p = path();
@@ -201,16 +218,17 @@ bool env_set(std::initializer_list<env::Var> vars) {
 
 void save_display_locked() {
     using namespace gfx;
-    if (!env_set({env::DRC_MODE})) g_values["drcMode"] = kModeNames[display_saved_mode()];
+    bool changed = false;
+    if (!env_set({env::DRC_MODE})) changed = store_locked("drcMode", kModeNames[display_saved_mode()]) || changed;
     if (!env_set({env::DRC_PIP})) {
         char v[16];
-        g_values["pipCorner"] = kCornerNames[g_corner];
+        changed = store_locked("pipCorner", kCornerNames[g_corner]) || changed;
         snprintf(v, sizeof v, "%g", g_pip_size.load());
-        g_values["pipSize"] = v;
+        changed = store_locked("pipSize", v) || changed;
         snprintf(v, sizeof v, "%g", g_pip_opacity.load());
-        g_values["pipOpacity"] = v;
+        changed = store_locked("pipOpacity", v) || changed;
     }
-    save_locked();
+    if (changed) save_locked();
 }
 void save_display() {
     std::lock_guard<std::mutex> lk(g_mu);
@@ -258,8 +276,7 @@ bool get(const char* key, std::string& value) {
 void set(const char* key, const std::string& value) {
     std::lock_guard<std::mutex> lk(g_mu);
     load_locked();
-    g_values[key] = value;
-    save_locked();
+    if (store_locked(key, value)) save_locked();
 }
 void reload_settings() {
     std::lock_guard<std::mutex> lk(g_mu);
@@ -274,8 +291,9 @@ void set_res_scale(float s) { gfxvk::set_res_scale(s); }
 void graphics_changed() {
     std::lock_guard<std::mutex> lk(g_mu);
     load_locked();
+    bool changed = false;
     auto put = [&](const char* key, std::initializer_list<env::Var> vars, const std::string& v) {
-        if (!env_set(vars)) g_values[key] = v;
+        if (!env_set(vars)) changed = store_locked(key, v) || changed;
     };
     char res[16];
     snprintf(res, sizeof res, "%g", gfxvk::requested_res_scale());
@@ -300,14 +318,14 @@ void graphics_changed() {
     put("aspect", {env::ASPECT}, aspect);
     put("aspectStretch", {env::ASPECT_STRETCH}, aspect::stretch_image() ? "1" : "0");
     if (!env_set({env::VK_PRESENT_MODE}) && gfxvk::present_mode_user_set()) {
-        g_values["vkPresentMode"] = std::to_string(gfxvk::present_mode());
-        g_values["vkPresentChosen"] = "1";
+        changed = store_locked("vkPresentMode", std::to_string(gfxvk::present_mode())) || changed;
+        changed = store_locked("vkPresentChosen", "1") || changed;
     }
     if (!env_set({env::VK_GPU}) && !gfxvk::device_inventory.empty()) {
         const std::string gpu = gfxvk::device_setting();
-        g_values["gpu"] = gpu.empty() ? "dedicated" : gpu;
+        changed = store_locked("gpu", gpu.empty() ? "dedicated" : gpu) || changed;
     }
-    save_locked();
+    if (changed) save_locked();
 }
 
 void remember_keyboard_focus() {
@@ -461,9 +479,9 @@ void window_resized() {
     {
         std::lock_guard<std::mutex> lk(g_mu);
         load_locked();
-        if (g_values["windowWidth"] == bw && g_values["windowHeight"] == bh) return;
-        g_values["windowWidth"] = bw;
-        g_values["windowHeight"] = bh;
+        const bool width = store_locked("windowWidth", bw);
+        const bool height = store_locked("windowHeight", bh);
+        if (!width && !height) return;
         save_locked();
     }
 #endif
@@ -478,7 +496,7 @@ void tv_fullscreen_changed() {
         load_locked();
         auto it = g_values.find("tvFullScreen");
         if ((it == g_values.end() ? std::string("0") : it->second) == on) return;
-        g_values["tvFullScreen"] = on;
+        store_locked("tvFullScreen", on);
         save_locked();
     }
     LOG("[display] TV window full screen %s: remembered for the next start", on == "1" ? "on" : "off");

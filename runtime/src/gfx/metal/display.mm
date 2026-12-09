@@ -9,6 +9,7 @@
 #endif
 #import <QuartzCore/QuartzCore.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <map>
@@ -63,10 +64,36 @@ static NSString* settings_path() {
     if (env::NO_HOST_INPUT()) return nil;
     return [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Application Support/nsmbu/display.plist"];
 }
+static std::string setting_text(id value) {
+    if (value == nil || value == [NSNull null]) return {};
+    NSString* text = [value isKindOfClass:[NSString class]] ? (NSString*)value : [value description];
+    const char* s = text.UTF8String;
+    return s ? std::string(s) : std::string();
+}
+static void log_loaded_settings() {
+    std::vector<std::string> keys;
+    keys.reserve(g_settings.count);
+    for (id key in g_settings) {
+        if ([key isKindOfClass:[NSString class]] && ((NSString*)key).UTF8String)
+            keys.emplace_back(((NSString*)key).UTF8String);
+    }
+    std::sort(keys.begin(), keys.end());
+    if (keys.empty()) {
+        LOG("[settings] no saved settings");
+        return;
+    }
+    LOG("[settings] %zu saved", keys.size());
+    for (const std::string& key : keys) LOG("[settings] %s=%s", key.c_str(), setting_text(g_settings[@(key.c_str())]).c_str());
+}
 static void load_settings() {
     NSString* p = settings_path();
     g_settings = p ? [[NSDictionary dictionaryWithContentsOfFile:p] mutableCopy] : nil;
     if (!g_settings) g_settings = [NSMutableDictionary new];
+    static bool logged = false;
+    if (!logged) {
+        logged = true;
+        log_loaded_settings();
+    }
 }
 static void save_settings() {
     NSString* p = settings_path();
@@ -75,11 +102,24 @@ static void save_settings() {
                               withIntermediateDirectories:YES attributes:nil error:nil];
     [g_settings writeToFile:p atomically:YES];
 }
-static void set_setting(NSString* key, id value) {
-    if (!g_settings) load_settings();
+static bool assign_setting(NSString* key, id value) {
+    const char* name = key.UTF8String ? key.UTF8String : "";
+    id old = g_settings[key];
+    const bool had = old != nil;
+    const std::string next = value ? setting_text(value) : std::string();
+    const std::string prev = had ? setting_text(old) : std::string();
+    if (value && had && prev == next) return false;
+    if (!value && !had) return false;
     if (value) g_settings[key] = value;
     else [g_settings removeObjectForKey:key];
-    save_settings();
+    if (!value) LOG("[settings] %s cleared", name);
+    else if (!had) LOG("[settings] %s=%s", name, next.c_str());
+    else LOG("[settings] %s: %s -> %s", name, prev.c_str(), next.c_str());
+    return true;
+}
+static void set_setting(NSString* key, id value) {
+    if (!g_settings) load_settings();
+    if (assign_setting(key, value)) save_settings();
 }
 
 bool host_setting(const char* key, std::string& value) {
@@ -91,12 +131,14 @@ bool host_setting(const char* key, std::string& value) {
 }
 void set_host_setting(const char* key, const std::string& value) { set_setting(@(key), @(value.c_str())); }
 static void save_options() {
-    g_settings[@"drcMode"] = @(kModeNames[display_saved_mode()]);
-    g_settings[@"pipCorner"] = @(kCornerNames[g_corner]);
-    g_settings[@"pipSize"] = @(g_pip_size.load());
-    g_settings[@"pipOpacity"] = @(g_pip_opacity.load());
-    g_settings[@"scaleFilter"] = @(kFilterNames[g_filter]);
-    save_settings();
+    if (!g_settings) load_settings();
+    bool changed = false;
+    changed = assign_setting(@"drcMode", @(kModeNames[display_saved_mode()])) || changed;
+    changed = assign_setting(@"pipCorner", @(kCornerNames[g_corner])) || changed;
+    changed = assign_setting(@"pipSize", @(g_pip_size.load())) || changed;
+    changed = assign_setting(@"pipOpacity", @(g_pip_opacity.load())) || changed;
+    changed = assign_setting(@"scaleFilter", @(kFilterNames[g_filter])) || changed;
+    if (changed) save_settings();
 }
 #if TARGET_OS_IPHONE
 static constexpr int kDefaultCorner = 1;  // top right, clear of the on-screen buttons (ios/touch_controls.mm)

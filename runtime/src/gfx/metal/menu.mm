@@ -24,6 +24,7 @@
 #endif
 #include "core/runtime.h"
 #include "core/build_info.h"
+#include <cstdio>
 #include "core/window_title.h"
 
 namespace gfx {
@@ -66,7 +67,44 @@ static id pref(NSString* key) {
     }
     return [NSUserDefaults.standardUserDefaults objectForKey:key];
 }
+static bool pref_same(id old, id value) {
+    if (old == value) return true;
+    if (old == nil || value == nil) return false;
+    if ([old isKindOfClass:[NSNumber class]] && [value isKindOfClass:[NSNumber class]])
+        return [(NSNumber*)old isEqualToNumber:(NSNumber*)value];
+    if ([old isKindOfClass:[NSString class]] && [value isKindOfClass:[NSString class]])
+        return [(NSString*)old isEqualToString:(NSString*)value];
+    return [[old description] isEqualToString:[value description]];
+}
+static void pref_text(id value, char* dst, size_t n) {
+    NSString* text = nil;
+    if (value != nil && value != [NSNull null])
+        text = [value isKindOfClass:[NSString class]] ? (NSString*)value : [value description];
+    snprintf(dst, n, "%s", text.UTF8String ? text.UTF8String : "");
+}
+static void note_pref(NSString* key, id value) {
+    const char* name = key.UTF8String ? key.UTF8String : "";
+    id old = pref(key);
+    if (old != nil && pref_same(old, value)) return;
+    char next[128];
+    pref_text(value, next, sizeof next);
+    if (old == nil) {
+        LOG("[settings] %s=%s", name, next);
+        return;
+    }
+    char prev[128];
+    pref_text(old, prev, sizeof prev);
+    LOG("[settings] %s: %s -> %s", name, prev, next);
+}
+static void log_saved_pref(NSString* key) {
+    id value = pref(key);
+    if (value == nil) return;
+    char text[128];
+    pref_text(value, text, sizeof text);
+    LOG("[settings] %s=%s", key.UTF8String ? key.UTF8String : "", text);
+}
 static void set_pref(NSString* key, id value) {
+    note_pref(key, value);
     if (portable_prefs_path()) {
         pref(key);
         g_portable_prefs[key] = value;
@@ -95,6 +133,9 @@ static void load_prefs() {
 #ifdef NSMBU_HAS_VULKAN
     if (saved(@"vkPresentMode", {env::VK_PRESENT_MODE})) gfxvk::set_present_mode([pref(@"vkPresentMode") intValue]);
 #endif
+    for (NSString* key in @[ @"resScale", @"aniso", @"fxaa", @"fps60", @"fpsUnlocked", @"interpFps", @"fps60Paced",
+                             @"fpsHighPaced", @"aspect", @"aspectStretch", @"vkPresentMode" ])
+        log_saved_pref(key);
 }
 static void save_prefs() {
     if (!g_prefs || !g_prefs_loaded) return;

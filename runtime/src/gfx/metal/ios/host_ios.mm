@@ -5,6 +5,7 @@
 #import <UIKit/UIKit.h>
 
 #include <atomic>
+#include <cstdio>
 #include <cstdlib>
 #include <ctime>
 
@@ -52,7 +53,46 @@ bool env_set(std::initializer_list<env::Var> vars) {
     return false;
 }
 id pref(NSString* key) { return [NSUserDefaults.standardUserDefaults objectForKey:key]; }
-void set_pref(NSString* key, id value) { [NSUserDefaults.standardUserDefaults setObject:value forKey:key]; }
+bool pref_same(id old, id value) {
+    if (old == value) return true;
+    if (old == nil || value == nil) return false;
+    if ([old isKindOfClass:[NSNumber class]] && [value isKindOfClass:[NSNumber class]])
+        return [(NSNumber*)old isEqualToNumber:(NSNumber*)value];
+    if ([old isKindOfClass:[NSString class]] && [value isKindOfClass:[NSString class]])
+        return [(NSString*)old isEqualToString:(NSString*)value];
+    return [[old description] isEqualToString:[value description]];
+}
+void pref_text(id value, char* dst, size_t n) {
+    NSString* text = nil;
+    if (value != nil && value != [NSNull null])
+        text = [value isKindOfClass:[NSString class]] ? (NSString*)value : [value description];
+    snprintf(dst, n, "%s", text.UTF8String ? text.UTF8String : "");
+}
+void note_pref(NSString* key, id value) {
+    const char* name = key.UTF8String ? key.UTF8String : "";
+    id old = pref(key);
+    if (old != nil && pref_same(old, value)) return;
+    char next[128];
+    pref_text(value, next, sizeof next);
+    if (old == nil) {
+        LOG("[settings] %s=%s", name, next);
+        return;
+    }
+    char prev[128];
+    pref_text(old, prev, sizeof prev);
+    LOG("[settings] %s: %s -> %s", name, prev, next);
+}
+void log_saved_pref(NSString* key) {
+    id value = pref(key);
+    if (value == nil) return;
+    char text[128];
+    pref_text(value, text, sizeof text);
+    LOG("[settings] %s=%s", key.UTF8String ? key.UTF8String : "", text);
+}
+void set_pref(NSString* key, id value) {
+    note_pref(key, value);
+    [NSUserDefaults.standardUserDefaults setObject:value forKey:key];
+}
 
 void load_prefs() {
     g_prefs_loaded = true;
@@ -70,6 +110,9 @@ void load_prefs() {
         aspect::set_stretch_image([pref(@"aspectStretch") boolValue]);
     else if (!env_set({env::ASPECT_STRETCH}))
         aspect::set_stretch_image(YES);
+    for (NSString* key in @[ @"resScale", @"aniso", @"fxaa", @"fps60", @"interpFps", @"fps60Paced", @"fpsHighPaced",
+                             @"aspect", @"aspectStretch" ])
+        log_saved_pref(key);
 }
 void save_prefs() {
     if (env::NO_HOST_INPUT() || !g_prefs_loaded) return;
