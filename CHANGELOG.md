@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- On Android, Play starts the game after setup. The app no longer stops with an SDL version error (#112).
 - On older Intel graphics in Windows, shader precompile finishes, and the game picture shows in the window (#104).
 - In a menu, the south button accepts and the east button goes back on the GamePad, Pro Controller, and Wii Remote.
   East does not also accept, including on a second controller.

@@ -57,7 +57,8 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
     private static final String TAG = "SDL";
     private static final int SDL_MAJOR_VERSION = 3;
     private static final int SDL_MINOR_VERSION = 4;
-    private static final int SDL_MICRO_VERSION = 18;
+    // Must match the SDL3 tarball in cmake/WindowsDependencies.cmake and cmake/SetupGui.cmake.
+    private static final int SDL_MICRO_VERSION = 22;
 
     public static boolean mIsResumedCalled, mHasFocus;
     public static final boolean mHasMultiWindow = (Build.VERSION.SDK_INT >= 24  );
