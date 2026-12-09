@@ -38,8 +38,7 @@ There is no `nsmbu scenario` command.
 ## 4. A live picture
 
 This loop can fail a live picture of a course, the world map, file select, or the pause menu.
-The live-control interface is the `cli` skill.
-Load `python3 tools/run/cli.py skills get core` before the first command.
+The live-control interface is the `cli` skill (`.cursor/skills/cli/SKILL.md`).
 There is one live game.
 `open` starts it with no audio.
 `close` quits it.

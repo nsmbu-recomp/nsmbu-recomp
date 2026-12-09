@@ -769,6 +769,22 @@ def compiler_program(tc):
     triple = tc.get("triple", "x86_64-w64-mingw32")
     return os.path.join("bin", triple + "-clang.exe")
 
+def llvm_mingw_toolchain(tc, tdir):
+    """llvm-mingw cc/cxx/ar command prefixes for an unpacked tree."""
+    b = os.path.join(tdir, "bin")
+    triple = tc.get("triple", "x86_64-w64-mingw32")
+    return Toolchain([os.path.join(b, triple + "-clang.exe")], [os.path.join(b, triple + "-clang++.exe")],
+                      [os.path.join(b, "llvm-ar.exe")], rsp=True, desc="llvm-mingw " + tc["dir"])
+
+def require_llvm_mingw_programs(tc, tdir):
+    """Raise when an llvm-mingw tree is missing the compiler setup is about to run."""
+    program = compiler_program(tc)
+    if not program:
+        return
+    path = os.path.join(tdir, program)
+    if not os.path.isfile(longpath(path)):
+        raise SetupError("The compiler program is missing: %s" % plain_path(path))
+
 def toolchain_ready(tdir, tc):
     """True when this unpacked compiler matches the pin.
 
@@ -864,10 +880,8 @@ def get_toolchain(name, data_dir, ui):
                 f.write(tc["sha256"] + "\n")
             save_compiler_cache(tc, tdir)
     if kind == "llvm-mingw":
-        b = os.path.join(tdir, "bin")
-        triple = tc.get("triple", "x86_64-w64-mingw32")
-        return Toolchain([os.path.join(b, triple + "-clang.exe")], [os.path.join(b, triple + "-clang++.exe")],
-                         [os.path.join(b, "llvm-ar.exe")], rsp=True, desc="llvm-mingw " + tc["dir"])
+        require_llvm_mingw_programs(tc, tdir)
+        return llvm_mingw_toolchain(tc, tdir)
     if kind == "zig":
         z = os.path.join(tdir, "zig")
         env = dict(os.environ)

@@ -17,6 +17,8 @@ enum class Convert : uint8_t {
     D24S8,
     D24_R32F,
     X24_8_32F,
+    R8_R16,
+    RGBA8_RGBA16,
 };
 
 struct FormatInfo {

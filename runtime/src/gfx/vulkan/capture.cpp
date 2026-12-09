@@ -97,7 +97,8 @@ std::vector<uint8_t> read_rgba(Surface& source,bool encodeSrgb) {
  case VK_FORMAT_R8G8B8A8_SRGB:case VK_FORMAT_B8G8R8A8_SRGB:alreadySrgb=true;[[fallthrough]];
  case VK_FORMAT_R8G8B8A8_UNORM:case VK_FORMAT_B8G8R8A8_UNORM:case VK_FORMAT_A2B10G10R10_UNORM_PACK32:case VK_FORMAT_B10G11R11_UFLOAT_PACK32:bytes=4;break;
  case VK_FORMAT_R8_UNORM:bytes=1;break;
- case VK_FORMAT_R16G16B16A16_SFLOAT:bytes=8;break;
+ case VK_FORMAT_R16_UNORM:bytes=2;break;
+ case VK_FORMAT_R16G16B16A16_UNORM:case VK_FORMAT_R16G16B16A16_SFLOAT:bytes=8;break;
  case VK_FORMAT_R32G32B32A32_SFLOAT:bytes=16;break;
  default:throw std::runtime_error("unsupported TV PNG capture VkFormat "+std::to_string(source.fmt.pixel));
  }
@@ -117,6 +118,8 @@ std::vector<uint8_t> read_rgba(Surface& source,bool encodeSrgb) {
    case VK_FORMAT_R8G8B8A8_UNORM:case VK_FORMAT_R8G8B8A8_SRGB:for(unsigned c=0;c<3;++c)color[c]=pixel[c]/255.0f;break;
    case VK_FORMAT_B8G8R8A8_UNORM:case VK_FORMAT_B8G8R8A8_SRGB:for(unsigned c=0;c<3;++c)color[c]=pixel[2-c]/255.0f;break;
    case VK_FORMAT_R8_UNORM:color[0]=color[1]=color[2]=pixel[0]/255.0f;break;
+   case VK_FORMAT_R16_UNORM:{uint16_t v;memcpy(&v,pixel,2);color[0]=color[1]=color[2]=v/65535.0f;break;}
+   case VK_FORMAT_R16G16B16A16_UNORM:for(unsigned c=0;c<3;++c){uint16_t v;memcpy(&v,pixel+c*2,2);color[c]=v/65535.0f;}break;
    case VK_FORMAT_A2B10G10R10_UNORM_PACK32:{uint32_t v;memcpy(&v,pixel,4);for(unsigned c=0;c<3;++c)color[c]=float((v>>(c*10))&1023)/1023;break;}
    case VK_FORMAT_R16G16B16A16_SFLOAT:for(unsigned c=0;c<3;++c){uint16_t v;memcpy(&v,pixel+c*2,2);color[c]=half(v);}break;
    case VK_FORMAT_R32G32B32A32_SFLOAT:memcpy(color,pixel,12);break;

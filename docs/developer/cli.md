@@ -16,7 +16,6 @@ just replay tools/replay/1-1.replay --uncapped
 just record door 1-1
 just decomp
 just mcp --open 1-1
-just cli skills get core
 ```
 
 `just decomp` starts `build/decomp-debug/nsmbu`.
@@ -42,7 +41,7 @@ A warm build, same compilers and flags, can run `cmake --build build/debug` only
 
 ## Live game
 
-`python3 tools/run/cli.py skills get core` is the command guide.
+The command guide is `.cursor/skills/cli/SKILL.md`.
 `open` starts one muted debug game in the background.
 `close` quits it.
 A debug build listens on `127.0.0.1`.

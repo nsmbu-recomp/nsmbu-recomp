@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Drive one live NSMBU debug game. Agents load `skills get core` before the first command."""
+"""Drive one live NSMBU debug game."""
 import argparse
 import json
 import os
@@ -16,7 +16,6 @@ sys.path.insert(0, os.path.join(ROOT, "tools", "lib"))
 import tmpdir
 
 LAUNCH = os.path.join(ROOT, "tools", "run", "launch.py")
-SKILLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cli_skills")
 
 BUTTONS = {
     "A": 0x8000,
@@ -211,7 +210,7 @@ def add_frames(parser):
 def parser():
     main = argparse.ArgumentParser(
         prog="cli",
-        description="Drive the live NSMBU debug game. Start with: python3 tools/run/cli.py skills get core",
+        description="Drive the live NSMBU debug game.",
     )
     sub = main.add_subparsers(dest="command", required=True)
 
@@ -250,14 +249,6 @@ def parser():
 
     picture = sub.add_parser("picture", help="write TV frames")
     picture.add_argument("paths", nargs="+")
-
-    skills = sub.add_parser("skills", help="list or print a guide")
-    skills_sub = skills.add_subparsers(dest="skills_command", required=True)
-    skills_sub.add_parser("list", help="list guides")
-    get = skills_sub.add_parser("get", help="print a guide")
-    get.add_argument("name")
-    path = skills_sub.add_parser("path", help="print a guide path")
-    path.add_argument("name", nargs="?")
     return main
 
 
@@ -300,23 +291,6 @@ def game_payload(argv):
     else:
         raise SystemExit(f"not a game command: {cmd}")
     return cmd, payload
-
-
-def skill_names():
-    if not os.path.isdir(SKILLS):
-        return []
-    names = []
-    for name in sorted(os.listdir(SKILLS)):
-        if name.endswith(".md"):
-            names.append(name[:-3])
-    return names
-
-
-def skill_file(name):
-    path = os.path.join(SKILLS, name + ".md")
-    if not os.path.isfile(path):
-        raise SystemExit(f"unknown guide: {name}")
-    return path
 
 
 def show_reply(cmd, reply, limit=None):
@@ -374,17 +348,6 @@ def cmd_open(launch):
 
 def main(argv=None):
     args = parser().parse_args(argv)
-    if args.command == "skills":
-        if args.skills_command == "list":
-            for name in skill_names():
-                print(name)
-            return
-        if args.skills_command == "path":
-            print(skill_file(args.name) if args.name else SKILLS)
-            return
-        with open(skill_file(args.name), "r", encoding="utf-8") as guide:
-            sys.stdout.write(guide.read())
-        return
     if args.command == "open":
         cmd_open(args.launch)
         return

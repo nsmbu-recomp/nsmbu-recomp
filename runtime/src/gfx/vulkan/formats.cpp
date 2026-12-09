@@ -1,5 +1,6 @@
 
 #include "formats.h"
+#include "gfx/tv_color_depth.h"
 #include <cstring>
 
 namespace gfxvk {
@@ -154,6 +155,12 @@ void convert_row(Convert c, const uint8_t* src, uint8_t* dst, uint32_t n) {
         break;
     case Convert::X24_8_32F:
         memcpy(dst, src, n * 8);
+        break;
+    case Convert::R8_R16:
+        gfx::expand_unorm8(src, dst, n);
+        break;
+    case Convert::RGBA8_RGBA16:
+        gfx::expand_unorm8(src, dst, n * 4);
         break;
     }
 }

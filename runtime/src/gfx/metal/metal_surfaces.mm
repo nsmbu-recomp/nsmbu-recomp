@@ -1,4 +1,5 @@
 #include "gfx/aspect.h"
+#include "gfx/tv_color_depth.h"
 #include "gfx/aspect_view.h"
 #include "gfx/color_seed.h"
 #include "gfx/render_mips.h"
@@ -139,6 +140,22 @@ static id<MTLTexture> make_texture(Surface* s, MTLTextureType type, bool forRend
         scale = 1.0f;
         ax = ay = 1.0f;
     }
+    FormatInfo savedFmt = s->fmt;
+    if (forRendering && s->addr && !s->isDepth && type == MTLTextureType2D && (s->format == 0x001 || s->format == 0x01a)) {
+        s->fmt = format_info(s->format, false);
+        const auto depth = tv_color_depth(s->format, s->width, s->height, s->tileMode, scale);
+        if (depth == TvColorDepth::R8ToR16) {
+            s->fmt.pixel = MTLPixelFormatR16Unorm;
+            s->fmt.bytesPerBlock = 1;
+            s->fmt.hostBytesPerBlock = 2;
+            s->fmt.convert = Convert::R8_R16;
+        } else if (depth == TvColorDepth::RGBA8ToRGBA16) {
+            s->fmt.pixel = MTLPixelFormatRGBA16Unorm;
+            s->fmt.bytesPerBlock = 4;
+            s->fmt.hostBytesPerBlock = 8;
+            s->fmt.convert = Convert::RGBA8_RGBA16;
+        }
+    }
     MTLTextureDescriptor* td = [MTLTextureDescriptor new];
     td.textureType = type;
     td.pixelFormat = s->fmt.pixel;
@@ -152,6 +169,7 @@ static id<MTLTexture> make_texture(Surface* s, MTLTextureType type, bool forRend
     td.storageMode = MTLStorageModePrivate;
     if (s->fmt.compressed && !s->fmt.bcDecode) td.usage = MTLTextureUsageShaderRead | MTLTextureUsagePixelFormatView;
     id<MTLTexture> t = [R.device newTextureWithDescriptor:td];
+    if (!t) s->fmt = savedFmt;
     if (t) {
         s->scale = scale;
         s->ax = ax;
@@ -852,9 +870,19 @@ static uint32_t element_offset(const LatteAddrLib::AddrSurfaceInfo_OUT& info, La
 // GX2CopySurface destinations with a linear tile mode (as Cemu reads back linear surfaces). The game
 // renders some pictures into a linear-aligned target and JPEG-encodes them from guest memory (issue
 // #53). Texels are written at the guest size; only formats whose host texels are the guest's bytes.
+static bool host_matches_guest(const FormatInfo& f) {
+    if (f.convert == Convert::R8_R16 || f.convert == Convert::RGBA8_RGBA16) return true;
+    return f.convert == Convert::NONE && f.hostBytesPerBlock == f.bytesPerBlock;
+}
+static std::vector<uint8_t> guest_from_host(const FormatInfo& f, const uint8_t* host, uint32_t pixels) {
+    if (f.convert == Convert::NONE) return {host, host + size_t(pixels) * f.bytesPerBlock};
+    std::vector<uint8_t> out(size_t(pixels) * f.bytesPerBlock);
+    quantize_unorm16(host, out.data(), pixels * (f.convert == Convert::R8_R16 ? 1u : 4u));
+    return out;
+}
 static bool can_write_back(const Surface* img) {
     const FormatInfo& f = img->fmt;
-    bool ok = img->tex && !f.compressed && !f.depth && f.convert == Convert::NONE && f.hostBytesPerBlock == f.bytesPerBlock &&
+    bool ok = img->tex && !f.compressed && !f.depth && host_matches_guest(f) &&
               img->tex.textureType == MTLTextureType2D;
     if (!ok) {
         static bool logged = false;
@@ -865,7 +893,7 @@ static bool can_write_back(const Surface* img) {
 }
 // the texels of img at the guest size w x h (its top-left), read from the GPU (waits for it)
 static std::vector<uint8_t> read_guest_texels(Surface* img, uint32_t w, uint32_t h) {
-    const uint32_t bytes = img->fmt.bytesPerBlock;
+    const uint32_t bytes = img->fmt.hostBytesPerBlock ? img->fmt.hostBytesPerBlock : img->fmt.bytesPerBlock;
     id<MTLTexture> src = img->tex;
     if (src.width != img->width || src.height != img->height) {
         // a render target at the internal resolution: filter it down to the guest size first
@@ -886,7 +914,7 @@ static std::vector<uint8_t> read_guest_texels(Surface* img, uint32_t w, uint32_t
     [b endEncoding];
     wait_idle();
     const uint8_t* raw = (const uint8_t*)buf.contents;
-    return std::vector<uint8_t>(raw, raw + (size_t)w * h * bytes);
+    return guest_from_host(img->fmt, raw, w * h);
 }
 // GX2CopySurface done on the GPU into a linear destination: the game reads it once the call returns
 static void write_back_linear_copy(Surface* img, GX2Surface* d, uint32_t dbase, uint32_t dstMip, uint32_t dstSlice, uint32_t w, uint32_t h) {

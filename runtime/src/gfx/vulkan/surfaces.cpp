@@ -1,4 +1,5 @@
 #include "gfx/aspect.h"
+#include "gfx/tv_color_depth.h"
 #include "gfx/aspect_view.h"
 #include "gfx/res_presets.h"
 #include "gfx/render_mips.h"
@@ -824,6 +825,29 @@ void create_surface_image(Surface* s, bool forRendering, VkExtent3D explicitExte
         const bool sign = (s->format & 0x200) && (s->format & 0x3f) >= 0x34;
         s->fmt.pixel = sign ? VK_FORMAT_R8G8B8A8_SNORM : (s->format & 0x400) ? VK_FORMAT_R8G8B8A8_SRGB : VK_FORMAT_R8G8B8A8_UNORM;
     }
+    const bool guestTarget = forRendering && s->addr && !s->isDepth && !explicitExtent.width && !explicitExtent.height &&
+                             !explicitExtent.depth && (s->format == 0x001 || s->format == 0x01a);
+    if (guestTarget) {
+        FormatInfo native = format_info(s->format, false);
+        s->fmt = native;
+        const auto depth = gfx::tv_color_depth(s->format, s->width, s->height, s->tileMode, s->scale);
+        if (depth == gfx::TvColorDepth::R8ToR16) {
+            s->fmt.pixel = VK_FORMAT_R16_UNORM;
+            s->fmt.bytesPerBlock = 1;
+            s->fmt.hostBytesPerBlock = 2;
+            s->fmt.convert = Convert::R8_R16;
+        } else if (depth == gfx::TvColorDepth::RGBA8ToRGBA16) {
+            s->fmt.pixel = VK_FORMAT_R16G16B16A16_UNORM;
+            s->fmt.bytesPerBlock = 4;
+            s->fmt.hostBytesPerBlock = 8;
+            s->fmt.convert = Convert::RGBA8_RGBA16;
+        }
+        VkFormatProperties trial{};
+        vkGetPhysicalDeviceFormatProperties(R.physicalDevice, s->fmt.pixel, &trial);
+        const VkFormatFeatureFlags need = VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT | VK_FORMAT_FEATURE_TRANSFER_SRC_BIT |
+                                          VK_FORMAT_FEATURE_TRANSFER_DST_BIT | VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT;
+        if ((trial.optimalTilingFeatures & need) != need) s->fmt = native;
+    }
     VkFormatProperties properties{}; vkGetPhysicalDeviceFormatProperties(R.physicalDevice,s->fmt.pixel,&properties);
     auto features=properties.optimalTilingFeatures;
     VkFormatFeatureFlags required=VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT|VK_FORMAT_FEATURE_TRANSFER_SRC_BIT|VK_FORMAT_FEATURE_TRANSFER_DST_BIT;
@@ -1190,13 +1214,14 @@ static Surface* rescale(Surface* s) {
     }
     if(s->scale==wanted&&s->ax==ax&&s->ay==ay&&(s->usage&attachment))return s;
     Surface replacement;
+    replacement.addr=s->addr;replacement.tileMode=s->tileMode;
     replacement.width=s->width;replacement.height=s->height;replacement.slices=s->slices;replacement.mips=s->mips;
     replacement.dim=s->dim;replacement.format=s->format;replacement.isDepth=s->isDepth;replacement.fmt=s->fmt;
     create_surface_image(&replacement,true);
     try { resample(s,&replacement,s->arrayLayers,1,1,0,0); }
     catch(...) { destroy_surface_image(&replacement);throw; }
     destroy_surface_image(s);
-    s->image=replacement.image;s->memory=replacement.memory;s->view=replacement.view;
+    s->image=replacement.image;s->memory=replacement.memory;s->view=replacement.view;s->fmt=replacement.fmt;
     s->extent=replacement.extent;s->layout=replacement.layout;s->use=replacement.use;s->usage=replacement.usage;s->createFlags=replacement.createFlags;s->scale=replacement.scale;s->ax=replacement.ax;s->ay=replacement.ay;s->sx=replacement.sx;s->sy=replacement.sy;
     forget_texture_views();return s;
 }
@@ -1847,9 +1872,19 @@ void clear_depth_stencil(const uint32_t*,uint32_t db,float depth,uint32_t stenci
 static bool linear_tile_mode(Latte::E_HWTILEMODE tm) {
     return tm==Latte::E_HWTILEMODE::TM_LINEAR_GENERAL||tm==Latte::E_HWTILEMODE::TM_LINEAR_ALIGNED;
 }
+static bool host_matches_guest(const FormatInfo& f) {
+    if (f.convert == Convert::R8_R16 || f.convert == Convert::RGBA8_RGBA16) return true;
+    return f.convert == Convert::NONE && f.hostBytesPerBlock == f.bytesPerBlock;
+}
+static std::vector<uint8_t> guest_from_host(const FormatInfo& f, const uint8_t* host, uint32_t pixels) {
+    if (f.convert == Convert::NONE) return {host, host + size_t(pixels) * f.bytesPerBlock};
+    std::vector<uint8_t> out(size_t(pixels) * f.bytesPerBlock);
+    gfx::quantize_unorm16(host, out.data(), pixels * (f.convert == Convert::R8_R16 ? 1u : 4u));
+    return out;
+}
 static bool can_write_back(const Surface* img) {
     const FormatInfo& f=img->fmt;
-    bool ok=!f.compressed&&!f.depth&&f.convert==Convert::NONE&&f.hostBytesPerBlock==f.bytesPerBlock&&img->imageType==VK_IMAGE_TYPE_2D;
+    bool ok=!f.compressed&&!f.depth&&host_matches_guest(f)&&img->imageType==VK_IMAGE_TYPE_2D;
     if(!ok) {
         static bool logged=false;
         if(!logged)LOG("[gfx] Vulkan: linear surface %08X (format %X) is not written back to guest memory",img->addr,img->format);
@@ -1859,7 +1894,7 @@ static bool can_write_back(const Surface* img) {
 }
 
 static std::vector<uint8_t> read_guest_texels(Surface* img,uint32_t layer,uint32_t w,uint32_t h) {
-    const uint32_t bytes=img->fmt.bytesPerBlock;
+    const uint32_t bytes=img->fmt.hostBytesPerBlock?img->fmt.hostBytesPerBlock:img->fmt.bytesPerBlock;
     Surface temp;Surface* src=img;
     if(img->extent.width!=img->width||img->extent.height!=img->height) {
 
@@ -1878,7 +1913,7 @@ static std::vector<uint8_t> read_guest_texels(Surface* img,uint32_t layer,uint32
         transition_image(src,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
         flush();
         const auto* raw=static_cast<const uint8_t*>(b.mapped);
-        std::vector<uint8_t> texels(raw,raw+size_t(w)*h*bytes);
+        std::vector<uint8_t> texels=guest_from_host(img->fmt,raw,w*h);
         defer_buffer(b);if(src==&temp)destroy_surface_image(&temp);
         return texels;
     } catch(...) { defer_buffer(b);if(src==&temp)destroy_surface_image(&temp);throw; }
@@ -1943,7 +1978,11 @@ void copy_surface_impl(uint32_t srcAddr,uint32_t srcMip,uint32_t srcSlice,uint32
         dd.dim=uint32_t(d->dim.value());dd.slices=std::max<uint32_t>(d->depth,1);
         if(dd.dim==uint32_t(Latte::E_DIM::DIM_2D)||dd.dim==uint32_t(Latte::E_DIM::DIM_1D))dd.slices=1;
         auto* dst=find_or_create_surface(dd,true);
-        if(!dst||dst->fmt.pixel!=gpuSrc->fmt.pixel)throw std::runtime_error("Vulkan GPU GX2CopySurface format conversion is unsupported");
+        const bool formatGap=dst&&dst->fmt.pixel!=gpuSrc->fmt.pixel;
+        auto promoted=[&](Convert c){return c==Convert::NONE||c==Convert::R8_R16||c==Convert::RGBA8_RGBA16;};
+        const bool tvPair=dst&&(gpuSrc->format&0x3f)==(dst->format&0x3f)&&promoted(gpuSrc->fmt.convert)&&promoted(dst->fmt.convert);
+        if(!dst||(formatGap&&!(tvPair&&scaled_copy_mode(gpuSrc->fmt)==ScaledCopy::Blit&&scaled_copy_mode(dst->fmt)==ScaledCopy::Blit)))
+            throw std::runtime_error("Vulkan GPU GX2CopySurface format conversion is unsupported");
         if(srcSlice>=gpuSrc->arrayLayers||dstSlice>=dst->arrayLayers)throw std::runtime_error("GX2CopySurface array slice is out of range");
         if(gpuSrc==dst&&gpuLevel==0&&srcSlice==dstSlice)return;
         bool self=gpuSrc->image==dst->image;
@@ -1965,7 +2004,7 @@ void copy_surface_impl(uint32_t srcAddr,uint32_t srcMip,uint32_t srcSlice,uint32
         if(!self)transition_image(dst,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_ACCESS_TRANSFER_WRITE_BIT);
         for(auto aspect:{VK_IMAGE_ASPECT_COLOR_BIT,VK_IMAGE_ASPECT_DEPTH_BIT,VK_IMAGE_ASPECT_STENCIL_BIT}) {
             if(!(gpuSrc->aspect&aspect))continue;
-            if(sw==tw&&sh==th) {
+            if(sw==tw&&sh==th&&!formatGap) {
                 VkImageCopy region{};region.srcSubresource={VkImageAspectFlags(aspect),gpuLevel,srcSlice,1};region.dstSubresource={VkImageAspectFlags(aspect),0,dstSlice,1};region.extent={sw,sh,1};
                 vkCmdCopyImage(command_buffer(),gpuSrc->image,gpuSrc->layout,dst->image,dst->layout,1,&region);
             } else {

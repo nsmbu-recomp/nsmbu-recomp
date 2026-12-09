@@ -1035,11 +1035,49 @@ class LongPaths(unittest.TestCase):
         with open(copied, "rb") as f:
             self.assertEqual(f.read(), b"cc")
 
+    def test_hollow_saved_compiler_is_redownloaded(self):
+        import shutil
+        import zipfile
+        top = tempfile.mkdtemp()
+        self.addCleanup(lambda: shutil.rmtree(setup.longpath(top), ignore_errors=True))
+        arc = os.path.join(top, "src.zip")
+        with zipfile.ZipFile(arc, "w") as z:
+            z.writestr("llvm-mingw-test/bin/x86_64-w64-mingw32-clang.exe", b"cc")
+        sha = setup.file_sha256(arc)
+        pins = {"toolchains": {"test-mingw": {"kind": "llvm-mingw", "url": "https://example.invalid/llvm-mingw-test.zip",
+                                              "sha256": sha, "size": os.path.getsize(arc), "dir": "llvm-mingw-test"}}}
+        cache = os.path.join(top, "cache", "llvm-mingw-test")
+        os.makedirs(cache)
+        with open(os.path.join(cache, ".nsmbu-toolchain"), "w", encoding="utf-8") as handle:
+            handle.write(sha + "\n")
+        calls = []
+
+        def fetch(url, dst, *a, **k):
+            calls.append(dst)
+            shutil.copyfile(arc, dst)
+
+        data = os.path.join(top, "data")
+        os.makedirs(data)
+        env = {k: v for k, v in os.environ.items() if k != "NSMBU_TOOLCHAIN_DIR"}
+        env["NSMBU_TOOLCHAIN_CACHE"] = os.path.join(top, "cache")
+        with mock.patch.object(setup, "load_toolchains", return_value=pins), mock.patch.object(setup, "download", fetch), \
+                mock.patch.dict(os.environ, env, clear=True), mock.patch.object(setup, "say"):
+            setup.get_toolchain("test-mingw", data, setup.UI(False))
+        self.assertEqual(calls, [os.path.join(data, "toolchain", "llvm-mingw-test.zip")])
+        installed = os.path.join(data, "toolchain", "llvm-mingw-test", "bin", "x86_64-w64-mingw32-clang.exe")
+        with open(installed, "rb") as handle:
+            self.assertEqual(handle.read(), b"cc")
+
     def test_pinned_toolchains_name_their_triple(self):
         tcs = setup.load_toolchains()["toolchains"]
         self.assertEqual(tcs["llvm-mingw-20260922-aarch64"]["triple"], "aarch64-w64-mingw32")
         self.assertNotIn("triple", tcs["llvm-mingw-20260922"])
         with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"NSMBU_TOOLCHAIN_DIR": d}):
+            for triple in ("aarch64-w64-mingw32", "x86_64-w64-mingw32"):
+                exe = os.path.join(d, "bin", triple + "-clang.exe")
+                os.makedirs(os.path.dirname(exe), exist_ok=True)
+                with open(exe, "w", encoding="utf-8") as handle:
+                    handle.write("x")
             tc = setup.get_toolchain("llvm-mingw-20260922-aarch64", d, setup.UI(False))
             self.assertEqual(os.path.basename(tc.cc[0]), "aarch64-w64-mingw32-clang.exe")
             tc = setup.get_toolchain("llvm-mingw-20260922", d, setup.UI(False))

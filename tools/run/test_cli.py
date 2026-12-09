@@ -81,17 +81,5 @@ class Format(unittest.TestCase):
             cli.show_reply("status", {"ok": False, "error": "timeout"})
 
 
-class Skills(unittest.TestCase):
-    def test_core_guide(self):
-        path = cli.skill_file("core")
-        with open(path, "r", encoding="utf-8") as guide:
-            text = guide.read()
-        help_text = " ".join(cli.parser().format_help().split())
-        self.assertIn("skills get core", help_text)
-        self.assertIn("python3 tools/run/cli.py open", text)
-        self.assertIn("close", text)
-        self.assertIn("core", cli.skill_names())
-
-
 if __name__ == "__main__":
     unittest.main()
