@@ -101,7 +101,3 @@ installer *args:
 # Android setup APK.
 apk *args:
     python3 tools/android/apk.py {{ args }}
-
-# Copy open GitHub issues into issues/github. Delete folders for closed issues.
-issues:
-    python3 tools/issues/sync_github.py

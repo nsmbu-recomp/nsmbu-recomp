@@ -26,4 +26,3 @@ When the title list comes back truncated, the script creates nothing.
 A log that fits is pasted into the issue body. A larger log is a secret gist linked from the issue. `gh` `--attach` accepts images and video, so it is not used for these logs.
 
 Done when the script exits 0 and its output names each created issue URL and each skipped report.
-Then run `just issues` so `issues/github/` matches GitHub.
