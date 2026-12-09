@@ -62,7 +62,8 @@ Each issue number in `## [X.Y.Z]` gets `fixed in dev` when that label is missing
 Leave the issue open.
 `gh issue edit <n> --add-label "fixed in dev"`
 When the issue already has the label, leave it.
-Done when every cited issue shows the label, the block names no issues, or the GitHub Release `vX.Y.Z` already exists and is not a draft.
+When an issue gets the label here and has no fixed-in-dev comment yet, read `.cursor/skills/issues-triage/fixed-in-dev-comment.md`, show the full comment, wait for approval, then post.
+Done when every cited issue shows the label and any needed fixed-in-dev comment is on GitHub, the block names no issues, or the GitHub Release `vX.Y.Z` already exists and is not a draft.
 The Issues heading takes the label off after that release exists.
 
 ## Checks

@@ -1,6 +1,6 @@
 ---
 name: issues-triage
-description: "Triage NSMBU GitHub issues. Close duplicates, ask for missing details, a retest more than two releases behind, and missing labels. Remove needs more info when the report is complete. Mark an unreleased fix fixed in dev. Close a published fix, remove that label, and tell them to reopen if it still happens. Use for /issues-triage."
+description: "Triage NSMBU GitHub issues. Close duplicates, ask for missing details, a retest more than two releases behind, and missing labels. Remove needs more info when the report is complete. Mark an unreleased fix fixed in dev and post the fixed-in-dev comment. Close a published fix, remove that label, and tell them to reopen if it still happens. Use for /issues-triage."
 ---
 
 # Issue triage
@@ -50,13 +50,14 @@ If the issue state is closed, stop unless the workflow step says to close it.
    `## [Unreleased]` and a heading with no such release are not this step.
    Done when `gh issue view <n>` shows the issue closed and `fixed in dev` absent. Stop.
 
-5. If the report is already fixed on `main` and that fix is not in a published release, make sure `fixed in dev` is on the issue and leave the issue open.
+5. If the report is already fixed on `main` and that fix is not in a published release, leave the issue open, add `fixed in dev` when it is missing, and post the fixed-in-dev comment when the issue does not already have one.
+   Read `.cursor/skills/issues-triage/fixed-in-dev-comment.md`.
    The latest published release is `gh release list --exclude-pre-releases --limit 1`.
    The issue number is under `## [Unreleased]`, or under a `## [X.Y.Z]` heading newer than that release, or the user confirms the fix.
-   When the issue already has `fixed in dev`, this step is done. Stop.
-   When the label is missing, add it. The label is the whole update.
-   `gh issue edit <n> --add-label "fixed in dev"`
-   Done when `gh issue view <n>` shows that label. Stop.
+   When the issue already has `fixed in dev` and a fixed-in-dev comment (see that file — Skip), this step is done. Stop.
+   When the label is missing, `gh issue edit <n> --add-label "fixed in dev"`.
+   When the comment is missing, show the full comment and wait for approval, as `AGENTS.md` requires, then `gh issue comment`.
+   Done when `gh issue view <n>` shows the label, the issue is still open, and either the comment URL or the skip rule applies. Stop.
 
 6. If a defect is more than two releases behind, ask for a retest on the latest release.
    The latest release is the first `## [x.y.z]` heading in `CHANGELOG.md`. Unreleased is not a release.
