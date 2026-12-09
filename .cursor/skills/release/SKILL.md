@@ -68,13 +68,12 @@ The Issues heading takes the label off after that release exists.
 
 ## Checks
 
-Done when `nsmbu test` and `nsmbu installer --no-open` have passed in the release worktree, or when `HEAD` there already contains `## [X.Y.Z]` and `git status` is clean.
-Read `docs/developer/commands.md` when a case fails.
+Follow the `e2e` skill in the release worktree.
+Done when that skill is done, or when `HEAD` there already contains `## [X.Y.Z]` and `git status` is clean.
 A failure from any other checkout, or from a binary that does not match `game/`, is a checkout mistake.
 Use the release worktree and rerun.
-Leave the setup window to the person at the machine.
 Keep every fix in the worktree with the changelog edits.
-When stopping here for review, report the version, branch, both command results, and `git diff --stat`.
+When stopping here for review, report the version, branch, the e2e result, and `git diff --stat`.
 List anything still broken.
 Linux does not compile the macOS or Windows package jobs.
 Those failures show up in `gh run view <id> --log-failed`.
