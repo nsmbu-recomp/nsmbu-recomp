@@ -6,9 +6,11 @@ description: "Ship or prepare an NSMBU release. Use when preparing a release or 
 # Release
 
 Ship a GitHub Release from `/home/econn/git/nsmbu-recomp`.
-Read the request and the checkout, then do the first stage whose done condition is still false.
+Read the request and the checkout, then do the first heading whose done condition is still false.
 A named test build uses the `test-release` skill.
 Every other request is a versioned release.
+Stop before Push when the user asked to prepare or review and the version block is still uncommitted.
+Continue through Tag when the user asked to publish or tag.
 
 ## Version
 
@@ -18,48 +20,91 @@ The git tag is `v` plus that string (`v0.4.0`).
 `tools/release/notes.py` copies that block into the GitHub Release body, so the heading has to be in the tagged commit.
 A changelog edit after the tag is published needs `gh release edit` to change the body.
 
-## Stages
+## Worktree
 
-Skip a stage that is already done.
-When the checked-out branch has diverged from its upstream, stop and report that.
-Stop before the push stage when the user asked to prepare or review and the version block is still uncommitted.
-Continue through the tag when the user asked to publish or tag.
+Do Branch, Changelog, Checks, Push, and Tag in a git worktree at `/home/econn/git/nsmbu-recomp-release`.
+Leave the checkout that invoked this skill as it is.
+Run git commands with `git -C /home/econn/git/nsmbu-recomp-release`.
 
-1. **Branch.** Use the open pull request whose head is `X.Y.Z`, or the branch the user names.
-   Check it out and fast-forward (`git pull --ff-only`).
-   With no such branch, check out `main` and fast-forward it.
-   Leave other open pull requests as they are.
-   Done when that branch is checked out and matches its upstream.
-2. **Changelog.** Done when `CHANGELOG.md` has `## [X.Y.Z]` and `## [Unreleased]` is empty.
-   When it is not, follow the `changelog` skill on this branch.
-3. **Checks.** Done when `nsmbu test` and `nsmbu installer --no-open` have passed in this checkout on this tree, or when `HEAD` already contains `## [X.Y.Z]` and the worktree is clean.
-   Follow the `cli` skill when a case fails.
-   A failure from any other checkout, or from a binary that does not match `game/`, is a checkout mistake.
-   Use this checkout and rerun.
-   Leave the setup window to the person at the machine.
-   Keep every fix in the working tree with the changelog edits.
-   When stopping here for review, report the version, branch, both command results, and `git diff --stat`.
-   List anything still broken.
-   Linux does not compile the macOS or Windows package jobs.
-   Those failures show up in `gh run view <id> --log-failed`.
-4. **Push.** Check out `main` and fast-forward when this stage starts on another branch.
-   When `## [X.Y.Z]` is absent from `CHANGELOG.md` on `main`, stop and report that the version block is still on the other branch.
-   When `CHANGELOG.md` has local changes and every other path is clean, commit that file and push `main`.
-   The commit message is `Release X.Y.Z`.
-   The push runs `.githooks/pre_push.py`: the release workflow guards, a zig Release compile of this tree, then `ctest`, `installer/test_setup.py`, and `recomp/test_builds.py`.
-   When that hook fails, fix the failure and make a new commit.
-   When any other path is modified, stop and report those paths.
-   Done when `HEAD` equals `origin/main` and that commit contains `## [X.Y.Z]`.
-5. **Tag.** `git tag vX.Y.Z`, then `git push origin vX.Y.Z`.
-   `.github/workflows/release.yml` publishes on that tag push.
-   The tag pattern has to be `v*`.
-   When the tag already exists on `origin` and `main` has moved, replace it: `git tag -d vX.Y.Z`, `git push origin :refs/tags/vX.Y.Z`, `git tag vX.Y.Z`, `git push origin vX.Y.Z`.
-   When the user asks only to watch or report, report the run and leave the tag.
-   Dry run without publishing: `gh workflow run release.yml -f dry_run=true`.
-   Use that only when the user asks for a dry run.
-6. **Watch.** Find the run with `gh run list --workflow=release.yml --limit 3` and wait with `gh run watch <id> --exit-status`.
-   On success, report the run URL and `gh release view vX.Y.Z --json url -q .url`.
-   Confirm `gh release view vX.Y.Z --json isDraft -q .isDraft` is `false`.
-   On failure, report the run URL and the failing step from `gh run view <id> --log-failed`, then stop.
-   After a person lands a fix on `origin/main`, return to the tag stage.
-   Done when the tag is on `origin`, the release workflow conclusion is `success`, and the GitHub Release exists and is not a draft.
+Reuse that path when it is already a worktree of this repo.
+Stop when the path exists and is not a worktree of this repo.
+
+`git fetch origin` in the invoking checkout, then add the worktree on the ref from Branch:
+
+```bash
+git worktree add /home/econn/git/nsmbu-recomp-release <branch>
+```
+
+When `<branch>` is already checked out in another worktree, add it detached at `origin/<branch>` instead.
+Fast-forward the worktree to its upstream (`git pull --ff-only` on a branch, or `git checkout --detach origin/<branch>` when detached).
+When that ref has diverged from its upstream, stop and report that.
+
+`git submodule update --init --recursive` in the worktree before a build.
+`game/` dumps are gitignored and stay in the invoking checkout.
+Link each ignored entry under that checkout's `game/` into the worktree `game/` (`active`, version folders, keys, and disc images).
+`game/README.md` stays the tracked file.
+
+## Branch
+
+Use the open pull request whose head is `X.Y.Z`, or the branch the user names.
+With no such branch, use `main`.
+Leave other open pull requests as they are.
+Done when the worktree is on that ref and matches its upstream.
+
+## Changelog
+
+Done when `CHANGELOG.md` has `## [X.Y.Z]` and `## [Unreleased]` is empty.
+When it is not, follow the `changelog` skill in the worktree.
+
+## Checks
+
+Done when `nsmbu test` and `nsmbu installer --no-open` have passed in the release worktree, or when `HEAD` there already contains `## [X.Y.Z]` and `git status` is clean.
+Follow the `cli` skill when a case fails.
+A failure from any other checkout, or from a binary that does not match `game/`, is a checkout mistake.
+Use the release worktree and rerun.
+Leave the setup window to the person at the machine.
+Keep every fix in the worktree with the changelog edits.
+When stopping here for review, report the version, branch, both command results, and `git diff --stat`.
+List anything still broken.
+Linux does not compile the macOS or Windows package jobs.
+Those failures show up in `gh run view <id> --log-failed`.
+
+## Push
+
+Move the worktree onto `main` and fast-forward when this heading starts on another ref.
+When `main` is already checked out elsewhere, detach the worktree at `origin/main` instead.
+When `## [X.Y.Z]` is absent from `CHANGELOG.md` on that `main`, stop and report that the version block is still on the other branch.
+When `CHANGELOG.md` has local changes and every other path is clean, commit that file and push `main` (`git push origin HEAD:main` from a detached worktree).
+The commit message is `Release X.Y.Z`.
+The push runs `.githooks/pre_push.py`: the release workflow guards, a zig Release compile of this tree, then `ctest`, `installer/test_setup.py`, and `recomp/test_builds.py`.
+When that hook fails, fix the failure and make a new commit.
+When any other path is modified, stop and report those paths.
+Done when the worktree `HEAD` equals `origin/main` and that commit contains `## [X.Y.Z]`.
+
+## Tag
+
+`git tag vX.Y.Z`, then `git push origin vX.Y.Z`.
+`.github/workflows/release.yml` publishes on that tag push.
+The tag pattern has to be `v*`.
+When the tag already exists on `origin` and `main` has moved, replace it: `git tag -d vX.Y.Z`, `git push origin :refs/tags/vX.Y.Z`, `git tag vX.Y.Z`, `git push origin vX.Y.Z`.
+When the user asks only to watch or report, report the run and leave the tag.
+Dry run without publishing: `gh workflow run release.yml -f dry_run=true`.
+Use that only when the user asks for a dry run.
+
+## Watch
+
+Find the run with `gh run list --workflow=release.yml --limit 3` and wait with `gh run watch <id> --exit-status`.
+On success, report the run URL and `gh release view vX.Y.Z --json url -q .url`.
+Confirm `gh release view vX.Y.Z --json isDraft -q .isDraft` is `false`.
+On failure, report the run URL and the failing step from `gh run view <id> --log-failed`, then stop.
+After a person lands a fix on `origin/main`, return to Tag.
+Done when the tag is on `origin`, the release workflow conclusion is `success`, and the GitHub Release exists and is not a draft.
+
+## Issues
+
+After that release exists and is not a draft, comment on each open issue whose number appears in the `## [X.Y.Z]` block.
+Ask them to try `X.Y.Z` and say whether it still happens.
+Leave the issue open.
+Follow the `pr-comments` skill for the note callout.
+Skip an issue that already has a comment asking to try this same version.
+Done when each of those issues is still open and GitHub has returned its comment URL.
