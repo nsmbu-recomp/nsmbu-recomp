@@ -94,7 +94,8 @@ If the issue state is closed, stop unless the workflow step says to close it.
    Ask them to retry on the latest release, say whether it still happens, and attach a new log from that run.
    For the log, use the path in the form and in `docs/reporting.md`.
    When the problem matches a row in the Extra logs table in `docs/reporting.md`, name that Logs checkbox.
-   Ask for a new `nsmbu.log` from a run with that box on, then ask them to turn the box off.
+   The boxes ship in the next release. v0.13.1 does not have them.
+   Ask for a new `nsmbu.log` from a run of that release with the box on, then ask them to turn the box off.
    When a required field is also missing, name it in this same comment.
    Ask for those fields instead of a save state (`slotN.bin`).
    Add `needs more info`.
@@ -104,7 +105,8 @@ If the issue state is closed, stop unless the workflow step says to close it.
 8. If a required field is missing, and step 7 did not post, ask only for those fields and add `needs more info`.
    Name each field. For a log, use the path in the form and in `docs/reporting.md`.
    When the problem matches a row in the Extra logs table in `docs/reporting.md`, name that Logs checkbox.
-   Ask for a new `nsmbu.log` from a run with that box on, then ask them to turn the box off.
+   The boxes ship in the next release. v0.13.1 does not have them.
+   Ask for a new `nsmbu.log` from a run of that release with the box on, then ask them to turn the box off.
    Ask for those fields instead of a save state (`slotN.bin`).
    Show the full comment and wait for approval, as `AGENTS.md` requires, then post with `gh issue comment`.
    Done when the user has approved, GitHub returns the comment URL, and `gh issue view <n>` shows the label.

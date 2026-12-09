@@ -274,7 +274,8 @@ def extra_log_note(story: str) -> str:
         return ""
     names = ", ".join(f"**{name}**" for name in boxes)
     return (
-        f"In Settings, open the Debug tab and turn on {names} under Logs. "
+        f"The next release adds log boxes under Settings, Debug, Logs. v0.13.1 does not have them. "
+        f"After you install that release, turn on {names}. "
         "Play until the problem happens, then turn the box off. "
         "Attach the new `nsmbu.log` from that run. "
         "These logs slow the game and the file grows quickly. "

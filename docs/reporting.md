@@ -61,7 +61,9 @@ Keys never appear in these logs.
 
 ## Extra logs
 
-Settings, then the Debug tab, then **Logs**.
+The next release adds these boxes. v0.13.1 does not have them.
+
+After you install that release, open Settings, then the Debug tab, then **Logs**.
 Each box is off until you turn it on.
 The box adds many lines to `nsmbu.log`.
 The game runs slower, and the file grows quickly.
