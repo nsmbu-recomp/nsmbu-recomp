@@ -159,7 +159,7 @@ On macOS the same program is `NSMBU.app/Contents/MacOS/nsmbu`.
 
 - [Feature guides](docs/features/)
 - [Recomp Launcher](docs/user/recomp-launcher.md)
-- [Logs for bug reports](docs/user/logs.md)
+- [How to write an issue](docs/reporting.md)
 
 ## Contributing
 

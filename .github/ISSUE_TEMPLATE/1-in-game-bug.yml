@@ -86,6 +86,6 @@ body:
         - From source: `nsmbu/logs/`
         - AppImage: `~/.config/nsmbu/logs/`
 
-        Full paths: https://github.com/nsmbu-recomp/nsmbu-recomp/blob/main/docs/user/logs.md
+        Full paths: https://github.com/nsmbu-recomp/nsmbu-recomp/blob/main/docs/reporting.md
     validations:
       required: true

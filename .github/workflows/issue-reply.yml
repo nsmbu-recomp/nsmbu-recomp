@@ -1,0 +1,44 @@
+# First comment on a new issue. Links docs/reporting.md and names the gaps
+# in that page (empty fields, no log, the wrong log, an old release, a save state).
+name: issue reply
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  reply:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Write the comment
+        run: python3 .github/scripts/issue_reply.py "$GITHUB_EVENT_PATH" CHANGELOG.md > "$RUNNER_TEMP/reply.json"
+
+      - name: Post the comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          reply="$RUNNER_TEMP/reply.json"
+          if gh api "repos/${GH_REPO}/issues/${ISSUE}/comments" --jq '.[].body' | grep -F 'nsmbu-issue-reply'; then
+            echo "reply already posted"
+            exit 0
+          fi
+          python3 - "$reply" <<'PY'
+          import json, sys
+          reply = json.load(open(sys.argv[1], encoding="utf-8"))
+          base = sys.argv[1]
+          open(base + ".md", "w", encoding="utf-8").write(reply["comment"])
+          open(base + ".flag", "w", encoding="utf-8").write("1" if reply["needs_more_info"] else "0")
+          PY
+          gh issue comment "$ISSUE" --body-file "${reply}.md"
+          if [ "$(cat "${reply}.flag")" = 1 ]; then
+            gh issue edit "$ISSUE" --add-label "needs more info"
+          fi

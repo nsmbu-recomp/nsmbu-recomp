@@ -9,6 +9,12 @@ Triage one GitHub issue on this repo, then stop.
 The next issue starts when the user asks.
 Read the `pr-comments` skill before you post a comment.
 
+`.github/workflows/issue-reply.yml` comments on each new issue.
+The comment links `docs/reporting.md` and names the gaps on that page.
+It adds `needs more info` when a gap is open.
+That comment is the ask for those gaps.
+Ask again only for a gap the comment missed.
+
 Open issues live in `issues/github/`. Run `just issues` before you read them, and again after each `gh` write.
 Triage only after that command exits 0.
 `issues/github/<n>/issue.md` is the issue: URL, state, author, labels, body, and comments.
@@ -41,7 +47,7 @@ A write step is done when `just issues` has run and that issue file shows the ch
    This step runs for the in-game and setup forms. A feature request skips it.
    A comment that already asks for a retest on that same latest release ends this step.
    Ask them to retry on the latest release, say whether it still happens, and attach a new log from that run.
-   For the log, use the path in the form and the logs doc it links.
+   For the log, use the path in the form and in `docs/reporting.md`.
    When a required field is also missing, name it in this same comment.
    Ask for those fields instead of a save state (`slotN.bin`).
    Add `needs more info`.
@@ -49,7 +55,7 @@ A write step is done when `just issues` has run and that issue file shows the ch
    Done when the user has approved, GitHub returns the comment URL, and the issue file shows the label.
 
 5. If a required field is missing, and step 4 did not post, ask only for those fields and add `needs more info`.
-   Name each field. For a log, use the path in the form and the logs doc it links.
+   Name each field. For a log, use the path in the form and in `docs/reporting.md`.
    Ask for those fields instead of a save state (`slotN.bin`).
    Show the full comment and wait for approval, as `AGENTS.md` requires, then post with `gh issue comment`.
    Done when the user has approved, GitHub returns the comment URL, and the issue file shows the label.
