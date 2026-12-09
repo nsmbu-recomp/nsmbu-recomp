@@ -1124,23 +1124,29 @@ class LongPaths(unittest.TestCase):
         self.assertEqual(tcs["llvm-mingw-20260922-aarch64"]["triple"], "aarch64-w64-mingw32")
         self.assertNotIn("triple", tcs["llvm-mingw-20260922"])
         with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"NSMBU_TOOLCHAIN_DIR": d}):
-            for triple in ("aarch64-w64-mingw32", "x86_64-w64-mingw32"):
-                exe = os.path.join(d, "bin", triple + "-clang.exe")
-                os.makedirs(os.path.dirname(exe), exist_ok=True)
-                with open(exe, "w", encoding="utf-8") as handle:
-                    handle.write("x")
-            log = capture_setup_log(self, d)
-            tc = setup.get_toolchain("llvm-mingw-20260922-aarch64", d, setup.UI(False))
-            self.assertEqual(os.path.basename(tc.cc[0]), "aarch64-w64-mingw32-clang.exe")
-            tc = setup.get_toolchain("llvm-mingw-20260922", d, setup.UI(False))
-            self.assertEqual(os.path.basename(tc.cxx[0]), "x86_64-w64-mingw32-clang++.exe")
-            with open(log, encoding="utf-8") as handle:
-                text = handle.read()
-            self.assertIn("compiler tree: " + d, text)
-            self.assertIn("aarch64-w64-mingw32-clang.exe exists=yes", text)
-            self.assertIn("x86_64-w64-mingw32-clang.exe exists=yes", text)
-            self.assertIn("compiler cache:", text)
-            self.assertIn("ready=no", text)
+            # Close setup.log before this block ends. TemporaryDirectory deletes the folder on the
+            # way out, and Windows refuses that delete while the log handle is still open.
+            try:
+                for triple in ("aarch64-w64-mingw32", "x86_64-w64-mingw32"):
+                    exe = os.path.join(d, "bin", triple + "-clang.exe")
+                    os.makedirs(os.path.dirname(exe), exist_ok=True)
+                    with open(exe, "w", encoding="utf-8") as handle:
+                        handle.write("x")
+                log = capture_setup_log(self, d)
+                tc = setup.get_toolchain("llvm-mingw-20260922-aarch64", d, setup.UI(False))
+                self.assertEqual(os.path.basename(tc.cc[0]), "aarch64-w64-mingw32-clang.exe")
+                tc = setup.get_toolchain("llvm-mingw-20260922", d, setup.UI(False))
+                self.assertEqual(os.path.basename(tc.cxx[0]), "x86_64-w64-mingw32-clang++.exe")
+                with open(log, encoding="utf-8") as handle:
+                    text = handle.read()
+                self.assertIn("compiler tree: " + d, text)
+                self.assertIn("aarch64-w64-mingw32-clang.exe exists=yes", text)
+                self.assertIn("x86_64-w64-mingw32-clang.exe exists=yes", text)
+                self.assertIn("compiler cache:", text)
+                self.assertIn("ready=no", text)
+            finally:
+                if setup.LOG.f is not None and not setup.LOG.f.closed:
+                    setup.LOG.f.close()
 
 class TranslationHooks(unittest.TestCase):
     """Setup translates the game by running recomp.py. A refused hook makes that process exit,
