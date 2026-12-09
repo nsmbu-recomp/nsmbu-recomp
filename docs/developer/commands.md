@@ -2,7 +2,7 @@
 
 There is no TypeScript CLI and no `nsmbu` command on `PATH`.
 The game binary is the debug or release executable under `build/`.
-`just scripting` runs one inline Python script against one debug game.
+`just scripting` runs one inline Python script against one debug game. `-s NAME` selects that game so more than one can stay open.
 
 ## Build and launch
 
@@ -41,7 +41,7 @@ A warm build, same compilers and flags, can run `cmake --build build/debug` only
 
 ## Live game
 
-The script guide is `.cursor/skills/game/SKILL.md`.
+The script guide is `.cursor/skills/scripting/SKILL.md`.
 `open()` starts one muted debug game in the background.
 `close()` quits it.
 A debug build listens on `127.0.0.1`.

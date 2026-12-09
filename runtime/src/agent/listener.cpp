@@ -1,6 +1,7 @@
 #include "agent/listener.h"
 
 #include "agent/agent_ctl.h"
+#include "core/env.h"
 #include "core/runtime.h"
 #include "mods/mod_json.h"
 
@@ -32,6 +33,22 @@ int g_listen = -1;
 int g_port = 0;
 
 constexpr int kPort0 = 47616;
+constexpr int kPortCount = 32;
+
+// A named session writes its own URL file so two games do not share one listener.
+std::string url_filename() {
+    const char* session = env::SESSION();
+    if (!session || !*session || std::strcmp(session, "default") == 0) return "agent.url";
+    const size_t n = std::strlen(session);
+    if (n > 32) return "agent.url";
+    for (size_t i = 0; i < n; i++) {
+        const char c = session[i];
+        const bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+                        c == '.' || c == '_' || c == '-';
+        if (!ok || (i == 0 && (c == '.' || c == '_' || c == '-'))) return "agent.url";
+    }
+    return std::string("agent-") + session + ".url";
+}
 
 std::filesystem::path temp_dir() {
     std::filesystem::path dir = std::filesystem::temp_directory_path() / "nsmbu-recomp";
@@ -160,7 +177,7 @@ void thread_main() {
     addr.sin_family = AF_INET;
     addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
     g_port = 0;
-    for (int port = kPort0; port < kPort0 + 10; port++) {
+    for (int port = kPort0; port < kPort0 + kPortCount; port++) {
         addr.sin_port = htons(uint16_t(port));
         if (::bind(g_listen, reinterpret_cast<sockaddr*>(&addr), sizeof addr) == 0) {
             g_port = port;
@@ -174,10 +191,11 @@ void thread_main() {
         return;
     }
     {
-        std::ofstream url((temp_dir() / "agent.url").string(), std::ios::trunc);
+        const std::string file = url_filename();
+        std::ofstream url((temp_dir() / file).string(), std::ios::trunc);
         url << "http://127.0.0.1:" << g_port << "/cmd\n";
     }
-    LOG("[agent] http://127.0.0.1:%d/cmd", g_port);
+    LOG("[agent] %s http://127.0.0.1:%d/cmd", url_filename().c_str(), g_port);
     while (!g_stop.load()) {
         fd_set fds;
         FD_ZERO(&fds);

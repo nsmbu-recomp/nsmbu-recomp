@@ -54,6 +54,14 @@ void clamp_windowed_size(const SDL_Rect& usable, int& wdt, int& hgt) {
     if (hgt > usable.h - 64) hgt = std::max(360, usable.h - 64);
 }
 
+int session_step() {
+    const char* session = env::SESSION();
+    if (!session || !*session || std::strcmp(session, "default") == 0) return 0;
+    unsigned slot = 0;
+    for (const char* p = session; *p; ++p) slot = slot * 33u + static_cast<unsigned char>(*p);
+    return static_cast<int>((slot % 6) + 1);
+}
+
 void place_on_primary(SDL_Window* w) {
     const SDL_DisplayID primary = SDL_GetPrimaryDisplay();
     SDL_Rect usable{};
@@ -61,8 +69,13 @@ void place_on_primary(SDL_Window* w) {
     int wdt = 0, hgt = 0;
     if (!SDL_GetWindowSize(w, &wdt, &hgt)) return;
     clamp_windowed_size(usable, wdt, hgt);
-    const int x = usable.x + std::max(0, (usable.w - wdt) / 2);
-    const int y = usable.y + std::max(0, (usable.h - hgt) / 2);
+    const int step = session_step() * 40;
+    int x = usable.x + std::max(0, (usable.w - wdt) / 2) + step;
+    int y = usable.y + std::max(0, (usable.h - hgt) / 2) + step;
+    if (x + wdt > usable.x + usable.w) x = usable.x + usable.w - wdt;
+    if (y + hgt > usable.y + usable.h) y = usable.y + usable.h - hgt;
+    if (x < usable.x) x = usable.x;
+    if (y < usable.y) y = usable.y;
     SDL_SetWindowSize(w, wdt, hgt);
     SDL_SetWindowPosition(w, x, y);
     static bool logged = false;
@@ -327,6 +340,8 @@ void show_tv_on_primary() {
 #ifdef __linux__
     restore_prior_focus(tv);
 #endif
+    const Uint64 flags = SDL_GetWindowFlags(tv);
+    gfxvk::R.tv.visible = !(flags & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED | SDL_WINDOW_HIDDEN));
     LOG("[display] TV window does not take the keyboard focus");
 #endif
 }

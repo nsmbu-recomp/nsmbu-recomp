@@ -137,6 +137,56 @@ class Format(unittest.TestCase):
         self.assertIn("player=none", scripting.status_line({"frame": 1, "step": 1, "player": None}))
 
 
+class Session(unittest.TestCase):
+    def tearDown(self):
+        scripting.set_session("default")
+
+    def test_default_url(self):
+        self.assertTrue(scripting.agent_url_path().endswith(os.path.join("nsmbu-recomp", "agent.url")))
+        self.assertIsNone(scripting.session_user_dir())
+
+    def test_named_url_and_save(self):
+        scripting.set_session("map")
+        self.assertEqual(scripting.session_name(), "map")
+        self.assertTrue(scripting.agent_url_path().endswith("agent-map.url"))
+        self.assertTrue(scripting.session_user_dir().endswith(os.path.join("nsmbu", "sessions", "map")))
+
+    def test_bad_name(self):
+        with self.assertRaises(SystemExit):
+            scripting.set_session("../x")
+
+    def test_flag_selects_session(self):
+        seen = []
+
+        def fake(payload):
+            seen.append(scripting.session_name())
+            return {"ok": True, "frame": 1, "step": 1, "player": None}
+
+        original = scripting.exchange
+        scripting.exchange = fake
+        try:
+            scripting.main(["-s", "course", "-c", "status()"])
+        finally:
+            scripting.exchange = original
+        self.assertEqual(seen, ["course"])
+
+    def test_named_screenshot(self):
+        scripting.set_session("course")
+        seen = {}
+
+        def fake(payload):
+            seen.update(payload)
+            return {"ok": True, "path": payload["path"]}
+
+        original = scripting.exchange
+        scripting.exchange = fake
+        try:
+            scripting.screenshot()
+        finally:
+            scripting.exchange = original
+        self.assertTrue(seen["path"].endswith("game-shot-course.png"))
+
+
 class Runner(unittest.TestCase):
     def test_removed_command(self):
         with self.assertRaises(SystemExit) as caught:

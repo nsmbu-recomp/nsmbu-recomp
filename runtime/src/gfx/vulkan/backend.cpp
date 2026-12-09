@@ -1209,8 +1209,6 @@ static void present(Screen &s) {
       return;
   }
 #endif
-  if (!::hostui::run_in_background() && !::hostui::app_focused())
-    return;
   VkFormatProperties sourceFormat;
   vkGetPhysicalDeviceFormatProperties(R.physicalDevice, s.scan->fmt.pixel,
                                       &sourceFormat);

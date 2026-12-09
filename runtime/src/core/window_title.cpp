@@ -2,6 +2,7 @@
 
 #include "app_title.h"
 #include "core/build_info.h"
+#include "core/env.h"
 #include "guest_addr.h"
 
 #include <cstdio>
@@ -81,6 +82,9 @@ void format_base(char* out, size_t cap) {
         return;
     }
     std::snprintf(out, cap, "%s", app_title::kName);
+    const char* session = env::SESSION();
+    if (!session || !*session || std::strcmp(session, "default") == 0) return;
+    std::snprintf(out + std::strlen(out), cap - std::strlen(out), " [%s]", session);
 }
 
 }

@@ -1,14 +1,14 @@
 ---
-name: game
-description: "Drive the live NSMBU debug game from an inline Python script. Use when you open the game, press a button, move a stick, read status, take a screenshot, or close the game."
+name: scripting
+description: "Drive the live NSMBU debug game from an inline Python script. Pass -s NAME on every command. Use when you open the game, press a button, move a stick, read status, take a screenshot, or close the game."
 ---
 
-# game
+# scripting
 
 Run one Python script against one debug game:
 
 ```bash
-just scripting - <<'PY'
+just scripting -s play - <<'PY'
 open("1-1")
 print(status())
 screenshot("shot.png")
@@ -16,9 +16,18 @@ close()
 PY
 ```
 
-`just scripting -c '...'` runs the same script on one line.
+Pass `-s NAME` on every `just scripting` command. `NAME` is that game.
+`just scripting -s NAME -c '...'` runs the same script on one line.
 A path argument runs that file. `-` reads the script from stdin.
-A just recipe calls the same command, for example `just scripting -c 'close()'`.
+A just recipe calls the same command, for example `just scripting -s play -c 'close()'`.
+
+Each name is its own process, save, and log. The save is `nsmbu/sessions/NAME/`. The TV window title ends with `[NAME]`.
+
+```bash
+just scripting -s map -c 'open(); print(status())'
+just scripting -s course -c 'open("1-1"); print(status())'
+just scripting -s map -c 'close()'
+```
 
 `open` starts the game with no audio when no game is listening. The TV window opens on the primary display and does not take focus. A course token such as `1-1` is a launch argument. Extra words go to `tools/run/launch.py`. If the game is already open, `open` with arguments fails. Call `goto` to change place.
 If a listener is already up, `open()` with no arguments attaches to that process. A hidden scripted run is that process. `close()` it, then `open()` again, when you need the TV window.
@@ -50,7 +59,7 @@ close()
 `press` takes a button name or a hex value. `frames` defaults to 20.
 Button names: `A` `B` `X` `Y` `L` `R` `ZL` `ZR` `Plus` `Minus` `Home` `Up` `Down` `Left` `Right`.
 `stick` and `rstick` take `x` and `y` from -1 to 1.
-`screenshot` writes a PNG and returns the path. With no path, the file is `game-shot.png` under the system temp `nsmbu-recomp` directory.
+`screenshot` writes a PNG and returns the path. With no path, the file is `game-shot-NAME.png` under the system temp `nsmbu-recomp` directory.
 `log` returns the newest lines. `tag` keeps lines that contain that log tag. `lines` defaults to 40.
 `picture` writes one TV frame to each path.
 `ui` returns overlay, menu, and button rows. A selected row starts with `*`.

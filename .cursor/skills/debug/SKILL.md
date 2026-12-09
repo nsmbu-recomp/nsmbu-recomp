@@ -20,5 +20,5 @@ Walk that list from the top and stop at the first loop that can fail this change
    If it cannot, go back to step 2.
    Take the next loop.
 
-4. If a live game is open, run `just scripting -c 'close()'`.
+4. If a live game is open, run `just scripting -s NAME -c 'close()'` for that session.
    Done when that game is closed.

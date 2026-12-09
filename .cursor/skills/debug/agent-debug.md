@@ -38,8 +38,8 @@ There is no `nsmbu scenario` command.
 ## 4. A live picture
 
 This loop can fail a live picture of a course, the world map, file select, or the pause menu.
-The live-control interface is the `game` skill (`.cursor/skills/game/SKILL.md`).
-There is one live game.
+The live-control interface is the `scripting` skill (`.cursor/skills/scripting/SKILL.md`).
+Pass `-s NAME` on every command. The `scripting` skill has the command.
 `open()` starts it with no audio.
 `close()` quits it.
 

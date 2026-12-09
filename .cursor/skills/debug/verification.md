@@ -99,7 +99,7 @@ The active dump is the `game/active` file described in `game/README.md`.
 
 The TypeScript playtest runner is gone.
 Scripted checks use `tools/run/scripted-run.sh`.
-A live look uses the `game` skill. `just scripting` runs the script.
+A live look uses the `scripting` skill. `just scripting` runs the script.
 
 Registered cases (run `--list` for summaries):
 

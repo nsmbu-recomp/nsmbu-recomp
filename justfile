@@ -45,7 +45,7 @@ run-release *args:
 mcp *args:
     NSMBU_NO_AUDIO=1 python3 tools/run/launch.py {{ args }}
 
-# Inline game script. A recipe can call it. Example: just scripting -c 'open(); print(status())'
+# Inline game script. -s NAME selects one game. Example: just scripting -s map -c 'open(); print(status())'
 [positional-arguments]
 scripting *args:
     python3 tools/run/scripting.py "$@"

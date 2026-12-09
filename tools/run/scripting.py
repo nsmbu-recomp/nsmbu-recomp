@@ -10,6 +10,7 @@
 """
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -60,11 +61,15 @@ REMOVED = {
 }
 
 USAGE = """\
-usage: just scripting (-c SCRIPT | - | FILE)
+usage: just scripting [-s NAME] (-c SCRIPT | - | FILE)
 
   just scripting -c 'open("1-1"); print(status())'
+  just scripting -s map -c 'open(); print(status())'
   just scripting -
 """
+
+_session = "default"
+_SESSION_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,31}")
 
 
 class GameError(Exception):
@@ -83,8 +88,32 @@ def button_bits(token):
         raise GameError(f"unknown button: {token}")
 
 
+def session_name():
+    return _session
+
+
+def set_session(name):
+    """Select the game this process talks to. `default` is the unnamed session."""
+    global _session
+    if name is None or name == "" or name == "default":
+        _session = "default"
+        return
+    if not _SESSION_RE.fullmatch(name):
+        raise SystemExit(f"bad session name: {name}")
+    _session = name
+
+
 def agent_url_path():
-    return tmpdir.path("agent.url")
+    if _session == "default":
+        return tmpdir.path("agent.url")
+    return tmpdir.path(f"agent-{_session}.url")
+
+
+def session_user_dir():
+    """Save and log directory for a named session. The default session uses the normal tree."""
+    if _session == "default":
+        return None
+    return os.path.join(ROOT, "nsmbu", "sessions", _session)
 
 
 def read_url():
@@ -282,7 +311,11 @@ def rstick(x, y, frames=20):
 
 
 def screenshot(path=None):
-    path = os.path.abspath(path) if path else tmpdir.path("game-shot.png")
+    if not path:
+        shot = "game-shot.png" if _session == "default" else f"game-shot-{_session}.png"
+        path = tmpdir.path(shot)
+    else:
+        path = os.path.abspath(path)
     reply = exchange({"cmd": "screenshot", "path": path})
     return reply.get("path") or path
 
@@ -344,9 +377,17 @@ def open(*launch):
         return Status(reply)
     os.makedirs(os.path.dirname(agent_url_path()), exist_ok=True)
     started = url_mtime()
-    err_path = tmpdir.path("game-open.err")
+    err_name = "game-open.err" if _session == "default" else f"game-open-{_session}.err"
+    err_path = tmpdir.path(err_name)
     env = os.environ.copy()
     env["NSMBU_NO_AUDIO"] = "1"
+    user = session_user_dir()
+    if user:
+        os.makedirs(os.path.join(user, "save"), exist_ok=True)
+        env["NSMBU_USER_DIR"] = user
+        env["NSMBU_SESSION"] = _session
+        if not any(arg == "--save" or str(arg).startswith("--save=") for arg in launch):
+            launch = ["--save", os.path.join(user, "save"), *launch]
     with _open_file(err_path, "w", encoding="utf-8") as err:
         proc = subprocess.Popen(
             [sys.executable, LAUNCH, *launch],
@@ -398,8 +439,29 @@ def run_source(source, filename="<script>"):
     exec(compile(source, filename, "exec"), script_namespace())
 
 
+def take_session(argv):
+    """Pull `-s NAME` off the front of the command. The name selects one running game."""
+    out = []
+    i = 0
+    while i < len(argv):
+        arg = argv[i]
+        if arg in ("-s", "--session"):
+            if i + 1 >= len(argv):
+                raise SystemExit("just scripting -s needs a session name")
+            set_session(argv[i + 1])
+            i += 2
+            continue
+        if arg.startswith("--session="):
+            set_session(arg.split("=", 1)[1])
+            i += 1
+            continue
+        out.append(arg)
+        i += 1
+    return out
+
+
 def main(argv=None):
-    argv = list(sys.argv[1:] if argv is None else argv)
+    argv = take_session(list(sys.argv[1:] if argv is None else argv))
     if not argv or argv[0] in ("-h", "--help"):
         print(USAGE, end="")
         return
