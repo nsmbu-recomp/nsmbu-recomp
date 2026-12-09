@@ -1205,7 +1205,8 @@ static void present(Screen &s) {
 #ifdef NSMBU_SDL_HOST
   {
     const Uint64 flags = SDL_GetWindowFlags(s.window);
-    if (flags & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED | SDL_WINDOW_HIDDEN))
+    // Unfocused TV windows are often marked occluded on Linux; still present to them.
+    if (flags & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_HIDDEN))
       return;
   }
 #endif
@@ -2575,8 +2576,8 @@ void init() {
 
   SDL_SetHint(SDL_HINT_WINDOW_ACTIVATE_WHEN_SHOWN, "0");
   SDL_SetHint(SDL_HINT_WINDOW_ACTIVATE_WHEN_RAISED, "0");
-  if (!hidden_windows()) ::hostui::remember_keyboard_focus();
-  const SDL_WindowFlags windowFlags = SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN;
+  const SDL_WindowFlags windowFlags = SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE |
+                                      (hidden_windows() ? SDL_WINDOW_HIDDEN : 0);
 #endif
   int windowW = 1280, windowH = 720;
 #ifndef __ANDROID__
@@ -2943,8 +2944,9 @@ void run_main_loop() {
                              event.type == SDL_EVENT_WINDOW_LEAVE_FULLSCREEN))
             ::hostui::tv_fullscreen_changed();
           if (event.type == SDL_EVENT_WINDOW_MINIMIZED ||
-              event.type == SDL_EVENT_WINDOW_OCCLUDED ||
               event.type == SDL_EVENT_WINDOW_HIDDEN)
+            s->visible = false;
+          if (event.type == SDL_EVENT_WINDOW_OCCLUDED && s != &R.tv)
             s->visible = false;
           if (event.type == SDL_EVENT_WINDOW_SHOWN && s == &R.tv)
             display_rate::poll(R.tv.window);
@@ -2952,8 +2954,9 @@ void run_main_loop() {
               event.type == SDL_EVENT_WINDOW_SHOWN ||
               event.type == SDL_EVENT_WINDOW_EXPOSED) {
             const Uint64 flags = SDL_GetWindowFlags(s->window);
-            s->visible = !(flags & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED |
-                                    SDL_WINDOW_HIDDEN));
+            const Uint64 hide = SDL_WINDOW_MINIMIZED | SDL_WINDOW_HIDDEN |
+                                (s == &R.tv ? 0 : SDL_WINDOW_OCCLUDED);
+            s->visible = !(flags & hide);
           }
           if (event.type == SDL_EVENT_WINDOW_FOCUS_GAINED ||
               event.type == SDL_EVENT_WINDOW_FOCUS_LOST) {

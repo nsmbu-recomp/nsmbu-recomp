@@ -1159,7 +1159,10 @@ static void clear_unscalable(Surface* dst,uint32_t dstW,uint32_t dstH) {
 void resample(Surface* src,Surface* dst,uint32_t slices,float uMax,float vMax,uint32_t dstW,uint32_t dstH) {
     if(!src||!dst||!src->image||!dst->image)throw std::runtime_error("Vulkan resample requires allocated surfaces");
     if(src->image==dst->image)throw std::runtime_error("Vulkan resample source and destination alias");
-    if(src->fmt.pixel!=dst->fmt.pixel||src->imageType!=dst->imageType||src->fmt.compressed)
+    const bool formatGap=src->fmt.pixel!=dst->fmt.pixel;
+    if(src->imageType!=dst->imageType||src->fmt.compressed||dst->fmt.compressed)
+        throw std::runtime_error("Vulkan resample requires matching uncompressed surface formats and dimensions");
+    if(formatGap&&(src->fmt.depth||dst->fmt.depth||src->fmt.stencil||dst->fmt.stencil))
         throw std::runtime_error("Vulkan resample requires matching uncompressed surface formats and dimensions");
     if(slices>src->arrayLayers||slices>dst->arrayLayers)throw std::runtime_error("Vulkan resample layer range exceeds surface");
     if(!dstW)dstW=dst->extent.width;if(!dstH)dstH=dst->extent.height;
@@ -1167,6 +1170,12 @@ void resample(Surface* src,Surface* dst,uint32_t slices,float uMax,float vMax,ui
         throw std::runtime_error("Invalid Vulkan resample extent");
     const uint32_t srcW=std::max(1u,uint32_t(std::lround(src->extent.width*uMax))),srcH=std::max(1u,uint32_t(std::lround(src->extent.height*vMax)));
     const ScaledCopy mode=scaled_copy_mode(src->fmt);
+    // 1280x720 TV targets above 1x are RGBA16 or R16. The previous image is still 8-bit.
+    // A converting blit keeps that picture. A failed conversion must not abort the frame.
+    if(formatGap&&(mode!=ScaledCopy::Blit||scaled_copy_mode(dst->fmt)!=ScaledCopy::Blit)) {
+        clear_unscalable(dst,dstW,dstH);
+        return;
+    }
 
     const bool drawable=mode==ScaledCopy::Draw&&src->imageType==VK_IMAGE_TYPE_2D&&(src->usage&VK_IMAGE_USAGE_SAMPLED_BIT)&&
                         (dst->usage&VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT);

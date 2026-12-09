@@ -328,21 +328,10 @@ void show_tv_on_primary() {
 #ifndef __ANDROID__
     SDL_Window* tv = gfxvk::R.tv.window;
     if (!tv || (SDL_GetWindowFlags(tv) & SDL_WINDOW_FULLSCREEN)) return;
-    place_on_primary(tv);
-    SDL_SetWindowFocusable(tv, false);
-#ifdef __linux__
-    mark_no_focus(tv);
-#endif
     if (SDL_GetWindowFlags(tv) & SDL_WINDOW_HIDDEN) SDL_ShowWindow(tv);
-    SDL_SyncWindow(tv);
     place_on_primary(tv);
-    SDL_SetWindowFocusable(tv, true);
-#ifdef __linux__
-    restore_prior_focus(tv);
-#endif
-    const Uint64 flags = SDL_GetWindowFlags(tv);
-    gfxvk::R.tv.visible = !(flags & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED | SDL_WINDOW_HIDDEN));
-    LOG("[display] TV window does not take the keyboard focus");
+    gfxvk::R.tv.visible = true;
+    LOG("[display] TV window on the primary display (activation hints off)");
 #endif
 }
 
