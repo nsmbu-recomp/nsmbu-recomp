@@ -1,6 +1,6 @@
 ---
 name: issues-triage
-description: "Triage NSMBU GitHub issues. Ask for missing details, a retest when a defect is more than two releases behind, and missing labels. Mark a fix on main that is not in a release as fixed in dev. Use when triaging an issue, asking for details, labeling, marking fixed in dev, or running /issues-triage."
+description: "Triage NSMBU GitHub issues. Ask for missing details, a retest more than two releases behind, and missing labels. Mark an unreleased fix fixed in dev. Close a published fix, remove that label, and tell them to reopen if it still happens. Use for /issues-triage."
 ---
 
 # Issue triage
@@ -33,7 +33,12 @@ A write step is done when `just issues` has run and that issue file shows the ch
    A required field is missing when it is empty, `_No response_`, or too vague to act on (no version, no platform, no course, no log).
    Done when each required field is marked present or missing.
 
-3. If the report is already fixed on `main` and that fix is not in the latest published release, make sure `fixed in dev` is on the issue and leave the issue open.
+3. If the issue number is in a published `## [X.Y.Z]` block, follow the Issues heading in the release skill for that version.
+   A published release is `gh release view vX.Y.Z` with `isDraft` false.
+   `## [Unreleased]` and a heading with no such release are not this step.
+   Done when the issue file shows the issue closed and `fixed in dev` absent. Stop.
+
+4. If the report is already fixed on `main` and that fix is not in a published release, make sure `fixed in dev` is on the issue and leave the issue open.
    The latest published release is `gh release list --exclude-pre-releases --limit 1`.
    The issue number is under `## [Unreleased]`, or under a `## [X.Y.Z]` heading newer than that release, or the user confirms the fix.
    When the issue already has `fixed in dev`, this step is done. Stop.
@@ -41,7 +46,7 @@ A write step is done when `just issues` has run and that issue file shows the ch
    `gh issue edit <n> --add-label "fixed in dev"`
    Done when the issue file shows that label. Stop.
 
-4. If a defect is more than two releases behind, ask for a retest on the latest release.
+5. If a defect is more than two releases behind, ask for a retest on the latest release.
    The latest release is the first `## [x.y.z]` heading in `CHANGELOG.md`. Unreleased is not a release.
    The three newest of those headings are current enough. The fourth and older are more than two behind.
    A later comment that names a release replaces the version in the body.
@@ -56,20 +61,20 @@ A write step is done when `just issues` has run and that issue file shows the ch
    Show the full comment and wait for approval, as `AGENTS.md` requires, then post with `gh issue comment`.
    Done when the user has approved, GitHub returns the comment URL, and the issue file shows the label.
 
-5. If a required field is missing, and step 4 did not post, ask only for those fields and add `needs more info`.
+6. If a required field is missing, and step 5 did not post, ask only for those fields and add `needs more info`.
    Name each field. For a log, use the path in the form and in `docs/reporting.md`.
    Ask for those fields instead of a save state (`slotN.bin`).
    Show the full comment and wait for approval, as `AGENTS.md` requires, then post with `gh issue comment`.
    Done when the user has approved, GitHub returns the comment URL, and the issue file shows the label.
 
-6. Add every other label from `gh label list` that the report is missing.
+7. Add every other label from `gh label list` that the report is missing.
    Use the label names exactly as listed. `bug` for a defect, `enhancement` for a request, `documentation` for docs, `performance` for speed, `Mac/IOS` for macOS or iOS.
    Done when the issue file shows those labels.
 
 ## No issue named
 
 Read `issues/github/index.md`.
-Triage the first issue that has no type label, is missing a required field, is a defect more than two releases behind (step 4), or is fixed on main without `fixed in dev` (step 3).
+Triage the first issue that has no type label, is missing a required field, is a defect more than two releases behind (step 5), is in a published release and still open (step 3), or is fixed on main without `fixed in dev` (step 4).
 Done when that issue is updated.
 
 ## Afterward

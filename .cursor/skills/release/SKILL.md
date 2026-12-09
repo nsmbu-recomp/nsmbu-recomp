@@ -111,11 +111,12 @@ Done when the tag is on `origin`, the release workflow conclusion is `success`, 
 
 ## Issues
 
-After that release exists and is not a draft, comment on each open issue whose number appears in the `## [X.Y.Z]` block.
-Ask them to try `X.Y.Z` and say whether it still happens.
-Take `fixed in dev` off those issues. The fix is in this release.
-`gh issue edit <n> --remove-label "fixed in dev"`
-Leave the issue open.
+After the GitHub Release `vX.Y.Z` exists and is not a draft, comment on each open issue whose number is in `## [X.Y.Z]`.
+Say the fix is in `X.Y.Z`.
+Tell them to reopen the issue if it still happens.
+Show the full comment and wait for approval, as `AGENTS.md` requires, then post with `gh issue comment`.
 Follow the `pr-comments` skill for the note callout.
-Skip an issue that already has a comment asking to try this same version.
-Done when each of those issues is still open, `fixed in dev` is off, and GitHub has returned its comment URL.
+Close the issue: `gh issue close <n> --reason completed`.
+When the issue has `fixed in dev`, remove it: `gh issue edit <n> --remove-label "fixed in dev"`.
+Skip an issue that is already closed.
+Done when each of those issues is closed, `fixed in dev` is off, and GitHub has returned its comment URL.
