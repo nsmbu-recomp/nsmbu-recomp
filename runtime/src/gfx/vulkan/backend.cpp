@@ -2575,8 +2575,10 @@ void init() {
   const SDL_WindowFlags windowFlags = SDL_WINDOW_VULKAN | SDL_WINDOW_FULLSCREEN;
 #else
 
-  const SDL_WindowFlags windowFlags = SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE |
-                                      (hidden_windows() ? SDL_WINDOW_HIDDEN : 0);
+  SDL_SetHint(SDL_HINT_WINDOW_ACTIVATE_WHEN_SHOWN, "0");
+  SDL_SetHint(SDL_HINT_WINDOW_ACTIVATE_WHEN_RAISED, "0");
+  if (!hidden_windows()) ::hostui::remember_keyboard_focus();
+  const SDL_WindowFlags windowFlags = SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN;
 #endif
   int windowW = 1280, windowH = 720;
 #ifndef __ANDROID__
@@ -2601,6 +2603,8 @@ void init() {
 #endif
   if (hidden_windows())
     R.tv.visible = R.drc.visible = false;
+  else
+    ::hostui::show_tv_on_primary();
   set_window_icons();
   uint32_t n;
   const char *const *se = SDL_Vulkan_GetInstanceExtensions(&n);

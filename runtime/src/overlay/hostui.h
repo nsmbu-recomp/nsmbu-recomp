@@ -49,6 +49,8 @@ void open_folder(const std::string& path);
 
 void run_posted();
 void load_saved_options();
+void remember_keyboard_focus();
+void show_tv_on_primary();
 void toggle_drc();
 void drc_window_closed();
 void tv_fullscreen_changed();

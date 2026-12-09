@@ -6,7 +6,7 @@ description: "Drive the live NSMBU debug game from the shell. Use when you open 
 # cli
 
 The command is `python3 tools/run/cli.py`. `just cli` is the same command.
-One debug game stays open across commands. `open` starts it with no audio. `close` quits it.
+One debug game stays open across commands. `open` starts it with no audio. The TV window opens on the primary display and does not take focus. `close` quits it.
 
 Run `status` after each action. Read `scene=`, `course=`, and `map=` on that line before you read a screenshot.
 

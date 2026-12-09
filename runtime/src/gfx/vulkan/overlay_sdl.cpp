@@ -17,6 +17,9 @@
 #endif
 #include "core/runtime.h"
 #include <SDL3/SDL.h>
+#ifdef __linux__
+#include <dlfcn.h>
+#endif
 #include <algorithm>
 #include <atomic>
 #include <cctype>
@@ -50,6 +53,64 @@ void clamp_windowed_size(const SDL_Rect& usable, int& wdt, int& hgt) {
     if (wdt > usable.w - 64) wdt = std::max(640, usable.w - 64);
     if (hgt > usable.h - 64) hgt = std::max(360, usable.h - 64);
 }
+
+void place_on_primary(SDL_Window* w) {
+    const SDL_DisplayID primary = SDL_GetPrimaryDisplay();
+    SDL_Rect usable{};
+    if (!display_usable(primary, usable)) return;
+    int wdt = 0, hgt = 0;
+    if (!SDL_GetWindowSize(w, &wdt, &hgt)) return;
+    clamp_windowed_size(usable, wdt, hgt);
+    const int x = usable.x + std::max(0, (usable.w - wdt) / 2);
+    const int y = usable.y + std::max(0, (usable.h - hgt) / 2);
+    SDL_SetWindowSize(w, wdt, hgt);
+    SDL_SetWindowPosition(w, x, y);
+    static bool logged = false;
+    if (!logged) {
+        logged = true;
+        const char* name = SDL_GetDisplayName(primary);
+        LOG("[display] TV window on the primary display%s%s at %d,%d",
+            name ? " " : "", name ? name : "", x, y);
+    }
+}
+
+#ifdef __linux__
+unsigned long g_prior_focus = 0;
+int g_prior_revert = 0;
+
+template <class T>
+T x11_fn(const char* name) {
+    return (T)dlsym(RTLD_DEFAULT, name);
+}
+
+void mark_no_focus(SDL_Window* w) {
+    SDL_PropertiesID props = SDL_GetWindowProperties(w);
+    void* display = SDL_GetPointerProperty(props, SDL_PROP_WINDOW_X11_DISPLAY_POINTER, nullptr);
+    const unsigned long xid = (unsigned long)SDL_GetNumberProperty(props, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0);
+    auto intern = x11_fn<unsigned long (*)(void*, const char*, int)>("XInternAtom");
+    auto change = x11_fn<int (*)(void*, unsigned long, unsigned long, unsigned long, int, int, const unsigned char*, int)>("XChangeProperty");
+    auto flush = x11_fn<int (*)(void*)>("XFlush");
+    if (!display || !xid || !intern || !change || !flush) return;
+    const unsigned long userTime = intern(display, "_NET_WM_USER_TIME", 0);
+    unsigned long zero = 0;
+    change(display, xid, userTime, 6, 32, 0, (const unsigned char*)&zero, 1);
+    flush(display);
+}
+
+void restore_prior_focus(SDL_Window* w) {
+    if (!g_prior_focus || SDL_GetKeyboardFocus() != w) return;
+    auto open = x11_fn<void* (*)(const char*)>("XOpenDisplay");
+    auto setFocus = x11_fn<int (*)(void*, unsigned long, int, unsigned long)>("XSetInputFocus");
+    auto flush = x11_fn<int (*)(void*)>("XFlush");
+    auto close = x11_fn<int (*)(void*)>("XCloseDisplay");
+    if (!open || !setFocus || !flush || !close) return;
+    void* display = open(nullptr);
+    if (!display) return;
+    setFocus(display, g_prior_focus, g_prior_revert, 0);
+    flush(display);
+    close(display);
+}
+#endif
 
 void ensure_windowed_frame(SDL_Window* w) {
     SDL_Rect usable{};
@@ -234,6 +295,40 @@ void graphics_changed() {
         g_values["gpu"] = gpu.empty() ? "dedicated" : gpu;
     }
     save_locked();
+}
+
+void remember_keyboard_focus() {
+#ifdef __linux__
+    auto open = x11_fn<void* (*)(const char*)>("XOpenDisplay");
+    auto getFocus = x11_fn<void (*)(void*, unsigned long*, int*)>("XGetInputFocus");
+    auto close = x11_fn<int (*)(void*)>("XCloseDisplay");
+    if (!open || !getFocus || !close) return;
+    void* display = open(nullptr);
+    if (!display) return;
+    getFocus(display, &g_prior_focus, &g_prior_revert);
+    close(display);
+#else
+#endif
+}
+
+void show_tv_on_primary() {
+#ifndef __ANDROID__
+    SDL_Window* tv = gfxvk::R.tv.window;
+    if (!tv || (SDL_GetWindowFlags(tv) & SDL_WINDOW_FULLSCREEN)) return;
+    place_on_primary(tv);
+    SDL_SetWindowFocusable(tv, false);
+#ifdef __linux__
+    mark_no_focus(tv);
+#endif
+    if (SDL_GetWindowFlags(tv) & SDL_WINDOW_HIDDEN) SDL_ShowWindow(tv);
+    SDL_SyncWindow(tv);
+    place_on_primary(tv);
+    SDL_SetWindowFocusable(tv, true);
+#ifdef __linux__
+    restore_prior_focus(tv);
+#endif
+    LOG("[display] TV window does not take the keyboard focus");
+#endif
 }
 
 void load_saved_options() {
