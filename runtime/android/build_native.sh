@@ -42,10 +42,12 @@ fi
 
 echo "== game (libmain.so), NDK $(basename "$ndk"), ABI $abi, CPU $cpu"
 mkdir -p "$out"
+version_cmake=()
+if [ -n "${VERSION:-}" ]; then version_cmake=("-DNSMBU_VERSION=$VERSION"); fi
 "$cmake" -S "$root" -B "$out" -G Ninja "-DCMAKE_MAKE_PROGRAM=$ninja" \
     "-DCMAKE_TOOLCHAIN_FILE=$ndk/build/cmake/android.toolchain.cmake" "-DANDROID_ABI=$abi" \
     "-DANDROID_PLATFORM=android-$api" -DANDROID_STL=c++_shared -DCMAKE_BUILD_TYPE=Release \
-    -DNSMBU_BUNDLED_DEPS=ON "-DGEN_DIR=$gen" ${flags[@]+"${flags[@]}"} > "$out.log"
+    -DNSMBU_BUNDLED_DEPS=ON "-DGEN_DIR=$gen" "${version_cmake[@]}" ${flags[@]+"${flags[@]}"} > "$out.log"
 "$cmake" --build "$out" -j "$jobs" --target nsmbu >> "$out.log" 2>&1 || { tail -40 "$out.log"; exit 1; }
 libs="$here/app/libs/$abi"
 mkdir -p "$libs"

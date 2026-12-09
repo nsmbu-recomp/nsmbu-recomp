@@ -21,6 +21,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- On Android, shader precompile no longer sends gamepad or stick input to the game, and the status overlay is smaller.
+- On Android, Settings shows the recomp and game version above the tabs instead of tucking it beside the close button.
 - On Linux, the TV window no longer stays black when it opens without keyboard focus.
 - Above 720p, the TV picture shows. The higher-detail TV target no longer stops the frame.
 - The game no longer hangs or closes after a graphics copy fails during a course, including the Ludwig airship boss (#110).

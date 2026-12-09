@@ -24,6 +24,39 @@ class ApkError(Exception):
     pass
 
 
+def git_describe_version():
+    """Same rules as cmake/BuildInfo.cmake: v0.13.1 or v0.13.1+3 after the tag."""
+    try:
+        r = run(
+            ["git", "-C", ROOT, "describe", "--tags", "--long", "--match", "v[0-9]*", "HEAD"],
+            capture=True,
+            check=False,
+        )
+        desc = (r.stdout or b"").decode(errors="replace").strip()
+        if r.returncode != 0 or not desc:
+            return "dev"
+        m = re.match(r"^(.+)-([0-9]+)-g[0-9a-f]+$", desc)
+        if not m:
+            return desc
+        ver = m.group(1)
+        if m.group(2) != "0":
+            ver += "+" + m.group(2)
+        return ver
+    except ApkError:
+        return "dev"
+
+
+def git_version_code():
+    try:
+        r = run(["git", "-C", ROOT, "rev-list", "--count", "HEAD"], capture=True, check=False)
+        text = (r.stdout or b"").decode(errors="replace").strip()
+        if r.returncode == 0 and text.isdigit():
+            return int(text)
+    except ApkError:
+        pass
+    return 1
+
+
 def default_sdk():
     if os.environ.get("ANDROID_SDK"):
         return os.environ["ANDROID_SDK"]
@@ -240,6 +273,8 @@ def build_apk(*, abi, jobs):
     env["ABI"] = abi
     env["JOBS"] = str(jobs)
     env["GEN_DIR"] = stub
+    release_version = git_describe_version()
+    env["VERSION"] = release_version
     run(["bash", os.path.join(ANDROID, "build_native.sh")], env=env)
     run(["cmake", "--build", os.path.join(ANDROID, "build", "game"),
          "--target", "nsmbu-extract", "--parallel", str(jobs)])
@@ -251,7 +286,8 @@ def build_apk(*, abi, jobs):
     run([sys.executable, os.path.join(ROOT, "tools", "android", "package_extractor.py"),
          "--build", game_build, "--ndk", ndk, "--abi", abi, "--out", extractor])
     run([sys.executable, os.path.join(ROOT, "tools", "android", "package_runtime.py"),
-         "--build", game_build, "--ndk", ndk, "--abi", abi, "--out", runtime, "--version", "local"])
+         "--build", game_build, "--ndk", ndk, "--abi", abi, "--out", runtime,
+         "--version", release_version.lstrip("v")])
     libmain = os.path.join(ANDROID, "app", "libs", abi, "libmain.so")
     if os.path.isfile(libmain):
         os.remove(libmain)
@@ -260,10 +296,11 @@ def build_apk(*, abi, jobs):
          "--abi", abi, "--ndk", ndk, "--out", os.path.join(ROOT, "build", "embedded-python"),
          "--runtime-sdk", runtime])
     gradle = os.path.join(ANDROID, "gradlew")
+    version_name = release_version.lstrip("v")
     props = [
         "-PnsmbuAbi=%s" % abi,
-        "-PnsmbuVersionName=local",
-        "-PnsmbuVersionCode=1",
+        "-PnsmbuVersionName=%s" % version_name,
+        "-PnsmbuVersionCode=%d" % git_version_code(),
         "-PnsmbuPythonDir=%s" % os.path.join(ROOT, "build", "embedded-python", "package"),
         "-PnsmbuToolchainDir=%s" % toolchain,
         "-PnsmbuExtractorDir=%s" % extractor,
