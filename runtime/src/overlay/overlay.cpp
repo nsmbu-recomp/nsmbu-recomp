@@ -4,6 +4,7 @@
 #include "overlay.h"
 #include "perf_average.h"
 #include "core/env.h"
+#include "core/log_detail.h"
 #include "hle/guest_pad.h"
 #ifdef __ANDROID__
 #include "android_telemetry.h"
@@ -74,9 +75,7 @@ namespace gfxvk { bool buffer_cache_enabled(); }
 #include "gfx/screenshot.h"
 #include "gfx/render_prof.h"
 #include "perf_metrics.h"
-#include "core/build_info.h"
 #include "core/window_title.h"
-#include "crash/report_header.h"
 
 namespace gx2 { uint64_t flips_presented(); bool uncapped(); void set_uncapped(bool on); }
 
@@ -241,7 +240,7 @@ void setup_style() {
     ImVec4* c = s.Colors;
 
     c[ImGuiCol_WindowBg] = ImVec4(0.03f, 0.07f, 0.12f, 1.0f);
-    c[ImGuiCol_ChildBg] = ImVec4(0.06f, 0.13f, 0.20f, 0.35f);
+    c[ImGuiCol_ChildBg] = c[ImGuiCol_WindowBg];
     c[ImGuiCol_PopupBg] = ImVec4(0.05f, 0.11f, 0.18f, 0.98f);
     c[ImGuiCol_Border] = ImVec4(0.30f, 0.62f, 0.70f, 0.45f);
     c[ImGuiCol_TitleBg] = c[ImGuiCol_WindowBg];
@@ -684,66 +683,6 @@ void tab_saves() {
     }
 }
 
-std::string performance_device() {
-    std::string device = render::device();
-#ifdef __APPLE__
-    if (!render::vulkan()) device += ", driver: " + reporthdr::os_description();
-#endif
-#ifdef __ANDROID__
-    const auto driver = gfxvk::drivers::active_name();
-    if (!driver.empty()) device += " (" + driver + ")";
-#endif
-    return device.empty() ? "GPU/driver: n/a" : device;
-}
-
-std::string performance_report() {
-    const double t = now_s();
-    float avg_ms = 0, worst = 0, avg_fps = 0, low1 = 0;
-    double avg_logic = 0;
-    U.frames.compute(t, avg_ms, worst, avg_fps, avg_logic, low1);
-    const double mean_fps = avg_ms > 0 ? 1000.0 / avg_ms : 0;
-    char frame[180];
-    snprintf(frame, sizeof frame,
-             "FPS %.1f (average %.1f, 1%% low %.1f), frame %.2f ms (worst %.2f), average logic steps/s %.1f\n",
-             avg_fps, mean_fps, low1, avg_ms, worst, avg_logic);
-    std::string report = std::string(frame) + perf::summary();
-#ifdef __ANDROID__
-    static AndroidTelemetry telemetry;
-    telemetry.read();
-    if (telemetry.busy >= 0) {
-        char busy[64];
-        snprintf(busy, sizeof busy, "GPU busy %.0f%%\n", telemetry.busy);
-        report += busy;
-    }
-    for (const auto& [name, value] : telemetry.temperatures) {
-        char line[96];
-        snprintf(line, sizeof line, "%s %.1f C\n", name.c_str(), value);
-        report += line;
-    }
-#endif
-    report += "CPU time is thread running time per output frame. GPU submission intervals may include stalls; not GPU load.\n";
-    const std::string detailed = rprof::latest_report();
-    report += detailed.empty() ? "No detailed report yet: play for a few seconds, then copy again.\n" : detailed;
-    reporthdr::Info h;
-    h.version = build::version();
-    h.commit = build::commit();
-    h.os = reporthdr::os_description();
-    h.gpu = performance_device();
-    h.renderer = render::api_name(render::active());
-    h.host = hostui::name();
-    h.fps = interp::mode_name();
-    h.scale = hostui::res_scale();
-#ifdef NSMBU_HAS_VULKAN
-    if (render::vulkan()) {
-        h.bufferCache = gfxvk::buffer_cache_enabled();
-        h.overrides = reporthdr::vulkan_overrides([](const env::Var& n) -> const char* { return n(); });
-    }
-#endif
-    if (const int g = motion::settings().source; g != motion::kOff) h.gyro = motion::source_id(g);
-    report = reporthdr::format(h) + report;
-    return report;
-}
-
 void tab_graphics() {
 #ifdef __ANDROID__
     heading("GPU driver (Snapdragon / Adreno)");
@@ -1123,23 +1062,6 @@ void tab_display() {
     if (radio("FPS##perf", perf == (int)PerfMode::Fps)) set_perf_mode(PerfMode::Fps);
     ImGui::SameLine();
     if (radio("Full##perf", perf == (int)PerfMode::Full)) set_perf_mode(PerfMode::Full);
-    note("FPS shows only the frame rate. Full adds frame time, the graph, CPU and GPU, and per-frame waits.");
-    if (ImGui::Button("Reset performance averages")) {
-        g_average.reset();
-        perf::reset();
-        U.frames.reset();
-    }
-    static double copiedAt = -10;
-    if (ImGui::Button("Copy performance report")) {
-        std::string report = performance_report();
-        hostui::post([report] { hostui::set_clipboard(report); });
-        copiedAt = ImGui::GetTime();
-    }
-    if (ImGui::GetTime() - copiedAt < 2.0) {
-        ImGui::SameLine();
-        ImGui::TextDisabled("Copied");
-    }
-    help("Where the renderer spends its time over the last few seconds, as text for a bug report");
 }
 
 void ask_restart(const char* why);
@@ -2162,6 +2084,28 @@ void restart_button(const char* why) {
 
 void tab_debug() {
     bool v;
+    heading("Logs");
+    note("For a bug report. Each box adds many lines to nsmbu.log, and the game runs slower. Turn the box off after you save the log.");
+    static const char* const tips[] = {
+        "Frame times, slow frames, and renderer stats. This slows the game the most, and the log grows the fastest.",
+        "Texture updates and surface invalidation.",
+        "Controller buttons, gyro, and rumble.",
+        "Voice starts and how many voices play.",
+        "Long thread waits and vsync.",
+    };
+    for (int i = 0; i < log_detail::kCount; i++) {
+        const auto c = (log_detail::Category)i;
+        const bool locked = log_detail::env_forced(c);
+        if (check(log_detail::label(c), log_detail::on(c), &v, !locked)) {
+            log_detail::set_chosen(c, v);
+            const char* key = log_detail::setting_key(c);
+            hostui::post([key, v] { hostui::set(key, v ? "1" : "0"); });
+            LOG("[log] %s %s", log_detail::label(c), v ? "on" : "off");
+        }
+        if (locked) help("An environment variable is set for this start and takes precedence.");
+        else help(tips[i]);
+    }
+
     heading("World map");
     if (check("Settings button on the start menu", map_menu::enabled(), &v)) {
         map_menu::set_enabled(v);
@@ -2599,7 +2543,7 @@ void settings_window() {
         }
         U.select_tab = -1;
         for (int i = 0; i < kTabs; i++) settings_tab_button(i);
-        ImGui::BeginChild("page", ImVec2(0, 0), ImGuiChildFlags_NavFlattened);
+        ImGui::BeginChild("page", ImVec2(0, 0), ImGuiChildFlags_NavFlattened, ImGuiWindowFlags_NoBackground);
         switch (U.tab) {
         case kControls: tab_controls(); break;
         case kGraphics: tab_graphics(); break;
@@ -2622,7 +2566,7 @@ void settings_window() {
                     if (U.tab != i) U.cap_action = -1, g_capturing_keys = false, U.cap_note.clear();
                     U.tab = i;
                     g_tab_pub.store(i, std::memory_order_relaxed);
-                    ImGui::BeginChild("page", ImVec2(0, 0), ImGuiChildFlags_NavFlattened);
+                    ImGui::BeginChild("page", ImVec2(0, 0), ImGuiChildFlags_NavFlattened, ImGuiWindowFlags_NoBackground);
                     switch (i) {
                     case kControls: tab_controls(); break;
                     case kGraphics: tab_graphics(); break;
@@ -2780,6 +2724,11 @@ ImDrawData* frame(float pw, float ph, void (*renderer_init)()) {
         else if (v == "full") g_perf_mode = (int)PerfMode::Full;
         else if (v == "off") g_perf_mode = (int)PerfMode::Off;
         else if (v == "1" || legacy_sections()) g_perf_mode = (int)PerfMode::Full;
+        for (int i = 0; i < log_detail::kCount; i++) {
+            const auto c = (log_detail::Category)i;
+            if (log_detail::env_forced(c)) continue;
+            if (hostui::get(log_detail::setting_key(c), v)) log_detail::set_chosen(c, v == "1");
+        }
         if (!env::COLLISION_VIEWER.present() && hostui::get("collisionViewer", v))
             collision_wireframe::set_enabled(v == "1");
         if (hostui::get("mapMenuSettings", v)) map_menu::set_enabled(v == "1");

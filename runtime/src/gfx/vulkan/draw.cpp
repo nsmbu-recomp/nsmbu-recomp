@@ -15,6 +15,7 @@
 #include "gfx/render_prof.h"
 #include "platform/host.h"
 #include "core/runtime.h"
+#include "core/log_detail.h"
 #include "core/write_watch.h"
 #include "gx2/gx2_cmd.h"
 #include "gx2/uniform_pack_gen.h"
@@ -57,10 +58,7 @@ using namespace Latte;
 namespace gfxvk {
 namespace {
 
-bool preparation_stats_enabled() {
-    static const bool enabled=env::VK_STATS()!=nullptr;
-    return enabled;
-}
+bool preparation_stats_enabled() { return log_detail::on(log_detail::kPerformance); }
 
 bool shader_fullscreen_quad(const uint32_t* regs, const LatteDecompilerShader* dec, float width, float height) {
     if (!dec) return false;
@@ -309,7 +307,7 @@ UploadSlice vertex_snapshot(uint32_t binding, uint32_t address, uint32_t size,
   if (candidate) {
     ++R.vertexReuseChecks;
     if (secondary) ++R.vertexHistoryReuseChecks;
-    static const bool timed = env::VK_STATS() != nullptr;
+    const bool timed = log_detail::on(log_detail::kPerformance);
     std::chrono::steady_clock::time_point start;
     if (timed) start = std::chrono::steady_clock::now();
 

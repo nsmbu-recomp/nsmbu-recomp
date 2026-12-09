@@ -17,6 +17,7 @@
 #include "sparse_hash_memo.h"
 #include "core/write_watch.h"
 #include "core/env.h"
+#include "core/log_detail.h"
 #define XXH_INLINE_ALL
 #include "xxhash.h"
 #include "Cafe/HW/Latte/ISA/LatteReg.h"
@@ -705,7 +706,7 @@ static uint64_t sparse_hash(Surface* s) {
         const char* value = env::VK_SPARSE_HASH_MEMO();
         return value && !strcmp(value,"1");
     }();
-    static const bool collectStats = env::VK_STATS() != nullptr;
+    const bool collectStats = log_detail::on(log_detail::kPerformance);
     if(!enabled && !collectStats) {
 
         uint64_t h = 0xcbf29ce484222325ull;
@@ -2148,12 +2149,17 @@ static void invalidate_surface_range(Surface* s, uint32_t base, uint32_t addr, u
         s->dirty = true;
         s->lastCheckedFrame = ~0ull;
         ++g_stat_invalidated_surfaces;
+        if (log_detail::on(log_detail::kGraphics))
+            LOG("[inval] marks %08X %ux%u fmt %X (range %08X+%X)", s->addr, s->width, s->height, s->format, addr, size);
     }
 }
 
 void invalidate(uint32_t flags,uint32_t addr,uint32_t size) {
     buffer_cache_guest_invalidate(flags,addr,size);
-    ++g_stat_invalidates;if(!(flags&2)||size>=0x10000000)return;
+    ++g_stat_invalidates;
+    if (log_detail::on(log_detail::kGraphics) && (flags & 2))
+        LOG("[inval] frame %llu flags %X addr %08X size %X", (unsigned long long)R.frame, flags, addr, size);
+    if(!(flags&2)||size>=0x10000000)return;
     if (g_invEpoch != g_surface_lookup_epoch || g_invStamp != g_spanStamp || g_invCount != R.surfaces.size())
         rebuild_inv_spans();
     uint64_t end = uint64_t(addr) + size;

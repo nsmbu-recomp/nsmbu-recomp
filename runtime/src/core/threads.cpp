@@ -1,6 +1,7 @@
 
 
 #include "core/env.h"
+#include "core/log_detail.h"
 #ifndef _WIN32
 #include <csignal>
 #include <dlfcn.h>
@@ -314,7 +315,7 @@ static void sched_tick_thread() {
     }
 }
 
-static const bool g_log_longwait = env::LOG_LONGWAIT() != nullptr;
+static bool log_longwait() { return log_detail::on(log_detail::kStalls); }
 static thread_local std::chrono::steady_clock::time_point t_block_start;
 static std::atomic<int> g_draw_lock_waiters{0};
 static std::atomic<int64_t> g_draw_lock_wait_since{0};
@@ -365,11 +366,11 @@ void report_sched() {
     LOG("[sched]%s", out.c_str());
 }
 void block_begin() {
-    if (g_log_longwait) t_block_start = std::chrono::steady_clock::now();
+    if (log_longwait()) t_block_start = std::chrono::steady_clock::now();
     if (t_self) core_release(t_self);
 }
 void block_end() {
-    if (g_log_longwait && t_self) {
+    if (log_longwait() && t_self) {
         double sec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t_block_start).count();
         if (sec > 2.0)
             LOG("[longwait] \"%s\" blocked %.1f s (lr %08X)", mem::read_cstr(ld32(t_self->guest + osthread::kName)).c_str(), sec,

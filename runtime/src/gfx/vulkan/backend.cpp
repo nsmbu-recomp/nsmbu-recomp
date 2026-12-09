@@ -78,6 +78,7 @@
 namespace gx2 { void checkpoint_vulkan_caches(); }
 namespace render { bool shader_warm_tick(uint64_t activity); }
 #include "hooks/interp.h"
+#include "core/log_detail.h"
 #include "hooks/interp_pacing.h"
 #include "test/script_frame.h"
 #include "gfx/renderer.h"
@@ -85,10 +86,7 @@ namespace render { bool shader_warm_tick(uint64_t activity); }
 namespace gfxvk {
 Renderer R;
 namespace {
-bool perf_enabled() {
-  static const bool enabled = env::VK_STATS() != nullptr;
-  return enabled;
-}
+bool perf_enabled() { return log_detail::on(log_detail::kPerformance); }
 bool cpu_only_stats_enabled() {
   static const bool enabled = [] {
     const char* value = env::VK_CPU_ONLY_STATS();

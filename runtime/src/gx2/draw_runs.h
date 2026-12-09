@@ -346,9 +346,8 @@ inline void flush_all() {
 }
 
 inline void log_stats() {
-    static const bool stats = env::VK_STATS() != nullptr;
     Stats& s = g_stats;
-    if (!stats || ++s.frames < 600) return;
+    if (!log_detail::on(log_detail::kPerformance) || ++s.frames < 600) return;
     const double f = double(s.frames);
     LOG("[gx2] draw runs per frame: same-state %.1f runs of %.1f draws, %.1f of them (%.1f draws) drawn as one instanced "
         "draw; index runs %.1f of %.1f draws drawn as one draw (%.1f copied, %.1f copies reused, %.1f refused)",

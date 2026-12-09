@@ -59,6 +59,25 @@ Keys never appear in these logs.
 | Installer or first start failed | `setup.log` | Use **Copy log** in the setup window when you can |
 | Setup window itself failed | `setup-window.log` | Or the fallback path below when `data/` is not writable |
 
+## Extra logs
+
+Settings, then the Debug tab, then **Logs**.
+Each box is off until you turn it on.
+The box adds many lines to `nsmbu.log`.
+The game runs slower, and the file grows quickly.
+Turn the box on, play until the problem happens, turn the box off, and attach that `nsmbu.log`.
+
+| Problem | Box |
+| --- | --- |
+| Low frame rate, stutter, or a hitch | Performance |
+| Wrong picture, flicker, or a missing graphic | Graphics |
+| Controller, gyro, or rumble | Input |
+| Sound | Audio |
+| A freeze or a long pause | Stalls |
+
+A crash log is still the file to attach after a crash.
+Use a Logs box when the crash log, or a normal `nsmbu.log`, does not show the cause.
+
 ## Where the log files are
 
 Run and crash logs live under `…/logs/` next to settings.

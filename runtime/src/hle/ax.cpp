@@ -17,6 +17,7 @@
 #include "core/runtime.h"
 
 #include "core/env.h"
+#include "core/log_detail.h"
 namespace interp { const char* phase_name(); }
 namespace {
 
@@ -749,11 +750,14 @@ HLE(snd_core, AXAcquireVoiceEx) {
     sound_trace_env();
     {
 
-        static const bool rate = env::VOICE_RATE() != nullptr;
-        if (rate) {
-            static uint64_t n = 0, t0 = timebase::now();
+        if (log_detail::on(log_detail::kAudio)) {
+            static uint64_t n = 0, t0 = timebase::now(), last_line = 0;
             n++;
             uint64_t t = timebase::now();
+            if (t - last_line > timebase::kTicksPerSec) {
+                last_line = t;
+                LOG("[ax] acquire voice (%s) lr=%08X", interp::phase_name(), c->lr);
+            }
             if (t - t0 > 5 * timebase::kTicksPerSec) {
                 LOG("[ax] %.1f voices/s (%s)", n * (double)timebase::kTicksPerSec / (double)(t - t0), interp::phase_name());
                 n = 0;

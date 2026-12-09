@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 #include "core/env.h"
+#include "core/log_detail.h"
 #include "perf_metrics.h"
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -48,12 +49,10 @@ bool enabled() {
     return on;
 }
 static bool log_reports() {
-    static const bool on = [] {
-        const char* p = env::PROFILE();
-        const char* c = env::VK_CPU_ONLY_STATS();
-        return (p && !strcmp(p, "1")) || env::VK_STATS() || (c && !strcmp(c, "1"));
-    }();
-    return on;
+    const char* p = env::PROFILE();
+    const char* c = env::VK_CPU_ONLY_STATS();
+    if ((p && !strcmp(p, "1")) || (c && !strcmp(c, "1"))) return true;
+    return log_detail::on(log_detail::kPerformance);
 }
 
 uint64_t now_ns() {
@@ -274,7 +273,8 @@ std::atomic<int> g_hitchWatchTid{0};
 
 double hitch_limit_ms() {
     static const double ms = env::LOG_SLOW_SWAP.real_or(0);
-    return ms;
+    if (ms > 0) return ms;
+    return log_detail::on(log_detail::kPerformance) ? 20.0 : 0;
 }
 
 bool hitch_read_frame(uintptr_t fp, uintptr_t pair[2]) {

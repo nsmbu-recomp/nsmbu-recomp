@@ -18,6 +18,7 @@
 #include "gx2_texture_regs.h"
 #include "metal.h"
 #include "core/runtime.h"
+#include "core/log_detail.h"
 #include "gfx/background_shaders.h"
 #include "core/write_watch.h"
 #include "core/env.h"
@@ -192,7 +193,7 @@ static Surface* rescale(Surface* s) {
     resample(old, t, s->fmt, old.textureType == MTLTextureType2DArray ? (uint32_t)old.arrayLength : 1);
     s->tex = t;
     forget_texture_views();
-    if (env::LOG_RESCALE())
+    if (log_detail::on(log_detail::kGraphics))
         LOG("[gfx] rescaled %08X %ux%u fmt %X to %lux%lu", s->addr, s->width, s->height, s->format, (unsigned long)t.width,
             (unsigned long)t.height);
     return s;
@@ -410,7 +411,7 @@ Surface* find_or_create_surface(const SurfaceDesc& d, bool forRendering) {
             (unsigned long)s->fmt.pixel);
         return nullptr;
     }
-    if (forRendering && env::LOG_RESCALE())
+    if (forRendering && log_detail::on(log_detail::kGraphics))
         LOG("[gfx] render target %08X %ux%ux%u fmt %X%s -> %lux%lu", s->addr, s->width, s->height, s->slices, s->format,
             s->isDepth ? " depth" : "", (unsigned long)s->tex.width, (unsigned long)s->tex.height);
     Surface* raw = s.get();
@@ -695,9 +696,7 @@ static void check_texture(Surface* s) {
                 if (wwatch::written_since(a, n, s->watchStamp)) {
                     full = true;
                     // debug: NSMBU_LOG_TEXCHECK=1 logs textures re-checked because their pages were written
-                    static const bool log = env::LOG_TEXCHECK() != nullptr;
-                    static int logged = 0;
-                    if (log && logged++ < 400)
+                    if (log_detail::on(log_detail::kGraphics))
                         LOG("[texcheck] frame %llu %08X %ux%u fmt %X mips %u: write at %08X+%X", (unsigned long long)R.frame, s->addr,
                             s->width, s->height, s->format, s->mips, a, n);
                     break;

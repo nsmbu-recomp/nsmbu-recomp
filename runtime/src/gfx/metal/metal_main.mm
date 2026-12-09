@@ -2,6 +2,7 @@
 #include "gfx/background_shaders.h"
 
 #include "core/env.h"
+#include "core/log_detail.h"
 #include <TargetConditionals.h>
 #if TARGET_OS_IPHONE
 #import <Foundation/Foundation.h>
@@ -580,8 +581,7 @@ void swap() {
 extern uint64_t g_stat_invalidates, g_stat_invalidated_surfaces;
 void invalidate(uint32_t flags, uint32_t addr, uint32_t size) {
     g_stat_invalidates++;
-    static int logged = 0;
-    if (env::LOG_INVALIDATE() && (flags & 0x2) && logged++ < 400)
+    if (log_detail::on(log_detail::kGraphics) && (flags & 0x2))
         LOG("[inval] frame %llu flags %X addr %08X size %X", (unsigned long long)R.frame, flags, addr, size);
 
     if (!(flags & 0x2)) return;
@@ -601,8 +601,7 @@ void invalidate(uint32_t flags, uint32_t addr, uint32_t size) {
             s->lastCheckedFrame = ~0ull;
             s->dirty = true;
             g_stat_invalidated_surfaces++;
-            static int lg = 0;
-            if (env::LOG_INVALIDATE() && lg++ < 300)
+            if (log_detail::on(log_detail::kGraphics))
                 LOG("[inval]   marks %08X %ux%u fmt %X size %X (range %08X+%X)", a, s->width, s->height, s->format, s->dataSize, addr, size);
         }
 }

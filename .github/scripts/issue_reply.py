@@ -259,6 +259,29 @@ def log_flags(kind: str, crash: bool, android: bool, logs: Logs) -> list[str]:
     return flags
 
 
+DETAIL_LOGS = (
+    ("Performance", re.compile(r"\b(fps|slow|slower|stutter|lag|hitch|performance|framerate|frame rate)\b", re.I)),
+    ("Graphics", re.compile(r"\b(graphics|texture|shader|flicker|invisible|pixelat\w*|black screen|render)\b", re.I)),
+    ("Input", re.compile(r"\b(controller|button|gyro|rumble|stick|keyboard|input)\b", re.I)),
+    ("Audio", re.compile(r"\b(sound|audio|music|voice|silent)\b", re.I)),
+    ("Stalls", re.compile(r"\b(freeze|frozen|hang|hung|not responding)\b", re.I)),
+)
+
+
+def extra_log_note(story: str) -> str:
+    boxes = [name for name, pattern in DETAIL_LOGS if pattern.search(story)]
+    if not boxes:
+        return ""
+    names = ", ".join(f"**{name}**" for name in boxes)
+    return (
+        f"In Settings, open the Debug tab and turn on {names} under Logs. "
+        "Play until the problem happens, then turn the box off. "
+        "Attach the new `nsmbu.log` from that run. "
+        "These logs slow the game and the file grows quickly. "
+        f"The table is in [How to write an issue]({DOCS})."
+    )
+
+
 def build_reply(issue: dict, changelog: str) -> dict:
     body = issue.get("body") or ""
     title = issue.get("title") or ""
@@ -341,6 +364,10 @@ def build_reply(issue: dict, changelog: str) -> dict:
             "The **needs more info** label stays on this issue until you add them.\n\n"
             f"{MARKER}\n"
         )
+    if kind != "feature":
+        note = extra_log_note(story)
+        if note:
+            comment = comment.replace(f"{MARKER}\n", note + "\n\n" + f"{MARKER}\n")
     return {"comment": comment, "needs_more_info": bool(flags)}
 
 
@@ -452,7 +479,7 @@ def self_test() -> int:
     expect(
         "does not crash",
         _issue("Slow", _form(no_crash), ["bug", "in-game"]),
-        None,
+        "Performance",
         False,
     )
     job = dict(setup_fields)

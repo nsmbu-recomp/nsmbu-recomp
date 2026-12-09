@@ -8,6 +8,7 @@
 #include "hooks/interp.h"
 #include "input/rumble.h"
 #include "core/runtime.h"
+#include "core/log_detail.h"
 #include "save/savestate.h"
 #include "audio/audio_out.h"
 #include "gfx/screenshot.h"
@@ -1481,9 +1482,8 @@ PadState read(int player) {
         s.tx = g_tx;
         s.ty = g_ty;
 
-        static const bool log_buttons = env::LOG_BUTTONS() != nullptr;
         static uint32_t last_buttons = 0;
-        if (log_buttons && s.buttons != last_buttons) {
+        if (log_detail::on(log_detail::kInput) && s.buttons != last_buttons) {
             LOG("[input] frame %llu buttons %04X", (unsigned long long)render::frame_count(), s.buttons);
             last_buttons = s.buttons;
         }

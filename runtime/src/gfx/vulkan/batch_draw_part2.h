@@ -123,8 +123,7 @@ inline bool batch_accept(const uint32_t* r, const draw_batch::Batch& run, BatchD
     return true;
 }
 inline void batch_log() {
-    static const bool stats = env::VK_STATS() != nullptr;
-    if (!stats) return;
+    if (!::log_detail::on(::log_detail::kPerformance)) return;
     static uint64_t frame0 = 0;
     if (R.frame < frame0 + 600) return;
     const double f = frame0 ? double(R.frame - frame0) : 600.0;

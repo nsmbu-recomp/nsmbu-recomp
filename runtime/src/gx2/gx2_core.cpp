@@ -1,5 +1,6 @@
 #include "../platform/host.h"
 #include "core/env.h"
+#include "core/log_detail.h"
 #ifdef __APPLE__
 #include <pthread/qos.h>
 #endif
@@ -192,7 +193,7 @@ static void apply_small_regs(uint32 first, const uint32* v, uint32 n) {
         const char* e = env::VK_SHADER_KEY_DIRTY();
         return e && !strcmp(e, "1");
     }();
-    static const bool collectStats = env::VK_STATS() != nullptr;
+    const bool collectStats = log_detail::on(log_detail::kPerformance);
     const bool packChanged = uniform_pack_changed(first, v, n);
     bool changed = false, shadowDiff = false;
     const bool classify = rprof::enabled();
@@ -237,7 +238,7 @@ static void apply_regs(uint32 first, const uint32* v, uint32 n) {
     g_register_blocks.touch(first, n);
     if (n == 1 && g_regs[first] == v[0] && (!g_shadow || g_shadow[first] == v[0])) return;
 #ifdef NSMBU_HAS_VULKAN
-    static const bool collectVkStats = env::VK_STATS() != nullptr;
+    const bool collectVkStats = log_detail::on(log_detail::kPerformance);
 #else
     constexpr bool collectVkStats = false;
 #endif
@@ -288,7 +289,7 @@ static void apply_regs(uint32 first, const uint32* v, uint32 n) {
             const char* value = env::VK_SHADER_KEY_DIRTY();
             return render::vulkan() && value && !strcmp(value, "1");
         }();
-        static const bool collectStats = render::vulkan() && env::VK_STATS() != nullptr;
+        const bool collectStats = render::vulkan() && log_detail::on(log_detail::kPerformance);
         if(keyDirty || collectStats) {
             bool baselineBump = false, actualBump = false;
             uint64_t maskedWords = 0;
@@ -1439,7 +1440,8 @@ HLE(gx2, GX2SwapScanBuffers) {
         g_pending_flips.push_back({uncapped_benchmark() ? vsync_index() : flip_clock(), g_swap_count});
     }
 
-    static const double slow_ms = env::LOG_SLOW_SWAP.real_or(0);
+    static const double env_slow_ms = env::LOG_SLOW_SWAP.real_or(0);
+    const double slow_ms = env_slow_ms > 0 ? env_slow_ms : (log_detail::on(log_detail::kPerformance) ? 20.0 : 0);
     if (slow_ms > 0) {
         static auto prev = std::chrono::steady_clock::now();
         auto now = std::chrono::steady_clock::now();
@@ -1510,7 +1512,7 @@ HLE(gx2, GX2WaitForVsync) {
         std::lock_guard<std::mutex> lk(g_flip_mutex);
         update_flips();
         static uint64_t calls = 0;
-        if (env::LOG_VSYNC() && ++calls % 60 == 0)
+        if (log_detail::on(log_detail::kStalls) && ++calls % 60 == 0)
             LOG("[gx2] vsync %llu: swaps %llu flips %llu pending %zu", (unsigned long long)vsync_index(),
                 (unsigned long long)g_swap_count, (unsigned long long)g_flip_count, g_pending_flips.size());
     };

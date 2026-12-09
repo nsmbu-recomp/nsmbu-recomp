@@ -10,6 +10,7 @@
 #include <mutex>
 
 #include "core/env.h"
+#include "core/log_detail.h"
 namespace rumble {
 
 void Motor::gamepad_pattern(const uint8_t* bits, uint32_t nbits, uint64_t now) {
@@ -60,10 +61,7 @@ const char* env() { return env::RUMBLE(); }
 std::atomic<bool> g_enabled{!env() || atoi(env()) != 0};
 }
 
-bool log_enabled() {
-    static const bool on = env::LOG_RUMBLE() || env::RUMBLE_LOG();
-    return on;
-}
+bool log_enabled() { return log_detail::on(log_detail::kInput); }
 
 void gamepad_pattern(uint32_t chan, const uint8_t* bits, uint32_t nbits) {
     if (chan != 0) return;

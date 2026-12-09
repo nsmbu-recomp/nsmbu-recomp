@@ -1,6 +1,7 @@
 
 
 #include "core/env.h"
+#include "core/log_detail.h"
 #include <TargetConditionals.h>
 #if TARGET_OS_IPHONE
 #import <UIKit/UIKit.h>
@@ -357,9 +358,8 @@ static void update_motion_sensors() API_AVAILABLE(macos(11.0)) {
                 const float g = 9.80665f;
                 float gyro[3] = {(float)r.x, (float)r.z, (float)-r.y};
                 float acc[3] = {(float)-a.x * g, (float)-a.z * g, (float)a.y * g};
-                static const bool log = env::GYRO_LOG() != nullptr;
                 static double last_log = 0;
-                if (log && CACurrentMediaTime() - last_log > 0.5) {
+                if (log_detail::on(log_detail::kInput) && CACurrentMediaTime() - last_log > 0.5) {
                     last_log = CACurrentMediaTime();
                     LOG("[gyro] GameController raw: rate %.3f %.3f %.3f rad/s, acc %.3f %.3f %.3f g", r.x, r.y, r.z, a.x, a.y, a.z);
                 }
@@ -744,9 +744,8 @@ PadState read(int player) {
         s.ty = g_ty;
         if (g_test_touch) s.touch = true, s.tx = g_test_tx, s.ty = g_test_ty;
 
-        static const bool log_buttons = env::LOG_BUTTONS() != nullptr;
         static uint32_t last_buttons = 0;
-        if (log_buttons && s.buttons != last_buttons) {
+        if (log_detail::on(log_detail::kInput) && s.buttons != last_buttons) {
             LOG("[input] frame %llu buttons %04X", (unsigned long long)render::frame_count(), s.buttons);
             last_buttons = s.buttons;
         }
