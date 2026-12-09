@@ -99,7 +99,7 @@ The active dump is the `game/active` file described in `game/README.md`.
 
 The TypeScript playtest runner is gone.
 Scripted checks use `tools/run/scripted-run.sh`.
-A live look uses the debug executable. `just mcp` starts it muted.
+A live look uses the `cli` skill. `python3 tools/run/cli.py open` starts the muted debug game.
 
 Registered cases (run `--list` for summaries):
 
@@ -134,9 +134,9 @@ Checks that must keep passing belong in a `PlayCase`, not a one-off boot.
 
 ### Live look (while writing a case)
 
-`nsmbu open`, `status`, `press`, `stick`, `wait`, `screenshot`, `close`.
-One debug game. `just mcp` starts it muted.
-Close it with `session_close` before a scripted boot.
+`python3 tools/run/cli.py open`, then `status`, `press`, `stick`, `screenshot`, and `close`.
+One debug game.
+Close it with `python3 tools/run/cli.py close` before a scripted boot.
 
 ### Scripted boots
 

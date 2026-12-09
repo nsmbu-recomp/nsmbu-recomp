@@ -38,37 +38,13 @@ There is no `nsmbu scenario` command.
 ## 4. A live picture
 
 This loop can fail a live picture of a course, the world map, file select, or the pause menu.
-The live-control interface is the debug executable.
+The live-control interface is the `cli` skill.
+Load `python3 tools/run/cli.py skills get core` before the first command.
 There is one live game.
-Start it muted with `just mcp`.
-`python3 tools/run/launch.py` is the same process with sound.
-Close the game with `session_close` when you finish.
+`open` starts it with no audio.
+`close` quits it.
 
 Do one action.
-Then call `status`.
-Then call `screenshot`.
+Then run `status`.
+Then run `screenshot`.
 Read `scene=`, `course=`, and `map=` on the status line before you read the screenshot.
-Read the matching skill under `.cursor/skills/live/`:
-
-- `course` — a course, `scene=CourseTask`, or a level from the world map
-- `world-map` — the world map, the overworld, Acorn Plains, `scene=CourseSelect`, or the start menu
-- `file-select` — file select, the title, the GamePad popup, or `scene=Menu`
-- `pause-menu` — the course pause menu, Continue, Quit, or Change Controller
-
-Do not run a `nsmbu` shell command.
-The executable flag `--open 1-1` is how a course pack starts.
-
-### MCP tools
-
-- `session_close` — quits this process
-- `status` — one line of `frame`, `step`, `scene`, `course`, `map`, `pack`, `player`
-- `press` `{ button, frames? }`
-- `stick` `{ x, y, frames? }`
-- `rstick` `{ x, y, frames? }`
-- `screenshot` `{ path? }` — returns the png path and the image
-- `log` `{ tag?, lines? }`
-- `leave`
-- `goto` `{ target }`
-- `ui`
-- `actors` `{ limit?, radius? }`
-- `picture` `{ paths }`

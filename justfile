@@ -1,4 +1,4 @@
-# Common developer commands. A debug game listens for MCP on 127.0.0.1.
+# Common developer commands. tools/run/cli.py drives a debug game on 127.0.0.1.
 
 default:
     @just --list
@@ -41,9 +41,13 @@ run-release *args:
     python3 tools/build/build.py --release
     python3 tools/run/launch.py --no-debug {{ args }}
 
-# Debug game, muted. Example: just mcp --open 1-1
+# Debug game, muted, in the foreground. Example: just mcp --open 1-1
 mcp *args:
     NSMBU_NO_AUDIO=1 python3 tools/run/launch.py {{ args }}
+
+# Live-game commands. Example: just cli status
+cli *args:
+    python3 tools/run/cli.py {{ args }}
 
 # Launch under gdb.
 gdb *args:

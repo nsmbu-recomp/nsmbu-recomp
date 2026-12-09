@@ -7,7 +7,7 @@ Players use a [release](README.md#install).
 
 Install CMake 3.20 or newer, Python 3, and Clang.
 Build and launch with `just build` and `just launch` (`just` lists every recipe).
-A live agent session is the debug executable. `just mcp` starts it muted.
+A live agent session uses the `cli` skill. `python3 tools/run/cli.py open` starts the muted debug game.
 
 Put your dump in `game/`.
 The file layout is in [game/README.md](game/README.md).

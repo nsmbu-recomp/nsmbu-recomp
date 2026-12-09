@@ -2,7 +2,7 @@
 
 There is no TypeScript CLI and no `nsmbu` command on `PATH`.
 The game binary is the debug or release executable under `build/`.
-A debug build listens for MCP on `127.0.0.1`.
+`python3 tools/run/cli.py` drives one debug game. `just cli` is the same command.
 
 ## Build and launch
 
@@ -16,11 +16,13 @@ just replay tools/replay/1-1.replay --uncapped
 just record door 1-1
 just decomp
 just mcp --open 1-1
+just cli skills get core
 ```
 
 `just decomp` starts `build/decomp-debug/nsmbu`.
 `python3 tools/run/launch.py --decomp` is the same command.
-`just mcp` sets `NSMBU_NO_AUDIO=1` and starts the debug game.
+`just mcp` sets `NSMBU_NO_AUDIO=1` and starts the debug game in the foreground.
+`python3 tools/run/cli.py open` starts that same game in the background.
 
 The same scripts, without `just`:
 
@@ -38,36 +40,14 @@ Extra arguments after `--` go to the executable.
 A warm build, same compilers and flags, can run `cmake --build build/debug` only.
 `tools/build/build.py` runs `cmake -S` first.
 
-## MCP
+## Live game
 
-The server is compiled into debug builds.
-It listens on `127.0.0.1`.
-`just mcp` sets `NSMBU_NO_AUDIO=1` before that launch.
-There is no token.
-The log line `[mcp]` names the URL.
-`POST /mcp` with no `Authorization` header.
-The host must be `127.0.0.1`, `localhost`, or `[::1]`.
-
-Tools:
-
-- `status` — one line: `frame`, `step`, `scene`, `course`, `map`, `pack`, `player`
-- `press` — `button` (name or hex) and optional `frames`
-- `stick` / `rstick` — `x`, `y`, optional `frames`
-- `screenshot` — optional `path`; returns the PNG
-- `log` — optional `tag` and `lines`
-- `leave` — leave the course
-- `goto` — `target` place, such as `1-1`
-- `ui`
-- `actors` — optional `limit` and `radius`
-- `picture` — `paths` array of PNG paths
-- `session_close` — quit this process
-
-Button names: `A` `B` `X` `Y` `L` `R` `ZL` `ZR` `Plus` `Minus` `Home` `Up` `Down` `Left` `Right`.
-Any other token is hex.
-
-Start the game yourself.
-`session_close` is how you stop it.
-There is no second session id.
+`python3 tools/run/cli.py skills get core` is the command guide.
+`open` starts one muted debug game in the background.
+`close` quits it.
+A debug build listens on `127.0.0.1`.
+The log line `[agent]` names the URL.
+The listener is not built for Windows.
 
 ## Replay
 

@@ -3,8 +3,8 @@
 ## Rules
 
 - Never commit any game files to the repo they must always be gitignored.
-- Always close a live game with the MCP tool `session_close` when finished.
-- Start that game from the debug executable with `just mcp` (it is muted).
+- A live game is one debug process. Start it with `python3 tools/run/cli.py open`. Close it with `python3 tools/run/cli.py close`.
+- Read the `cli` skill before other live commands.
 - For automated testing, run headless with `just scripted <name>` after setting `NSMBU_EXIT_AT_FRAME` (see `docs/developer/automation.md`).
 - Before a live check or a decompile, read the debug skill.
 - Put github issues and recomplauncher issues into the `issues/<folder-per-issue>` folder using folder
