@@ -762,13 +762,29 @@ def compiler_cache_dir(tc):
     root = os.environ.get("NSMBU_TOOLCHAIN_CACHE") or os.path.join(tempfile.gettempdir(), "nsmbu", "compiler")
     return os.path.join(root, tc["dir"])
 
-def toolchain_ready(tdir, sha):
+def compiler_program(tc):
+    """Relative path of the program an llvm-mingw tree must contain, or None for other kinds."""
+    if tc.get("kind") != "llvm-mingw":
+        return None
+    triple = tc.get("triple", "x86_64-w64-mingw32")
+    return os.path.join("bin", triple + "-clang.exe")
+
+def toolchain_ready(tdir, tc):
+    """True when this unpacked compiler matches the pin.
+
+    An llvm-mingw tree also needs its clang program. A marker left behind after the programs were
+    removed is not ready, so setup downloads the compiler again instead of copying an empty tree."""
     marker = os.path.join(tdir, ".nsmbu-toolchain")
     try:
         with open(longpath(marker), encoding="utf-8") as f:
-            return f.read().strip() == sha
+            if f.read().strip() != tc["sha256"]:
+                return False
     except OSError:
         return False
+    program = compiler_program(tc)
+    if program is None:
+        return True
+    return os.path.isfile(longpath(os.path.join(tdir, program)))
 
 def copy_toolchain(src, dst):
     """Copy an unpacked compiler. The destination appears only when the copy finishes."""
@@ -781,7 +797,7 @@ def copy_toolchain(src, dst):
 
 def save_compiler_cache(tc, tdir):
     cache = compiler_cache_dir(tc)
-    if toolchain_ready(cache, tc["sha256"]):
+    if toolchain_ready(cache, tc):
         return
     try:
         if free_space(os.path.dirname(cache)) < tc.get("size", 0) * 6:
@@ -813,12 +829,12 @@ def get_toolchain(name, data_dir, ui):
     tdir = os.path.join(root, tc["dir"])
     if os.environ.get("NSMBU_TOOLCHAIN_DIR"):
         tdir = os.environ["NSMBU_TOOLCHAIN_DIR"]
-    elif not toolchain_ready(tdir, tc["sha256"]):
+    elif not toolchain_ready(tdir, tc):
         cache = compiler_cache_dir(tc)
         need = tc.get("size", 0) * 6
         if free_space(root) < need:
             raise SetupError("not enough free disk space for the compiler (%s needed)" % human(need))
-        if toolchain_ready(cache, tc["sha256"]):
+        if toolchain_ready(cache, tc):
             say("  Using the saved compiler (%s)." % tc["dir"])
             copy_toolchain(cache, tdir)
         else:
@@ -1642,7 +1658,11 @@ def compile_gamecode(tc, manifest, gen_dir, obj_dir, jobs, cancel=None, progress
             cancel()
         obj = os.path.join(obj_dir, os.path.basename(src) + ".o")
         cmd = tc.cc + flags + ["-c", fwd(src), "-o", fwd(obj)]
-        p = subprocess.run(cmd, env=tc.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        try:
+            p = subprocess.run(cmd, env=tc.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        except FileNotFoundError as e:
+            missing = e.filename or (tc.cc[0] if tc.cc else "")
+            raise SetupError("The compiler program is missing: %s" % plain_path(str(missing)))
         out = p.stdout.decode("utf-8", "replace")
         with lock:
             if p.returncode != 0:

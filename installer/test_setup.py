@@ -801,6 +801,41 @@ class ShaderWarm(unittest.TestCase):
                 with self.assertRaisesRegex(setup.SetupError, "shader precompile"):
                     setup.precompile_shaders(exe, d, d)
 
+class CompilerReady(unittest.TestCase):
+    def test_marker_without_clang_is_not_ready(self):
+        tc = {"kind": "llvm-mingw", "sha256": "abc", "dir": "llvm-mingw-test"}
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, ".nsmbu-toolchain"), "w", encoding="utf-8") as handle:
+                handle.write("abc\n")
+            self.assertFalse(setup.toolchain_ready(d, tc))
+            clang = os.path.join(d, "bin", "x86_64-w64-mingw32-clang.exe")
+            os.makedirs(os.path.dirname(clang))
+            with open(clang, "w", encoding="utf-8") as handle:
+                handle.write("x")
+            self.assertTrue(setup.toolchain_ready(d, tc))
+            arm = dict(tc, triple="aarch64-w64-mingw32")
+            self.assertFalse(setup.toolchain_ready(d, arm))
+
+    def test_other_toolchain_needs_only_the_marker(self):
+        tc = {"kind": "zig", "sha256": "abc", "dir": "zig-test"}
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, ".nsmbu-toolchain"), "w", encoding="utf-8") as handle:
+                handle.write("abc\n")
+            self.assertTrue(setup.toolchain_ready(d, tc))
+
+    def test_compile_names_a_missing_compiler(self):
+        with tempfile.TemporaryDirectory() as d:
+            gen = os.path.join(d, "gen")
+            os.makedirs(gen)
+            for name in ("code_0.c", "table.c", "imports.c"):
+                with open(os.path.join(gen, name), "w", encoding="utf-8") as handle:
+                    handle.write("int x;\n")
+            missing = os.path.join(d, "missing-clang.exe")
+            tc = setup.Toolchain([missing], ["c++"], ["ar"])
+            with self.assertRaisesRegex(setup.SetupError, "missing-clang.exe"):
+                setup.compile_gamecode(tc, {"gamecode_cflags": []}, gen, os.path.join(d, "obj"), 1)
+
+
 class LongPaths(unittest.TestCase):
     """Windows' "Extract All" puts the release folder into a folder of the same name, which can put the
     deepest files of llvm-mingw beyond MAX_PATH. Setup's file operations on the compiler use extended-length

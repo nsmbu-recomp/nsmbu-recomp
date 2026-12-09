@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Setup downloads the compiler again when a saved copy has no compiler program.
+  If that program is still missing, the error names it (#113).
+
 ## [0.13.1] - 2026-12-09
 
 ### Added
