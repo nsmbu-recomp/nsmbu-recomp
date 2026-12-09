@@ -2422,7 +2422,7 @@ void perf_window(bool menu_open) {
     (void)menu_open;
 }
 
-static void settings_version_line(float top_y, float close_sz) {
+static void settings_version_line(float top_y, float close_sz, bool left_aligned) {
     const float pad = ImGui::GetStyle().WindowPadding.x;
     char banner[96];
     window_title::format_settings_banner(banner, sizeof banner);
@@ -2430,7 +2430,7 @@ static void settings_version_line(float top_y, float close_sz) {
         return;
     const ImVec2 text = ImGui::CalcTextSize(banner);
     const float right = ImGui::GetWindowWidth() - pad - close_sz - pad * 0.5f;
-    const float x = std::max(pad, right - text.x);
+    const float x = left_aligned ? pad : std::max(pad, right - text.x);
     const float y = top_y + (close_sz - text.y) * 0.5f;
     ImGui::SetCursorPos(ImVec2(x, y));
     ImGui::TextDisabled("%s", banner);
@@ -2519,14 +2519,25 @@ void settings_window() {
         U.just_opened = false;
     }
     ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.0f);
+#ifdef __ANDROID__
+    const ImGuiStyle& style = ImGui::GetStyle();
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(style.WindowPadding.x, 8.0f));
+#endif
     const bool begun = ImGui::Begin(app_title::kSettings, &open, fl);
+#ifdef __ANDROID__
+    ImGui::PopStyleVar();
+#endif
     ImGui::PopStyleVar();
     if (begun) {
         const float pad = ImGui::GetStyle().WindowPadding.x;
         const float close_sz = ImGui::GetFrameHeight();
         const float top = ImGui::GetCursorPosY();
         settings_close_button(open, close_sz);
-        settings_version_line(top, close_sz);
+#ifdef __ANDROID__
+        settings_version_line(top, close_sz, true);
+#else
+        settings_version_line(top, close_sz, false);
+#endif
         ImGui::SetCursorPos(ImVec2(pad, top + close_sz + ImGui::GetStyle().ItemInnerSpacing.y));
         ImGui::PushItemWidth(ImGui::GetWindowWidth() - pad * 2.0f);
         if (U.cap_action < 0 && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId)) {
