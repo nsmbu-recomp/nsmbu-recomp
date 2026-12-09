@@ -745,6 +745,38 @@ class BundledPython(unittest.TestCase):
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "gui", "console_setup_win.cpp")) as f:
             self.assertIn('"tools\\\\python\\\\python.exe"', f.read())
 
+class StdioHandles(unittest.TestCase):
+    def test_invalid_and_null_are_replaced(self):
+        invalid = 2 ** 64 - 1
+        specs = setup.STDIO_HANDLE_SPECS
+        handles = {specs[0][0]: invalid, specs[1][0]: None, specs[2][0]: 42}
+        opened = []
+
+        def open_nul(access):
+            opened.append(access)
+            return 1000 + len(opened)
+
+        setup.repair_stdio_handles(handles.get, handles.__setitem__, open_nul, invalid)
+        self.assertEqual(handles[specs[0][0]], 1001)
+        self.assertEqual(handles[specs[1][0]], 1002)
+        self.assertEqual(handles[specs[2][0]], 42)
+        self.assertEqual(opened, [specs[0][1], specs[1][1]])
+
+        zero = {specs[0][0]: 0}
+        setup.repair_stdio_handles(zero.get, zero.__setitem__, lambda access: 7, invalid, specs=specs[:1])
+        self.assertEqual(zero[specs[0][0]], 7)
+
+    def test_failed_nul_is_left_unset(self):
+        which, access = setup.STDIO_HANDLE_SPECS[0]
+        handles = {which: None}
+        setup.repair_stdio_handles(handles.get, handles.__setitem__, lambda access: None, 5, specs=((which, access),))
+        self.assertIsNone(handles[which])
+
+    def test_repair_is_a_no_op_off_windows(self):
+        with mock.patch.object(setup, "IS_WIN", False), mock.patch.object(setup, "repair_stdio_handles") as repair:
+            setup.repair_windows_stdio()
+        repair.assert_not_called()
+
 class ShaderWarm(unittest.TestCase):
     def test_progress_line(self):
         self.assertIsNone(setup.parse_warm_progress("boot"))

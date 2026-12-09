@@ -2398,6 +2398,60 @@ def install(ctx, source, keys=None, info=None, ui=None, check_keys=None):
     write_state(data_dir, state)
     return state
 
+# DWORD values of STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, and STD_ERROR_HANDLE, and the
+# CreateFile access used to open NUL for that handle (read for input, write for the other two).
+STDIO_HANDLE_SPECS = (
+    (0xFFFFFFF6, 0x80000000),
+    (0xFFFFFFF5, 0x40000000),
+    (0xFFFFFFF4, 0x40000000),
+)
+
+def std_handle_unusable(handle, invalid):
+    """NULL and INVALID_HANDLE_VALUE cannot be inherited. Any other value stays."""
+    return handle is None or handle == 0 or handle == invalid
+
+def repair_stdio_handles(get_handle, set_handle, open_nul, invalid, specs=None):
+    """Replace each unusable standard handle with the handle open_nul(access) returns."""
+    for which, access in (STDIO_HANDLE_SPECS if specs is None else specs):
+        if not std_handle_unusable(get_handle(which), invalid):
+            continue
+        replacement = open_nul(access)
+        if std_handle_unusable(replacement, invalid):
+            continue
+        set_handle(which, replacement)
+
+def repair_windows_stdio():
+    """Give this process a real standard handle when Windows started it with none.
+
+    RecompLauncher starts setup with no console. The standard-input handle is then
+    invalid, and the first child (translation) stops with WinError 6 (#116).
+    """
+    if not IS_WIN:
+        return
+    import ctypes
+    from ctypes import wintypes
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.GetStdHandle.argtypes = [wintypes.DWORD]
+    kernel.GetStdHandle.restype = wintypes.HANDLE
+    kernel.SetStdHandle.argtypes = [wintypes.DWORD, wintypes.HANDLE]
+    kernel.SetStdHandle.restype = wintypes.BOOL
+    kernel.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
+                                   wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+    kernel.CreateFileW.restype = wintypes.HANDLE
+    invalid = ctypes.c_void_p(-1).value
+
+    class SecurityAttributes(ctypes.Structure):
+        _fields_ = [("nLength", wintypes.DWORD), ("lpSecurityDescriptor", ctypes.c_void_p),
+                    ("bInheritHandle", wintypes.BOOL)]
+
+    sa = SecurityAttributes(ctypes.sizeof(SecurityAttributes), None, True)
+
+    def open_nul(access):
+        return kernel.CreateFileW("NUL", access, 0x3, ctypes.byref(sa), 3, 0, None)
+
+    repair_stdio_handles(kernel.GetStdHandle, kernel.SetStdHandle, open_nul, invalid)
+
 def main():
     ap = argparse.ArgumentParser(description="NSMBU setup", formatter_class=argparse.RawDescriptionHelpFormatter,
                                  epilog=__doc__)
@@ -2428,6 +2482,7 @@ def main():
     ap.add_argument("--console-setup", action="store_true",
                     help="accepted and ignored; the launcher program consumes this before setup.py runs")
     args = ap.parse_args()
+    repair_windows_stdio()
     try:
         sys.stdout.reconfigure(errors="replace")
     except AttributeError:

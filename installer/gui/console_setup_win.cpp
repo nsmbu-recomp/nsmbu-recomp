@@ -79,6 +79,17 @@ HANDLE open_console(const wchar_t* name) {
                        nullptr);
 }
 
+HANDLE open_nul(DWORD access) {
+    SECURITY_ATTRIBUTES sa = {sizeof sa, nullptr, TRUE};
+    return CreateFileW(L"NUL", access, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, nullptr);
+}
+
+HANDLE or_nul(HANDLE h, DWORD access) {
+    if (h != INVALID_HANDLE_VALUE) return h;
+    HANDLE nul = open_nul(access);
+    return nul == INVALID_HANDLE_VALUE ? h : nul;
+}
+
 }
 
 std::string bundled_python(const std::string& pkg) { return pkg + "tools\\python\\python.exe"; }
@@ -97,6 +108,10 @@ int console_setup(const std::string& pkg, const std::vector<std::string>& args) 
         if (out == INVALID_HANDLE_VALUE) out = open_console(L"CONOUT$");
         if (errh == INVALID_HANDLE_VALUE) errh = open_console(L"CONOUT$");
     }
+    // An invalid stdin makes Python's subprocess abort at GetStdHandle (#116).
+    in = or_nul(in, GENERIC_READ);
+    out = or_nul(out, GENERIC_WRITE);
+    errh = or_nul(errh, GENERIC_WRITE);
     g_out = out;
 
     if (pkg.empty()) {
