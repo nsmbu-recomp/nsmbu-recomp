@@ -1,0 +1,63 @@
+---
+name: issues-triage
+description: "Triage NSMBU GitHub issues. Ask for missing details, a retest when a defect is more than two releases behind, and missing labels. Mark a fix on main that is not in a release as fixed in dev. Use when triaging an issue, asking for details, labeling, marking fixed in dev, or running /issues-triage."
+---
+
+# Issue triage
+
+Triage one GitHub issue on this repo, then stop.
+The next issue starts when the user asks.
+Read the `pr-comments` skill before you post a comment.
+
+## One issue
+
+1. Read the issue and the label list.
+   `gh issue view <n> --comments` and `gh label list`.
+   Done when you have the body, the comments, and the current labels.
+
+2. Read the form that matches the report.
+   Forms are `.github/ISSUE_TEMPLATE/1-in-game-bug.yml`, `2-setup-or-other-bug.yml`, and `3-feature-request.yml`.
+   A required field is missing when it is empty, `_No response_`, or too vague to act on (no version, no platform, no course, no log).
+   Done when each required field is marked present or missing.
+
+3. If the report is already fixed on `main` and that fix is not in the latest release, add `fixed in dev` and leave the issue open.
+   Confirm with `CHANGELOG.md` under `## [Unreleased]`, or with the user.
+   The label is the whole update.
+   `gh issue edit <n> --add-label "fixed in dev"`
+   Done when the open issue shows that label. Stop.
+
+4. If a defect is more than two releases behind, ask for a retest on the latest release.
+   The latest release is the first `## [x.y.z]` heading in `CHANGELOG.md`. Unreleased is not a release.
+   The three newest of those headings are current enough. The fourth and older are more than two behind.
+   A later comment that names a release replaces the version in the body.
+   A version that matches no heading is not behind.
+   This step runs for the in-game and setup forms. A feature request skips it.
+   A comment that already asks for a retest on that same latest release ends this step.
+   Ask them to retry on the latest release, say whether it still happens, and attach a new log from that run.
+   For the log, use the path in the form and the logs doc it links.
+   When a required field is also missing, name it in this same comment.
+   Ask for those fields instead of a save state (`slotN.bin`).
+   Add `needs more info`.
+   Show the full comment and wait for approval, as `AGENTS.md` requires, then post with `gh issue comment`.
+   Done when the user has approved, GitHub returns the comment URL, and the label is on the issue.
+
+5. If a required field is missing, and step 4 did not post, ask only for those fields and add `needs more info`.
+   Name each field. For a log, use the path in the form and the logs doc it links.
+   Ask for those fields instead of a save state (`slotN.bin`).
+   Show the full comment and wait for approval, as `AGENTS.md` requires, then post with `gh issue comment`.
+   Done when the user has approved, GitHub returns the comment URL, and the label is on the issue.
+
+6. Add every other label from `gh label list` that the report is missing.
+   Use the label names exactly as listed. `bug` for a defect, `enhancement` for a request, `documentation` for docs, `performance` for speed, `Mac/IOS` for macOS or iOS.
+   Done when `gh issue view <n> --json labels` shows them.
+
+## No issue named
+
+List open issues with `gh issue list`.
+Triage the first issue that has no type label, is missing a required field, or is a defect more than two releases behind (step 4).
+Done when that issue is updated.
+
+## Afterward
+
+Give the issue URL, the labels on it, and the comment URL when you posted one.
+Name the next issue that still needs triage, and wait.
