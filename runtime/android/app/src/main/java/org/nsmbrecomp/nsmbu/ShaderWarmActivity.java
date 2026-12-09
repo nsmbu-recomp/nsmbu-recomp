@@ -3,7 +3,10 @@ package org.nsmbrecomp.nsmbu;
 import android.content.Intent;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.InputDevice;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.Button;
@@ -91,22 +94,35 @@ public class ShaderWarmActivity extends SDLActivity {
             HeatGuardDevice.publish(android.os.Build.MANUFACTURER, android.os.Build.BRAND, android.os.Build.MODEL);
         } catch (UnsatisfiedLinkError ignored) { }
         if (mLayout == null) return;
+        int margin = (int) (12 * getResources().getDisplayMetrics().density);
+        Button skip = new Button(this);
+        skip.setId(View.generateViewId());
+        skip.setText(R.string.shader_warm_skip);
+        skip.setTextSize(12);
+        skip.setMinHeight(0);
+        skip.setMinimumHeight(0);
+        skip.setPadding(margin, margin / 2, margin, margin / 2);
+        skip.setFocusable(false);
+        skip.setOnClickListener(view -> skip());
+        RelativeLayout.LayoutParams skipPos = new RelativeLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        skipPos.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        skipPos.addRule(RelativeLayout.ALIGN_PARENT_END);
+        skipPos.setMargins(margin, 0, margin, margin);
+        mLayout.addView(skip, skipPos);
         note = new TextView(this);
         note.setText(caption(-1));
-        note.setTextColor(android.graphics.Color.WHITE);
-        note.setBackgroundColor(0xCC000000);
-        note.setTextSize(16);
-        note.setPadding(24, 24, 24, 24);
-        mLayout.addView(note, new RelativeLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        Button skip = new Button(this);
-        skip.setText(R.string.shader_warm_skip);
-        skip.setOnClickListener(view -> skip());
-        RelativeLayout.LayoutParams bottom = new RelativeLayout.LayoutParams(
+        note.setTextColor(0xE6FFFFFF);
+        note.setBackgroundColor(0x99000000);
+        note.setTextSize(12);
+        note.setPadding(margin, margin / 2, margin, margin / 2);
+        note.setFocusable(false);
+        RelativeLayout.LayoutParams notePos = new RelativeLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        bottom.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
-        bottom.addRule(RelativeLayout.CENTER_HORIZONTAL);
-        mLayout.addView(skip, bottom);
+        notePos.addRule(RelativeLayout.ABOVE, skip.getId());
+        notePos.addRule(RelativeLayout.ALIGN_PARENT_END);
+        notePos.setMargins(margin, 0, margin, margin / 2);
+        mLayout.addView(note, notePos);
     }
 
     private final Runnable poll = new Runnable() {
@@ -121,8 +137,23 @@ public class ShaderWarmActivity extends SDLActivity {
     };
 
     private String caption(long compiled) {
-        String head = compiled > 0 ? getString(R.string.shader_warm_count, compiled) : getString(R.string.shader_warm);
-        return head + "\n" + getString(R.string.shader_warm_hint);
+        if (compiled > 0) return getString(R.string.shader_warm_count, compiled);
+        return getString(R.string.shader_warm) + " " + getString(R.string.shader_warm_hint);
+    }
+
+    private boolean blocksWarmInput() {
+        return warming && !skipped && !mBrokenLibraries;
+    }
+
+    private static boolean isControllerKey(KeyEvent event) {
+        int source = event.getSource();
+        if ((source & InputDevice.SOURCE_GAMEPAD) != 0 || (source & InputDevice.SOURCE_JOYSTICK) != 0
+                || (source & InputDevice.SOURCE_DPAD) != 0)
+            return true;
+        int code = event.getKeyCode();
+        return KeyEvent.isGamepadButton(code) || code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN
+                || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT
+                || code == KeyEvent.KEYCODE_DPAD_CENTER;
     }
 
     private void skip() {
@@ -136,11 +167,27 @@ public class ShaderWarmActivity extends SDLActivity {
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
-        if (event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+        if (!blocksWarmInput()) return super.dispatchKeyEvent(event);
+        int keyCode = event.getKeyCode();
+        if (keyCode == KeyEvent.KEYCODE_BACK) {
             if (event.getAction() == KeyEvent.ACTION_UP) skip();
             return true;
         }
+        if (keyCode == KeyEvent.KEYCODE_BUTTON_START && event.getAction() == KeyEvent.ACTION_UP) {
+            skip();
+            return true;
+        }
+        if (isControllerKey(event)) return true;
         return super.dispatchKeyEvent(event);
+    }
+
+    @Override public boolean onGenericMotionEvent(MotionEvent event) {
+        if (blocksWarmInput()) {
+            int source = event.getSource();
+            if ((source & InputDevice.SOURCE_JOYSTICK) != 0 || (source & InputDevice.SOURCE_GAMEPAD) != 0)
+                return true;
+        }
+        return super.onGenericMotionEvent(event);
     }
 
     @Override protected void onResume() {
