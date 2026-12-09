@@ -1,4 +1,4 @@
-# Common developer commands. Live button and screenshot control is --mcp on the debug executable, not a recipe here.
+# Common developer commands. A debug game listens for MCP on 127.0.0.1.
 
 default:
     @just --list
@@ -27,7 +27,7 @@ replay *args:
 record name *args:
     python3 tools/run/record.py {{ name }} {{ args }}
 
-# Start the decomp-debug game. Same flags as launch. Example: just decomp -- --mcp
+# Start the decomp-debug game. Same flags as launch.
 decomp *args:
     python3 tools/run/launch.py --decomp {{ args }}
 
@@ -41,9 +41,9 @@ run-release *args:
     python3 tools/build/build.py --release
     python3 tools/run/launch.py --no-debug {{ args }}
 
-# Debug game, muted, with MCP. Example: just mcp --open 1-1
+# Debug game, muted. Example: just mcp --open 1-1
 mcp *args:
-    python3 tools/run/launch.py -- --mcp {{ args }}
+    NSMBU_NO_AUDIO=1 python3 tools/run/launch.py {{ args }}
 
 # Launch under gdb.
 gdb *args:

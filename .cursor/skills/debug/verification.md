@@ -48,7 +48,7 @@ ctest --test-dir build/linux --output-on-failure
 The root `CMakeLists.txt` registers many tests: mods, input (`input_mapping`, issue #9), interpolation (`interp_picture`, `interp_joints`, `interp_pacing`), portable state, extract crypto, SDL host tests, Vulkan-only tests when enabled, and more.
 
 **Shortcut:** `python3 tools/build/build.py` for a warm debug link after runtime-only edits.
-See the `cli` skill for when a recompile is required.
+See `docs/developer/cli.md` for when a recompile is required.
 
 ### Python tool tests (Linux CI, after `ctest`)
 
@@ -99,7 +99,7 @@ The active dump is the `game/active` file described in `game/README.md`.
 
 The TypeScript playtest runner is gone.
 Scripted checks use `tools/run/scripted-run.sh`.
-A live look uses `--mcp` on the debug executable.
+A live look uses the debug executable. `just mcp` starts it muted.
 
 Registered cases (run `--list` for summaries):
 
@@ -135,7 +135,7 @@ Checks that must keep passing belong in a `PlayCase`, not a one-off boot.
 ### Live look (while writing a case)
 
 `nsmbu open`, `status`, `press`, `stick`, `wait`, `screenshot`, `close`.
-One debug game with `--mcp`.
+One debug game. `just mcp` starts it muted.
 Close it with `session_close` before a scripted boot.
 
 ### Scripted boots
@@ -178,7 +178,8 @@ Not a pass/fail regression harness like `nsmbu test`.
 
 ## Tier C — Android
 
-From `verify`:
+An Android fix stays unverified until the AYN Odin 3 shows the failure is gone.
+Follow the `verify-android` skill (`.cursor/skills/verify-android/SKILL.md`).
 
 - `nsmbu apk` — build release-style setup APK (no game inside), install via adb
 - `python3 tools/android/apk.py --list-devices`, `--device SERIAL` when multiple devices

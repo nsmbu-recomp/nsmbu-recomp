@@ -473,7 +473,7 @@ void thread_main() {
     ::close(g_listen);
     g_listen = -1;
 #else
-    LOG("[mcp] --mcp is not implemented on Windows");
+    LOG("[mcp] MCP is not implemented on Windows");
 #endif
 }
 

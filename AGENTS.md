@@ -4,7 +4,7 @@
 
 - Never commit any game files to the repo they must always be gitignored.
 - Always close a live game with the MCP tool `session_close` when finished.
-- Start that game from the debug executable with `--mcp` (it is muted).
+- Start that game from the debug executable with `just mcp` (it is muted).
 - For automated testing, run headless with `just scripted <name>` after setting `NSMBU_EXIT_AT_FRAME` (see `docs/developer/automation.md`).
 - Before a live check or a decompile, read the debug skill.
 - Put github issues and recomplauncher issues into the `issues/<folder-per-issue>` folder using folder

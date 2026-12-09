@@ -22,7 +22,7 @@ A changelog edit after the tag is published needs `gh release edit` to change th
 
 ## Worktree
 
-Do Branch, Changelog, Checks, Push, and Tag in a git worktree at `/home/econn/git/nsmbu-recomp-release`.
+Do Branch, Changelog, Fixed in dev, Checks, Push, and Tag in a git worktree at `/home/econn/git/nsmbu-recomp-release`.
 Leave the checkout that invoked this skill as it is.
 Run git commands with `git -C /home/econn/git/nsmbu-recomp-release`.
 
@@ -56,10 +56,19 @@ Done when the worktree is on that ref and matches its upstream.
 Done when `CHANGELOG.md` has `## [X.Y.Z]` and `## [Unreleased]` is empty.
 When it is not, follow the `changelog` skill in the worktree.
 
+## Fixed in dev
+
+Each issue number in `## [X.Y.Z]` gets `fixed in dev` when that label is missing.
+Leave the issue open.
+`gh issue edit <n> --add-label "fixed in dev"`
+When the issue already has the label, leave it.
+Done when every cited issue shows the label, the block names no issues, or the GitHub Release `vX.Y.Z` already exists and is not a draft.
+The Issues heading takes the label off after that release exists.
+
 ## Checks
 
 Done when `nsmbu test` and `nsmbu installer --no-open` have passed in the release worktree, or when `HEAD` there already contains `## [X.Y.Z]` and `git status` is clean.
-Follow the `cli` skill when a case fails.
+Read `docs/developer/cli.md` when a case fails.
 A failure from any other checkout, or from a binary that does not match `game/`, is a checkout mistake.
 Use the release worktree and rerun.
 Leave the setup window to the person at the machine.
@@ -104,7 +113,9 @@ Done when the tag is on `origin`, the release workflow conclusion is `success`, 
 
 After that release exists and is not a draft, comment on each open issue whose number appears in the `## [X.Y.Z]` block.
 Ask them to try `X.Y.Z` and say whether it still happens.
+Take `fixed in dev` off those issues. The fix is in this release.
+`gh issue edit <n> --remove-label "fixed in dev"`
 Leave the issue open.
 Follow the `pr-comments` skill for the note callout.
 Skip an issue that already has a comment asking to try this same version.
-Done when each of those issues is still open and GitHub has returned its comment URL.
+Done when each of those issues is still open, `fixed in dev` is off, and GitHub has returned its comment URL.

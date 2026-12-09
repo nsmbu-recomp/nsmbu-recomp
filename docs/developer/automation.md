@@ -2,7 +2,7 @@
 
 The TypeScript `nsmbu` CLI is gone.
 A scripted boot is `tools/run/scripted-run.sh` with `NSMBU_EXIT_AT_FRAME` set.
-A live look is the debug executable with `--mcp` (`docs/developer/cli.md`).
+A live look is the debug executable (`docs/developer/cli.md`). `just mcp` starts it muted.
 The sections below still name the old `nsmbu test` runner.
 Use them for the environment variables and the pass conditions, not as commands to run.
 

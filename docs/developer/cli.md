@@ -2,7 +2,7 @@
 
 There is no TypeScript CLI and no `nsmbu` command on `PATH`.
 The game binary is the debug or release executable under `build/`.
-Agents talk to a running debug game with `--mcp`.
+A debug build listens for MCP on `127.0.0.1`.
 
 ## Build and launch
 
@@ -20,14 +20,15 @@ just mcp --open 1-1
 
 `just decomp` starts `build/decomp-debug/nsmbu`.
 `python3 tools/run/launch.py --decomp` is the same command.
-`just decomp -- --mcp` starts that binary muted, with MCP.
+`just mcp` sets `NSMBU_NO_AUDIO=1` and starts the debug game.
 
 The same scripts, without `just`:
 
 ```bash
 python3 tools/build/build.py
 python3 tools/run/launch.py
-python3 tools/run/launch.py -- --mcp --open 1-1
+python3 tools/run/launch.py -- --open 1-1
+NSMBU_NO_AUDIO=1 python3 tools/run/launch.py -- --open 1-1
 ```
 
 `tools/run/launch.py` sets `NSMBU_PROFILE`, `NSMBU_VK_STATS`, and `NSMBU_SYNC_STATS` when those variables are unset.
@@ -37,12 +38,11 @@ Extra arguments after `--` go to the executable.
 A warm build, same compilers and flags, can run `cmake --build build/debug` only.
 `tools/build/build.py` runs `cmake -S` first.
 
-## `--mcp`
+## MCP
 
-Debug builds only.
-`--mcp` is compiled into debug builds only.
-A release build has no MCP server, and `--mcp` prints that it is not in that build.
-The debug server listens on `127.0.0.1` only and sets `NSMBU_NO_AUDIO=1`.
+The server is compiled into debug builds.
+It listens on `127.0.0.1`.
+`just mcp` sets `NSMBU_NO_AUDIO=1` before that launch.
 There is no token.
 The log line `[mcp]` names the URL.
 `POST /mcp` with no `Authorization` header.
@@ -75,7 +75,7 @@ There is no second session id.
 The same command with a bare name, `just replay 1-1`, uses `tools/replay/1-1.replay`.
 It sets `NSMBU_REPLAY_INPUT` to the file and opens the `course=` pack with `--open`.
 `--uncapped` sets `NSMBU_UNCAPPED=1`: one game step per picture and no frame cap.
-Other words go to `tools/run/launch.py`, as in `just replay 1-1 -- --mcp`.
+Other words go to `tools/run/launch.py`, as in `just replay 1-1 -- --trace`.
 A file with no `course=` line needs a course token such as `1-1`.
 
 ## Record
@@ -85,7 +85,7 @@ A file with no `course=` line needs a course token such as `1-1`.
 `just record 1-1` writes `tools/replay/1-1.replay` and opens course `1-1`.
 The game replaces that file when the course starts.
 A path that contains a directory writes that path.
-Other words go to `tools/run/launch.py`, as in `just record door 1-1 -- --mcp`.
+Other words go to `tools/run/launch.py`, as in `just record door 1-1 -- --trace`.
 `just replay NAME` plays the file.
 
 ## Scripted boot

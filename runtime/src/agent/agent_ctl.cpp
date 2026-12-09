@@ -40,7 +40,6 @@ namespace {
 std::atomic<bool> g_active{false};
 std::mutex g_mu;
 std::condition_variable g_cv;
-bool g_want_mcp = false;
 
 struct PadOverlay {
     uint32_t buttons = 0;
@@ -453,11 +452,7 @@ void expire_pad(uint64_t frame) {
 }
 
 void init() {
-    if (!g_want_mcp) return;
-#ifdef NDEBUG
-    LOG("[agent] control is disabled in release builds");
-    return;
-#else
+#ifndef NDEBUG
     g_active.store(true);
     agent_mcp::start();
 #endif
@@ -678,8 +673,6 @@ void apply_pad(input::PadState& pad) {
 }
 
 bool active() { return g_active.load(); }
-
-void use_mcp(bool on) { g_want_mcp = on; }
 
 std::string exchange(const std::string& request_json, int timeout_ms) {
     try {

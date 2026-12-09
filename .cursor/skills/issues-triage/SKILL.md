@@ -33,9 +33,11 @@ A write step is done when `just issues` has run and that issue file shows the ch
    A required field is missing when it is empty, `_No response_`, or too vague to act on (no version, no platform, no course, no log).
    Done when each required field is marked present or missing.
 
-3. If the report is already fixed on `main` and that fix is not in the latest release, add `fixed in dev` and leave the issue open.
-   Confirm with `CHANGELOG.md` under `## [Unreleased]`, or with the user.
-   The label is the whole update.
+3. If the report is already fixed on `main` and that fix is not in the latest published release, make sure `fixed in dev` is on the issue and leave the issue open.
+   The latest published release is `gh release list --exclude-pre-releases --limit 1`.
+   The issue number is under `## [Unreleased]`, or under a `## [X.Y.Z]` heading newer than that release, or the user confirms the fix.
+   When the issue already has `fixed in dev`, this step is done. Stop.
+   When the label is missing, add it. The label is the whole update.
    `gh issue edit <n> --add-label "fixed in dev"`
    Done when the issue file shows that label. Stop.
 
@@ -67,7 +69,7 @@ A write step is done when `just issues` has run and that issue file shows the ch
 ## No issue named
 
 Read `issues/github/index.md`.
-Triage the first issue that has no type label, is missing a required field, or is a defect more than two releases behind (step 4).
+Triage the first issue that has no type label, is missing a required field, is a defect more than two releases behind (step 4), or is fixed on main without `fixed in dev` (step 3).
 Done when that issue is updated.
 
 ## Afterward

@@ -5,6 +5,9 @@ A loop is small when it can fail this change and it skips every larger check.
 The steps are the `debug` skill (`.cursor/skills/debug/SKILL.md`).
 This page is the inventory of the four loops, in order.
 
+A change to the Android app, an APK, or a bug that shows on Android uses the verify-android skill.
+That check is the device result on the Odin 3.
+
 ## 1. Host code
 
 This loop uses no game dump and no game process.
@@ -35,10 +38,10 @@ There is no `nsmbu scenario` command.
 ## 4. A live picture
 
 This loop can fail a live picture of a course, the world map, file select, or the pause menu.
-The live-control interface is `--mcp` on the debug executable.
+The live-control interface is the debug executable.
 There is one live game.
-Start it with `python3 tools/run/launch.py -- --mcp`.
-That process is muted.
+Start it muted with `just mcp`.
+`python3 tools/run/launch.py` is the same process with sound.
 Close the game with `session_close` when you finish.
 
 Do one action.

@@ -60,8 +60,8 @@ class ReplayPlan(unittest.TestCase):
         self.assertEqual(env["NSMBU_UNCAPPED"], "1")
 
     def test_tail_after_course(self):
-        args, _env = replay.plan(["1-1", "--", "--mcp"])
-        self.assertEqual(args, ["1-1", "--", "--mcp"])
+        args, _env = replay.plan(["1-1", "--", "--trace"])
+        self.assertEqual(args, ["1-1", "--", "--trace"])
 
 
 if __name__ == "__main__":
