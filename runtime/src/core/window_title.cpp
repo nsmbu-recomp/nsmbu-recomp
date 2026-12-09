@@ -34,6 +34,27 @@ static void release_label(char* out, size_t cap) {
     std::snprintf(out, cap, "%s", v);
 }
 
+void format_settings_banner(char* out, size_t cap) {
+    if (!out || cap <= 1) {
+        if (out && cap)
+            out[0] = 0;
+        return;
+    }
+    char release[48];
+    release_label(release, sizeof release);
+    const char* rel = release;
+    if (rel[0] == 'v' && rel[1] >= '0' && rel[1] <= '9')
+        rel++;
+    const char* game = g_guest_build_label;
+    if (!game || !*game)
+        game = g_guest_build_name;
+    if (!game || !*game) {
+        std::snprintf(out, cap, "%s", rel);
+        return;
+    }
+    std::snprintf(out, cap, "%s %s", rel, game);
+}
+
 void format_game_label(char* out, size_t cap) {
     const char* name = g_guest_build_name;
     if (!out || cap <= 1 || !name || !*name) {

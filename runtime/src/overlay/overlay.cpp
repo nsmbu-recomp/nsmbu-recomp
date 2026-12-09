@@ -75,6 +75,7 @@ namespace gfxvk { bool buffer_cache_enabled(); }
 #include "gfx/render_prof.h"
 #include "perf_metrics.h"
 #include "core/build_info.h"
+#include "core/window_title.h"
 #include "crash/report_header.h"
 
 namespace gx2 { uint64_t flips_presented(); bool uncapped(); void set_uncapped(bool on); }
@@ -2529,6 +2530,20 @@ void perf_window(bool menu_open) {
     (void)menu_open;
 }
 
+static void settings_version_line(float top_y, float close_sz) {
+    const float pad = ImGui::GetStyle().WindowPadding.x;
+    char banner[96];
+    window_title::format_settings_banner(banner, sizeof banner);
+    if (!banner[0])
+        return;
+    const ImVec2 text = ImGui::CalcTextSize(banner);
+    const float right = ImGui::GetWindowWidth() - pad - close_sz - pad * 0.5f;
+    const float x = std::max(pad, right - text.x);
+    const float y = top_y + (close_sz - text.y) * 0.5f;
+    ImGui::SetCursorPos(ImVec2(x, y));
+    ImGui::TextDisabled("%s", banner);
+}
+
 static bool settings_close_button(bool& open, float size) {
     const float pad = ImGui::GetStyle().WindowPadding.x;
     const ImVec2 win = ImGui::GetWindowPos();
@@ -2619,8 +2634,9 @@ void settings_window() {
         const float close_sz = ImGui::GetFrameHeight();
         const float top = ImGui::GetCursorPosY();
         settings_close_button(open, close_sz);
-        ImGui::SetCursorPos(ImVec2(pad, top));
-        ImGui::PushItemWidth(ImGui::GetWindowWidth() - close_sz - pad * 3.0f);
+        settings_version_line(top, close_sz);
+        ImGui::SetCursorPos(ImVec2(pad, top + close_sz + ImGui::GetStyle().ItemInnerSpacing.y));
+        ImGui::PushItemWidth(ImGui::GetWindowWidth() - pad * 2.0f);
         if (U.cap_action < 0 && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId)) {
             if (controller_pressed(input_map::kPadLB)) U.select_tab = (U.tab + kTabs - 1) % kTabs;
             if (controller_pressed(input_map::kPadRB)) U.select_tab = (U.tab + 1) % kTabs;

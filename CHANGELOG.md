@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Settings shows the recomp version and game region and version above the tabs (for example `0.13.1 USA 1.3.0`).
+
 ### Fixed
 
 - Setup downloads the compiler again when a saved copy has no compiler program.

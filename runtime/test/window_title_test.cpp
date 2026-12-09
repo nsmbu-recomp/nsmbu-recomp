@@ -27,6 +27,10 @@ int main() {
     char game[window_title::kCap];
     window_title::format_base(buf, sizeof buf);
     window_title::format_game_label(game, sizeof game);
+    char banner[window_title::kCap];
+    window_title::format_settings_banner(banner, sizeof banner);
+    check(std::strstr(banner, g_guest_build_label) != nullptr, "settings banner game label");
+    check(ascii_only(banner), "settings banner ascii");
     check(std::strstr(buf, "New Super Mario Bros. U") != nullptr, "app name");
     check(std::strstr(buf, game) != nullptr, "game label");
     check(std::strstr(buf, "Europe") == nullptr && std::strstr(buf, "European") == nullptr, "no region prose");
