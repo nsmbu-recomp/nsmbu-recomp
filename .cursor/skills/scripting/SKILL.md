@@ -69,3 +69,5 @@ Button names: `A` `B` `X` `Y` `L` `R` `ZL` `ZR` `Plus` `Minus` `Home` `Up` `Down
 A call that fails raises `GameError`. An uncaught error exits non-zero.
 Rebuild the debug game after this listener changes. The log line `[agent]` names the URL.
 The listener is local to this machine. It is not built for Windows.
+
+For a delegated live check, hand the goal and pass criteria to the **game-verify** subagent (`.cursor/agents/game-verify.md`) instead of driving a long script in the parent turn.
