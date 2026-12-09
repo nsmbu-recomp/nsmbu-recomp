@@ -14,6 +14,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 ANDROID = os.path.join(ROOT, "runtime", "android")
 NDK_VERSION = "30.0.16248370"
 APK = os.path.join(ANDROID, "app", "build", "outputs", "apk", "release", "app-release.apk")
+PACKAGE = "org.nsmbrecomp.nsmbu"
+LAUNCHER = "%s/.SetupActivity" % PACKAGE
 VALID_ABI = frozenset({"arm64-v8a", "x86_64"})
 GRADLE_JAVA_MAX = 21
 
@@ -287,13 +289,18 @@ def install_apk(serial):
     if "INSTALL_FAILED_UPDATE_INCOMPATIBLE" in out or "signatures do not match" in out.lower():
         raise ApkError(
             "install failed: the device has NSMBU signed with a different key.\n"
-            "Uninstall the old app, then run nsmbu apk again.\n" + out.strip()
+            "Uninstall the old app, then run `just android` again.\n" + out.strip()
         )
     raise ApkError("adb install failed:\n" + out.strip())
 
 
+def launch_app(serial):
+    print("== launch on %s" % (serial or "default device"))
+    run(adb_cmd(serial, "shell", "am", "start", "-n", LAUNCHER))
+
+
 def parse_args(argv):
-    p = argparse.ArgumentParser(description="Build and install a local NSMBU Android setup APK.")
+    p = argparse.ArgumentParser(description="Build, install, and launch the NSMBU Android setup app.")
     p.add_argument("--list-devices", action="store_true", help=argparse.SUPPRESS)
     p.add_argument("--abi", choices=sorted(VALID_ABI))
     p.add_argument("--device", help="adb serial (default: only connected device)")
@@ -320,6 +327,7 @@ def main(argv=None):
                 raise ApkError("multiple devices; pass --device SERIAL")
             serial = devices[0]["serial"]
         install_apk(serial)
+        launch_app(serial)
         return 0
     abi = args.abi
     serial = args.device
@@ -342,6 +350,7 @@ def main(argv=None):
     if serial is None:
         raise ApkError("multiple adb devices; pass --device SERIAL")
     install_apk(serial)
+    launch_app(serial)
     return 0
 
 

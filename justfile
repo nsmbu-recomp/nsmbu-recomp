@@ -99,6 +99,6 @@ test *args:
 installer *args:
     python3 tools/release/host_artifacts.py {{ args }}
 
-# Android setup APK.
-apk *args:
+# Build, install, and launch on a connected Android device.
+android *args:
     python3 tools/android/apk.py {{ args }}

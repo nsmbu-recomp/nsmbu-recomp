@@ -17,9 +17,9 @@ A host test, a source edit, or an APK that is not on the device is not that resu
    If it is not connected, stop. The fix is unverified.
 
 3. Install the build that contains the change.
-   `just apk` builds the APK and installs it.
+   `just android` builds the APK, installs it, and launches the setup screen.
    When more than one device is attached, pass `--device` with the Odin 3 serial.
-   `just apk --install-only` installs an APK that already contains the change.
+   `just android --install-only` installs an existing APK and launches it.
    Done when `adb install` succeeds and `org.nsmbrecomp.nsmbu` shows an update time after the change.
 
 4. On the Odin 3, do the action that showed the failure.

@@ -181,7 +181,7 @@ Not a pass/fail regression harness like `nsmbu test`.
 An Android fix stays unverified until the AYN Odin 3 shows the failure is gone.
 Follow the `verify-android` skill (`.cursor/skills/verify-android/SKILL.md`).
 
-- `nsmbu apk` — build release-style setup APK (no game inside), install via adb
+- `just android` — build release-style setup APK (no game inside), install via adb, and launch
 - `python3 tools/android/apk.py --list-devices`, `--device SERIAL` when multiple devices
 
 CI `android` workflow: placeholder native build, Gradle release, `tools/release/guard.py`.
