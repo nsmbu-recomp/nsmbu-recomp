@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-09
+
+### Added
+
+- Controls lists Back. The default keys are J and Esc, so keyboard menus can go back.
+  A saved key is kept. When Back has no keys, they become J and Esc.
+  When the second key is empty, it becomes Esc.
+
 ### Fixed
 
 - On Android, Play starts the game after setup. The app no longer stops with an SDL version error (#112).
@@ -13,9 +21,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - In a menu, the south button accepts and the east button goes back on the GamePad, Pro Controller, and Wii Remote.
   East does not also accept, including on a second controller.
   On a Wii Remote, east jumps in a level, and Run still dashes.
-- Controls lists Back. The default keys are J and Esc, so keyboard menus can go back.
-  A saved key is kept. When Back has no keys, they become J and Esc.
-  When the second key is empty, it becomes Esc.
 - Setup continues when a New Super Mario Bros. U + New Super Luigi U pack is given an extra Luigi U folder.
   That pack already includes Luigi U, so the extra folder is left unused.
 
@@ -723,7 +728,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - The TV and GamePad present together on one vsync.
 
-[Unreleased]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.13.1...HEAD
+[0.13.1]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.13.0...v0.13.1
 [0.13.0]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.11.1...v0.12.0
 [0.11.1]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.11.0...v0.11.1
