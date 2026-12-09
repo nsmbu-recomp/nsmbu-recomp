@@ -9,11 +9,18 @@ Triage one GitHub issue on this repo, then stop.
 The next issue starts when the user asks.
 Read the `pr-comments` skill before you post a comment.
 
+Open issues live in `issues/github/`. Run `just issues` before you read them, and again after each `gh` write.
+Triage only after that command exits 0.
+`issues/github/<n>/issue.md` is the issue: URL, state, author, labels, body, and comments.
+`issues/github/index.md` is the open list.
+A missing number folder after that refresh means the issue is closed. Stop.
+A write step is done when `just issues` has run and that issue file shows the change.
+
 ## One issue
 
-1. Read the issue and the label list.
-   `gh issue view <n> --comments` and `gh label list`.
-   Done when you have the body, the comments, and the current labels.
+1. Read `issues/github/<n>/issue.md` and the label list.
+   `gh label list`.
+   Done when you have the body, the comments, and the current labels from the issue file.
 
 2. Read the form that matches the report.
    Forms are `.github/ISSUE_TEMPLATE/1-in-game-bug.yml`, `2-setup-or-other-bug.yml`, and `3-feature-request.yml`.
@@ -24,7 +31,7 @@ Read the `pr-comments` skill before you post a comment.
    Confirm with `CHANGELOG.md` under `## [Unreleased]`, or with the user.
    The label is the whole update.
    `gh issue edit <n> --add-label "fixed in dev"`
-   Done when the open issue shows that label. Stop.
+   Done when the issue file shows that label. Stop.
 
 4. If a defect is more than two releases behind, ask for a retest on the latest release.
    The latest release is the first `## [x.y.z]` heading in `CHANGELOG.md`. Unreleased is not a release.
@@ -39,21 +46,21 @@ Read the `pr-comments` skill before you post a comment.
    Ask for those fields instead of a save state (`slotN.bin`).
    Add `needs more info`.
    Show the full comment and wait for approval, as `AGENTS.md` requires, then post with `gh issue comment`.
-   Done when the user has approved, GitHub returns the comment URL, and the label is on the issue.
+   Done when the user has approved, GitHub returns the comment URL, and the issue file shows the label.
 
 5. If a required field is missing, and step 4 did not post, ask only for those fields and add `needs more info`.
    Name each field. For a log, use the path in the form and the logs doc it links.
    Ask for those fields instead of a save state (`slotN.bin`).
    Show the full comment and wait for approval, as `AGENTS.md` requires, then post with `gh issue comment`.
-   Done when the user has approved, GitHub returns the comment URL, and the label is on the issue.
+   Done when the user has approved, GitHub returns the comment URL, and the issue file shows the label.
 
 6. Add every other label from `gh label list` that the report is missing.
    Use the label names exactly as listed. `bug` for a defect, `enhancement` for a request, `documentation` for docs, `performance` for speed, `Mac/IOS` for macOS or iOS.
-   Done when `gh issue view <n> --json labels` shows them.
+   Done when the issue file shows those labels.
 
 ## No issue named
 
-List open issues with `gh issue list`.
+Read `issues/github/index.md`.
 Triage the first issue that has no type label, is missing a required field, or is a defect more than two releases behind (step 4).
 Done when that issue is updated.
 
