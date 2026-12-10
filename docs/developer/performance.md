@@ -220,8 +220,8 @@ Shorter hitches in the same run were shader work. Boot swaps of 97 ms and 67 ms 
 
 ## Ports from the Wind Waker tree
 
-The source checkout is `vendor/ZeldaWWHDRecomp` at `ee0e94d7` (tag v0.5.3, 2026-12). v0.5.3 is a Windows setup rename. The renderer changes below from that tree are v0.5.2.
-Read that tree again when the submodule moves.
+The ports below come from `vendor/ZeldaWWHDRecomp` at `ee0e94d7` (tag v0.5.3). v0.5.3 is a Windows setup rename. Those renderer changes are from v0.5.2.
+The v0.6.2 review (`0ba6a4bc`) is in [Wind Waker v0.6 renderer ports](../plans/wwhd-v0.6-renderer.md).
 Numbers cited from Wind Waker are that game's scenes, on the machines named in `vendor/ZeldaWWHDRecomp/docs/performance.md`.
 Repeat a change on 1-1 and the world map before you keep it.
 
