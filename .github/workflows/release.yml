@@ -498,7 +498,8 @@ jobs:
           T="$(cygpath -m "$RUNNER_TEMP")"
           curl -fsSL -o "$T/llvm-mingw.zip" "$URL"
           echo "$SUM  $T/llvm-mingw.zip" | sha256sum -c -
-          unzip -q "$T/llvm-mingw.zip" -d "$T"
+          # Python's zipfile, not unzip: the Windows runner image no longer ships unzip.
+          python -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$T/llvm-mingw.zip" "$T"
           echo "LLVM_MINGW=$T/$DIR" >> "$GITHUB_ENV"
           echo "$T/$DIR/bin" >> "$GITHUB_PATH"
           "$T/$DIR/bin/$TRIPLE-clang.exe" --version
@@ -509,7 +510,7 @@ jobs:
             *) ccache_arch=x86_64 ;;
           esac
           curl -fsSL -o "$T/ccache.zip" "https://github.com/ccache/ccache/releases/download/v4.14.3/ccache-4.14.3-windows-${ccache_arch}.zip"
-          unzip -q "$T/ccache.zip" -d "$T/ccache-pkg"
+          python -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$T/ccache.zip" "$T/ccache-pkg"
           cp "$T/ccache-pkg"/ccache-*/ccache.exe "$T/ccache.exe"
           echo "CCACHE=$T/ccache.exe" >> "$GITHUB_ENV"
           echo "$T" >> "$GITHUB_PATH"
