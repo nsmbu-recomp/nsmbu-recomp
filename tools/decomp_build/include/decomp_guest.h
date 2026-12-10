@@ -1,5 +1,9 @@
 #pragma once
 
+#ifndef NSMBU_DECOMP_GUEST_CTORS
+#define NSMBU_DECOMP_GUEST_CTORS 1
+#endif
+
 #include <cstdint>
 #include <cstring>
 #include <type_traits>
@@ -17,6 +21,7 @@ struct CallFrame {
 
 void bind(Cpu* cpu);
 uint32_t guest_gpr(int index);
+inline void set_guest_gpr(int index, uint32_t value) { (void)index; (void)value; }
 uint32_t guest_lr();
 CallFrame call_begin();
 void arg_u32(int slot, uint32_t value);
