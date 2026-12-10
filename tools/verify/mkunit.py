@@ -111,6 +111,7 @@ def parse_funcs(path):
 def rewrite(body, addr):
     if re.search(r"\bhook_%08X\(c\)" % addr, body):
         raise SystemExit("mkunit: %08X is a port hook in this gen dir" % addr)
+    body = re.sub(r"\n\s*MUSTTAIL return f_[0-9A-F]{8}(?:_orig)?\(c\);\s*(?=\n\})", "\n", body)
     body = re.sub(r"MUSTTAIL return f_([0-9A-F]{8})\(c\);", r"vm_call(c, 0x\1u); return;", body)
     body = re.sub(r"MUSTTAIL return ppc_dispatch\(c\);", r"vm_call(c, c->pc); return;", body)
     body = re.sub(r"\bf_([0-9A-F]{8})\(c\)", r"vm_call(c, 0x\1u)", body)
@@ -183,6 +184,8 @@ def wrapper(ret_s, name, params):
     islot = 1 if cls else 0
     fslot = 1
     for part in split_params(params):
+        raw = drop_default(part)
+        is_ref = "&" in raw
         ptype = param_type(part).replace("&", "*")
         if not ptype or ptype == "void":
             continue
@@ -192,6 +195,8 @@ def wrapper(ret_s, name, params):
             fslot += 1
             continue
         expr, _b = arg_expr(ptype, 3 + islot)
+        if is_ref and classify(ptype)[0] == "ptr":
+            expr = "(*%s)" % expr
         pk, pb, _c = classify(ptype)
         if islot < 8:
             masks[islot] = mask_for(pk, pb)
@@ -277,6 +282,7 @@ def main():
         if addr not in gen.loc:
             raise SystemExit("mkunit: %08X is not in %s" % (addr, a.gen))
         body = rewrite(gen.text(addr), addr)
+        body = body.replace("f_%08X_orig" % addr, "f_%08X" % addr, 1)
         for site in site_names(body):
             if site not in sites:
                 sites.append(site)
