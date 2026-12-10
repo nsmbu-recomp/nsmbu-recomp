@@ -9,6 +9,7 @@ Ship a GitHub Release from `/home/econn/git/nsmbu-recomp`.
 Read the request and the checkout, then do the first heading whose done condition is still false.
 A named test build uses the `test-release` skill.
 Every other request is a versioned release.
+When you read a GitHub issue, cache it the way the `issues-triage` skill does, under `issues/<n>/`.
 Stop before Push when the user asked to prepare or review and the version block is still uncommitted.
 Continue through Tag when the user asked to publish or tag.
 

@@ -16,19 +16,32 @@ That comment is the ask for those gaps.
 Ask again only for a gap the comment missed.
 Step 9 asks for a Logs box when the attached log does not show the cause and no comment names that box.
 Remove `needs more info` when every gap in `docs/reporting.md` is closed.
-Use the same rules as `.github/scripts/issue_reply.py`.
+Use the same rules as the checker that workflow runs.
 
-Read issues with `gh issue view` and list open ones with `gh issue list --state open`.
-After each `gh` write, run `gh issue view <n>` again and confirm the change is on GitHub.
-A write step is done when that view shows the new label or comment.
+List open issues with `gh issue list --state open`. That list is not cached.
 If the issue state is closed, stop unless the workflow step says to close it.
+
+## Cache
+
+Write every issue you pull from GitHub under `issues/<n>/`. `issues/` is gitignored.
+Write this command's output to `issues/<n>/issue.json`:
+
+```bash
+gh issue view <n> --comments --json number,title,state,author,labels,body,comments,url,createdAt,updatedAt
+```
+
+Download each file linked from the body, a comment, or a gist into `issues/<n>/`, using that file's name.
+Read `issues/<n>/` before you pull. Pull when `issue.json` is missing, when a file the report names is missing, or after a `gh` write to that issue.
+A pull replaces `issue.json`. Leave a downloaded file that is already in the directory.
+After each `gh` write, run `gh issue view <n>` again, confirm the change is on GitHub, and replace `issues/<n>/issue.json`.
+A write step is done when that view shows the new label or comment and `issues/<n>/issue.json` matches it.
 
 ## One issue
 
 1. Read the issue and the label list.
-   `gh issue view <n> --comments`
+   Pull the issue into the cache.
    `gh label list`
-   Done when you have the body, the comments, and the current labels.
+   Done when `issues/<n>/issue.json` has the body, the comments, and the current labels, and each linked file is in that directory.
 
 2. If the title or the description is not English, translate both into English and leave a separate comment.
    IrishBruse only speaks English, so the title and the description on the issue are English.
@@ -56,7 +69,7 @@ If the issue state is closed, stop unless the workflow step says to close it.
 
 3. If another open issue reports the same defect, keep one issue and close the rest as duplicates.
    List open issues with `gh issue list --state open --limit 1000`.
-   Read likely matches with `gh issue view <n> --comments`.
+   Pull each likely match into the cache.
    Two reports are the same defect when they describe the same failure mode in the same place, not merely the same broad topic.
    The canonical issue is the one with the most actionable detail in the body, comments, and attachments.
    When an issue in the cluster has a title or description that is not English, run step 2 on it before you close it or keep it as canonical.
@@ -127,9 +140,13 @@ If the issue state is closed, stop unless the workflow step says to close it.
 10. If the issue has `needs more info`, and steps 7, 8, and 9 did not post an ask this run, check whether any gap is still open.
    Gaps are the **Common gaps** table in `docs/reporting.md`.
    Read the body and every comment for fields, logs, versions, and attachments a later reply added.
-   To mirror the Action, merge anything a comment adds into the body text you check, then run:
-   `python3 .github/scripts/issue_reply.py <event.json> CHANGELOG.md`
-   where `<event.json>` is `{"issue": …}` and `issue` is `gh issue view <n> --json title,body,labels`.
+   To mirror the Action, merge anything a comment adds into the body text you check, then run the checker that workflow runs:
+
+   ```bash
+   python3 .github/scripts/issue_reply.py <event.json> CHANGELOG.md
+   ```
+
+   `<event.json>` is `{"issue": …}` and `issue` is the `title`, `body`, and `labels` from `issues/<n>/issue.json`.
    When the JSON has `"needs_more_info": false`, remove the label.
    `gh issue edit <n> --remove-label "needs more info"`
    Done when `gh issue view <n>` shows the label gone, or a gap from step 7, 8, or 9 still requires it.
@@ -142,7 +159,7 @@ If the issue state is closed, stop unless the workflow step says to close it.
 
 Run `gh issue list --state open --limit 1000`.
 Triage the first issue that has a title or description that is not English (step 2), is an unclosed duplicate of another open issue (step 3), still has `needs more info` although the report is complete (step 10), has no type label, is missing a required field, has an attached log that does not show the cause (step 9), is a defect more than two releases behind (step 7), is in a published release and still open (step 5), or is fixed on main without `fixed in dev` (step 6).
-Open each candidate with `gh issue view <n> --comments` before you decide.
+Pull each candidate into the cache before you decide.
 Done when that issue is updated.
 
 ## Afterward
