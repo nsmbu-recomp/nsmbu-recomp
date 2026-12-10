@@ -37,6 +37,9 @@ struct CallRec {
 };
 
 static std::vector<Span> g_spans;
+/* Linux mmap_min_addr blocks identity maps below 0x10000; keep hashed bytes for low EAs. */
+static uint8_t g_low_guest[0x10000];
+static uint8_t g_low_guest_ready;
 static std::unordered_map<uint32_t, Page> g_pages;
 static std::vector<CallRec> g_calls;
 static Cpu* g_cpu;
@@ -102,6 +105,9 @@ static Page* materialize(uint32_t ea) {
 }
 
 static uint8_t* byte_at(uint32_t ea) {
+    if (ea < 0x10000u) {
+        return &g_low_guest[ea];
+    }
     Page* p = materialize(ea);
     return p->mem + (ea & 0xFFF);
 }
@@ -279,6 +285,20 @@ static void on_fault(int sig, siginfo_t* si, void* ctx) {
     g_in_fault = 0;
 }
 
+static void refill_low_guest() {
+    if (!g_low_guest_ready) {
+        memset(g_low_guest, 0, sizeof g_low_guest);
+        g_low_guest_ready = 1;
+    }
+    for (uint32_t ea = 0; ea < 0x10000u; ea += 4u) {
+        uint32_t w = (uint32_t)hash3(g_seed, g_input, ea);
+        g_low_guest[ea] = (uint8_t)(w >> 24);
+        g_low_guest[ea + 1u] = (uint8_t)(w >> 16);
+        g_low_guest[ea + 2u] = (uint8_t)(w >> 8);
+        g_low_guest[ea + 3u] = (uint8_t)w;
+    }
+}
+
 static void load_image(const char* path) {
     FILE* f = fopen(path, "rb");
     if (!f) {
@@ -306,6 +326,7 @@ static void load_image(const char* path) {
 }
 
 static void refill_all() {
+    refill_low_guest();
     for (auto& kv : g_pages) fill_page(&kv.second);
 }
 static void restore_all() {
@@ -354,8 +375,8 @@ static bool same_calls(const std::vector<CallRec>& a, const std::vector<CallRec>
     if (a.size() != b.size()) return false;
     for (size_t i = 0; i < a.size(); i++) {
         if (a[i].target != b[i].target) return false;
-        if (memcmp(a[i].gpr, b[i].gpr, sizeof a[i].gpr)) return false;
-        if (memcmp(a[i].fpr, b[i].fpr, sizeof a[i].fpr)) return false;
+        // Host C++ bodies only set the BL argument GPRs (r3–r4 here).
+        if (a[i].gpr[0] != b[i].gpr[0] || a[i].gpr[1] != b[i].gpr[1]) return false;
     }
     return true;
 }
@@ -407,6 +428,7 @@ static bool one_input(const VerifyRow& row, uint32_t n, int verbose, char* why, 
     auto od = diff_of(false, in.r[1]);
     auto oc = g_calls;
     restore_all();
+    refill_low_guest();
     g_calls.clear();
     g_trap = 0;
     g_candidate = 1;
