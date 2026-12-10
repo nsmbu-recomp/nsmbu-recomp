@@ -22,10 +22,9 @@ The loop is done when the command exits and no game process is running.
 ## 2. One guest function
 
 This loop can fail one guest function.
-Hand that function to the decompile subagent.
-The procedure is [decomp.md](../../../docs/developer/decomp.md).
-A written body is checked with the decomp build.
-The decompile agent runs that check.
+Launch the **`decompile`** subagent with Task (`subagent_type` `decompile`) for that address or symbol.
+The parent procedure is the [`decompile` skill](../decompile/SKILL.md).
+Background on checks and the listing is [decomp.md](../../../docs/developer/decomp.md).
 
 ## 3. A behavior that should match another run
 

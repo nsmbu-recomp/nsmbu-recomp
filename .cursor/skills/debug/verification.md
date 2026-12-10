@@ -224,12 +224,9 @@ These do not replace tests.
 ## Decomp (separate from the port)
 
 Decomp source is the submodule `vendor/decomp`.
-The decompile agent is the only writer of that tree.
-Read [decomp.md](../../../docs/developer/decomp.md) for the one-function loop.
-The procedure is [`.cursor/agents/decompile.md`](../../agents/decompile.md).
-Read the listing to write the function.
-Prove a written body with the generated-input harness, then with the decomp build.
-The steps are in the decompile agent.
+The **`decompile`** subagent is the only writer of that tree.
+The parent follows the [`decompile` skill](../decompile/SKILL.md) and launches Task with `subagent_type` `decompile`.
+Read [decomp.md](../../../docs/developer/decomp.md) for the one-function loop, the listing, and harness checks.
 The port compile omits `vendor/decomp`.
 
 Run this command before the two boots.

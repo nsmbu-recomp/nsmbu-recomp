@@ -70,4 +70,5 @@ A call that fails raises `GameError`. An uncaught error exits non-zero.
 Rebuild the debug game after this listener changes. The log line `[agent]` names the URL.
 The listener is local to this machine. It is not built for Windows.
 
-For a delegated live check, hand the goal and pass criteria to the **game-verify** subagent (`.cursor/agents/game-verify.md`) instead of driving a long script in the parent turn.
+For a delegated live check, launch the **`game-verify`** subagent with the Task tool (`subagent_type` `game-verify`).
+Pass the goal and pass criteria in the prompt instead of driving a long script in the parent turn.

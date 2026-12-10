@@ -15,6 +15,7 @@
 extern "C" void f_02994164_orig(Cpu* c);
 extern "C" void nsmbu_note_scene_src(uint32_t src, uint32_t factory);
 extern "C" void f_0226FBC4_orig(Cpu* c);
+extern "C" void f_021E0288_orig(Cpu* c);
 extern "C" void f_024BD86C_orig(Cpu* c);
 extern "C" void f_024BE4FC_orig(Cpu* c);
 extern "C" void f_024BFA50_orig(Cpu* c);
@@ -175,6 +176,7 @@ static void seed_player_map_fields(uint32_t player, uint32_t node, uint8_t world
 
 static bool g_left_course = false;
 static bool g_quit_view_done = false;
+static bool g_return_camera_set = false;
 static void sync_directed_controller();
 static bool g_directed_pose = false;
 static bool g_have_pack = false;
@@ -507,24 +509,26 @@ static void write_map_camera_pose(uint32_t game, uint32_t world, uint32_t sectio
     st32(game + 0x1E8u, node_idx);
 }
 
-static void seed_map_return_pose(uint32_t player, bool pack_create_pos) {
-    if (!map_pose_override_active()) return;
+static bool seed_map_return_pose(uint32_t player, bool pack_create_pos) {
+    if (!map_pose_override_active()) return false;
     uint8_t world = 0;
     uint8_t course = 0;
-    if (!override_course(&world, &course)) return;
-    if (!course_pair_ok(world, course)) return;
+    if (!override_course(&world, &course)) return false;
+    if (!course_pair_ok(world, course)) return false;
     uint32_t section = 0;
     uint32_t node_idx = 0;
-    if (!find_course_map_node(world, course, &section, &node_idx, nullptr)) return;
+    if (!find_course_map_node(world, course, &section, &node_idx, nullptr)) return false;
     uint32_t course_slot = 0;
     uint32_t game = ld32(kMainGame);
-    if (game == 0) return;
+    if (game == 0) return false;
     st32(game + 0x19Cu, world);
     st32(game + 0x1A0u, section);
     st32(game + 0x1A4u, node_idx);
     st32(game + 0x1A8u, course);
     write_map_camera_pose(game, world, section, node_idx);
-    int rail = camera_rail_index(world, section, "W201");
+    char rail_name[8];
+    snprintf(rail_name, sizeof(rail_name), "W%u%02u", (unsigned)world + 1u, (unsigned)course + 1u);
+    int rail = camera_rail_index(world, section, rail_name);
     if (rail >= 0) st32(game + 0x1B4u, (uint32_t)rail);
     st32(game + 0x2Cu, ld32(game + 0x2Cu) | 8u);
     {
@@ -560,6 +564,30 @@ static void seed_map_return_pose(uint32_t player, bool pack_create_pos) {
         if (slot >= 0) course_slot = (uint32_t)slot;
     }
     seed_player_map_fields(player, node, world, section, course_slot, pack_create_pos);
+    return rail >= 0;
+}
+
+extern "C" void nsmbu_arm_story_checkpoint(uint8_t world, uint8_t course) {
+    if (world > 8u) return;
+    uint32_t field_game = ld32(kFieldGame);
+    if (field_game == 0 || !in_mem2(field_game) || field_game + 0x24u >= mem::kMem2End) return;
+    uint32_t data = field_game + 0x10u;
+    int32_t index = (int32_t)ld32(data);
+    if (index != -1 && ld8(data + 0x04u) == world && ld8(data + 0x05u) == course) return;
+    uint8_t banner[3] = {0xFF, 0xFF, 0xFF};
+    banner_digits_for_course(course, banner);
+    uint8_t file = 0;
+    uint32_t save_mgr = ld32(kSaveMgr);
+    uint32_t savedata = save_mgr != 0 ? ld32(save_mgr + 0x24u) : 0;
+    if (in_mem2(savedata)) {
+        file = ld8(savedata + 0x07u);
+        if (file >= 3u) file = 0;
+    }
+    uint32_t section = 0;
+    uint32_t node_idx = 0;
+    int32_t cp = 0;
+    if (find_course_map_node(world, course, &section, &node_idx, nullptr)) cp = (int32_t)node_idx;
+    write_checkpoint(data, cp, world, course, file, banner);
 }
 
 extern "C" bool nsmbu_apply_map_pose(int32_t world, int32_t section, int32_t node, int32_t course) {
@@ -806,6 +834,7 @@ extern "C" bool nsmbu_hold_gamepad_clear() {
 extern "C" void nsmbu_mark_course_left(void) {
     g_left_course = true;
     g_quit_view_done = false;
+    g_return_camera_set = false;
     if (!g_have_pack) return;
     sync_directed_controller();
 }
@@ -826,4 +855,9 @@ extern "C" void hook_0226FBC4(Cpu* c) {
     seed_map_return_pose(player, true);
     f_0226FBC4_orig(c);
     seed_map_return_pose(player, false);
+}
+
+extern "C" void hook_021E0288(Cpu* c) {
+    if (!g_return_camera_set && seed_map_return_pose(0, false)) g_return_camera_set = true;
+    f_021E0288_orig(c);
 }

@@ -2,10 +2,8 @@
 
 The decompile agent is the only writer of `vendor/decomp`.
 One run writes one function.
-The parent follows [`.cursor/skills/decompile/SKILL.md`](../../.cursor/skills/decompile/SKILL.md).
-The parent launches one decompile subagent.
+The parent follows [`.cursor/skills/decompile/SKILL.md`](../../.cursor/skills/decompile/SKILL.md) and launches one **`decompile`** subagent through Task (`subagent_type` `decompile`).
 The subagent writes the function.
-The subagent procedure is [`.cursor/agents/decompile.md`](../../.cursor/agents/decompile.md).
 The disassembler is [`tools/rpx/ppcdis.py`](../../tools/rpx/ppcdis.py).
 Run `python3 tools/rpx/ppcdis.py ADDR [COUNT] [RPX]`.
 
@@ -33,7 +31,7 @@ When `tools/decomp_build/drop.txt` does not name that source, prove it with the 
 A source named in `drop.txt` is proved by the harness line ending in `ok`.
 The decomp build keeps the recompiled function for that source.
 When that source is not in `drop.txt`, set `NSMBU_DECOMP_FUNCS` to that address.
-The steps are in [`.cursor/agents/decompile.md`](../../.cursor/agents/decompile.md).
+The subagent runs verify and decomp-build steps from its agent definition.
 The port compile omits `vendor/decomp`.
 
 ## Generated inputs

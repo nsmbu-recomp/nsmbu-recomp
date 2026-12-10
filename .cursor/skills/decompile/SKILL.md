@@ -4,9 +4,8 @@ description: "Orchestrate NSMBU decompiles. Use when decompiling a function, a c
 ---
 
 You are the parent.
-The `decompile` subagent writes the function.
-The procedure for that subagent is `.cursor/agents/decompile.md`.
-That file checks a body and commits the function.
+The **`decompile`** subagent writes the function, checks a body when asked, and commits.
+Launch it only through the Task tool with `subagent_type` `decompile`.
 One subagent runs at a time.
 That subagent commits `vendor/decomp/include`, `vendor/decomp`, and the gitlink in this repo.
 
@@ -17,14 +16,14 @@ That subagent commits `vendor/decomp/include`, `vendor/decomp`, and the gitlink 
    When the user names a function, queue that function.
    Done when the queue is the whole request and each entry is one function.
 
-2. Launch one `decompile` subagent for the first entry.
-   Use the Task tool with `subagent_type` `decompile`.
+2. Launch one **`decompile`** subagent for the first queue entry.
+   Task tool: `subagent_type` `decompile`.
    Pass `model` only when the user names one.
    The prompt names the address, the symbol when you have it, and whether to write the body.
    When the user asked to decompile, the prompt says to write the body.
    When the user asked for a declaration, the prompt says to declare only.
-   The prompt tells the subagent to follow `.cursor/agents/decompile.md`.
-   The agent file decides the check and the commit.
+   In the prompt, pass only the address, symbol, and body flag.
+   The subagent owns verify, commit, and the rest of its procedure.
    When the queue has one entry, wait for the result.
    When another entry is queued, set `run_in_background` true and end the turn.
    Done when the single entry has returned, or the background subagent is running.

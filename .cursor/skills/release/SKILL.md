@@ -69,15 +69,86 @@ The Issues heading takes the label off after that release exists.
 
 ## Checks
 
-Follow the `e2e` skill in the release worktree.
-Done when that skill is done, or when `HEAD` there already contains `## [X.Y.Z]` and `git status` is clean.
+Run this installer test in the release worktree.
+Done when the test below is done, or when `HEAD` there already contains `## [X.Y.Z]` and `git status` is clean.
 A failure from any other checkout, or from a binary that does not match `game/`, is a checkout mistake.
 Use the release worktree and rerun.
 Keep every fix in the worktree with the changelog edits.
-When stopping here for review, report the version, branch, the e2e result, and `git diff --stat`.
+When stopping here for review, report the version, branch, the installer result, and `git diff --stat`.
 List anything still broken.
 Linux does not compile the macOS or Windows package jobs.
 Those failures show up in `gh run view <id> --log-failed`.
+
+### Package
+
+`python3 tools/release/host_artifacts.py --no-open` deletes `build/installer` before it writes the new package.
+When `build/installer/data/install.json` exists, move `build/installer/data` aside first and put that same directory back at `build/installer/data` after the package is written.
+Done when `build/installer/nsmbu-launcher` exists and that `data` directory is back in place.
+
+### Which run
+
+Read `version` in `build/installer/data/install.json` and in `build/installer/sdk/manifest.json`.
+
+- The same version: Recompile shaders. The game code already built for this version stays.
+- A different version, with `install.json` present: Update to this release. The compiler download and the chosen game folder stay. Translation and the compile still run.
+- No `install.json`: Welcome, then the extracted folder.
+
+The extracted folder is `game/` plus the single name in `game/active`, when that path is a directory.
+`game/active` is a text file.
+
+A save is present when `build/installer/data/nsmbu/save/user/rp_personal_savedata.dat` exists.
+The setup Save screen appears only when that file is absent.
+
+### Window
+
+Start `build/installer/nsmbu-launcher --setup --automate SCRIPT --screenshots DIR` on the display in front of the machine.
+`SCRIPT` is a JSON array in a temp file. `DIR` is a temp directory.
+Each object has `screen`. It can also have `click`, `set`, `idle`, `when_step`, and `shot`.
+`idle` waits until the current request finishes.
+`when_step` waits until that install step shows a count above zero.
+Leave the video driver on the display. Stop when there is no display, report that, and leave the window unopened.
+
+Same version:
+
+```json
+[
+  {"screen": "menu", "click": "Recompile shaders"},
+  {"screen": "shaders", "idle": true, "shot": "shaders.png", "click": "Play"}
+]
+```
+
+Update, when a save is present:
+
+```json
+[
+  {"screen": "menu", "click": "Update to this release"},
+  {"screen": "installing", "when_step": "shaders", "shot": "shaders.png"},
+  {"screen": "done", "click": "Play"}
+]
+```
+
+Update or the first install, when no save is present, put this object before the done step:
+
+```json
+{"screen": "save", "click": "Continue"}
+```
+
+The first install starts with these two objects, then the installing, save, and done objects:
+
+```json
+[
+  {"screen": "welcome", "click": "Continue"},
+  {"screen": "source", "set": {"source": "<extracted folder>"}, "idle": true, "click": "Next"}
+]
+```
+
+Done when the setup window shows the shader count and `build/installer/data/setup.log` contains `Shader precompile finished`.
+
+### Game
+
+The last `click` is Play. The setup window closes and the packaged executable under `build/installer` opens on the same display.
+Done when that window shows the title, the file select, or the new-save message.
+Quit the game after that picture is on screen.
 
 ## Push
 

@@ -20,6 +20,7 @@
 024BFA50  # course enter follow-up: same skip; it reads InputMgr
 @024B8324  # course out: seed the map pose once
 0226FBC4  # map entry: seed that pose once, with the player
+021E0288  # map camera: seed the opened course rail before the path select
 0252F900  # course HUD: AreaTask is null while a course change replaces the area
 025CF020  # course HUD helper: AreaTask is null during course teardown
 024E25F4  # light field copy: a null-page optional pointer is absent

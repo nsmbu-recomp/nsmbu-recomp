@@ -16,6 +16,7 @@ extern "C" void nsmbu_fill_course_banner_digits(void);
 extern "C" void nsmbu_banner_entry_arm(void);
 extern "C" void nsmbu_mark_course_left(void);
 extern "C" void nsmbu_directed_open(uint8_t world, uint8_t course);
+extern "C" void nsmbu_arm_story_checkpoint(uint8_t world, uint8_t course);
 extern "C" void nsmbu_map_pose_tick(void);
 
 namespace mods::scene {
@@ -42,6 +43,17 @@ const uint32_t kOpenFirstSave = GC(0x029872BC);
 const uint32_t kApplySaveFile = GC(0x029D7648);
 const uint32_t kMainGame = GD(0x101E7D7C);
 constexpr uint32_t kSinglePlayerDrc = 0x14u;
+constexpr uint32_t kNewGameOff = 0x1Cu;
+constexpr uint32_t kEmptyRecordWordOff = 0x21E0Au;
+constexpr uint32_t kSaveSlotSize = 0x204u;
+constexpr uint32_t kRecordBaseOff = 0x10u;
+constexpr uint32_t kFieldDataOff = 0x10u;
+constexpr uint32_t kFieldModeOff = 0x15Cu;
+constexpr uint32_t kPlayerTableOff = 0x14u;
+constexpr uint32_t kPlayerSlotSize = 0x48u;
+constexpr uint32_t kPlayerModeOff = 0x08u;
+constexpr uint32_t kPlayerCharOff = 0x0Cu;
+constexpr uint32_t kPlayerCharNumCore = 4u;
 const uint32_t kSaveMgr = GD(0x101E7DA4);
 const uint32_t kSaveApplyFlag = GD(0x101E7D9C);
 const uint32_t kCourseInfo = GD(0x101D18EC);
@@ -608,6 +620,25 @@ bool apply_save_file(uint32_t file, int32_t world, int32_t course, bool entry, s
         err = "file not ready";
         return false;
     }
+    uint8_t exists = 0;
+    const uint32_t record = savedata + kRecordBaseOff + file * kSaveSlotSize;
+    if (!guest::read_u8(record, exists, err)) return false;
+    if (exists == 0) {
+        if (!guest::write_u8(game + kNewGameOff, 1, err)) return false;
+        if (!guest::write_u16(game + kEmptyRecordWordOff, 0, err)) return false;
+    } else if (!guest::write_u8(game + kNewGameOff, 0, err)) {
+        return false;
+    }
+    if (!guest::write_u32(field + kFieldDataOff + kFieldModeOff, 0, err)) return false;
+    for (uint32_t slot = 0; slot < 4u; slot++) {
+        const uint32_t player = field + kFieldDataOff + kPlayerTableOff + slot * kPlayerSlotSize;
+        uint8_t entered = 0;
+        uint32_t character = 0;
+        if (!guest::read_u8(player, entered, err)) return false;
+        if (entered == 0) continue;
+        if (!guest::read_u32(player + kPlayerCharOff, character, err)) return false;
+        if (character == kPlayerCharNumCore && !guest::write_u32(player + kPlayerModeOff, 1, err)) return false;
+    }
     if (!guest::write_u8(game + kSinglePlayerDrc, input::gamepad_controller() ? 1 : 0, err)) return false;
     return true;
 }
@@ -754,6 +785,7 @@ bool scene_load_story_transition(int32_t world, int32_t course, std::string& err
         return false;
     }
     g_story_leave_queued.store(false, std::memory_order_release);
+    if (scene_story_bounds(world, course)) nsmbu_arm_story_checkpoint((uint8_t)world, (uint8_t)course);
     uint32_t info = ld32(GD(0x101D18EC));
     if (info != 0) {
         st8(info + 0x1C, ld8(info + 0x10));

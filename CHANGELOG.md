@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `--open` starts the course with the players from save file 1. Leaving the course returns you to that course on the world map.
+
 ## [0.13.3] - 2026-12-10
 
 ### Changed
