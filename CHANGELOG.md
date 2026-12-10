@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.13.3] - 2026-12-10
+
 ### Changed
 
 - The game log records the pace about every 5 seconds. The line has swaps per second, logic steps per second, the slowest swap, and how many swaps were slow.
@@ -13,7 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
-- The world map does less work each frame. A draw-run check was reading the process environment on every graphics command (#125).
+- The world map is faster again. It slowed down in 0.13.0 because every graphics command did extra work (#125).
 - The game log no longer writes a block of null bytes that hides the later lines (#125).
 - On a GPU with no depth clamp, the game draws the picture after the first cinematic (#124).
 - File select no longer crashes when a content mod leaves out a menu part (#126).
@@ -771,7 +773,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - The TV and GamePad present together on one vsync.
 
-[Unreleased]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.13.2...HEAD
+[Unreleased]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.13.3...HEAD
+[0.13.3]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.13.2...v0.13.3
 [0.13.2]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.13.1...v0.13.2
 [0.13.1]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.13.0...v0.13.1
 [0.13.0]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.12.0...v0.13.0
