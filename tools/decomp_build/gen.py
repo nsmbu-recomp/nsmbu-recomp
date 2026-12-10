@@ -525,7 +525,9 @@ def collect(root, hooks_dir):
     hooked = hook_addresses(hooks_dir)
     funcs = []
     skipped = []
-    for dirpath, _, files in os.walk(root):
+    for dirpath, dirnames, files in os.walk(root):
+        if os.path.abspath(dirpath) == os.path.abspath(root):
+            dirnames[:] = [name for name in dirnames if name not in ("lib", ".git")]
         for name in files:
             if not name.endswith((".h", ".hpp", ".cpp")):
                 continue
