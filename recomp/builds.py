@@ -12,10 +12,12 @@ A hooks file (`hooks*.txt`) may start with
 to say that its hooks belong to one build only. That is for hooks that patch code which another
 build already has, like the European language code the USA build lacks (`hooks_language.txt`).
 Everything else is checked automatically: a hook or site inside a function whose body differs
-between the builds is refused, because the code it patches is not the same code there. A wrap of
-the whole function is allowed and reported, unless the line says `same`: the replacement was
-checked and applies to that function in every build. A hook on a function this build does not
-have is skipped. Its mapped address sits inside a different function.
+between the builds is refused, because the code it patches is not the same code there. A site
+may name the instruction word (`@ADDR WORD`). When the function differs, that site stays only
+if the word is at the mapped address; otherwise it is skipped. A wrap of the whole function is
+allowed and reported, unless the line says `same`: the replacement was checked and applies to
+that function in every build. A hook on a function this build does not have is skipped. Its
+mapped address sits inside a different function.
 """
 import bisect
 import glob
@@ -224,13 +226,30 @@ def differing_hook(site, same, is_entry):
         return "refuse"
     return "warn"
 
-def hook_refused(build, site, canon, same, is_entry):
+def pinned_word_fate(differs, missing, got, expected):
+    """What a site that names its instruction word does.
+
+    "keep" when the mapped instruction is that word. "skip" when the function is missing, or
+    the body differs and the word does not match. "stale" when the body matches and the word
+    does not: the pin is wrong.
+    """
+    if missing:
+        return "skip"
+    if got == expected:
+        return "keep"
+    return "skip" if differs else "stale"
+
+def hook_refused(build, site, canon, same, is_entry, word=None):
     """True when this hook makes translation exit. Setup stops on that exit.
 
     Call it only for an address in code this build compiled differently, or pass any address:
     a hook in unchanged code is not refused here. `is_entry` is true when the mapped address is
-    a function entry. An instruction site is refused even then.
+    a function entry. An instruction site is refused even then. A site that names its instruction
+    word is not refused here. The recompiler skips a mismatch, and it exits when a word is stale
+    in code this build compiled the same way.
     """
+    if site and word is not None:
+        return False
     if not (build.function_missing(canon) or build.body_differs(canon)):
         return False
     return hook_on_differing(build, site, canon, same, is_entry) == "refuse"
@@ -245,9 +264,10 @@ def read_hooks(paths, build):
     """Read the hooks files that apply to `build`.
 
     Returns (entries, skipped): entries is a list of (is_site, canonical address, this build's
-    address, "file:line", same), skipped names the files that belong to another build. `same` is
-    true when the line says the whole-function replacement applies to every build. The caller
-    checks that every entry applies to the build (the recompiler does, once it knows every function).
+    address, "file:line", same, word), skipped names the files that belong to another build.
+    `same` is true when the line says the whole-function replacement applies to every build.
+    `word` is the pinned instruction, or None. The caller checks that every entry applies to the
+    build (the recompiler does, once it knows every function).
     """
     entries, skipped = [], []
     for path in paths:
@@ -267,29 +287,38 @@ def read_hooks(paths, build):
             if not text:
                 continue
             where = "%s:%d" % (os.path.basename(path), lineno)
-            site, canon, same = _parse_hook(text, where)
+            site, canon, same, word = _parse_hook(text, where)
             try:
                 mapped = build.code(canon)
             except ValueError:
                 # Interior of a differently compiled function: keep the piecewise address so the
                 # recompiler can skip or error with a useful location.
                 mapped = build._code.apply(canon)
-            entries.append((site, canon, mapped, where, same))
+            entries.append((site, canon, mapped, where, same, word))
     return entries, skipped
+
+_WORD_RE = re.compile(r"^[0-9A-Fa-f]{8}$")
 
 def _parse_hook(text, where):
     site = text.startswith("@")
     body = text[1:].strip() if site else text
     parts = body.split()
-    if len(parts) != 1 and not (len(parts) == 2 and parts[1].lower() == "same"):
-        raise ValueError("%s: a hook is an address, optionally followed by 'same'" % where)
-    if site and len(parts) == 2:
+    same = False
+    word = None
+    if len(parts) == 2 and parts[1].lower() == "same":
+        same = True
+    elif len(parts) == 2 and site and _WORD_RE.match(parts[1]):
+        word = int(parts[1], 16)
+    elif len(parts) != 1:
+        raise ValueError("%s: a hook is an address, optionally followed by 'same', "
+                         "or a site followed by its 8-digit instruction word" % where)
+    if site and same:
         raise ValueError("%s: 'same' is for a whole-function hook" % where)
     try:
         canon = int(parts[0], 16)
     except ValueError:
         raise ValueError("%s: %s is not an address" % (where, parts[0]))
-    return site, canon, len(parts) == 2
+    return site, canon, same, word
 
 def hook_files(directory=None):
     d = directory or HERE

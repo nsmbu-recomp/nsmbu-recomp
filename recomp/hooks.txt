@@ -1,6 +1,7 @@
 # Game functions replaced by runtime hooks. Address = function entry.
 # recomp.py ignores the text after '#'.
 # Prefix @ for an instruction site inside a function.
+# After a site, an 8-digit word keeps that site when the function differs only if the mapped instruction is that word.
 # Write `same` after an entry when that whole-function replacement was checked against builds that compile it differently.
 
 02ACD218  # frame allocator: wait for the ring at this+0x4A8 on nested grow
@@ -34,6 +35,7 @@
 @026725DC  # Multi2D::PaBPaneRegister: a missing part skips the pane list
 @02672650  # Multi2D::PaPPaneRegister: a missing part skips the pane list
 @026726C4  # Multi2D::PaNPaneRegister: a missing part skips the pane list
+@02631DD4 880A0044  # file select: lbz r0, 0x44(r10); a missing part has no flag
 024EFE58  # ModelFFL::drawOpa: skip while the Mii shader program is null
 024F009C  # ModelFFL::drawXlu: skip while the Mii shader program is null
 029C52CC  # ApplicationFramework::procCalc_: start a frame; an in-between pass skips the task-tree logic

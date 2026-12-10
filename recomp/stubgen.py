@@ -27,7 +27,7 @@ def hook_lists():
             line = raw.split("#")[0].strip()
             if not line:
                 continue
-            site, canon, _same = _parse_hook(line, "%s:%d" % (os.path.basename(path), lineno))
+            site, canon, _same, _word = _parse_hook(line, "%s:%d" % (os.path.basename(path), lineno))
             (sites if site else hooks).add(canon)
     return hooks, sites
 

@@ -54,3 +54,5 @@ When the running build is Europe or a Europe combo pack, its own text files are 
   An entry wrap on a function whose body differs between builds is allowed.
   The recompiler warns so you can check it.
   Write `same` after that address once the replacement applies to every body.
+  A site may name the instruction word.
+  When the function differs, the site stays only if that word is at the mapped address.

@@ -318,7 +318,7 @@ class Recompiler:
         if not entries:
             raise SystemExit("--decomp-hooks: %s lists no functions" % path)
         sites = sorted(self.sites)
-        for site, canon, addr, where, _same in entries:
+        for site, canon, addr, where, _same, _word in entries:
             if site:
                 raise SystemExit("%s: instruction-level entries are not allowed in a decomp hook list" % where)
             if addr in self.hooks:
@@ -337,14 +337,36 @@ class Recompiler:
     def _check_hooks(self, hook_entries):
         """A hook is written against the canonical code, so check that it can mean the same thing in
         this build (see recomp/mkbuildmap.py). An instruction-level site inside a function the
-        build compiled differently patches different code: that is an error. A hook on the entry of
-        such a function wraps it whole, which usually still holds, but it is reported. A line marked
-        `same` was already checked, so that wrap is quiet. A function this build does not have is
-        skipped. Its mapped address sits inside a different function."""
+        build compiled differently patches different code: that is an error, unless the site names
+        the instruction word and that word is at the mapped address. A word that does not match is
+        skipped when the body differs, and it is an error when the body does not. A hook on the
+        entry of such a function wraps it whole, which usually still holds, but it is reported. A
+        line marked `same` was already checked, so that wrap is quiet. A function this build does
+        not have is skipped. Its mapped address sits inside a different function."""
         self.hooks_in_changed = []
         self.hooks_missing = []
         kept = []
-        for site, canon, addr, where, same in hook_entries:
+        for site, canon, addr, where, same, word in hook_entries:
+            if site and word is not None:
+                if self.build.function_missing(canon):
+                    self.hooks_missing.append((where, canon))
+                    continue
+                if not self.p.in_text(addr):
+                    raise SystemExit("%s: %08X (%s build: %08X) is outside the game's code" % (
+                        where, canon, self.build.name, addr))
+                got = self.p.word(addr)
+                fate = game_builds.pinned_word_fate(
+                    self.build.body_differs(canon), False, got, word)
+                if fate == "skip":
+                    print("warning: %s: the %s build compiled %08X differently; %08X is %08X, not %08X, "
+                          "so this site is skipped" % (where, self.build.name, canon, addr, got, word),
+                          file=sys.stderr)
+                    continue
+                if fate == "stale":
+                    raise SystemExit("%s: pinned instruction %08X at %08X (%s build: %08X) is %08X" % (
+                        where, word, canon, self.build.name, addr, got))
+                kept.append((site, canon, addr, where))
+                continue
             if self.build.function_missing(canon) or self.build.body_differs(canon):
                 is_entry = addr in self.entries
                 fate = game_builds.hook_on_differing(

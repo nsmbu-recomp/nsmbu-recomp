@@ -89,6 +89,7 @@ class Hooks(unittest.TestCase):
              (True, 0x029B03C4), (True, 0x029B03C8),
              (True, 0x0267236C), (True, 0x02672514), (True, 0x02672568),
              (True, 0x026725DC), (True, 0x02672650), (True, 0x026726C4),
+             (True, 0x02631DD4),
              (False, 0x024EFE58), (False, 0x024F009C),
              (False, 0x029C52CC), (False, 0x024FBF6C), (True, 0x0269110C), (False, 0x0268B70C),
              (False, 0x029C4FE4),
@@ -104,9 +105,11 @@ class Hooks(unittest.TestCase):
              (True, 0x025A4C5C), (False, 0x02632418)],
         )
         same_addrs = {0x024D752C, 0x029CBBB4, 0x024BD86C}
-        for site, canon, addr, where, same in entries:
+        pinned = {0x02631DD4: 0x880A0044}
+        for site, canon, addr, where, same, word in entries:
             self.assertEqual(canon, addr, where)
             self.assertEqual(same, canon in same_addrs, where)
+            self.assertEqual(word, pinned.get(canon), where)
 
     def test_build_directive_skips_a_file(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -134,7 +137,7 @@ class Hooks(unittest.TestCase):
         self.assertEqual(by_canon[0x02ACD218], 0x02ACD618)
         self.assertEqual(by_canon[0x029CBBB4], 0x029CBC58)
         self.assertTrue(eu.body_differs(0x029CBBB4))
-        same = [canon for _, canon, _, _, checked in entries if checked]
+        same = [canon for _, canon, _, _, checked, _word in entries if checked]
         self.assertEqual(same, [0x024D752C, 0x029CBBB4, 0x024BD86C])
 
     def test_same_is_a_checked_wrap(self):
@@ -149,6 +152,26 @@ class Hooks(unittest.TestCase):
                 source.write("029CBBB4 same\n@022A79C4 same\n")
             with self.assertRaises(ValueError):
                 builds.read_hooks([path], builds.by_name("EU"))
+
+    def test_a_site_may_name_its_instruction(self):
+        self.assertEqual(builds.pinned_word_fate(True, False, 0x880A0044, 0x880A0044), "keep")
+        self.assertEqual(builds.pinned_word_fate(True, False, 0x8108000C, 0x880A0044), "skip")
+        self.assertEqual(builds.pinned_word_fate(False, False, 0x8108000C, 0x880A0044), "stale")
+        self.assertEqual(builds.pinned_word_fate(True, True, 0x880A0044, 0x880A0044), "skip")
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "hooks.txt")
+            with open(path, "w", encoding="utf-8") as source:
+                source.write("@02631DD4 880A0044\n")
+            entries, skipped = builds.read_hooks([path], builds.canonical_build())
+        self.assertEqual(skipped, [])
+        site, canon, addr, _where, same, word = entries[0]
+        self.assertEqual((site, canon, addr, same, word), (True, 0x02631DD4, 0x02631DD4, False, 0x880A0044))
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "hooks.txt")
+            with open(path, "w", encoding="utf-8") as source:
+                source.write("02631D40 880A0044\n")
+            with self.assertRaises(ValueError):
+                builds.read_hooks([path], builds.canonical_build())
 
     def test_differing_functions_are_sorted_for_body_differs(self):
         for name in ("USA_V0", "EU_V0", "NSMBU_NSLU_USA", "NSMBU_NSLU_EU"):
@@ -216,6 +239,10 @@ class Hooks(unittest.TestCase):
             self.assertEqual(
                 builds.hook_on_differing(build, False, 0x0252D9C0, False, True), "warn")
             self.assertEqual(builds.differing_hook(False, False, True), "warn")
+            words = {canon: word for _site, canon, _addr, _where, _same, word in entries}
+            self.assertEqual(words[0x02631DD4], 0x880A0044)
+            self.assertEqual(by_canon[0x02631DD4], build._code.apply(0x02631DD4))
+            self.assertFalse(builds.hook_refused(build, True, 0x02631DD4, False, False, words[0x02631DD4]))
 
     def test_hook_files_in_folder_with_brackets(self):
         with tempfile.TemporaryDirectory() as temporary:

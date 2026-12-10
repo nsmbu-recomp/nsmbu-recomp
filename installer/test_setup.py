@@ -1224,9 +1224,10 @@ class TranslationHooks(unittest.TestCase):
         problems = []
         for build in setup.game_builds.all_builds():
             entries, _skipped = setup.game_builds.read_hooks(setup.game_builds.hook_files(), build)
-            for site, canon, _addr, where, same in entries:
+            for site, canon, _addr, where, same, word in entries:
                 # An entry wrap only warns. Pass is_entry so a site is the case that always stops setup.
-                if setup.game_builds.hook_refused(build, site, canon, same, True):
+                # A pinned site skips a mismatch instead of stopping setup.
+                if setup.game_builds.hook_refused(build, site, canon, same, True, word):
                     problems.append("%s: %s" % (build.name, setup.game_builds.hook_refuse_message(where, canon, build.name)))
         self.assertEqual(problems, [])
 
@@ -1241,8 +1242,9 @@ class TranslationHooks(unittest.TestCase):
                     source.write(line)
                 entries, skipped = setup.game_builds.read_hooks([path], build)
             self.assertEqual(skipped, [])
-            site, canon, _addr, where, same = entries[0]
-            self.assertTrue(setup.game_builds.hook_refused(build, site, canon, same, True))
+            site, canon, _addr, where, same, word = entries[0]
+            self.assertIsNone(word)
+            self.assertTrue(setup.game_builds.hook_refused(build, site, canon, same, True, word))
             self.assertIn("025A4C5C", setup.game_builds.hook_refuse_message(where, canon, build.name))
 
     def test_recompile_stops_when_translation_rejects_a_hook(self):
