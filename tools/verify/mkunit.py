@@ -262,9 +262,12 @@ def main():
     only = int(a.only, 16) if a.only else None
     funcs = []
     includes = []
+    preamble = []
     for src in srcs:
         for line in open(os.path.join(ROOT, src)):
             s = line.strip()
+            if s.startswith("#define NSMBU_"):
+                preamble.append(s)
             if s.startswith("#include"):
                 includes.append(s)
         for item in parse_funcs(os.path.join(ROOT, src)):
@@ -275,7 +278,12 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     gen = GenIndex(a.gen)
     orig = ['#include "ppc.h"', '#include "vm_gen.h"', ""]
-    cand = ['#include "harness_api.h"', "#include <new>", '#include "decomp_guest.h"', ""] + includes + [""]
+    cand = (
+        ['#include "harness_api.h"', "#include <new>", '#include "decomp_guest.h"', ""]
+        + preamble
+        + includes
+        + [""]
+    )
     rows = []
     sites = []
     for addr, ret_s, name, params, _path in funcs:
