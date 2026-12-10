@@ -1,4 +1,4 @@
-# Fixed in dev — GitHub issue comment
+# Fixed in dev - GitHub issue comment
 
 Use when a tracked issue is fixed on `main` and that fix is **not** in a published release yet.
 Read the `pr-comments` skill for the note callout.
@@ -23,7 +23,7 @@ Point log paths at `docs/reporting.md` and the issue form (crash log, `nsmbu.log
 
 ## Template
 
-Customize every section; delete lines that do not apply.
+Customize every section, delete lines that do not apply.
 
 ```md
 > [!NOTE]

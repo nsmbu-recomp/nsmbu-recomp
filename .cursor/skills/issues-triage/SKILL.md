@@ -1,6 +1,6 @@
 ---
 name: issues-triage
-description: "Triage NSMBU GitHub issues. Translate a non-English title and description into English and say an AI did so. Close duplicates, ask for gaps or a retest, set labels, mark an unreleased fix fixed in dev, and close a published fix. Use for /issues-triage."
+description: "Triage NSMBU GitHub issues. Translate a non-English report into English. Close duplicates, ask for gaps or a retest, ask for a Logs box when the attached log does not show the cause, set labels, mark an unreleased fix fixed in dev, and close a published fix. Use for /issues-triage."
 ---
 
 # Issue triage
@@ -14,6 +14,7 @@ The comment links `docs/reporting.md` and names the gaps on that page.
 It adds `needs more info` when a gap is open.
 That comment is the ask for those gaps.
 Ask again only for a gap the comment missed.
+Step 9 asks for a Logs box when the attached log does not show the cause and no comment names that box.
 Remove `needs more info` when every gap in `docs/reporting.md` is closed.
 Use the same rules as `.github/scripts/issue_reply.py`.
 
@@ -79,7 +80,7 @@ If the issue state is closed, stop unless the workflow step says to close it.
    Read `.cursor/skills/issues-triage/fixed-in-dev-comment.md`.
    The latest published release is `gh release list --exclude-pre-releases --limit 1`.
    The issue number is under `## [Unreleased]`, or under a `## [X.Y.Z]` heading newer than that release, or the user confirms the fix.
-   When the issue already has `fixed in dev` and a fixed-in-dev comment (see that file — Skip), this step is done. Stop.
+   When the issue already has `fixed in dev` and a fixed-in-dev comment (see that file - Skip), this step is done. Stop.
    When the label is missing, `gh issue edit <n> --add-label "fixed in dev"`.
    When the comment is missing, show the full comment and wait for approval, as `AGENTS.md` requires, then `gh issue comment`.
    Done when `gh issue view <n>` shows the label, the issue is still open, and either the comment URL or the skip rule applies. Stop.
@@ -93,9 +94,7 @@ If the issue state is closed, stop unless the workflow step says to close it.
    A comment that already asks for a retest on that same latest release ends this step.
    Ask them to retry on the latest release, say whether it still happens, and attach a new log from that run.
    For the log, use the path in the form and in `docs/reporting.md`.
-   When the problem matches a row in the Extra logs table in `docs/reporting.md`, name that Logs checkbox.
-   The boxes ship in the next release. v0.13.1 does not have them.
-   Ask for a new `nsmbu.log` from a run of that release with the box on, then ask them to turn the box off.
+   When the problem matches a row in the Extra logs table in `docs/reporting.md`, name that Logs box and ask for it the same way as step 9.
    When a required field is also missing, name it in this same comment.
    Ask for those fields instead of a save state (`slotN.bin`).
    Add `needs more info`.
@@ -104,14 +103,28 @@ If the issue state is closed, stop unless the workflow step says to close it.
 
 8. If a required field is missing, and step 7 did not post, ask only for those fields and add `needs more info`.
    Name each field. For a log, use the path in the form and in `docs/reporting.md`.
-   When the problem matches a row in the Extra logs table in `docs/reporting.md`, name that Logs checkbox.
-   The boxes ship in the next release. v0.13.1 does not have them.
-   Ask for a new `nsmbu.log` from a run of that release with the box on, then ask them to turn the box off.
+   When the problem matches a row in the Extra logs table in `docs/reporting.md`, name that Logs box and ask for it the same way as step 9.
    Ask for those fields instead of a save state (`slotN.bin`).
    Show the full comment and wait for approval, as `AGENTS.md` requires, then post with `gh issue comment`.
    Done when the user has approved, GitHub returns the comment URL, and `gh issue view <n>` shows the label.
 
-9. If the issue has `needs more info`, and steps 7 and 8 did not post an ask this run, check whether any gap is still open.
+9. If an attached log does not show the cause, ask for the matching Logs box.
+   This step runs when steps 7 and 8 did not post.
+   Read the attached log and any log text in the comments.
+   Match the report to one row in the Extra logs table in `docs/reporting.md`.
+   The log does not show the cause when that box is off.
+   The box is on when the log contains `[log] <Box> on` for that box name: Performance, Graphics, Input, Audio, or Stalls.
+   A comment that already tells them to turn on that box ends this step.
+   The boxes are in v0.13.2 and later. When their log is older, ask them to install the latest release.
+   Ask them to open Settings, then the Debug tab, then Logs, turn that box on, play until the problem happens, turn the box off, and attach the new `nsmbu.log`.
+   Use the log path in the form and in `docs/reporting.md`. On Android, name **Share log**.
+   These logs slow the game and the file grows quickly.
+   Add `needs more info`.
+   Show the full comment and wait for approval, as `AGENTS.md` requires, then post with `gh issue comment`.
+   Done when the user has approved, GitHub returns the comment URL, and `gh issue view <n>` shows the label.
+   When the box is already on, or no Extra logs row matches, this step is done.
+
+10. If the issue has `needs more info`, and steps 7, 8, and 9 did not post an ask this run, check whether any gap is still open.
    Gaps are the **Common gaps** table in `docs/reporting.md`.
    Read the body and every comment for fields, logs, versions, and attachments a later reply added.
    To mirror the Action, merge anything a comment adds into the body text you check, then run:
@@ -119,16 +132,16 @@ If the issue state is closed, stop unless the workflow step says to close it.
    where `<event.json>` is `{"issue": …}` and `issue` is `gh issue view <n> --json title,body,labels`.
    When the JSON has `"needs_more_info": false`, remove the label.
    `gh issue edit <n> --remove-label "needs more info"`
-   Done when `gh issue view <n>` shows the label gone, or a gap from step 7 or 8 still requires it.
+   Done when `gh issue view <n>` shows the label gone, or a gap from step 7, 8, or 9 still requires it.
 
-10. Add every other label from `gh label list` that the report is missing.
+11. Add every other label from `gh label list` that the report is missing.
    Use the label names exactly as listed. `bug` for a defect, `enhancement` for a request, `documentation` for docs, `performance` for speed, `Mac/IOS` for macOS or iOS.
    Done when `gh issue view <n>` shows those labels.
 
 ## No issue named
 
 Run `gh issue list --state open --limit 1000`.
-Triage the first issue that has a title or description that is not English (step 2), is an unclosed duplicate of another open issue (step 3), still has `needs more info` although the report is complete (step 9), has no type label, is missing a required field, is a defect more than two releases behind (step 7), is in a published release and still open (step 5), or is fixed on main without `fixed in dev` (step 6).
+Triage the first issue that has a title or description that is not English (step 2), is an unclosed duplicate of another open issue (step 3), still has `needs more info` although the report is complete (step 10), has no type label, is missing a required field, has an attached log that does not show the cause (step 9), is a defect more than two releases behind (step 7), is in a published release and still open (step 5), or is fixed on main without `fixed in dev` (step 6).
 Open each candidate with `gh issue view <n> --comments` before you decide.
 Done when that issue is updated.
 
