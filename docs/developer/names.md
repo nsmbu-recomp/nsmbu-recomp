@@ -41,10 +41,10 @@ Open one when the task is in that library.
 | `vendor/Nintendo-File-Formats` | Nintendo file format notes |
 
 The repository does not carry the headers.
-`recomp/names.py` extracts the addresses and names from a local `references/headers` checkout into `recomp/headers_names.txt`, and that file is in git.
-`recomp.py` and `stubgen.py` read the file, so the gen needs no checkout of the headers.
+`recomp/names.py` extracts addresses and names from a local `references/headers` checkout into gitignored `recomp/headers_names.txt`.
+Run `python3 recomp/names.py references/headers` once after you clone or update headers; `recomp.py` and `stubgen.py` read that file when present.
 Credit the names to [nsmbu/headers](https://github.com/nsmbu/headers).
-Refresh the file after a headers update with `python3 recomp/names.py references/headers`.
+Refresh the file after a headers update with the same command.
 
 ## Read a name out of a header
 
@@ -75,7 +75,7 @@ A nested `class` in the file adds to the scope: in `references/headers/scene/Sce
 | Site | Shape | Example | Source of the shape |
 | --- | --- | --- | --- |
 | Generated C | `f_XXXXXXXX`, 8 uppercase hex digits | `f_02994164` | `recomp/recomp.py` names every function by its canonical address |
-| Generated C comments | the header name in a `/* ... */` comment | `/* Scene::setNextScene */` | `recomp/names.py` reads `references/headers` and `recomp.py` writes the name above the definition, next to the prototype in `funcs.h`, and at every call site of a named function |
+| Generated C comments | the header name in a `/* ... */` comment | `/* Scene::setNextScene */` | `recomp/names.py` builds `headers_names.txt` from `references/headers`; `recomp.py` writes the name above the definition, next to the prototype in `funcs.h`, and at every call site of a named function |
 | `recomp/hooks.txt` | `XXXXXXXX` for a function entry, `@XXXXXXXX` for an instruction site | `@022A79C4` | the recompiler reads this file |
 | A hooked function | `hook_XXXXXXXX` in the runtime, `f_XXXXXXXX_orig` for the game code | `hook_02994164` | `f_` plus the same digits |
 | Runtime code and data | `GC(0xXXXXXXXX)` for code, `GD(0xXXXXXXXX)` for data | `GC(0x02994164)` | [runtime/include/guest_addr.h](../runtime/include/guest_addr.h) |
@@ -93,9 +93,10 @@ Keep the canonical USA address inside `GC` and `GD`, and give the constant a nam
    grep -rn "0x02994164" references/headers
    ```
 
-   Without a checkout, search the extracted file:
+   Without a checkout, generate or search the local extract:
 
    ```sh
+   python3 recomp/names.py references/headers
    grep "02994164" recomp/headers_names.txt
    ```
 

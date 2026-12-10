@@ -158,7 +158,7 @@ On macOS the same program is `NSMBU.app/Contents/MacOS/nsmbu`.
 ## More
 
 - [Feature guides](docs/features/)
-- [Recomp Launcher](docs/user/recomp-launcher.md)
+- [Recomp Launcher](https://recomplauncher.com/game/nsmbu-recomp)
 - [How to write an issue](docs/reporting.md)
 
 ## Contributing
