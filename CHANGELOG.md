@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Added
 
 - Settings shows the recomp version and game region and version above the tabs (for example `0.13.1 USA 1.3.0`).
+- Setup can skip shader precompile. Leave "Compile shaders before you play" off, or choose Skip while that step runs. The game compiles a shader the first time a scene needs it.
+- In Recomp Launcher, turn on "Skip shader precompile" before setup. The launcher setup screen has no Skip button (#123).
 
 ### Changed
 
@@ -21,6 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- Shader precompile counts the shaders for this computer first, then compiles that number. The bar shows how many of that count are done. The step ends if that count stops moving, or if the game stops responding. On Android, the bar uses that same count (#123).
 - On Android, shader precompile is the last setup step. The setup progress screen stays up, and the game stays hidden. The bar is a normal progress bar, and the count is the shaders saved for this device. Gamepad and stick input do not reach the game during that step.
 - On Android, Settings shows the recomp and game version on the same row as the close button, on the right, the same as on desktop. The tabs start on the next row.
 - On Linux, the TV window no longer stays black when it opens without keyboard focus.

@@ -98,7 +98,16 @@
     ],
     "label": "Extracts your copy and builds the game from it. The longest step takes a few minutes.",
     "done": ["{install}/data/install.json"],
-    "keeps_copy": true
+    "keeps_copy": true,
+    "options": [
+      {
+        "id": "skip_shaders",
+        "label": "Skip shader precompile",
+        "note": "Turn this on if shader precompile hangs. The game compiles a shader the first time a scene needs it.",
+        "args": ["--no-shaders"],
+        "default": false
+      }
+    ]
   },
   "start": {
     "program": [

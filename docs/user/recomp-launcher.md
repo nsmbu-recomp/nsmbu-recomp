@@ -29,6 +29,9 @@ Two more folders are optional:
 The first Play runs setup once, with no setup window.
 Setup extracts a disc or an archive, builds the game, and can take a few minutes.
 The screen shows that progress.
+Before setup, you can turn on Skip shader precompile.
+The launcher setup screen has no Skip button.
+The game then compiles a shader the first time a scene needs it.
 When `data/install.json` is in the install folder, setup is done.
 The next Play starts the game.
 

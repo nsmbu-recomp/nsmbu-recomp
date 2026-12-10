@@ -47,6 +47,8 @@ struct Shader {
     ShaderSourceId sourceId;
     uint64_t spirvKey = 0;
     std::shared_ptr<SpirvCompile> compile;
+    bool warmNoted = false;
+    bool warmFinished = false;
     const std::vector<uint32_t>& spirv() const {
         static const std::vector<uint32_t> none;
         return spirvWords ? *spirvWords : none;
@@ -79,6 +81,10 @@ struct ShaderStats {
 };
 ShaderStats shader_stats();
 uint64_t disk_shader_count();
+// Unique shaders this warm run has asked for, how many of those are ready, and whether one is still compiling.
+void warm_shader_counts(uint64_t& seen, uint64_t& done, bool& compiling);
+// Start compiles that were recorded while the scene count was still open. Later shaders compile at once.
+void release_warm_compiles(uint64_t frame);
 
 void start_shader_cache_load();
 void checkpoint_shader_cache(uint64_t frame);

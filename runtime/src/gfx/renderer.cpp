@@ -2,6 +2,7 @@
 #include "app_title.h"
 #include "gfx/renderer.h"
 #include "gfx/screenshot.h"
+#include "gfx/shader_warm.h"
 
 #include <atomic>
 #include <cerrno>
@@ -216,12 +217,14 @@ void init() {
 }
 
 // Android setup reads "<stop file>.progress" while the warm activity is up.
-static void write_warm_progress(const char* spec, unsigned long long shown) {
+// The line is "done total detail". total is 0 until the scene's shader count is fixed.
+static void write_warm_progress(const char* spec, unsigned long long done, unsigned long long total,
+                                const char* detail) {
     if (!spec || !*spec || !std::strcmp(spec, "1")) return;
     const std::string path = std::string(spec) + ".progress";
     const std::string temp = path + ".tmp";
-    char line[160];
-    std::snprintf(line, sizeof line, "%llu 0 %llu shaders\n", shown, shown);
+    char line[192];
+    std::snprintf(line, sizeof line, "%llu %llu %s\n", done, total, detail ? detail : "");
     if (FILE* out = std::fopen(temp.c_str(), "wb")) {
         std::fputs(line, out);
         std::fclose(out);
@@ -229,7 +232,8 @@ static void write_warm_progress(const char* spec, unsigned long long shown) {
     }
 }
 
-bool shader_warm_tick(uint64_t activity, uint64_t prepared) {
+bool shader_warm_tick(uint64_t done, uint64_t seen, bool plan, bool compiling, bool* release_compiles) {
+    if (release_compiles) *release_compiles = false;
     const char* spec = env::SHADER_WARM();
     if (!spec || !*spec || !std::strcmp(spec, "0")) return false;
     using clock = std::chrono::steady_clock;
@@ -239,35 +243,89 @@ bool shader_warm_tick(uint64_t activity, uint64_t prepared) {
     static auto quiet = clock::now();
     static auto logged = clock::time_point{};
     static uint64_t last = ~uint64_t{0};
+    static uint64_t last_seen = ~uint64_t{0};
+    static uint64_t last_done = ~uint64_t{0};
+    static uint64_t logged_total = ~uint64_t{0};
+    static bool count_locked = false;
+    static auto seen_since = clock::now();
+    static auto done_since = clock::now();
     auto now = clock::now();
-    const unsigned long long shown = prepared > activity ? prepared : activity;
-    auto settled = [&]() {
-        write_warm_progress(spec, shown);
-        return true;
-    };
+    bool stop = false;
     if (std::strcmp(spec, "1") != 0) {
         static auto polled = clock::time_point{};
         if (now - polled >= std::chrono::milliseconds(200)) {
             polled = now;
             if (FILE* f = std::fopen(spec, "rb")) {
                 std::fclose(f);
-                return settled();
+                stop = true;
             }
         }
     }
-    if (activity != last) {
-        last = activity;
-        quiet = now;
+    auto publish = [&](unsigned long long shown, unsigned long long total, const char* detail) {
+        write_warm_progress(spec, shown, total, detail);
+        LOG("[warm] progress %llu %llu %s", shown, total, detail ? detail : "");
+    };
+    if (!plan) {
+        const unsigned long long shown = seen > done ? seen : done;
+        auto settled = [&]() {
+            char detail[64];
+            std::snprintf(detail, sizeof detail, "%llu shaders", shown);
+            publish(shown, 0, detail);
+            return true;
+        };
+        if (stop) return settled();
+        if (done != last) {
+            last = done;
+            quiet = now;
+        }
+        if (logged == clock::time_point{} || now - logged >= std::chrono::milliseconds(500)) {
+            logged = now;
+            char detail[64];
+            std::snprintf(detail, sizeof detail, "%llu shaders", shown);
+            publish(shown, 0, detail);
+        }
+        if (now - started > std::chrono::minutes(15)) return settled();
+        if (done > 0 && now - quiet > std::chrono::seconds(30)) return settled();
+        if (done == 0 && now - started > std::chrono::minutes(3)) return settled();
+        return false;
     }
-    if (logged == clock::time_point{} || now - logged >= std::chrono::milliseconds(500)) {
+    if (seen != last_seen) {
+        last_seen = seen;
+        seen_since = now;
+    }
+    if (done != last_done) {
+        last_done = done;
+        done_since = now;
+    }
+    auto elapsed_ms = [](clock::time_point from, clock::time_point to) {
+        return std::chrono::duration_cast<std::chrono::milliseconds>(to - from).count();
+    };
+    if (seen > 0 && elapsed_ms(seen_since, now) >= kShaderWarmDiscoverMs) count_locked = true;
+    ShaderWarmView sample;
+    sample.seen = seen;
+    sample.done = done;
+    sample.compiling = compiling;
+    sample.stop = stop;
+    sample.count_locked = count_locked;
+    sample.elapsed_ms = elapsed_ms(started, now);
+    sample.seen_stable_ms = elapsed_ms(seen_since, now);
+    sample.done_stable_ms = elapsed_ms(done_since, now);
+    const ShaderWarmDecision decision = decide_shader_warm(sample);
+    if (release_compiles) *release_compiles = decision.release;
+    char fraction[64];
+    const char* detail = decision.detail;
+    if (!detail) {
+        std::snprintf(fraction, sizeof fraction, "%llu of %llu shaders",
+                      (unsigned long long)decision.done, (unsigned long long)decision.total);
+        detail = fraction;
+    }
+    if (logged == clock::time_point{} || now - logged >= std::chrono::milliseconds(500) ||
+        decision.finished || decision.total != logged_total) {
         logged = now;
-        write_warm_progress(spec, shown);
-        LOG("[warm] progress %llu 0 %llu shaders", shown, shown);
+        logged_total = decision.total;
+        publish(decision.done, decision.total, detail);
     }
-    if (now - started > std::chrono::minutes(15)) return settled();
-    if (activity > 0 && now - quiet > std::chrono::seconds(30)) return settled();
-    if (activity == 0 && now - started > std::chrono::minutes(3)) return settled();
-    return false;
+    return decision.finished;
 }
 
 void run_main_loop() { g_backend->run_main_loop(); }

@@ -11,7 +11,8 @@ disc dump:
   4. compiles that code with a C compiler (Apple's Command Line Tools on macOS, a pinned llvm-mingw
      on Windows, a pinned zig toolchain on Linux; downloaded and checked automatically);
   5. links it with the prebuilt runtime (sdk/) into the game executable;
-  6. precompiles shaders by running the game once in the background, then starts it.
+  6. counts the shaders for this computer, compiles them in the background, then starts
+     the game. Skip that step with --no-shaders, or from the setup window.
 
 Run it again to play, to repair the installation, or to update after downloading a new release.
 Saves are never changed without asking.
@@ -273,7 +274,7 @@ class Progress:
 
     def update(self, done, total, detail="", force=False):
         now = time.time()
-        pct = int(100 * done / total) if total else 100
+        pct = int(100 * done / total) if total else 0
         if not force and now - self.last < 0.2 and pct == self.lastpct:
             return
         self.last = now
@@ -2223,13 +2224,13 @@ STEP_TITLES = {
     "shaders": "Precompiling shaders",
 }
 
-def plan_steps(kind):
+def plan_steps(kind, shaders=True):
     steps = {"image": ["keys", "compiler", "extract", "translate", "compile", "app"],
              "archive": ["archive", "compiler", "extract", "translate", "compile", "app"],
              "folder": ["folder", "compiler"] + ([] if PORTABLE else ["copy"]) + ["translate", "compile", "app"],
              "installed": ["compiler", "translate", "compile", "app"],
              "gen": ["compiler", "compile", "app"]}[kind]
-    if kind != "gen":
+    if kind != "gen" and shaders:
         steps = steps + ["shaders"]
     return steps
 
@@ -2240,7 +2241,10 @@ def install(ctx, source, keys=None, info=None, ui=None, check_keys=None):
     ui = ui or UI(False)
     args, manifest, data_dir = ctx.args, ctx.manifest, ctx.data_dir
     kind = source[0]
-    steps = plan_steps(kind)
+    compile_shaders = kind != "gen" and not getattr(args, "no_shaders", False)
+    if compile_shaders and ui.interactive:
+        compile_shaders = bool(ui.yesno("Compile shaders before you play?", True))
+    steps = plan_steps(kind, compile_shaders)
     total = len(steps)
     counter = iter(range(1, total + 1))
 
@@ -2388,7 +2392,7 @@ def install(ctx, source, keys=None, info=None, ui=None, check_keys=None):
         else:
             windows_shortcuts(data_dir, exe)
             say("  Shortcuts: Start menu and desktop (\"%s\")" % APP_NAME)
-    if kind != "gen":
+    if compile_shaders:
         begin("shaders")
         precompile_shaders(state["exe"], ctx.game_dir, data_dir)
     if not args.keep_work:
@@ -2471,6 +2475,8 @@ def main():
     ap.add_argument("--jobs", type=int, help="parallel compiler processes")
     ap.add_argument("--yes", action="store_true", help="non-interactive (also NSMBU_SETUP_NONINTERACTIVE=1)")
     ap.add_argument("--no-launch", action="store_true", help="do not start the game at the end")
+    ap.add_argument("--no-shaders", action="store_true",
+                    help="do not compile shaders before play (the game compiles a shader the first time a scene needs it)")
     ap.add_argument("--no-shortcuts", action="store_true", help="no app bundle / menu entries")
     ap.add_argument("--shortcuts", action="store_true",
                     help="portable release: also add a shortcut (Applications / Start menu / applications menu)")
@@ -2666,8 +2672,21 @@ def shader_warm_failure(code, compiled, tail):
     hint = "Run Setup again and choose Repair to retry. Shaders also compile the first time a scene needs them."
     return head + (("\n" + body) if body else "") + "\n" + hint
 
+WARM_SILENCE_S = 90
+
+def warm_timed_out(silent_seconds, limit=WARM_SILENCE_S):
+    """True when the game has written nothing for long enough that precompile is stuck."""
+    return silent_seconds >= limit
+
+def warm_progress_text(done, total, detail):
+    if detail:
+        return detail
+    if total:
+        return "%d of %d shaders" % (done, total)
+    return "Counting shaders."
+
 def precompile_shaders(exe, game_dir, data_dir):
-    """Run the built game until shaders settle. Raises SetupError on failure or cancel."""
+    """Count the scene's shaders, then compile them. A skip or a stuck game does not fail setup."""
     if not exe or not os.path.isfile(exe):
         raise SetupError("The game program is missing; cannot precompile shaders.")
     if not valid_game_folder(game_dir):
@@ -2679,16 +2698,16 @@ def precompile_shaders(exe, game_dir, data_dir):
     os.makedirs(save)
     say("  Precompiling shaders.")
     bar = Progress("shaders")
-    last = {"done": -1}
+    last = {"done": -1, "total": -1}
 
     def on_progress(done, total, detail):
-        if done == last["done"]:
+        if done == last["done"] and total == last["total"]:
             return
         last["done"] = done
-        text = detail or ("Waiting for the game to draw." if not done else "%d shaders compiled" % done)
+        last["total"] = total
+        text = warm_progress_text(done, total, detail)
         bar.update(done, total, text)
-        if done:
-            say("  " + (detail or "%d shaders compiled" % done))
+        say("  " + text)
 
     try:
         code, compiled, cancelled, tail = run_shader_warm(exe, game_dir, save, stop, on_progress)
@@ -2697,11 +2716,17 @@ def precompile_shaders(exe, game_dir, data_dir):
     finally:
         shutil.rmtree(work, ignore_errors=True)
     if cancelled:
-        raise SetupError("Shader precompile was stopped.")
-    if code != 0 or compiled == 0:
+        bar.done("Skipped")
+        say("  Shader precompile skipped. The game compiles a shader the first time a scene needs it.")
+        return
+    if code != 0:
         raise SetupError(shader_warm_failure(code if code is not None else -1, compiled, tail))
-    bar.done("%d shaders compiled" % compiled)
-    say("  Shader precompile finished (%d shaders compiled)." % compiled)
+    if compiled:
+        bar.done("%d shaders compiled" % compiled)
+        say("  Shader precompile finished (%d shaders compiled)." % compiled)
+    else:
+        bar.done("No new shaders")
+        say("  Shader precompile finished. No new shaders to compile.")
 
 def run_shader_warm(exe, game_dir, save_dir, stop_file, on_progress):
     env = os.environ.copy()
@@ -2740,6 +2765,7 @@ def run_shader_warm(exe, game_dir, save_dir, stop_file, on_progress):
     stdin_open = True
     kill_at = None
     code = None
+    last_output = time.time()
     while code is None:
         if stdin_open and not cancelled and stdin_ready():
             incoming = sys.stdin.readline()
@@ -2752,9 +2778,18 @@ def run_shader_warm(exe, game_dir, save_dir, stop_file, on_progress):
         try:
             raw = lines.get(timeout=0.1)
         except queue.Empty:
+            if not cancelled and warm_timed_out(time.time() - last_output):
+                cancelled = True
+                say("  Shader precompile is not responding. Skipping it.")
+                try:
+                    open(stop_file, "w").close()
+                except OSError:
+                    pass
+                kill_at = time.time() + 8
             if cancelled and kill_at is not None and time.time() >= kill_at and proc.poll() is None:
                 proc.kill()
             continue
+        last_output = time.time()
         if raw is None:
             code = proc.wait()
             break
@@ -3018,7 +3053,10 @@ def gui_main(args):
             source = ("installed", ctx.game_dir)
         else:
             return fail(req, "bad_request", "unknown source")
-        GUI.emit({"event": "plan", "id": req.get("id"), "steps": [{"id": s, "title": STEP_TITLES[s]} for s in plan_steps(kind)]})
+        want_shaders = req.get("shaders", True)
+        ctx.args.no_shaders = want_shaders is False or want_shaders == 0
+        GUI.emit({"event": "plan", "id": req.get("id"), "steps": [
+            {"id": s, "title": STEP_TITLES[s]} for s in plan_steps(kind, not ctx.args.no_shaders)]})
         try:
             state = install(ctx, source, session["keys"], session["info"])
         except SetupError as e:
@@ -3087,19 +3125,19 @@ def gui_main(args):
         shutil.rmtree(work, ignore_errors=True)
         os.makedirs(save)
         say("  Recompiling shaders.")
-        GUI.emit({"event": "shader", "phase": "Starting the game", "done": 0, "total": 0,
-                  "detail": "Waiting for the game to draw."})
-        last = {"done": -1}
+        GUI.emit({"event": "shader", "phase": "Counting shaders", "done": 0, "total": 0,
+                  "detail": "Counting shaders."})
+        last = {"done": -1, "total": -1}
 
         def on_progress(done, total, detail):
-            if done == last["done"]:
+            if done == last["done"] and total == last["total"]:
                 return
             last["done"] = done
-            phase = "Compiling shaders" if done else "Starting the game"
-            GUI.emit({"event": "shader", "phase": phase, "done": done, "total": total,
-                      "detail": detail or "Waiting for the game to draw."})
-            if done:
-                say("  " + (detail or "%d shaders compiled" % done))
+            last["total"] = total
+            text = warm_progress_text(done, total, detail)
+            phase = "Compiling shaders" if total else "Counting shaders"
+            GUI.emit({"event": "shader", "phase": phase, "done": done, "total": total, "detail": text})
+            say("  " + text)
 
         try:
             code, compiled, cancelled, tail = run_shader_warm(exe, game_dir, save, stop, on_progress)
@@ -3112,11 +3150,14 @@ def gui_main(args):
         if cancelled:
             say("  Shader recompile stopped (%d shaders compiled)." % compiled)
             return reply(req, cancelled=True, compiled=compiled)
-        if code != 0 or compiled == 0:
+        if code != 0:
             message = shader_warm_failure(code if code is not None else -1, compiled, tail)
             say("  " + message.replace("\n", "\n  "))
             return fail(req, "shaders", message)
-        say("  Shader recompile finished (%d shaders compiled)." % compiled)
+        if compiled:
+            say("  Shader recompile finished (%d shaders compiled)." % compiled)
+        else:
+            say("  Shader recompile finished. No new shaders to compile.")
         reply(req, compiled=compiled)
 
     handlers = {"probe": probe, "check_keys": check, "install": do_install, "import_save": save,

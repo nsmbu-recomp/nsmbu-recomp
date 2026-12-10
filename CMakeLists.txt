@@ -577,6 +577,11 @@ if(Python3_Interpreter_FOUND)
   add_test(NAME guest_addr_identity COMMAND guest_addr_identity_test)
 endif()
 
+add_executable(shader_warm_test runtime/test/shader_warm_test.cpp)
+target_include_directories(shader_warm_test PRIVATE runtime/src)
+target_compile_options(shader_warm_test PRIVATE -UNDEBUG)
+add_test(NAME shader_warm COMMAND shader_warm_test)
+
 add_test(NAME register_blocks COMMAND register_blocks_test)
 add_test(NAME register_class COMMAND register_class_test)
 add_test(NAME scheduler_tick COMMAND scheduler_tick_test)

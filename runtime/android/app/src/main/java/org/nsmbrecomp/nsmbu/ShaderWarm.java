@@ -28,15 +28,25 @@ public final class ShaderWarm {
 
     /** Compiled count from a "done total detail" progress file, or -1 when the file has no count. */
     public static long compiled(String body) {
+        return field(body, 0);
+    }
+
+    /** Shader count from a "done total detail" progress file, or -1 when the file has no total. */
+    public static long total(String body) {
+        return field(body, 1);
+    }
+
+    private static long field(String body, int index) {
         if (body == null) return -1;
         String line = body.trim();
         if (line.isEmpty()) return -1;
         int split = line.lastIndexOf('\n');
         if (split >= 0) line = line.substring(split + 1).trim();
-        int space = line.indexOf(' ');
+        String[] parts = line.split(" ");
+        if (index >= parts.length || parts[index].isEmpty()) return -1;
         try {
-            long done = Long.parseLong(space < 0 ? line : line.substring(0, space));
-            return done < 0 ? -1 : done;
+            long value = Long.parseLong(parts[index]);
+            return value < 0 ? -1 : value;
         } catch (NumberFormatException ignored) {
             return -1;
         }

@@ -428,6 +428,8 @@ struct App {
     std::string package, game_dir;
     double free_bytes = 0, source_bytes = 0, toolchain_bytes = 0;
     bool opt_remove_toolchain = false, opt_shortcut = false;
+    bool compile_shaders = true;
+    bool shader_skip_sent = false;
     std::deque<std::pair<std::string, std::string>> queue;
     std::string after;
     bool exec_game = false;
@@ -1020,13 +1022,21 @@ static void apply_dialog(const std::string& target, const std::string& path) {
     else if (target == "save") set_save_path(path);
 }
 
+static void compile_shaders_option() {
+    checkbox("Compile shaders before you play", &A.compile_shaders);
+    muted("Setup counts the shaders for this computer, then compiles them. Leave this off to skip that step. "
+          "The game compiles a shader the first time a scene needs it.");
+}
+
 static void start_install(const std::string& source) {
     A.install_source = source;
+    A.shader_skip_sent = false;
     A.steps.clear();
     A.current = -1;
     std::string f = "\"source\":" + jstr(source);
     if (source != "installed") f += ",\"path\":" + jstr(A.source_path);
     if (source == "folder") f += ",\"dlc_dir\":" + jstr(chosen_dlc_dir());
+    if (!A.compile_shaders) f += ",\"shaders\":false";
     request("install", f);
     SDL_memset(A.disc_paste, 0, sizeof A.disc_paste);
     SDL_memset(A.paste, 0, sizeof A.paste);
@@ -1387,14 +1397,19 @@ static void screen_menu() {
     page_header(A.portable ? "NSMBU" : "NSMBU is installed",
                 update ? "Prepared with " + A.installed_version + ". This release: " + A.version + "."
                        : "Version " + A.version + ", in " + home_folder());
+    compile_shaders_option();
+    ImGui::Spacing();
     if (update) {
         float full_w = ImGui::GetContentRegionAvail().x;
         float primary_h = ImGui::GetFrameHeight() + 12;
         if (button("Update to this release", ImVec2(full_w, primary_h), true)) start_install("installed");
-        button_caption("Rebuilds the game with this release and precompiles shaders. Your game files and saves are kept; no keys needed.");
+        button_caption(A.compile_shaders
+                           ? "Rebuilds the game with this release and compiles shaders. Your game files and saves are kept; no keys needed."
+                           : "Rebuilds the game with this release. Your game files and saves are kept; no keys needed.");
     }
     if (button("Repair", ImVec2(button_w("Repair"), 0))) start_install("installed");
-    button_caption("Rebuilds the game code from the installed game files, then precompiles shaders.");
+    button_caption(A.compile_shaders ? "Rebuilds the game code from the installed game files, then compiles shaders."
+                                     : "Rebuilds the game code from the installed game files.");
     const char* recompile = "Recompile shaders";
     if (update) {
         ImGui::BeginDisabled();
@@ -1518,6 +1533,10 @@ static void screen_source() {
             if (button("Don't add it##dlcskip_src", ImVec2(dlc_half, 0))) skip_dlc_dir();
         }
         ImGui::EndChild();
+    }
+    if (A.probe_ok && (A.source_kind == "folder" || A.source_kind == "archive")) {
+        ImGui::Spacing();
+        compile_shaders_option();
     }
     int b = footer({"Back", "Next"}, 1, (A.probe_ok && !busy()) ? 0 : 2);
     if (b == 0) go(A.installed ? Screen::Menu : Screen::Welcome);
@@ -1698,6 +1717,8 @@ static void screen_keys() {
     bool have_disc = A.disc_mode == 1 ? strlen(A.disc_paste) > 0
                                       : (!A.disc_key_file.empty() || !A.disc_key_found.empty());
     bool have_common = A.common_mode == 1 ? strlen(A.paste) > 0 : (!A.common_key_file.empty() || !A.common_key_found.empty());
+    ImGui::Spacing();
+    compile_shaders_option();
     int b = footer({"Back", "Check keys and install"}, 1, (have_disc && have_common && !busy()) ? 0 : 2);
     if (b == 0) go(Screen::Source);
     if (b == 1) check_keys();
@@ -1710,6 +1731,15 @@ static double step_weight(const std::string& id) {
                                                     {"shaders", 25}};
     auto it = w.find(id);
     return it == w.end() ? 1 : it->second;
+}
+
+static void skip_install_shaders() {
+    if (A.shader_skip_sent) return;
+    A.shader_skip_sent = true;
+    if (!A.child.send("{\"cmd\":\"shaders_cancel\",\"id\":0}"))
+        addlog("Could not ask shader precompile to stop.");
+    else
+        addlog("Skipping shader precompile.");
 }
 
 static void screen_installing() {
@@ -1737,7 +1767,9 @@ static void screen_installing() {
     }
     ImGui::Spacing();
     float gap = ImGui::GetStyle().ItemSpacing.y;
-    float avail = std::max(0.0f, ImGui::GetContentRegionAvail().y - gap);
+    const bool on_shaders = current && current->id == "shaders";
+    const float extra = on_shaders ? footer_reserve() + ImGui::GetTextLineHeightWithSpacing() * 2.0f : 0.0f;
+    float avail = std::max(0.0f, ImGui::GetContentRegionAvail().y - gap - extra);
     float steps_h = avail * (2.0f / 3.0f);
     ImGui::BeginChild("steps", ImVec2(0, steps_h), ImGuiChildFlags_Borders);
     float icon_pad = ImGui::GetFontSize() * 1.1f + ImGui::GetStyle().ItemSpacing.x;
@@ -1751,7 +1783,10 @@ static void screen_installing() {
         if (s.state == 1) {
             ImGui::Indent(icon_pad);
             float frac = s.total > 0 ? (float)std::min(1.0, s.done / s.total) : -1.0f * (float)ImGui::GetTime();
-            ImGui::ProgressBar(frac, ImVec2(-1, 0), s.total > 0 ? nullptr : "");
+            char overlay[64];
+            overlay[0] = 0;
+            if (s.total > 0) std::snprintf(overlay, sizeof overlay, "%d / %d", (int)s.done, (int)s.total);
+            ImGui::ProgressBar(frac, ImVec2(-1, 0), s.total > 0 ? overlay : "");
             if (!s.detail.empty()) muted(s.detail);
             ImGui::Unindent(icon_pad);
             ImGui::Spacing();
@@ -1759,7 +1794,11 @@ static void screen_installing() {
     }
     ImGui::EndChild();
     ImGui::Spacing();
-    log_pane(std::max(0.0f, ImGui::GetContentRegionAvail().y));
+    log_pane(std::max(0.0f, ImGui::GetContentRegionAvail().y - extra));
+    if (on_shaders) {
+        muted("Skip keeps shaders already compiled. The game compiles a shader the first time a scene needs it.");
+        if (footer({"Skip"}, -1, A.shader_skip_sent ? 1 : 0) == 0) skip_install_shaders();
+    }
 }
 
 static void screen_error() {
@@ -1929,8 +1968,8 @@ static void start_shaders(Screen back) {
     A.shader_done_n = 0;
     A.shader_total = 0;
     A.shader_started = ImGui::GetTime();
-    A.shader_phase = "Starting the game";
-    A.shader_detail = "Waiting for the game to draw.";
+    A.shader_phase = "Counting shaders";
+    A.shader_detail = "Counting shaders.";
     A.shader_error.clear();
     request("shaders", "");
     go(Screen::Shaders);
@@ -1967,7 +2006,8 @@ static void screen_shaders() {
     if (A.shader_done && !A.shader_running) {
         page_header("Shaders are ready");
         mark(2);
-        ImGui::TextWrapped("%d shaders were compiled.", (int)A.shader_done_n);
+        if (A.shader_done_n <= 0) ImGui::TextWrapped("No new shaders to compile.");
+        else ImGui::TextWrapped("%d shaders were compiled.", (int)A.shader_done_n);
         ImGui::Spacing();
         muted("The next time you play, the game spends less time compiling those shaders. "
               "Scenes you have not seen yet can still compile the first time you reach them.");

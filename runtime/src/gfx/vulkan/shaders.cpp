@@ -69,6 +69,31 @@ struct LastFetch {
 };
 LastFetch lastFetch;
 ShaderStats stats;
+struct WarmTally { uint64_t seen = 0, done = 0; };
+WarmTally warmTally;
+std::vector<Shader*> deferredWarmCompiles;
+bool warmCompilesReleased = false;
+bool counting_warm_shaders() {
+    static const bool on = [] {
+        const char* spec = env::SHADER_WARM();
+        return spec && spec[0] && std::strcmp(spec, "0") != 0;
+    }();
+    return on;
+}
+void note_warm_shader(Shader& shader, bool ready) {
+    if (!counting_warm_shaders() || shader.warmNoted) return;
+    shader.warmNoted = true;
+    ++warmTally.seen;
+    if (ready) {
+        shader.warmFinished = true;
+        ++warmTally.done;
+    }
+}
+void note_warm_ready(Shader& shader) {
+    if (!counting_warm_shaders() || !shader.warmNoted || shader.warmFinished) return;
+    shader.warmFinished = true;
+    ++warmTally.done;
+}
 ExactStateMemo<3 + GPU7_PS_MAX_INPUTS + 32 + 4> stateMemo;
 
 uint64_t hash_bytes(const void* bytes, size_t size, uint64_t hash = 0x9E3779B97F4A7C15ull) {
@@ -888,6 +913,7 @@ void collect_shader(Shader& shader, uint64_t frame) {
     shader.spirvWords = std::move(words);
     shader.error = std::move(error);
     shader.compile.reset();
+    note_warm_ready(shader);
     if (account) {
         ++stats.spirvCompiles;
         stats.spirvCompileNs += ns;
@@ -1054,6 +1080,7 @@ Shader* translate(const uint32_t* regs, bool vertex, LatteFetchShader* fetch, ui
     shadersByOutput.emplace(output, shader);
     remember(shader);
     initialize_disk_cache();
+    bool holdWarmSource = false;
     auto cached = diskShaders.find(shader->spirvKey);
     if (cached != diskShaders.end() && cached->second.vertex == vertex &&
         cached->second.source == shader->sourceId && cached->second.words) {
@@ -1061,6 +1088,7 @@ Shader* translate(const uint32_t* regs, bool vertex, LatteFetchShader* fetch, ui
         if (cached->second.fromDisk) ++stats.diskHits;
         else ++stats.spirvReuseHits;
         assign_pipeline_module(*shader);
+        note_warm_shader(*shader, true);
     } else if (background) {
         auto pending = pendingCompiles.find(shader->spirvKey);
         if (pending != pendingCompiles.end() && pending->second.first == shader->sourceId)
@@ -1072,9 +1100,16 @@ Shader* translate(const uint32_t* regs, bool vertex, LatteFetchShader* fetch, ui
             pendingCompiles.insert_or_assign(shader->spirvKey,
                 std::make_pair(shader->sourceId, shader->compile));
             pendingShaderRecords.push_back(shader);
-            while (!enqueue_spirv_compile(shader->glsl, vertex, shader->compile)) {
-                if (frame != ~uint64_t{0}) gfxvk::present_while_shader_pending();
-                wait_spirv_queue();
+            note_warm_shader(*shader, false);
+            // Hold the compile until the scene count is fixed, so the total is known first.
+            if (counting_warm_shaders() && !warmCompilesReleased) {
+                deferredWarmCompiles.push_back(shader);
+                holdWarmSource = true;
+            } else {
+                while (!enqueue_spirv_compile(shader->glsl, vertex, shader->compile)) {
+                    if (frame != ~uint64_t{0}) gfxvk::present_while_shader_pending();
+                    wait_spirv_queue();
+                }
             }
         }
         shader->pipelineId = shader->key;
@@ -1090,11 +1125,12 @@ Shader* translate(const uint32_t* regs, bool vertex, LatteFetchShader* fetch, ui
         stats.compileNs += spirvNs;
         remember_spirv(*shader, frame);
         assign_pipeline_module(*shader);
+        note_warm_shader(*shader, true);
     }
     if (!shader->error.empty()) fprintf(stderr, "[vulkan] shader %08X: %s\n", address, shader->error.c_str());
     if (vertex && draw_batch::runs_on() && !shader->glsl.empty())
         shader->batchSource = std::make_shared<const std::string>(shader->glsl);
-    release_shader_text(*shader);
+    if (!holdWarmSource) release_shader_text(*shader);
     return shader;
 }
 
@@ -1198,6 +1234,27 @@ ShaderStats shader_stats() {
 
 uint64_t disk_shader_count() { return diskShaders.size(); }
 
+void warm_shader_counts(uint64_t& seen, uint64_t& done, bool& compiling) {
+    seen = warmTally.seen;
+    done = warmTally.done;
+    compiling = !pendingShaderRecords.empty();
+}
+
+void release_warm_compiles(uint64_t frame) {
+    if (warmCompilesReleased) return;
+    warmCompilesReleased = true;
+    std::vector<Shader*> pending = std::move(deferredWarmCompiles);
+    deferredWarmCompiles.clear();
+    for (Shader* shader : pending) {
+        if (!shader || !shader->compile) continue;
+        while (!enqueue_spirv_compile(shader->glsl, shader->vertex, shader->compile)) {
+            if (frame != ~uint64_t{0}) gfxvk::present_while_shader_pending();
+            wait_spirv_queue();
+        }
+        release_shader_text(*shader);
+    }
+}
+
 void pack_uniforms_into(const uint32_t* regs, const Shader& shader,
                         std::vector<uint8_t>& data, float scaleX, float scaleY, float orthoKx, float orthoKy) {
     const auto& offsets = shader.uniforms;
@@ -1264,6 +1321,7 @@ void reset_shader_memoization() {
 }
 
 void clear_shader_cache() {
+    deferredWarmCompiles.clear();
     for (auto& [key, shader] : shaders) free_decompiler(shader->dec);
     shaders.clear();
     variants.clear();

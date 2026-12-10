@@ -333,6 +333,9 @@ class ArchiveTitles(unittest.TestCase):
         self.assertEqual(setup.plan_steps("installed"),
                          ["compiler", "translate", "compile", "app", "shaders"])
         self.assertEqual(setup.plan_steps("gen"), ["compiler", "compile", "app"])
+        self.assertEqual(setup.plan_steps("installed", False),
+                         ["compiler", "translate", "compile", "app"])
+        self.assertNotIn("shaders", setup.plan_steps("archive", False))
         self.assertEqual(setup.EXTRACT_ERRORS[10], "wrong_title")
 
 class GameVersion(unittest.TestCase):
@@ -832,6 +835,40 @@ class ShaderWarm(unittest.TestCase):
                  mock.patch.object(setup, "run_shader_warm", return_value=(1, 0, False, ["FATAL"])):
                 with self.assertRaisesRegex(setup.SetupError, "shader precompile"):
                     setup.precompile_shaders(exe, d, d)
+
+    def test_precompile_skip_does_not_fail_setup(self):
+        with tempfile.TemporaryDirectory() as d:
+            exe = os.path.join(d, "nsmbu")
+            with open(exe, "w") as f:
+                f.write("x")
+            with mock.patch.object(setup, "valid_game_folder", return_value=True), \
+                 mock.patch.object(setup, "run_shader_warm", return_value=(None, 4, True, [])):
+                setup.precompile_shaders(exe, d, d)
+
+    def test_precompile_with_no_new_shaders_succeeds(self):
+        with tempfile.TemporaryDirectory() as d:
+            exe = os.path.join(d, "nsmbu")
+            with open(exe, "w") as f:
+                f.write("x")
+            with mock.patch.object(setup, "valid_game_folder", return_value=True), \
+                 mock.patch.object(setup, "run_shader_warm", return_value=(0, 0, False, [])):
+                setup.precompile_shaders(exe, d, d)
+
+    def test_warm_progress_keeps_a_known_total(self):
+        self.assertEqual(setup.warm_progress_text(3, 40, ""), "3 of 40 shaders")
+        self.assertEqual(setup.warm_progress_text(0, 0, ""), "Counting shaders.")
+        self.assertEqual(setup.warm_progress_text(3, 40, "3 of 40 shaders"), "3 of 40 shaders")
+        self.assertFalse(setup.warm_timed_out(89))
+        self.assertTrue(setup.warm_timed_out(90))
+
+    def test_installer_offers_a_shader_skip(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        path = os.path.join(root, "installer/gui/setup_gui.cpp")
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("Compile shaders before you play", text)
+        self.assertIn("skip_install_shaders", text)
+        self.assertIn("\\\"shaders\\\":false", text)
 
 def capture_setup_log(test, directory):
     saved = setup.LOG.f
@@ -1386,6 +1423,15 @@ class Issue84(unittest.TestCase):
         self.assertTrue(disc["optional"])
         self.assertEqual(disc["formats"], [{"type": "file"}])
         self.assertIn("--disc-key={input:disc-key}", doc["prepare"]["args"])
+
+    def test_launcher_can_skip_shader_precompile(self):
+        root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+        with open(os.path.join(root, "recomplauncher.json"), encoding="utf-8") as f:
+            doc = json.load(f)
+        option = next(item for item in doc["prepare"]["options"] if item["id"] == "skip_shaders")
+        self.assertEqual(option["label"], "Skip shader precompile")
+        self.assertEqual(option["args"], ["--no-shaders"])
+        self.assertIs(option["default"], False)
 
 
 class NonInteractive(unittest.TestCase):

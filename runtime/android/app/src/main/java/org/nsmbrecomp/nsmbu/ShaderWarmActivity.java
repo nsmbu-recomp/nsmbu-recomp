@@ -123,13 +123,13 @@ public class ShaderWarmActivity extends SDLActivity {
         title.setTextColor(0xFFFFFFFF);
         layout.addView(title);
         stage = new TextView(this);
-        stage.setText(R.string.shader_warm);
+        stage.setText(R.string.shader_warm_counting);
         stage.setTextSize(20);
         stage.setTextColor(0xFFE8EEF2);
         stage.setPadding(0, gap, 0, 0);
         layout.addView(stage);
         bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        bar.setIndeterminate(false);
+        bar.setIndeterminate(true);
         bar.setMax(1000);
         bar.setProgress(0);
         bar.setMinimumHeight((int) (8 * metrics.density));
@@ -160,16 +160,26 @@ public class ShaderWarmActivity extends SDLActivity {
     private final Runnable poll = new Runnable() {
         @Override public void run() {
             long compiled = -1;
+            long total = -1;
             try {
-                compiled = ShaderWarm.compiled(new String(Files.readAllBytes(progress.toPath()), StandardCharsets.UTF_8));
+                String body = new String(Files.readAllBytes(progress.toPath()), StandardCharsets.UTF_8);
+                compiled = ShaderWarm.compiled(body);
+                total = ShaderWarm.total(body);
             } catch (Exception ignored) { }
-            if (!skipped && compiled > 0) {
-                if (detail != null) detail.setText(getString(R.string.shader_warm_count, compiled));
+            if (!skipped && total > 0 && compiled >= 0) {
+                int shownDone = compiled > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) compiled;
+                int shownTotal = total > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) total;
+                if (shownDone > shownTotal) shownDone = shownTotal;
+                if (stage != null) stage.setText(R.string.shader_warm);
+                if (detail != null) detail.setText(getString(R.string.shader_warm_count_of, shownDone, shownTotal));
                 if (bar != null) {
-                    int shown = compiled > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) compiled;
-                    bar.setMax(shown);
-                    bar.setProgress(shown);
+                    bar.setIndeterminate(false);
+                    bar.setMax(Math.max(shownTotal, 1));
+                    bar.setProgress(shownDone);
                 }
+            } else if (!skipped) {
+                if (stage != null) stage.setText(R.string.shader_warm_counting);
+                if (bar != null) bar.setIndeterminate(true);
             }
             handler.postDelayed(this, 500);
         }

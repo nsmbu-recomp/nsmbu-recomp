@@ -87,7 +87,9 @@
     <string name="setup_welcome_detail">Choose your copy of the game: an extracted game folder, a Cemu .wua archive or a .wud/.wux disc image. The Android device prepares it once; this takes a few minutes.</string>
     <string name="setup_working">Working…</string>
     <string name="shader_warm">Compiling shaders…</string>
+    <string name="shader_warm_counting">Counting shaders…</string>
     <string name="shader_warm_count">%1$d shaders</string>
+    <string name="shader_warm_count_of">%1$d of %2$d shaders</string>
     <string name="shader_warm_detail">Setup compiles shaders for this device before you play. Back or Skip leaves this step. The game can compile other shaders during play.</string>
     <string name="shader_warm_skip">Skip</string>
     <string name="shader_warm_stopping">Stopping shader compile…</string>

@@ -16,6 +16,11 @@ public final class ShaderWarmTest {
         if (ShaderWarm.compiled("nope") != -1) throw new AssertionError("bad progress");
         if (ShaderWarm.compiled("4 0 4 shaders compiled\n") != 4) throw new AssertionError("count");
         if (ShaderWarm.compiled("1 0 one\n9 0 nine\n") != 9) throw new AssertionError("last line");
+        if (ShaderWarm.compiled("4 40 4 of 40 shaders\n") != 4) throw new AssertionError("done with total");
+        if (ShaderWarm.total(null) != -1) throw new AssertionError("null total");
+        if (ShaderWarm.total("4") != -1) throw new AssertionError("missing total");
+        if (ShaderWarm.total("4 0 count\n") != 0) throw new AssertionError("unknown total");
+        if (ShaderWarm.total("1 0 one\n9 40 nine\n") != 40) throw new AssertionError("last total");
         if (!"skipped".equals(ShaderWarm.statusFor(true, 9))) throw new AssertionError("skip status");
         if (!"ready".equals(ShaderWarm.statusFor(false, 9))) throw new AssertionError("ready status");
         if (!"empty".equals(ShaderWarm.statusFor(false, 0))) throw new AssertionError("empty status");
