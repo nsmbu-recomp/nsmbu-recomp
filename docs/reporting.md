@@ -55,7 +55,7 @@ Keys never appear in these logs.
 | Situation | File | Notes |
 | --- | --- | --- |
 | Game crash | `crash-YYYYMMDD-HHMMSS.log` | Pick the newest stamp in the logs folder |
-| Problem during play, when the game stays open | `nsmbu.log` | Current run. The previous run is `nsmbu-previous.log` |
+| Problem during play, when the game stays open | `nsmbu.log` | Current run. The previous run is `nsmbu-previous.log`. The file records the pace about every 5 seconds, and at most one slow-frame line each second |
 | Installer or first start failed | `setup.log` | Use **Copy log** in the setup window when you can |
 | Setup window itself failed | `setup-window.log` | Or the fallback path below when `data/` is not writable |
 

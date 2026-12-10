@@ -1440,24 +1440,72 @@ HLE(gx2, GX2SwapScanBuffers) {
         g_pending_flips.push_back({uncapped_benchmark() ? vsync_index() : flip_clock(), g_swap_count});
     }
 
+    // One clock read per swap. The pace line is about every 5 seconds.
+    // A spike writes at most one line each second, unless Performance logs are on.
     static const double env_slow_ms = env::LOG_SLOW_SWAP.real_or(0);
-    const double slow_ms = env_slow_ms > 0 ? env_slow_ms : (log_detail::on(log_detail::kPerformance) ? 20.0 : 0);
-    if (slow_ms > 0) {
-        static auto prev = std::chrono::steady_clock::now();
-        auto now = std::chrono::steady_clock::now();
-        double ms = std::chrono::duration<double, std::milli>(now - prev).count();
-        prev = now;
-        if (ms > slow_ms) LOG("[gx2] slow swap %llu: %.1f ms", (unsigned long long)g_swap_count, ms);
+    static auto pace_window = std::chrono::steady_clock::now();
+    static auto pace_prev = pace_window;
+    static auto pace_slow_log = pace_window;
+    static bool pace_have = false, pace_slow_logged = false;
+    static uint32_t pace_swaps = 0, pace_slow = 0, pace_held = 0;
+    static double pace_worst = 0, pace_ema = 16.7;
+    static uint64_t pace_logic = 0;
+    const auto pace_now = std::chrono::steady_clock::now();
+    if (!pace_have) {
+        pace_have = true;
+        pace_prev = pace_now;
+        pace_window = pace_now;
+        pace_logic = interp::logic_steps();
+    } else {
+        const double ms = std::chrono::duration<double, std::milli>(pace_now - pace_prev).count();
+        pace_prev = pace_now;
+        pace_swaps++;
+        if (ms > pace_worst) pace_worst = ms;
+        const bool detail = env_slow_ms > 0 || log_detail::on(log_detail::kPerformance);
+        double limit;
+        if (detail) {
+            limit = env_slow_ms > 0 ? env_slow_ms : 20.0;
+        } else {
+            limit = pace_ema * 2.0;
+            if (limit < 40.0) limit = 40.0;
+            double sample = ms;
+            if (sample > pace_ema * 3.0) sample = pace_ema * 3.0;
+            if (sample > 100.0) sample = 100.0;
+            pace_ema = pace_ema * 0.95 + sample * 0.05;
+        }
+        if (ms > limit) {
+            pace_slow++;
+            if (detail) {
+                LOG("[gx2] slow swap %llu: %.1f ms", (unsigned long long)g_swap_count, ms);
+            } else if (!pace_slow_logged || pace_now - pace_slow_log >= std::chrono::seconds(1)) {
+                pace_held++;
+                if (pace_held > 1)
+                    LOG("[gx2] slow swap %llu: %.1f ms (%u more since the last note)",
+                        (unsigned long long)g_swap_count, ms, pace_held - 1);
+                else
+                    LOG("[gx2] slow swap %llu: %.1f ms", (unsigned long long)g_swap_count, ms);
+                pace_held = 0;
+                pace_slow_log = pace_now;
+                pace_slow_logged = true;
+            } else {
+                pace_held++;
+            }
+        }
+        if (pace_now - pace_window >= std::chrono::seconds(5)) {
+            const double secs = std::chrono::duration<double>(pace_now - pace_window).count();
+            const uint64_t logic = interp::logic_steps();
+            LOG("[gx2] frame %llu, %.1f swaps/s, %.1f logic/s, interval %u, worst %.1f ms, slow %u",
+                (unsigned long long)g_swap_count, pace_swaps / secs, (logic - pace_logic) / secs, g_swap_interval,
+                pace_worst, pace_slow);
+            if (env::SCHED_STATS()) threads::report_sched();
+            pace_window = pace_now;
+            pace_swaps = 0;
+            pace_slow = 0;
+            pace_worst = 0;
+            pace_logic = logic;
+        }
     }
     ss::service(c);
-    if (g_swap_count % 300 == 1) {
-        static auto last = std::chrono::steady_clock::now();
-        auto now = std::chrono::steady_clock::now();
-        double s = std::chrono::duration<double>(now - last).count();
-        last = now;
-        LOG("[gx2] frame %llu, %.1f swaps/s, swap interval %u", (unsigned long long)g_swap_count, 300 / s, g_swap_interval);
-        if (env::SCHED_STATS()) threads::report_sched();
-    }
 }
 HLE(gx2, GX2GetSwapStatus) {
     std::lock_guard<std::mutex> lk(g_flip_mutex);

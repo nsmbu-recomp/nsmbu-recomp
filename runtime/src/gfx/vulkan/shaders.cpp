@@ -633,7 +633,7 @@ bool decompile(Shader& shader, const uint32_t* regs, bool vertex, LatteFetchShad
     shader.uniforms = output.uniformOffsetsVK;
     shader.glsl = shader.dec->strBuf_shaderSource->c_str();
     if (options.areaSampledTextures && ::gfx::area_sample::rewrite(shader.glsl, options.areaSampledTextures, false) <= 0)
-        fprintf(stderr, "[vulkan] pixel shader %08X: area-sampled taps not applied\n", address);
+        log_msg("[vulkan] pixel shader %08X: area-sampled taps not applied", address);
     if (vertex) {
 
         auto main = shader.glsl.find("void main(");
@@ -940,7 +940,7 @@ void collect_shader(Shader& shader, uint64_t frame) {
     assign_pipeline_module(shader);
     release_pending_compile(shader.spirvKey, compile);
     if (!shader.error.empty())
-        fprintf(stderr, "[vulkan] shader %016llX: %s\n", (unsigned long long)shader.key, shader.error.c_str());
+        log_msg("[vulkan] shader %016llX: %s", (unsigned long long)shader.key, shader.error.c_str());
 }
 void poll_pending_shaders(uint64_t frame) {
     size_t retained = 0;
@@ -1050,7 +1050,7 @@ Shader* translate(const uint32_t* regs, bool vertex, LatteFetchShader* fetch, ui
         shader->key = shader->pipelineId = linkage ^ 0xFA17EDull;
         use.failed = shader;
         shaders.emplace(shader->key, std::move(owned));
-        fprintf(stderr, "[vulkan] shader %08X: %s\n", address, shader->error.c_str());
+        log_msg("[vulkan] shader %08X: %s", address, shader->error.c_str());
         return remember(shader);
     }
     record_shader_variant(regs, vertex, base, fsKey, shader->dec);
@@ -1143,7 +1143,7 @@ Shader* translate(const uint32_t* regs, bool vertex, LatteFetchShader* fetch, ui
         assign_pipeline_module(*shader);
         note_warm_shader(*shader, true);
     }
-    if (!shader->error.empty()) fprintf(stderr, "[vulkan] shader %08X: %s\n", address, shader->error.c_str());
+    if (!shader->error.empty()) log_msg("[vulkan] shader %08X: %s", address, shader->error.c_str());
     if (vertex && draw_batch::runs_on() && !shader->glsl.empty())
         shader->batchSource = std::make_shared<const std::string>(shader->glsl);
     if (!holdWarmSource) release_shader_text(*shader);

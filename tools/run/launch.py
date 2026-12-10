@@ -67,6 +67,11 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--decomp", action="store_true", help="run build/decomp-debug/nsmbu")
     parser.add_argument("--no-debug", action="store_true")
+    parser.add_argument(
+        "--no-debug-env",
+        action="store_true",
+        help="do not set NSMBU_PROFILE, NSMBU_VK_STATS, or NSMBU_SYNC_STATS",
+    )
     parser.add_argument("--gdb", action="store_true")
     parser.add_argument("--lldb", action="store_true")
     parser.add_argument("--wine", action="store_true", help="run the Windows build under Wine")
@@ -79,7 +84,7 @@ def main():
     if args.decomp and args.wine:
         sys.exit("--decomp cannot be combined with --wine")
     slot_num, course_pack, args.run_args = slot.take_args(args.run_args)
-    use_debug_env = not args.no_debug
+    use_debug_env = not args.no_debug and not args.no_debug_env
     if args.wine:
         exe = nsmbu_windows_exe(prefer_release=args.no_debug)
         if not os.path.isfile(exe):

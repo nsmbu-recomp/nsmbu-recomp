@@ -33,7 +33,10 @@ NSMBU_NO_AUDIO=1 python3 tools/run/launch.py -- --open 1-1
 ```
 
 `tools/run/launch.py` sets `NSMBU_PROFILE`, `NSMBU_VK_STATS`, and `NSMBU_SYNC_STATS` when those variables are unset.
-`--no-debug` leaves them unset.
+Those three variables turn on the Performance logs.
+`just run` passes `--no-debug-env`, so a normal run does not set them.
+`--no-debug` and `--no-debug-env` both leave them unset.
+`--no-debug` also prefers the release executable.
 Extra arguments after `--` go to the executable.
 
 A warm build, same compilers and flags, can run `cmake --build build/debug` only.

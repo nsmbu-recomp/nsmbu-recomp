@@ -31,10 +31,10 @@ record name *args:
 decomp *args:
     python3 tools/run/launch.py --decomp {{ args }}
 
-# Debug build, then launch.
+# Debug build, then launch. Does not set the performance-log environment.
 run *args:
     python3 tools/build/build.py
-    python3 tools/run/launch.py {{ args }}
+    python3 tools/run/launch.py --no-debug-env {{ args }}
 
 # Release build, then launch without the debug environment.
 run-release *args:

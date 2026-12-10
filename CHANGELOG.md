@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- The game log records the pace about every 5 seconds. The line has swaps per second, logic steps per second, the slowest swap, and how many swaps were slow.
+- A swap that is much slower than the recent pace writes one line. The log writes at most one of those lines each second.
+
 ### Fixed
 
 - The game log no longer writes a block of null bytes that hides the later lines (#125).

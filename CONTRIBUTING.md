@@ -19,6 +19,7 @@ When `game/code/red-pro2.rpx` is newer than the generated code, the build runs t
 When that file is absent, the build uses stubs so the tree can link.
 
 `python3 tools/run/launch.py` sets `NSMBU_PROFILE`, `NSMBU_VK_STATS`, and `NSMBU_SYNC_STATS` when those variables are unset.
+`just run` passes `--no-debug-env` and does not set them.
 
 Build notes and the upstream base are in [docs/developer/course.md](docs/developer/course.md).
 Changes are in [CHANGELOG.md](CHANGELOG.md).
