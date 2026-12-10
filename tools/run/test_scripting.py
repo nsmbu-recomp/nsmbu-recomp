@@ -1,5 +1,6 @@
 import os
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -205,6 +206,59 @@ class Runner(unittest.TestCase):
         finally:
             scripting.exchange = original
         self.assertIn("timeout", str(caught.exception))
+
+
+class FullSave(unittest.TestCase):
+    def test_source_dir(self):
+        self.assertTrue(scripting.FULL_SAVE_DIR.endswith(os.path.join("game", "scripting-save")))
+
+    def _write_source(self, root, common, personal):
+        for rel, data in (
+            (os.path.join("common", "rp_savedata.dat"), common),
+            (os.path.join("user", "rp_personal_savedata.dat"), personal),
+        ):
+            path = os.path.join(root, rel)
+            os.makedirs(os.path.dirname(path))
+            with open(path, "wb") as f:
+                f.write(data)
+
+    def test_install_copies_both_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = os.path.join(tmp, "full-save")
+            self._write_source(source, b"COMMON", b"PERSONAL")
+            dest = os.path.join(tmp, "out")
+            scripting.install_full_save(dest, source)
+            with open(os.path.join(dest, "common", "rp_savedata.dat"), "rb") as f:
+                self.assertEqual(f.read(), b"COMMON")
+            with open(os.path.join(dest, "user", "rp_personal_savedata.dat"), "rb") as f:
+                self.assertEqual(f.read(), b"PERSONAL")
+            with open(os.path.join(source, "common", "rp_savedata.dat"), "rb") as f:
+                self.assertEqual(f.read(), b"COMMON")
+
+    def test_install_replaces_an_existing_save(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = os.path.join(tmp, "full-save")
+            self._write_source(source, b"NEW", b"NEWP")
+            dest = os.path.join(tmp, "out")
+            common = os.path.join(dest, "common", "rp_savedata.dat")
+            os.makedirs(os.path.dirname(common))
+            with open(common, "wb") as f:
+                f.write(b"OLD")
+            scripting.install_full_save(dest, source)
+            with open(common, "rb") as f:
+                self.assertEqual(f.read(), b"NEW")
+
+    def test_missing_source(self):
+        with self.assertRaises(scripting.GameError):
+            scripting.install_full_save("/tmp", "/no/such/full-save")
+
+    def test_named_session_save_dir(self):
+        scripting.set_session("map")
+        try:
+            self.assertTrue(scripting.session_save_dir().endswith(
+                os.path.join("nsmbu", "sessions", "map", "save")))
+        finally:
+            scripting.set_session("default")
 
 
 if __name__ == "__main__":

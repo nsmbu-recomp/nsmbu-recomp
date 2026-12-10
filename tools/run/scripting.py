@@ -11,6 +11,7 @@
 import json
 import os
 import re
+import shutil
 import socket
 import subprocess
 import sys
@@ -25,6 +26,11 @@ import tmpdir
 
 _open_file = open
 LAUNCH = os.path.join(ROOT, "tools", "run", "launch.py")
+FULL_SAVE_DIR = os.path.join(ROOT, "game", "scripting-save")
+SAVE_FILES = (
+    os.path.join("common", "rp_savedata.dat"),
+    os.path.join("user", "rp_personal_savedata.dat"),
+)
 
 BUTTONS = {
     "A": 0x8000,
@@ -114,6 +120,35 @@ def session_user_dir():
     if _session == "default":
         return None
     return os.path.join(ROOT, "nsmbu", "sessions", _session)
+
+
+def session_save_dir():
+    """Directory passed as `--save`. Named sessions keep it under their user tree."""
+    user = session_user_dir()
+    if user:
+        return os.path.join(user, "save")
+    return os.path.join(ROOT, "nsmbu", "sessions", "default", "save")
+
+
+def save_from_launch(launch):
+    for i, arg in enumerate(launch):
+        if arg == "--save" and i + 1 < len(launch):
+            return os.path.abspath(launch[i + 1])
+        if str(arg).startswith("--save="):
+            return os.path.abspath(str(arg).split("=", 1)[1])
+    return None
+
+
+def install_full_save(save_dir, source=None):
+    """Copy the pristine 100% save into `save_dir`. The source stays unread by the game."""
+    source = source or FULL_SAVE_DIR
+    missing = [rel for rel in SAVE_FILES if not os.path.isfile(os.path.join(source, rel))]
+    if missing:
+        raise GameError("100% save missing " + ", ".join(missing) + f" in {source}")
+    for rel in SAVE_FILES:
+        dest = os.path.join(save_dir, rel)
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        shutil.copy2(os.path.join(source, rel), dest)
 
 
 def read_url():
@@ -383,11 +418,13 @@ def open(*launch):
     env["NSMBU_NO_AUDIO"] = "1"
     user = session_user_dir()
     if user:
-        os.makedirs(os.path.join(user, "save"), exist_ok=True)
+        os.makedirs(user, exist_ok=True)
         env["NSMBU_USER_DIR"] = user
         env["NSMBU_SESSION"] = _session
-        if not any(arg == "--save" or str(arg).startswith("--save=") for arg in launch):
-            launch = ["--save", os.path.join(user, "save"), *launch]
+    save = save_from_launch(launch) or session_save_dir()
+    install_full_save(save)
+    if save_from_launch(launch) is None:
+        launch = ["--save", save, *launch]
     with _open_file(err_path, "w", encoding="utf-8") as err:
         proc = subprocess.Popen(
             [sys.executable, LAUNCH, *launch],

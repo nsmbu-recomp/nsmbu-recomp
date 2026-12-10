@@ -21,7 +21,7 @@ Pass `-s NAME` on every `just scripting` command. `NAME` is that game.
 A path argument runs that file. `-` reads the script from stdin.
 A just recipe calls the same command, for example `just scripting -s play -c 'close()'`.
 
-Each name is its own process, save, and log. The save is `nsmbu/sessions/NAME/`. The TV window title ends with `[NAME]`.
+Each name is its own process, save, and log. The save is `nsmbu/sessions/NAME/`. Each `open()` that starts the game copies `game/scripting-save/` (`common/rp_savedata.dat` and `user/rp_personal_savedata.dat`) into that directory before launch. `game/scripting-save/` is gitignored and the game does not write it. The TV window title ends with `[NAME]`.
 
 ```bash
 just scripting -s map -c 'open(); print(status())'

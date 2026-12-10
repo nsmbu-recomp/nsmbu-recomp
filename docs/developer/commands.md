@@ -43,6 +43,7 @@ A warm build, same compilers and flags, can run `cmake --build build/debug` only
 
 The script guide is `.cursor/skills/scripting/SKILL.md`.
 `open()` starts one muted debug game in the background.
+It copies `game/scripting-save/` into that session's save first. The game writes `nsmbu/sessions/` and leaves `game/scripting-save/` alone.
 `close()` quits it.
 A debug build listens on `127.0.0.1`.
 The log line `[agent]` names the URL.
