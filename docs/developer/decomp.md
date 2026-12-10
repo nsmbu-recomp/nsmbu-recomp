@@ -2,7 +2,10 @@
 
 The decompile agent is the only writer of `vendor/decomp`.
 One run writes one function.
-The procedure is [`.cursor/agents/decompile.md`](../../.cursor/agents/decompile.md).
+The parent follows [`.cursor/skills/decompile/SKILL.md`](../../.cursor/skills/decompile/SKILL.md).
+The parent launches one decompile subagent.
+The subagent writes the function.
+The subagent procedure is [`.cursor/agents/decompile.md`](../../.cursor/agents/decompile.md).
 The disassembler is [`tools/rpx/ppcdis.py`](../../tools/rpx/ppcdis.py).
 Run `python3 tools/rpx/ppcdis.py ADDR [COUNT] [RPX]`.
 
@@ -18,21 +21,24 @@ Write the body only when the parent asks for the body.
 Take the body from that listing: the instructions, each call, each load and store, and each data address.
 Name each call target.
 When no name exists, write `sub_` plus the address.
-When you wrote the body, check it with the decomp build before the commit.
-Commit the function in the `vendor/decomp` submodule.
-Then commit the gitlink in this repo.
+When you wrote the body, the check and the commit are steps 5 and 6 of the agent file.
+A body is committed after that check's done line is true.
+The commit covers the headers repo, `vendor/decomp`, and the gitlink in this repo.
 
 ## Check
 
 Read the listing to write the function.
-Prove a written body with the generated-input harness, then with the decomp build.
-Set `NSMBU_DECOMP_FUNCS` to that address.
+Prove a written body with the generated-input harness.
+When `tools/decomp_build/drop.txt` does not name that source, prove it with the decomp build as well.
+A source named in `drop.txt` is proved by the harness line ending in `ok`.
+The decomp build keeps the recompiled function for that source.
+When that source is not in `drop.txt`, set `NSMBU_DECOMP_FUNCS` to that address.
 The steps are in [`.cursor/agents/decompile.md`](../../.cursor/agents/decompile.md).
 The port compile omits `vendor/decomp`.
 
 ## Generated inputs
 
-Run this command before the two boots.
+Run this command for the harness check.
 
 `python3 tools/verify/verify.py --src SOURCE -only ADDR -n 100 -seed 1`
 

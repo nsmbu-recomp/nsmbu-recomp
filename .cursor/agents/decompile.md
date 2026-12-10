@@ -15,8 +15,11 @@ Your final message is the declaration.
 When you also write the body, put that body under the declaration.
 
 Read the listing to write the function.
-Prove a written body with `tools/verify/verify.py`, then with the decomp build.
-The `decomp-build` skill is that procedure.
+Prove a written body with `tools/verify/verify.py`.
+When `tools/decomp_build/drop.txt` does not name that source, prove it with the decomp build as well.
+The `decomp-build` skill is the boot procedure.
+Commit a declaration on every run.
+Commit a body after that proof.
 
 Copy this list into TodoWrite before step 1.
 Keep exactly one item `in_progress`.
@@ -72,36 +75,42 @@ Cancel `Write the body` and `Check the body` unless the parent asked for the bod
    Done when the parent did not ask for the body, or the full function is in `vendor/decomp`.
 
 5. Check the body only when you wrote it.
-   Run `python3 tools/verify/verify.py --src SOURCE -only ADDR -n 100 -seed 1` before the two boots.
+   Run `python3 tools/verify/verify.py --src SOURCE -only ADDR -n 100 -seed 1`.
    SOURCE is the file that holds the body.
    ADDR is this address with no `0x`.
-   When the last column is not `ok`, name that difference.
-   Then fix the body and run this command again.
-   Follow the `decomp-build` skill for the two boots.
+   A result line that ends in `ok` means the return value, the changed bytes, and the calls match.
+   When that line names a return value, a byte, or a call that differs, fix the body and run this command again.
+   When `tools/decomp_build/drop.txt` names this source, that `ok` line is the proof for this step.
+   Say that the decomp build keeps the recompiled function.
+   When `drop.txt` does not name this source, follow the `decomp-build` skill for the two boots.
    Set `NSMBU_DECOMP_FUNCS` to this address.
    `tools/run/scripted-run.sh` starts `build/debug/nsmbu`.
    Start `build/decomp-debug/nsmbu` for the decomp boot.
-   When `tools/decomp_build/drop.txt` names this source, say that the body did not run.
-   That report completes this step.
-   Done when the harness line ends in `ok` and the two traces match.
-   When they differ, name the first step that differs.
+   Done when the harness line ends in `ok`.
+   For a source that `drop.txt` does not name, the two traces also match.
+   When the traces differ, name the first step that differs.
    Then fix the body and run this step again.
-   When the compile fails, fix the body and run this step again.
+   When the unit does not compile, or the command dies before a score line, name that result.
+   Cancel `Commit the function, then the gitlink`.
+   The final message includes that result.
+   The files for this function stay uncommitted.
 
-6. Commit that function in `vendor/decomp`, then commit the gitlink in this repo.
+6. Commit the function when step 5's done line is true.
+   A declaration-only run skips step 5 and starts here.
    Use `Declare <symbol>.` when you wrote only the declaration.
    Use `Decompile <symbol>.` when you wrote the body.
-   Stage only the files for this function.
-   Then stage only the gitlink.
+   `vendor/decomp/include` is its own git repo.
+   Commit the header there when this run changed it.
+   Then commit in `vendor/decomp`.
+   Stage this function's source.
+   Stage the `include` gitlink when the header commit is new.
+   Then commit in this repo.
+   Stage only `vendor/decomp`.
+   Each of those commits uses the message above.
    Stage no other path.
-   Run this step after the check, or after you cancel the check.
    Stop after the gitlink commit.
    Do not push.
-   Done when both commits exist and the final message is the declaration, plus the body when you wrote it.
+   Done when those commits exist and the final message is the declaration, plus the body when you wrote it.
 
-Parallel workers follow the same steps.
-One worker takes one function.
-One worker owns a shared header.
+The parent schedules workers from `.cursor/skills/decompile/SKILL.md`.
 Leave a header that another worker owns.
-The decomp build is shared.
-One worker runs that check.
