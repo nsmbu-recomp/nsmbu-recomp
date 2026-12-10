@@ -23,6 +23,11 @@ int main() {
     CHECK(!layout_guest_absent(kCount));
     CHECK(layout_count_ptr(0, kCount, kZeroCount) == kZeroCount);
     CHECK(layout_count_ptr(0x10228E2C, kCount, kZeroCount) == kCount);
+    constexpr uint32_t kStandIn = 0x6FFFF400u;
+    CHECK(layout_flag_base(0, kStandIn) == kStandIn);
+    CHECK(layout_flag_base(0x44, kStandIn) == kStandIn);
+    CHECK(layout_flag_base(0xFFFF, kStandIn) == kStandIn);
+    CHECK(layout_flag_base(0x10228E2C, kStandIn) == 0x10228E2Cu);
     if (g_failed) {
         std::fprintf(stderr, "layout_guard_test: %d check(s) failed\n", g_failed);
         return 1;

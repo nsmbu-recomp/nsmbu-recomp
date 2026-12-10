@@ -57,3 +57,24 @@ extern "C" void site_02672568(Cpu* c) { skip_missing_part_list(c); }
 extern "C" void site_026725DC(Cpu* c) { skip_missing_part_list(c); }
 extern "C" void site_02672650(Cpu* c) { skip_missing_part_list(c); }
 extern "C" void site_026726C4(Cpu* c) { skip_missing_part_list(c); }
+
+// Stand-in for a missing menu part's flag byte. The load reads 0, and the
+// following store writes the flag here instead of the null page.
+constexpr uint32_t kFlagObj = mem::kFixedStart + 0xF400u;
+
+static void note_missing_flag() {
+    static std::atomic<int> logged{0};
+    if (logged.exchange(1) == 0)
+        LOG("[layout] missing menu part; skip its flag");
+}
+
+static void stand_in_for_flag(Cpu* c, int reg) {
+    uint32_t base = layout_flag_base(c->r[reg], kFlagObj);
+    if (base == c->r[reg]) return;
+    note_missing_flag();
+    st8(kFlagObj + 0x44u, 0);
+    c->r[reg] = base;
+}
+
+// lbz r0, 0x44(r10) in the file-select part loop.
+extern "C" void site_02631DD4(Cpu* c) { stand_in_for_flag(c, 10); }
