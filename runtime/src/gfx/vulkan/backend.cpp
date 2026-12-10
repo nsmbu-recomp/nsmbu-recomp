@@ -3007,10 +3007,17 @@ void run_main_loop() {
     if (warm_release) vk::release_warm_compiles(frame_count());
     if (warm_finished) {
       LOG("[warm] done");
-      // Return to the process. quit_game() uses _Exit and would stop Android from opening the game.
       screenshot::finish();
       gx2::checkpoint_vulkan_caches();
+#ifdef __ANDROID__
+      // The activity opens the game in this process after the warm loop returns.
       break;
+#else
+      // The game thread is still running. Returning from main destroys the GX2
+      // queue and the heap while those threads still use them, so the process
+      // hangs or aborts. The caches are already saved.
+      std::_Exit(0);
+#endif
     }
     SDL_Delay(1);
   }
