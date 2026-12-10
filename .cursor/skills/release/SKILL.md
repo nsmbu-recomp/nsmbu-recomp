@@ -9,7 +9,7 @@ Ship a GitHub Release from `/home/econn/git/nsmbu-recomp`.
 Read the request and the checkout, then do the first heading whose done condition is still false.
 A named test build uses the `test-release` skill.
 Every other request is a versioned release.
-When you read a GitHub issue, cache it the way the `issues-triage` skill does, under `issues/<n>/`.
+When you read a GitHub issue, read `issues/<n>/` the way the `issues-triage` skill does.
 Stop before Push when the user asked to prepare or review and the version block is still uncommitted.
 Continue through Tag when the user asked to publish or tag.
 
@@ -64,7 +64,7 @@ Leave the issue open.
 `gh issue edit <n> --add-label "fixed in dev"`
 When the issue already has the label, leave it.
 When an issue gets the label here and has no fixed-in-dev comment yet, read `.cursor/skills/issues-triage/fixed-in-dev-comment.md`, show the full comment, wait for approval, then post.
-Done when every cited issue shows the label and any needed fixed-in-dev comment is on GitHub, the block names no issues, or the GitHub Release `vX.Y.Z` already exists and is not a draft.
+Done when each cited `issues/<n>/issue.md` shows the label and any needed fixed-in-dev comment, the block names no issues, or the GitHub Release `vX.Y.Z` already exists and is not a draft.
 The Issues heading takes the label off after that release exists.
 
 ## Checks
@@ -120,4 +120,4 @@ Follow the `pr-comments` skill for the note callout.
 Close the issue: `gh issue close <n> --reason completed`.
 When the issue has `fixed in dev`, remove it: `gh issue edit <n> --remove-label "fixed in dev"`.
 Skip an issue that is already closed.
-Done when each of those issues is closed, `fixed in dev` is off, and GitHub has returned its comment URL.
+Done when each `issues/<n>/issue.md` shows the issue closed, `fixed in dev` off, and GitHub has returned its comment URL.
