@@ -35,6 +35,9 @@
 #include <CoreFoundation/CoreFoundation.h>
 #include <sys/sysctl.h>
 #endif
+#if defined(__ANDROID__)
+#include <sys/system_properties.h>
+#endif
 #if TARGET_OS_IPHONE
 // runtime/src/gfx/metal/ios/app_ios.mm
 void ios_show_error(const char* title, const char* message);
@@ -174,7 +177,44 @@ std::string ram_label() {
 }
 
 std::string gpu_label() {
-#if !defined(_WIN32) && !defined(__APPLE__) && !defined(__ANDROID__)
+#if defined(_WIN32)
+    HKEY classes = nullptr;
+    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE,
+                      L"SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}", 0,
+                      KEY_READ, &classes) == ERROR_SUCCESS) {
+        wchar_t subkey[16];
+        for (DWORD i = 0;; ++i) {
+            DWORD sublen = static_cast<DWORD>(sizeof subkey / sizeof subkey[0]);
+            if (RegEnumKeyExW(classes, i, subkey, &sublen, nullptr, nullptr, nullptr, nullptr) != ERROR_SUCCESS)
+                break;
+            if (subkey[0] < L'0' || subkey[0] > L'9') continue;
+            HKEY adapter = nullptr;
+            if (RegOpenKeyExW(classes, subkey, 0, KEY_READ, &adapter) != ERROR_SUCCESS) continue;
+            wchar_t desc[256];
+            DWORD size = sizeof desc;
+            std::string name;
+            if (RegGetValueW(adapter, nullptr, L"DriverDesc", RRF_RT_REG_SZ, nullptr, desc, &size) == ERROR_SUCCESS) {
+                char out[256];
+                const int n = WideCharToMultiByte(CP_UTF8, 0, desc, -1, out, sizeof out, nullptr, nullptr);
+                if (n > 0) name = trim_ws(out);
+            }
+            RegCloseKey(adapter);
+            if (!name.empty()) {
+                RegCloseKey(classes);
+                return name;
+            }
+        }
+        RegCloseKey(classes);
+    }
+    return {};
+#elif defined(__ANDROID__)
+    char prop[PROP_VALUE_MAX] = {};
+    const char* keys[] = {"ro.hardware.vulkan", "ro.hardware.egl", "ro.board.platform"};
+    for (const char* key : keys) {
+        if (__system_property_get(key, prop) > 0 && prop[0]) return trim_ws(prop);
+    }
+    return {};
+#elif !defined(__APPLE__)
     FILE* f = popen("lspci -nn 2>/dev/null", "r");
     if (!f) return {};
     char buf[512];
@@ -317,6 +357,15 @@ Choice ask(const std::string& message) {
 #endif
 }
 
+}
+
+void log_boot_hardware() {
+    const std::string cpu = cpu_label();
+    const std::string ram = ram_label();
+    const std::string gpu = gpu_label();
+    LOG("[boot] CPU %s", cpu.empty() ? "unknown" : cpu.c_str());
+    LOG("[boot] RAM %s", ram.empty() ? "unknown" : ram.c_str());
+    LOG("[boot] GPU %s", gpu.empty() ? "unknown" : gpu.c_str());
 }
 
 std::string wrap_message(const std::string& text, size_t width) {

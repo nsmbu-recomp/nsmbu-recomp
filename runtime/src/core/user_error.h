@@ -15,6 +15,8 @@ std::string report_issue_url(IssueKind kind = IssueKind::Setup);
 void open_url(const char* url);
 void open_logs_folder();
 
+void log_boot_hardware();
+
 void show_fatal(const std::string& message, IssueKind kind = IssueKind::Setup);
 
 [[noreturn]] void fail(const std::string& message, IssueKind kind = IssueKind::Setup);
