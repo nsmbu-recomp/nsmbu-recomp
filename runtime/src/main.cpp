@@ -331,15 +331,35 @@ static int g_log_fd = -1;
 static size_t g_log_bytes = 0;
 static constexpr size_t kLogFileMax = 64u << 20;
 static void log_file_raw(int fd, const char* s, size_t n) {
+    if (fd < 0 || !s || n == 0) return;
+    // A counted length can run past the first NUL into zero bytes. Those bytes hide later lines.
+    while (n) {
+        const void* z = memchr(s, '\0', n);
+        size_t chunk = z ? (size_t)((const char*)z - s) : n;
+        while (chunk) {
 #ifdef _WIN32
-    if (fd >= 0) _write(fd, s, (unsigned)n);
+            unsigned step = chunk > (1u << 20) ? (1u << 20) : (unsigned)chunk;
+            int wrote = _write(fd, s, step);
 #else
-    if (fd >= 0 && write(fd, s, n) < 0) {}
+            size_t step = chunk > (1u << 20) ? (1u << 20) : chunk;
+            ssize_t wrote = write(fd, s, step);
 #endif
+            if (wrote <= 0) return;
+            s += wrote;
+            chunk -= (size_t)wrote;
+            n -= (size_t)wrote;
+        }
+        if (!z) return;
+        ++s;
+        --n;
+    }
 }
 static void log_file_line(int fd, const char* s, size_t n) {
+    if (!s) return;
+    n = strnlen(s, n);
+    if (n == 0) return;
     crash_context::redact(fd, {s, n}, log_file_raw);
-    if (n == 0 || s[n - 1] != '\n') log_file_raw(fd, "\n", 1);
+    if (s[n - 1] != '\n') log_file_raw(fd, "\n", 1);
 }
 static void log_file_sink(const char* s, size_t n) {
     if (g_log_fd < 0 || g_log_bytes > kLogFileMax) return;

@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The game log no longer writes a block of null bytes that hides the later lines (#125).
+
 ## [0.13.2] - 2026-12-10
 
 ### Added
