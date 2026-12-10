@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- The world map does less work each frame. A draw-run check was reading the process environment on every graphics command (#125).
 - The game log no longer writes a block of null bytes that hides the later lines (#125).
 - On a GPU with no depth clamp, the game draws the picture after the first cinematic (#124).
 - File select no longer crashes when a content mod leaves out a menu part (#126).

@@ -13,7 +13,9 @@ namespace draw_runs {
 
 inline bool batch_on() {
     static bool logged = false;
-    const bool on = render::vulkan() && draw_batch::env_on("NSMBU_VK_BATCH_RUNS");
+    // Cache the environment read. any_on() runs on every GX2 command, and a world-map
+    // frame submits well over ten thousand of them.
+    const bool on = render::vulkan() && draw_batch::runs_on();
     if (on && !logged) {
         logged = true;
         LOG("[gx2] same-state draw runs on (NSMBU_VK_BATCH_RUNS=0 turns them off)");
@@ -22,7 +24,7 @@ inline bool batch_on() {
 }
 inline bool index_on() {
     static bool logged = false;
-    const bool on = render::vulkan() && draw_batch::env_on("NSMBU_VK_INDEX_RUNS");
+    const bool on = render::vulkan() && draw_batch::index_runs_on();
     if (on && !logged) {
         logged = true;
         LOG("[gx2] index draw runs on (NSMBU_VK_INDEX_RUNS=0 turns them off)");
