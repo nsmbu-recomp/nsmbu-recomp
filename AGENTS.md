@@ -28,4 +28,5 @@ When a change fixes a tracked issue, include its number in the entry (for exampl
 
 Show the full comment to the user.
 Post it only after the user approves that text.
+The sync-recomp-issues translation notice is posted in that same run. It does not wait for a separate approval.
 When a fix is on `main` but not shipped, follow `.cursor/skills/issues-triage/fixed-in-dev-comment.md` (label **fixed in dev**, issue stays open).
