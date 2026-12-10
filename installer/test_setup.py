@@ -9,6 +9,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from contextlib import contextmanager
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -870,18 +871,22 @@ class ShaderWarm(unittest.TestCase):
         self.assertIn("skip_install_shaders", text)
         self.assertIn("\\\"shaders\\\":false", text)
 
-def capture_setup_log(test, directory):
+@contextmanager
+def capture_setup_log(directory):
+    """Open setup.log in directory and close it before the caller leaves that folder.
+
+    Windows cannot delete the folder while this handle is still open. Closing in
+    addCleanup is too late: TemporaryDirectory removes the folder first.
+    """
     saved = setup.LOG.f
     path = os.path.join(directory, "setup.log")
     setup.LOG.open(path)
-
-    def restore():
+    try:
+        yield path
+    finally:
         if setup.LOG.f is not None and setup.LOG.f is not saved:
             setup.LOG.f.close()
         setup.LOG.f = saved
-
-    test.addCleanup(restore)
-    return path
 
 class CompilerReady(unittest.TestCase):
     def test_marker_without_clang_is_not_ready(self):
@@ -914,16 +919,16 @@ class CompilerReady(unittest.TestCase):
                     handle.write("int x;\n")
             missing = os.path.join(d, "missing-clang.exe")
             tc = setup.Toolchain([missing], ["c++"], ["ar"])
-            log = capture_setup_log(self, d)
-            with self.assertRaisesRegex(setup.SetupError, "missing-clang.exe"):
-                setup.compile_gamecode(tc, {"gamecode_cflags": []}, gen, os.path.join(d, "obj"), 1)
-            with open(log, encoding="utf-8") as handle:
-                text = handle.read()
-            self.assertIn("spawn failed:", text)
-            self.assertIn("program exists: no", text)
-            self.assertIn("program directory exists: yes", text)
-            self.assertIn("program name present: no", text)
-            self.assertIn("$ " + missing, text)
+            with capture_setup_log(d) as log:
+                with self.assertRaisesRegex(setup.SetupError, "missing-clang.exe"):
+                    setup.compile_gamecode(tc, {"gamecode_cflags": []}, gen, os.path.join(d, "obj"), 1)
+                with open(log, encoding="utf-8") as handle:
+                    text = handle.read()
+                self.assertIn("spawn failed:", text)
+                self.assertIn("program exists: no", text)
+                self.assertIn("program directory exists: yes", text)
+                self.assertIn("program name present: no", text)
+                self.assertIn("$ " + missing, text)
 
     def test_compile_logs_a_start_failure_when_the_program_is_there(self):
         with tempfile.TemporaryDirectory() as d:
@@ -942,18 +947,18 @@ class CompilerReady(unittest.TestCase):
             tc = setup.Toolchain([clang], ["c++"], ["ar"])
             err = FileNotFoundError(2, "The system cannot find the file specified")
             err.winerror = 2
-            log = capture_setup_log(self, d)
-            with mock.patch.object(setup.subprocess, "run", side_effect=err):
-                with self.assertRaisesRegex(setup.SetupError, "x86_64-w64-mingw32-clang.exe"):
-                    setup.compile_gamecode(tc, {"gamecode_cflags": []}, gen, os.path.join(d, "obj"), 1)
-            with open(log, encoding="utf-8") as handle:
-                text = handle.read()
-            self.assertIn("program exists: yes", text)
-            self.assertIn("program size: 1", text)
-            self.assertIn("1 exe, 1 dll, program name present: yes", text)
-            self.assertIn("program directory exe: x86_64-w64-mingw32-clang.exe", text)
-            self.assertIn("winerror=2", text)
-            self.assertIn("filename=(empty)", text)
+            with capture_setup_log(d) as log:
+                with mock.patch.object(setup.subprocess, "run", side_effect=err):
+                    with self.assertRaisesRegex(setup.SetupError, "x86_64-w64-mingw32-clang.exe"):
+                        setup.compile_gamecode(tc, {"gamecode_cflags": []}, gen, os.path.join(d, "obj"), 1)
+                with open(log, encoding="utf-8") as handle:
+                    text = handle.read()
+                self.assertIn("program exists: yes", text)
+                self.assertIn("program size: 1", text)
+                self.assertIn("1 exe, 1 dll, program name present: yes", text)
+                self.assertIn("program directory exe: x86_64-w64-mingw32-clang.exe", text)
+                self.assertIn("winerror=2", text)
+                self.assertIn("filename=(empty)", text)
 
 
 class LongPaths(unittest.TestCase):
@@ -1193,15 +1198,12 @@ class LongPaths(unittest.TestCase):
         self.assertEqual(tcs["llvm-mingw-20260922-aarch64"]["triple"], "aarch64-w64-mingw32")
         self.assertNotIn("triple", tcs["llvm-mingw-20260922"])
         with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"NSMBU_TOOLCHAIN_DIR": d}):
-            # Close setup.log before this block ends. TemporaryDirectory deletes the folder on the
-            # way out, and Windows refuses that delete while the log handle is still open.
-            try:
-                for triple in ("aarch64-w64-mingw32", "x86_64-w64-mingw32"):
-                    exe = os.path.join(d, "bin", triple + "-clang.exe")
-                    os.makedirs(os.path.dirname(exe), exist_ok=True)
-                    with open(exe, "w", encoding="utf-8") as handle:
-                        handle.write("x")
-                log = capture_setup_log(self, d)
+            for triple in ("aarch64-w64-mingw32", "x86_64-w64-mingw32"):
+                exe = os.path.join(d, "bin", triple + "-clang.exe")
+                os.makedirs(os.path.dirname(exe), exist_ok=True)
+                with open(exe, "w", encoding="utf-8") as handle:
+                    handle.write("x")
+            with capture_setup_log(d) as log:
                 tc = setup.get_toolchain("llvm-mingw-20260922-aarch64", d, setup.UI(False))
                 self.assertEqual(os.path.basename(tc.cc[0]), "aarch64-w64-mingw32-clang.exe")
                 tc = setup.get_toolchain("llvm-mingw-20260922", d, setup.UI(False))
@@ -1213,9 +1215,6 @@ class LongPaths(unittest.TestCase):
                 self.assertIn("x86_64-w64-mingw32-clang.exe exists=yes", text)
                 self.assertIn("compiler cache:", text)
                 self.assertIn("ready=no", text)
-            finally:
-                if setup.LOG.f is not None and not setup.LOG.f.closed:
-                    setup.LOG.f.close()
 
 class TranslationHooks(unittest.TestCase):
     """Setup translates the game by running recomp.py. A refused hook makes that process exit,
