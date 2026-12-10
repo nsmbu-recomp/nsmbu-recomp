@@ -216,12 +216,12 @@ void init() {
 }
 
 // Android setup reads "<stop file>.progress" while the warm activity is up.
-static void write_warm_progress(const char* spec, unsigned long long activity) {
+static void write_warm_progress(const char* spec, unsigned long long shown) {
     if (!spec || !*spec || !std::strcmp(spec, "1")) return;
     const std::string path = std::string(spec) + ".progress";
     const std::string temp = path + ".tmp";
     char line[160];
-    std::snprintf(line, sizeof line, "%llu 0 %llu shaders compiled\n", activity, activity);
+    std::snprintf(line, sizeof line, "%llu 0 %llu shaders\n", shown, shown);
     if (FILE* out = std::fopen(temp.c_str(), "wb")) {
         std::fputs(line, out);
         std::fclose(out);
@@ -229,7 +229,7 @@ static void write_warm_progress(const char* spec, unsigned long long activity) {
     }
 }
 
-bool shader_warm_tick(uint64_t activity) {
+bool shader_warm_tick(uint64_t activity, uint64_t prepared) {
     const char* spec = env::SHADER_WARM();
     if (!spec || !*spec || !std::strcmp(spec, "0")) return false;
     using clock = std::chrono::steady_clock;
@@ -240,8 +240,9 @@ bool shader_warm_tick(uint64_t activity) {
     static auto logged = clock::time_point{};
     static uint64_t last = ~uint64_t{0};
     auto now = clock::now();
+    const unsigned long long shown = prepared > activity ? prepared : activity;
     auto settled = [&]() {
-        write_warm_progress(spec, (unsigned long long)activity);
+        write_warm_progress(spec, shown);
         return true;
     };
     if (std::strcmp(spec, "1") != 0) {
@@ -260,9 +261,8 @@ bool shader_warm_tick(uint64_t activity) {
     }
     if (logged == clock::time_point{} || now - logged >= std::chrono::milliseconds(500)) {
         logged = now;
-        write_warm_progress(spec, (unsigned long long)activity);
-        LOG("[warm] progress %llu 0 %llu shaders compiled",
-            (unsigned long long)activity, (unsigned long long)activity);
+        write_warm_progress(spec, shown);
+        LOG("[warm] progress %llu 0 %llu shaders", shown, shown);
     }
     if (now - started > std::chrono::minutes(15)) return settled();
     if (activity > 0 && now - quiet > std::chrono::seconds(30)) return settled();

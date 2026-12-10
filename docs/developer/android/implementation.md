@@ -49,8 +49,8 @@ Without either, it stops with a message to set the game up first.
 ## Shader warm
 
 Desktop setup runs the game once so Vulkan can compile shaders before play.
-Android does that step in `ShaderWarmActivity` (process `:shaderwarm`) the first time you tap Play.
-The activity sets `NSMBU_SHADER_WARM` to a stop file, mutes audio, ignores input, and uses a throwaway save.
+Android does that as the last setup step, before Play. `SetupActivity` starts `ShaderWarmActivity` (process `:shaderwarm`) when the game is ready and this device has no matching shader record.
+The activity covers the game with the setup progress screen. It sets `NSMBU_SHADER_WARM` to a stop file, hides the game window, mutes audio, ignores input, and uses a throwaway save.
 The render loop returns after compile activity settles and checkpoints the pipeline cache.
 `quit_game()` stays unused here because it calls `_Exit` and would close the process before the game activity can start.
 Java then writes `config/nsmbu/shader-warm.json` and starts `NsmbuActivity`.

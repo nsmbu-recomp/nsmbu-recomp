@@ -10,7 +10,10 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.RelativeLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -21,8 +24,9 @@ import org.json.JSONObject;
 import org.libsdl.app.SDLActivity;
 
 /**
- * Runs the game once in :shaderwarm so Vulkan compiles shaders, then starts the real game.
- * A throwaway save keeps the player's save unchanged. Back or Skip creates the stop file.
+ * Last step of setup, in :shaderwarm. The game compiles shaders hidden under the setup
+ * progress screen (the same stage line, bar and detail as install). A throwaway save
+ * keeps the player's save unchanged. Back or Skip creates the stop file.
  */
 public class ShaderWarmActivity extends SDLActivity {
     private AndroidGame.Selection selection;
@@ -31,7 +35,10 @@ public class ShaderWarmActivity extends SDLActivity {
     private File stop;
     private File progress;
     private File save;
-    private TextView note;
+    private TextView stage;
+    private TextView detail;
+    private ProgressBar bar;
+    private Button skip;
     private final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
 
     @Override
@@ -52,6 +59,7 @@ public class ShaderWarmActivity extends SDLActivity {
         }
         if (!warming || stop == null) return;
         nativeSetenv("NSMBU_SHADER_WARM", stop.getAbsolutePath());
+        nativeSetenv("NSMBU_HIDDEN_WINDOWS", "1");
         nativeSetenv("NSMBU_NO_AUDIO", "1");
         nativeSetenv("NSMBU_NO_HOST_INPUT", "1");
         nativeSetenv("NSMBU_VK_PRESENT_MODE", "immediate");
@@ -94,35 +102,59 @@ public class ShaderWarmActivity extends SDLActivity {
             HeatGuardDevice.publish(android.os.Build.MANUFACTURER, android.os.Build.BRAND, android.os.Build.MODEL);
         } catch (UnsatisfiedLinkError ignored) { }
         if (mLayout == null) return;
-        int margin = (int) (12 * getResources().getDisplayMetrics().density);
-        Button skip = new Button(this);
-        skip.setId(View.generateViewId());
+        mLayout.addView(setupScreen(), new RelativeLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    /** Same progress screen as setup: the game surface stays covered. */
+    private View setupScreen() {
+        android.util.DisplayMetrics metrics = getResources().getDisplayMetrics();
+        int padding = (int) (24 * metrics.density);
+        int gap = (int) (12 * metrics.density);
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setPadding(padding, padding, padding, padding);
+        layout.setBackgroundColor(0xFF101418);
+        layout.setClickable(true);
+        TextView title = new TextView(this);
+        title.setText(R.string.app_name);
+        title.setTextSize(28);
+        title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        title.setTextColor(0xFFFFFFFF);
+        layout.addView(title);
+        stage = new TextView(this);
+        stage.setText(R.string.shader_warm);
+        stage.setTextSize(20);
+        stage.setTextColor(0xFFE8EEF2);
+        stage.setPadding(0, gap, 0, 0);
+        layout.addView(stage);
+        bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setIndeterminate(false);
+        bar.setMax(1000);
+        bar.setProgress(0);
+        bar.setMinimumHeight((int) (8 * metrics.density));
+        bar.setProgressTintList(android.content.res.ColorStateList.valueOf(0xFF4C9BE8));
+        bar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF2C3840));
+        LinearLayout.LayoutParams barPos = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, (int) (8 * metrics.density));
+        barPos.topMargin = gap;
+        layout.addView(bar, barPos);
+        detail = new TextView(this);
+        detail.setText(R.string.shader_warm_detail);
+        detail.setTextSize(16);
+        detail.setTextColor(0xFFC5CED6);
+        detail.setPadding(0, gap / 2, 0, gap);
+        layout.addView(detail);
+        skip = new Button(this);
         skip.setText(R.string.shader_warm_skip);
-        skip.setTextSize(12);
-        skip.setMinHeight(0);
-        skip.setMinimumHeight(0);
-        skip.setPadding(margin, margin / 2, margin, margin / 2);
-        skip.setFocusable(false);
         skip.setOnClickListener(view -> skip());
-        RelativeLayout.LayoutParams skipPos = new RelativeLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        skipPos.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
-        skipPos.addRule(RelativeLayout.ALIGN_PARENT_END);
-        skipPos.setMargins(margin, 0, margin, margin);
-        mLayout.addView(skip, skipPos);
-        note = new TextView(this);
-        note.setText(caption(-1));
-        note.setTextColor(0xE6FFFFFF);
-        note.setBackgroundColor(0x99000000);
-        note.setTextSize(12);
-        note.setPadding(margin, margin / 2, margin, margin / 2);
-        note.setFocusable(false);
-        RelativeLayout.LayoutParams notePos = new RelativeLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        notePos.addRule(RelativeLayout.ABOVE, skip.getId());
-        notePos.addRule(RelativeLayout.ALIGN_PARENT_END);
-        notePos.setMargins(margin, 0, margin, margin / 2);
-        mLayout.addView(note, notePos);
+        layout.addView(skip);
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setBackgroundColor(0xFF101418);
+        scroll.addView(layout, new ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return scroll;
     }
 
     private final Runnable poll = new Runnable() {
@@ -131,15 +163,17 @@ public class ShaderWarmActivity extends SDLActivity {
             try {
                 compiled = ShaderWarm.compiled(new String(Files.readAllBytes(progress.toPath()), StandardCharsets.UTF_8));
             } catch (Exception ignored) { }
-            if (note != null && !skipped) note.setText(caption(compiled));
+            if (!skipped && compiled > 0) {
+                if (detail != null) detail.setText(getString(R.string.shader_warm_count, compiled));
+                if (bar != null) {
+                    int shown = compiled > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) compiled;
+                    bar.setMax(shown);
+                    bar.setProgress(shown);
+                }
+            }
             handler.postDelayed(this, 500);
         }
     };
-
-    private String caption(long compiled) {
-        if (compiled > 0) return getString(R.string.shader_warm_count, compiled);
-        return getString(R.string.shader_warm) + " " + getString(R.string.shader_warm_hint);
-    }
 
     private boolean blocksWarmInput() {
         return warming && !skipped && !mBrokenLibraries;
@@ -162,7 +196,8 @@ public class ShaderWarmActivity extends SDLActivity {
         try (FileOutputStream out = new FileOutputStream(stop)) {
             out.getFD().sync();
         } catch (IOException ignored) { }
-        if (note != null) note.setText(getString(R.string.shader_warm_stopping));
+        if (stage != null) stage.setText(R.string.shader_warm_stopping);
+        if (skip != null) skip.setEnabled(false);
         handler.postDelayed(() -> { if (!isFinishing()) finish(); }, 8000);
     }
 

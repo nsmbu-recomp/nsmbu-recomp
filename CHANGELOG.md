@@ -21,7 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
-- On Android, shader precompile no longer sends gamepad or stick input to the game, and the status overlay is smaller.
+- On Android, shader precompile is the last setup step. The setup progress screen stays up, and the game stays hidden. The bar is a normal progress bar, and the count is the shaders saved for this device. Gamepad and stick input do not reach the game during that step.
 - On Android, Settings shows the recomp and game version on the same row as the close button, on the right, the same as on desktop. The tabs start on the next row.
 - On Linux, the TV window no longer stays black when it opens without keyboard focus.
 - Above 720p, the TV picture shows. The higher-detail TV target no longer stops the frame.

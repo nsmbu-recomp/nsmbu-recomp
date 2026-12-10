@@ -78,6 +78,7 @@ struct ShaderStats {
     uint64_t verifyChecks = 0, verifyViolations = 0, verifySplitKeys = 0, verifyNs = 0;
 };
 ShaderStats shader_stats();
+uint64_t disk_shader_count();
 
 void start_shader_cache_load();
 void checkpoint_shader_cache(uint64_t frame);

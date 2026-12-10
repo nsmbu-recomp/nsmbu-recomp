@@ -83,8 +83,11 @@ class PhoneWiring(unittest.TestCase):
         self.assertIn("shader-warm.json", text(JAVA / "ShaderWarmLaunch.java"))
         self.assertIn("config/nsmbu", text(JAVA / "AndroidUserDirectories.java"))
         strings = text(APP / "res/values/strings.xml")
-        for name in ("shader_warm", "shader_warm_count", "shader_warm_hint", "shader_warm_skip"):
+        for name in ("shader_warm", "shader_warm_count", "shader_warm_detail", "shader_warm_skip"):
             self.assertIn('name="%s"' % name, strings)
+        self.assertIn("NSMBU_HIDDEN_WINDOWS", activity)
+        self.assertIn("ShaderWarmLaunch.needed", setup)
+        self.assertIn("maybeStartShaderWarm", setup)
         renderer = text("runtime/src/gfx/renderer.cpp")
         self.assertIn('.progress', renderer)
         backend = text("runtime/src/gfx/vulkan/backend.cpp")

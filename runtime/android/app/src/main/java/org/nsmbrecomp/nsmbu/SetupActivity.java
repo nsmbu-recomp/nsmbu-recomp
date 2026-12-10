@@ -40,6 +40,7 @@ public class SetupActivity extends Activity {
     private final ArrayList<Button> pickers = new ArrayList<>();
     private boolean phoneSetup;
     private boolean launchingGame;
+    private boolean shaderWarmStarted;
     private String actionMessage;
     private TextView keysHint;
     private TextView folderHint;
@@ -83,10 +84,10 @@ public class SetupActivity extends Activity {
         return extra || held;
     }
 
-    /** A ready game starts on its own. The installer returns only for a new versionCode. */
+    /** A ready game starts on its own. Shader compile stays on this screen, as the last setup step. */
     private boolean shouldAutoPlay() {
         if (showSetupRequested() || checkingFolder || setupBusy()) return false;
-        if (!launchableGame() || versionChanged()) return false;
+        if (!launchableGame() || versionChanged() || ShaderWarmLaunch.needed(this)) return false;
         rememberVersion();
         return true;
     }
@@ -513,9 +514,26 @@ public class SetupActivity extends Activity {
 
     private static final String CHECKPOINTS = "Setup keeps a private copy of your input. Leave room for that copy, extracted files, compiled output and at least 1 GiB working reserve. Selected key files are read only. Earlier private key copies are retained until setup completes. Choosing a different game deletes the private copy of the earlier choice; the game you can already play is kept.\n\nYou can close this screen while setup runs. Import resumes from verified complete files; an interrupted file copy or extraction restarts. Python and compiler resource preparation pause during unpacking and restart the incomplete stage. Checksum validation and translation respond to pause requests; an interrupted translation restarts. Compilation and linking also respond to pause requests. An interrupted command restarts; verified objects are kept. Saves stay in their current folder.\n\nA PC-built APK can also copy your extracted game folder from anywhere on the device after you choose it.";
 
+    /** Install is done and this device still needs its shader compile. */
+    private boolean shadersPending(String state) {
+        if (checkingFolder || !play.isEnabled() || !ShaderWarmLaunch.needed(this)) return false;
+        return state == null || state.isEmpty() || state.equals("complete");
+    }
+
+    /** Start the hidden compile once. Its screen is the setup progress screen, not the game. */
+    private void maybeStartShaderWarm(boolean working) {
+        if (shaderWarmStarted || working || launchingGame || isFinishing()) return;
+        shaderWarmStarted = true;
+        startActivity(new Intent(this, ShaderWarmActivity.class).addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION));
+    }
+
     /** The top of the screen: one plain sentence, a detail line and the bar. */
     private void plainPhase(File job, JSONObject host, String state, boolean needsKeys, boolean canStart) throws Exception {
         if (checkingFolder) { phase(getString(R.string.setup_folder_checking), null, -1); return; }
+        if (shadersPending(state)) {
+            phase(getString(R.string.shader_warm), getString(R.string.shader_warm_detail), -1);
+            return;
+        }
         if (!phoneSetup) {
             phase(getString(play.isEnabled() ? R.string.setup_ready : R.string.setup_pc_route),
                 getString(play.isEnabled() ? R.string.setup_pc_ready_detail : R.string.setup_pc_route_detail), -2);
@@ -566,7 +584,9 @@ public class SetupActivity extends Activity {
                 return;
             }
             case "failed": phase(getString(R.string.setup_failed), getString(R.string.setup_failed_detail), -2); return;
-            case "complete": phase(getString(R.string.setup_ready), getString(R.string.setup_ready_detail), 1000); return;
+            case "complete":
+                phase(getString(R.string.setup_ready), getString(R.string.setup_ready_detail), 1000);
+                return;
             default: phase(getString(R.string.setup_working), null, -1);
         }
     }
@@ -626,7 +646,7 @@ public class SetupActivity extends Activity {
                     pcGame());
                 String hostName = hostState == null ? (job == null ? "" : "selected") : hostState.optString("state");
                 boolean working = hostName.equals("activating") || hostName.equals("importing") || hostName.equals("preparing") || hostName.equals("running");
-                boolean showPlay = play.isEnabled() && !working && !checkingFolder;
+                boolean showPlay = play.isEnabled() && !working && !checkingFolder && !shadersPending(hostName);
                 show(play, showPlay);
                 show(rebuild, showPlay);
                 show(choose, (phoneSetup && !working) || (!phoneSetup && !checkingFolder));
@@ -640,6 +660,7 @@ public class SetupActivity extends Activity {
                 setTextIfChanged(resume, getString(hostName.equals("selected") ? R.string.setup_start : R.string.setup_continue));
                 show(updateStatus, hostState != null && SetupPresentation.showUpdate(hostState.optBoolean("updating"), hostName));
                 plainPhase(job, hostState, hostName, needsKeys, resume.isEnabled());
+                if (shadersPending(hostName)) maybeStartShaderWarm(working);
                 String text;
                 if (!phoneSetup) {
                     text = play.isEnabled() ? getString(R.string.setup_pc_ready) : getString(R.string.setup_pc_route);

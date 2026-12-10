@@ -1196,6 +1196,8 @@ ShaderStats shader_stats() {
     return result;
 }
 
+uint64_t disk_shader_count() { return diskShaders.size(); }
+
 void pack_uniforms_into(const uint32_t* regs, const Shader& shader,
                         std::vector<uint8_t>& data, float scaleX, float scaleY, float orthoKx, float orthoKy) {
     const auto& offsets = shader.uniforms;

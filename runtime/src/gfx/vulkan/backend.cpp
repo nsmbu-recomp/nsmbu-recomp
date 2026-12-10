@@ -76,7 +76,7 @@
 #include <vulkan/vulkan_beta.h>
 
 namespace gx2 { void checkpoint_vulkan_caches(); }
-namespace render { bool shader_warm_tick(uint64_t activity); }
+namespace render { bool shader_warm_tick(uint64_t activity, uint64_t prepared); }
 #include "hooks/interp.h"
 #include "core/log_detail.h"
 #include "hooks/interp_pacing.h"
@@ -2997,7 +2997,8 @@ void run_main_loop() {
       }
       titleTime = now;
     }
-    if (render::shader_warm_tick(vk::shader_stats().spirvCompiles + R.pipelineCreates)) {
+    if (render::shader_warm_tick(vk::shader_stats().spirvCompiles + R.pipelineCreates,
+                                 vk::disk_shader_count())) {
       LOG("[warm] done");
       // Return to the process. quit_game() uses _Exit and would stop Android from opening the game.
       screenshot::finish();
