@@ -235,6 +235,7 @@ These are already in this port:
 - A direct-mapped cache sits in front of the program-use and variant maps.
 - Window composition can use a plain shader, skip a clear when opaque quads cover the window, and skip a quad a later opaque quad covers (`NSMBU_VK_PRESENT_TRIM`, default on). `0` turns it off.
 - On Mali and PowerVR, a draw whose colour targets are a subset of the open pass stays in that pass (`NSMBU_VK_PASS_SUBSET`). Other GPUs leave it off. `1` forces it on and `0` forces it off.
+- A GPU with no depth clamp uses a vertex-shader variant that clamps depth at the near plane. `NSMBU_VK_FORCE_DEPTH_CLAMP_EMULATION=1` takes that path on a GPU that has the feature. This is the Mali black screen after the first cinematic (#124).
 - Hint-stat counters in the write watch update only after a report asks for them.
 - On Mac, a pixel shader that writes depth has a second compiled form without that write, used when the pass has no depth buffer.
 - `skip_to`, `slot_step_start`, `wait_after_drop`, and `keep_window` live in `interp_pacing.h` and `runtime/test/interp_pacing_test.cpp` covers them. The course loop still uses `HoldShed`. One logic pass longer than a 60 fps step pauses every in-between frame until eight cheaper passes. Wind Waker instead skips only the in-between frames the deficit needs, which took a machine at about 45 fps from about 23 logic steps/s to about 30. That gain existed because Wind Waker was still drawing the extra frame. `HoldShed` already drops those frames.
@@ -247,7 +248,6 @@ Leave these in the Wind Waker tree:
 - The surface interval index. Wind Waker measured invalidation under 0.30 ms per frame and skipped the index. This port already uses a sorted range list.
 - A submission pool of eight. The measurement kept four, in `runtime/src/gfx/vulkan/backend.h`. Eight slots added memory and did not raise the frame rate.
 - True 60 fps, cloth, and effect interpolation. Those hooks are Wind Waker actors.
-- Depth clamp on panvk. That change is a picture fix for Mali.
 - The Windows ARM thread sampler. Pull `thread_sampler.cpp` when an ARM Windows machine is the profile target.
 
 Still gated:

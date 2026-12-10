@@ -2380,6 +2380,11 @@ static void init_device(std::vector<const char *> extensions,
   enabled.samplerAnisotropy = available.samplerAnisotropy;
   enabled.independentBlend = available.independentBlend;
   enabled.depthClamp = available.depthClamp;
+  if (env::VK_FORCE_DEPTH_CLAMP_EMULATION.on()) {
+    enabled.depthClamp = VK_FALSE;
+    LOG("[vulkan] NSMBU_VK_FORCE_DEPTH_CLAMP_EMULATION: depth clamp emulated in vertex shaders");
+  } else if (!available.depthClamp)
+    LOG("[vulkan] device has no depth clamp: emulated in vertex shaders");
   enabled.depthBiasClamp = available.depthBiasClamp;
   enabled.shaderClipDistance = available.shaderClipDistance;
   enabled.shaderCullDistance = available.shaderCullDistance;

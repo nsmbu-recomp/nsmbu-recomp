@@ -1,5 +1,7 @@
 
 #include "shaders.h"
+#include "backend.h"
+#include "depth_clamp.h"
 #include "gfx/draw_batch.h"
 #include "gfx/aspect_view.h"
 #include "mods/cemu_pack.h"
@@ -297,6 +299,8 @@ size_t gather_linkage(const uint32_t* regs, bool vertex, const LatteFetchShader*
         flags |= (primitive == 1 ? 2u : 0u) | (regs[mmVGT_STRMOUT_EN] ? 4u : 0u) |
                  ((vte & 0x15) != 0x15 ? 8u : 0u) |
                  (regs[REGADDR::PA_CL_CLIP_CNTL] & (1u << 19) ? 16u : 0u);
+        if (depth_clamp_variant(R.enabledFeatures.depthClamp, regs[REGADDR::PA_CL_CLIP_CNTL]))
+            flags |= kDepthClampShaderFlag;
         if (mods::cemu::has_shaders()) {
 
             out[count++] = vte;
@@ -661,6 +665,18 @@ bool decompile(Shader& shader, const uint32_t* regs, bool vertex, LatteFetchShad
                 (unsigned long long)packBase,(unsigned long long)packAux,vertex?"vs":"ps",
                 accepted?"applied":"rejected: ",accepted?"":error.c_str());
         }
+    }
+    if (vertex && depth_clamp_variant(R.enabledFeatures.depthClamp, regs[REGADDR::PA_CL_CLIP_CNTL])) {
+        static int applied = 0, missed = 0;
+        const bool clamped = clamp_position_depth(shader.glsl);
+        if (!shader.translatedGlsl.empty()) clamp_position_depth(shader.translatedGlsl);
+        if (clamped) {
+            if (++applied <= 5 || (applied & (applied - 1)) == 0)
+                log_msg("[vulkan] vertex shader %08X: near-plane depth clamp variant (%d so far)",
+                        address, applied);
+        } else if (missed++ < 10)
+            log_msg("[vulkan] vertex shader %08X: depth clamp emulation not applied (no SET_POSITION)",
+                    address);
     }
     if (shader.dec && shader.dec->strBuf_shaderSource) {
         delete shader.dec->strBuf_shaderSource;

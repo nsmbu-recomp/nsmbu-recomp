@@ -1,10 +1,11 @@
 // Host checks for the renderer ports: batched vertex-shader text, a colour-target subset,
-// window-composite coverage, and stripping a Metal depth output.
+// window-composite coverage, stripping a Metal depth output, and near-plane depth clamp.
 #include "gfx/draw_batch.h"
 #include "gfx/vulkan/batch_glsl.h"
 #include "gfx/vulkan/pass_reuse.h"
 #include "gfx/vulkan/present_trim.h"
 #include "gfx/msl_depth_output.h"
+#include "gfx/vulkan/depth_clamp.h"
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -76,6 +77,29 @@ static void test_cover() {
     check(!draw_batch::runs_blocked("0", false), "explicit off is not the classic block");
 }
 
+static void test_depth_clamp() {
+    using gfxvk::vk::clamp_position_depth;
+    using gfxvk::vk::depth_clamp_variant;
+    using gfxvk::vk::hardware_depth_clamp;
+    using gfxvk::vk::kFarClipDisable;
+    std::string dx = "#define SET_POSITION(_v) gl_Position = _v\nvoid main() { SET_POSITION(finalPos); }\n";
+    check(clamp_position_depth(dx), "dx define");
+    check(dx.find("#define SET_POSITION(_v) gl_Position = _v; if (gl_Position.w > 0.0) gl_Position.z = max(gl_Position.z, 0.0)\n") == 0,
+          "dx clamp");
+    std::string half = "#define SET_POSITION(_v) gl_Position = _v; gl_Position.z = (gl_Position.z + gl_Position.w) / 2.0\r\n";
+    check(clamp_position_depth(half), "half-z define");
+    check(half.find("2.0; if (gl_Position.w > 0.0) gl_Position.z = max(gl_Position.z, 0.0)\r\n") != std::string::npos,
+          "half-z clamp");
+    std::string pack = "void main() { gl_Position = pos; }\n";
+    check(!clamp_position_depth(pack), "pack has no define");
+    check(pack.find("max(gl_Position.z") == std::string::npos, "pack text stays");
+    check(!depth_clamp_variant(true, kFarClipDisable), "device clamp stays hardware");
+    check(depth_clamp_variant(false, kFarClipDisable), "missing feature uses the variant");
+    check(!depth_clamp_variant(false, 1u << 26), "near disable alone is not the variant");
+    check(hardware_depth_clamp(true, kFarClipDisable), "hardware clamp");
+    check(!hardware_depth_clamp(false, kFarClipDisable), "no hardware clamp");
+}
+
 static void test_depth() {
     std::string msl = "struct FragmentOut { float4 color [[color(0)]]; float passDepth [[depth(any)]]; };\n"
                       "void main() { out.passDepth = color.x; }\n";
@@ -91,6 +115,7 @@ int main() {
     test_subset();
     test_cover();
     test_depth();
+    test_depth_clamp();
     if (fails) {
         std::fprintf(stderr, "%d checks failed\n", fails);
         return 1;

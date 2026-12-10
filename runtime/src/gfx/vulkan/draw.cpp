@@ -21,6 +21,7 @@
 #include "gx2/gx2_cmd.h"
 #include "gx2/uniform_pack_gen.h"
 #include "shaders.h"
+#include "depth_clamp.h"
 #include "shader_job.h"
 #include "batch_draw.h"
 #include "pass_reuse.h"
@@ -1051,11 +1052,10 @@ Pipeline &pipeline(const uint32_t *r, vk::Shader *vs, vk::Shader *ps,
   rs.polygonMode = VK_POLYGON_MODE_FILL;
   LATTE_PA_CL_CLIP_CNTL pipelineClip;
   std::memcpy(&pipelineClip, r + REGADDR::PA_CL_CLIP_CNTL, 4);
-  if (pipelineClip.get_ZCLIP_FAR_DISABLE()) {
-    if (!R.enabledFeatures.depthClamp)
-      throw std::runtime_error("device lacks depth clamp requested by guest");
+  // Far-plane clipping off. Hardware depth clamp, or the vertex-shader variant
+  // when the device has no depthClamp feature (depth_clamp.h).
+  if (vk::hardware_depth_clamp(R.enabledFeatures.depthClamp, pipelineClip.getRawValue()))
     rs.depthClampEnable = VK_TRUE;
-  }
   rs.lineWidth = 1;
   rs.cullMode = (pm.get_CULL_FRONT() ? VK_CULL_MODE_FRONT_BIT : 0) |
                 (pm.get_CULL_BACK() ? VK_CULL_MODE_BACK_BIT : 0);
