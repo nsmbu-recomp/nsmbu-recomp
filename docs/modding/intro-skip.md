@@ -320,9 +320,11 @@ A direct open can show a blank green number and the save's world name.
 
 ### Map return after directed open
 
-The same skip means `FieldGameData::setCheckPoint` never runs before the course.
-Quitting back to `CourseSelectTask` then has `mCheckPoint.index == -1` and `MainGame` map pose `+0x19C/+0x1A0/+0x1A4` cleared, so `CourseSelectPlayer` fails to spawn on the opened node.
-The runtime seeds that checkpoint and pose once from `CourseInfo` world/course (course-out site `0x024B8324`, map entry `0x0226FBC4`).
+Before `setCourse_Story`, the host writes a checkpoint for the pack.
+The index is 0 until the map exists, and the goto is 0, so the course uses enter type 2.
+Quitting back to `CourseSelectTask` then resolves the node by name.
+The runtime seeds that checkpoint and pose from the pack (course-out site `0x024B8324`, map entry `0x0226FBC4`, camera select `0x021E0288`).
+`MainGame + 0x1B4` receives the camera rail of that node name, not the path-node index.
 Node lookup uses `CourseSelectMgr` path entries by name (`W101` for pack `1-1`).
 Path node `+0x50/+0x54` are not a reliable world/course pair (many nodes share `0,0`), so name match is required.
 Live `CourseSelectPlayer+0x110` is a pointer after spawn.

@@ -296,10 +296,13 @@ The card names the opened course.
    The title follows the opened course.
    The drawn world-map view does not.
    `CourseSelectCamera` at profile 857 stays at the origin, and that position is not the shot.
-   `f_021E0288` selects a path with `MainGame+0x1AC` world, `+0x1B0` section, and `+0x1B4` node index (`getPath` at `CourseSelectMgr+0x18`).
+   `f_021E0288` selects a camera rail with `MainGame+0x1AC` world, `+0x1B0` section, and `+0x1B4` rail index.
+   `getPath` at `CourseSelectMgr+0x18` returns that rail list.
+   Each rail is `0x448` bytes and starts at path `+0x28`.
    Save apply leaves those three at `-1`.
-   The runtime writes the opened node there.
-   The quit shot still frames the world entrance (`W2M0` for world 2) while the player stands on the course node.
+   The runtime writes the opened node into the player pose.
+   It writes the rail named for that node (`W101` for pack `1-1`) into `+0x1B4`.
+   Hook `0x021E0288` does that write once, before the original path select, after the map manager exists.
    The runtime also writes the save slot `worldMapLocation` (world byte is 1-based) and checkpoint byte `+0x43` to that node index.
 
 ## Save confirm and `--open`
@@ -414,8 +417,12 @@ It then calls `SaveMgr::applySaveFile`.
 `applySaveFile` calls `CourseInfo::reset`, so the pack bytes written just before that call are gone.
 The skip does not call `writeBackAppliedSave`.
 The skip does not call `sub_029872BC`.
-`setNewGame` does not run, and `Scene + 0x6C` stays unchanged.
-`FieldGameData + 0x15C` stays at the mode `applySaveFile` wrote.
+After `applySaveFile`, the host copies the new-game flag from that function.
+An existing record (byte `0x10` of `savedata + file * 0x204`) stores 0 at `MainGame + 0x1C`.
+An empty record stores 1 there and clears the `u16` at `MainGame + 0x21E0A`.
+The host stores 0 at `FieldGameData + 0x15C`.
+A player slot whose entered byte is set and whose character word at `+0x0C` is 4 gets mode 1 at `+0x08`.
+`Scene + 0x6C` stays unchanged.
 The host then writes `MainGame + 0x14` from the Pro Controller setting.
 `sub_029872BC` would replace that byte from the play log.
 `sync_directed_controller` clears it when the GamePad screen is off and a directed pack is active.
@@ -424,6 +431,11 @@ The host then writes `MainGame + 0x14` from the Pro Controller setting.
 It calls `Scene::setCourse_Story` (`0x029941D0`) for the pack.
 `setCourse_Story` writes the next world and the next course, then calls `setNextScene` for `CourseTask`.
 `setNextScene` (`0x02994164`) queues the scene when `sub_0299477C` returns true, then calls `sub_02029B9C`.
+Before that call, `nsmbu_arm_story_checkpoint` writes a checkpoint when the live index is `-1` or the world and course differ.
+The index is the map node when `CourseSelectMgr` already has that node.
+Otherwise the index is 0.
+Goto is 0.
+The file byte is `header.last_file`.
 After that queue succeeds, `sub_024BADCC` compares the checkpoint with the pack.
 A result of `-1` sets next file 0, next goto `0xFF`, and enter type 1.
 Any other result copies checkpoint `+0x06` and `+0x07` into the next file and the next goto, and sets enter type 2.
@@ -441,18 +453,18 @@ These keyboard steps do not run for `--open`:
 
 - `writeBackAppliedSave` does not call `sub_029CFB54` for the three records.
 - `sub_029872BC` does not request `CourseSelectTask` for an existing file.
-- `sub_029872BC` does not call `setNewGame(false)` for an existing file.
 - `sub_029872BC` does not request `0x0202B570` for an empty file.
-- `sub_029872BC` does not write `Scene + 0x6C` or clear `FieldGameData + 0x15C`.
-- `setCheckPoint` does not run before the course, because the map enter never runs.
-- `MainGame + 0x1AC`, `+0x1B0`, and `+0x1B4` stay at `-1` after the apply.
-  `CourseSelectMap::sub_021E0288` (`0x021E0288`) reads those three fields.
-  It gets the path from `CourseSelectMgr::getPath` and walks that path to place the map camera.
+- `sub_029872BC` does not write `Scene + 0x6C`.
+- The host does store the new-game flag from the exists byte, and it does store 0 at `FieldGameData + 0x15C`.
+- The host writes the checkpoint before `setCourse_Story`. The map node index replaces index 0 when the map loads.
+- `MainGame + 0x1AC`, `+0x1B0`, and `+0x1B4` stay at `-1` until the map camera hook runs.
+  That hook writes the opened course's rail index into `+0x1B4`.
 
 ## Exit from the course
 
 A keyboard quit uses the checkpoint from `setCheckPoint`.
-`--open` never called `setCheckPoint`, so the checkpoint index stays `-1` until the runtime seeds it.
+`--open` writes a checkpoint before the course.
+The index is 0 until the map seed replaces it with the node index.
 
 `hook_02994164` clears `g_directed_pose` and `g_left_course` when the next scene is `CourseTask`.
 That clear runs as `--open` enters the course.
@@ -469,13 +481,17 @@ With `g_have_pack` set, the seed takes the world and course from the pack.
 It looks up the map node by name (`W201` for pack `2-1`).
 It writes that node into `MainGame + 0x19C`, `+0x1A0`, and `+0x1A4`.
 `write_map_camera_pose` writes the same node into `MainGame + 0x1AC`, `+0x1B0`, and `+0x1B4`.
-The seed then replaces `+0x1B4` with the rail index of the name `W201` when that rail exists in the section.
-`W201` is pack `2-1`.
-A quit from another pack still stores that rail in the camera node field.
+The seed then replaces `+0x1B4` with the rail index of the opened node name when that rail exists.
+Pack `1-1` uses the name `W101`.
+Pack `2-1` uses `W201`.
+`+0x1B4` is a rail index.
+The stride is `0x448` at path `+0x28`.
+The player node index stays in `+0x1A4`.
+Hook `0x021E0288` runs the seed once before the original camera select.
+Later map frames do not write that rail again.
 
-The player is placed on the pack node.
-The quit shot still frames the world entrance.
-For world 2 that entrance is `W2M0`.
+The player stands on the pack node.
+The quit shot uses that same node's rail.
 `CourseSelectCamera` at profile 857 stays at the origin.
 That origin is not the shot.
 

@@ -23,7 +23,9 @@ Use `vendor/decomp` for the body of a function, the member order, and the layout
 Use `references/Cemu` for HLE behaviour, not for names.
 
 `vendor/decomp` and `vendor/Nintendo-File-Formats` are submodules of this repository.
+`vendor/decomp/lib/sead` and `vendor/decomp/lib/ffl` are submodules of `vendor/decomp`.
 `vendor/fmt`, `vendor/imgui`, `vendor/xxHash`, and `vendor/metal-cpp` are submodules.
+Run `git submodule update --init --recursive vendor/decomp` before a decomp build.
 Run `git submodule update --init vendor/fmt vendor/imgui vendor/xxHash vendor/metal-cpp` before a build.
 The other trees here are gitignored local checkouts.
 The trees below are not name sources.
@@ -31,10 +33,10 @@ Open one when the task is in that library.
 
 | Tree | What it gives |
 | --- | --- |
-| `references/sead` | The sead engine and the related EAD libraries in NSMBU |
+| `vendor/decomp/lib/sead` | The sead engine and the agl and nw_ptcl packages |
 | `references/Eft` | NintendoWare Eft (particles) as in NSMBU |
 | `references/G3d` | NintendoWare G3d (3D) as in NSMBU |
-| `references/FFL` | The Wii U Face Library (Mii) as used by NSMBU |
+| `vendor/decomp/lib/ffl` | The Wii U Face Library (Mii) as used by NSMBU |
 | `references/Lyt` | Layout library |
 | `references/Snd` | Sound library |
 | `references/Sys` | System library |
