@@ -59,6 +59,8 @@ thread_local Cpu* g_cpu;
 
 void bind(Cpu* cpu) { g_cpu = cpu; }
 
+Cpu* cpu() { return g_cpu; }
+
 uint32_t guest_gpr(int index) {
     if (!g_cpu || index < 0 || index > 31) return 0;
     return g_cpu->r[index];
