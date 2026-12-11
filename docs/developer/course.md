@@ -501,6 +501,7 @@ Slot `+0x05` receives the section.
 Slot `+0x06` and checkpoint byte `+0x43` receive the node index.
 A later write of `rp_savedata.dat` stores that node in place of the location from boot.
 The keyboard path leaves the slot location until the player moves on the map and the game saves.
+Open items for this path are in [Remaining work for `--open`](../research/open-course.md).
 
 ## Course data files
 

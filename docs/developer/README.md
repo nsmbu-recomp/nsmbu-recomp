@@ -16,6 +16,7 @@ Notes for building, profiling, and changing the port.
 | Wind Waker v0.6 renderer ports | [../research/wwhd-v0.6-renderer.md](../research/wwhd-v0.6-renderer.md) |
 | Host changes from Wind Waker | [../research/wwhd-host.md](../research/wwhd-host.md) |
 | Recompiler changes from Wind Waker | [../research/wwhd-recomp.md](../research/wwhd-recomp.md) |
+| Remaining `--open` work | [../research/open-course.md](../research/open-course.md) |
 | Replay file format | [replay-format.md](replay-format.md) |
 | Decomp | [decomp.md](decomp.md) |
 | Course runtime | [course.md](course.md) |
