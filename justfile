@@ -31,6 +31,10 @@ record name *args:
 decomp *args:
     python3 tools/run/launch.py --decomp {{ args }}
 
+# Hidden boots of the recompiled game and the decomp build. Logs each status difference while both run.
+decomp-compare *args:
+    python3 tools/run/decomp_compare.py {{ args }}
+
 # Debug build, then launch. Does not set the performance-log environment.
 run *args:
     python3 tools/build/build.py

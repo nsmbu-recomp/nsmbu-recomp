@@ -19,6 +19,7 @@ Notes for building, profiling, and changing the port.
 | Remaining `--open` work | [../research/open-course.md](../research/open-course.md) |
 | Replay file format | [replay-format.md](replay-format.md) |
 | Decomp | [decomp.md](decomp.md) |
+| Decomp accuracy | [../research/decomp-accuracy.md](../research/decomp-accuracy.md) |
 | Course runtime | [course.md](course.md) |
 | Android engineer notes | [android/](android/) |
 

@@ -79,6 +79,14 @@ Set `NSMBU_EXIT_AT_FRAME` or the script refuses.
 Course pad logs live in `tools/replay/`.
 `just replay` plays one of those files.
 
+## Decomp compare
+
+`just decomp-compare` starts the recompiled game and the decomp build together.
+Both boots are hidden.
+The tool logs each status difference while both boots run.
+Set `NSMBU_EXIT_AT_FRAME` or pass `--exit-frame`.
+The details are in [Decomp accuracy](../research/decomp-accuracy.md).
+
 ## Other Python tools
 
 - `recomp/analyze.py` — branch islands in recomp output
