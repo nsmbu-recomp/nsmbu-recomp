@@ -46,7 +46,7 @@ That happens on a pipe or a level exit, when the box is applied outside the game
 
 ## What the port does
 
-The logic box is restored as soon as the model view-projection has been copied.
+`present_camera` copies the shared sample into the model view-projection and the course-tile matrices while the in-between box stays installed.
 Course tiles do not read that box when the picture is shown.
 `LayerMgr::calcDL` records their projection into the display list with `GX2SetVertexUniformReg`.
 A later present repeats that list.
@@ -56,7 +56,8 @@ The port writes the in-between camera into those words and keeps the negated ver
 One site in the shared tile upload (`0x0269110C`) names the projection for that compare.
 The individual course-layer draw functions are not hooked.
 The model pose is baked while that in-between camera is still installed.
-The logic box is restored before `procDraw_` runs.
+`hook_029C4FE4` restores the logic box after `procDraw_` returns.
+That order causes the jitter in [High frame rate camera jitter](../research/high-fps-jitter.md).
 The port waits for the render thread to copy that picture before it writes those uniforms again.
 Pipes and enemies already follow that matrix because their uniform block stays in memory.
 The tile matrix does not.

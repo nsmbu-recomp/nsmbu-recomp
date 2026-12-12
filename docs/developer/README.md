@@ -8,6 +8,7 @@ Notes for building, profiling, and changing the port.
 | Automation, playtests, and boots | [automation.md](automation.md) |
 | `NSMBU_*` environment variables | [env.md](env.md) |
 | Frame rate and the in-between camera | [framerate.md](framerate.md) |
+| High frame rate camera jitter | [../research/high-fps-jitter.md](../research/high-fps-jitter.md) |
 | How recompilation differs from Cemu | [how-it-works.md](how-it-works.md) |
 | Regional build maps | [builds.md](builds.md) |
 | Function names and hook addresses | [names.md](names.md) |
