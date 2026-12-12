@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Settings → Debug lists each environment switch. Turn one on there, then restart the game.
+
 ### Fixed
 
 - `--open` starts the course with the players from save file 1. Leaving the course returns you to that course on the world map.

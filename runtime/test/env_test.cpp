@@ -7,6 +7,10 @@ static_assert(gfxvk::kPresentImmediate != gfxvk::kPresentFifo);
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <string>
 
 static int failures = 0;
 
@@ -56,6 +60,124 @@ int main() {
 
     env::unset(env::VK_PRESENT_MODE);
     check(!env::VK_PRESENT_MODE.present(), "issue 59 present mode is not forced");
+
+    const env::Row* rows = env::catalog();
+    check(rows != nullptr, "catalog");
+    int cpu_rows = 0;
+    int placed_rows = 0;
+    bool saw_batch_chunk = false;
+    auto index_of = [&](const char* name) {
+        for (int i = 0; i < env::catalog_count; i++) {
+            if (std::strcmp(rows[i].var->name(), name) == 0) return i;
+        }
+        return -1;
+    };
+    for (int i = 0; i < env::catalog_count; i++) {
+        const env::Row& row = rows[i];
+        if (row.kind == env::Kind::Flag && (!row.label || !row.label[0])) {
+            std::fprintf(stderr, "FAIL: flag has an empty label: %s\n", row.var->name());
+            failures++;
+        }
+        if (row.tags & env::Tag_cpu) cpu_rows++;
+        if (row.tags & env::Tag_placed) placed_rows++;
+        if (std::strcmp(row.var->name(), "NSMBU_TEST_BATCH_CHUNK") == 0) {
+            saw_batch_chunk = true;
+            check(row.kind == env::Kind::Value, "batch chunk is a value");
+            check(row.group == env::Group::Tests, "batch chunk group");
+        }
+        if (std::strcmp(row.var->name(), "NSMBU_COLLISION_VIEWER") == 0)
+            check((row.tags & env::Tag_placed) != 0, "collision viewer placed");
+    }
+    check(saw_batch_chunk, "TEST_BATCH_CHUNK row");
+    check(cpu_rows == env::vulkan_cpu_path_count, "cpu row count");
+    check(env::vulkan_cpu_path_count == 15, "15 cpu paths");
+    check(placed_rows == 1, "one placed row");
+    for (int i = 0; i < env::vulkan_cpu_path_count; i++) {
+        const int index = index_of(env::vulkan_cpu_paths[i].name());
+        check(index >= 0 && (rows[index].tags & env::Tag_cpu) != 0, "cpu path tag");
+    }
+
+#ifndef NSMBU_SOURCE_DIR
+    check(false, "NSMBU_SOURCE_DIR is not set");
+#else
+    const std::filesystem::path root = std::filesystem::path(NSMBU_SOURCE_DIR) / "runtime/src";
+    check(std::filesystem::is_directory(root), "runtime/src exists");
+    if (std::filesystem::is_directory(root)) {
+        for (const auto& ent : std::filesystem::recursive_directory_iterator(root)) {
+            if (!ent.is_regular_file() || ent.path().filename() == "env.cpp") continue;
+            const std::string ext = ent.path().extension().string();
+            if (ext != ".h" && ext != ".hpp" && ext != ".cpp" && ext != ".mm" && ext != ".c") continue;
+            std::ifstream in(ent.path());
+            std::string line;
+            int number = 0;
+            while (std::getline(in, line)) {
+                number++;
+                const auto slash = line.find("//");
+                if (slash != std::string::npos) line.resize(slash);
+                for (size_t hit = line.find("getenv"); hit != std::string::npos; hit = line.find("getenv", hit + 6)) {
+                    const char* s = line.c_str() + hit;
+                    if (std::strncmp(s, "getenv", 6) != 0) continue;
+                    const char* p = s + 6;
+                    while (*p == ' ' || *p == '\t') p++;
+                    if (*p != '(') continue;
+                    p++;
+                    while (*p == ' ' || *p == '\t') p++;
+                    if (std::strncmp(p, "\"NSMBU_", 7) != 0) continue;
+                    std::fprintf(stderr, "FAIL: getenv of an NSMBU_ name: %s:%d\n", ent.path().c_str(), number);
+                    failures++;
+                }
+            }
+        }
+    }
+#endif
+
+    env::unset(env::LANGUAGE);
+    env::unset(env::VK_STATS);
+    env::unset(env::VK_FETCH_MEMO);
+    env::unset(env::NO_HOST_INPUT);
+    const std::string saved = (std::filesystem::temp_directory_path() / "nsmbu-env-test-settings.ini").string();
+    put_env(env::SETTINGS.name(), saved.c_str(), 1);
+    put_env(env::VK_STATS.name(), "shell", 1);
+    {
+        std::ofstream out(saved, std::ios::trunc);
+        out << "# comment\nkeep=yes\ndbg.NSMBU_LANGUAGE=1\ndbg.NSMBU_VK_FETCH_MEMO=0\ndbg.NSMBU_VK_STATS=9\n";
+        check(static_cast<bool>(out), "write settings");
+    }
+    env::apply_saved();
+    const int cli = index_of("NSMBU_LANGUAGE");
+    const int stats = index_of("NSMBU_VK_STATS");
+    const int fetch = index_of("NSMBU_VK_FETCH_MEMO");
+    check(cli >= 0 && env::LANGUAGE() && std::strcmp(env::LANGUAGE(), "1") == 0, "saved language");
+    check(cli >= 0 && !env::launch_locked(cli), "cli not locked");
+    check(fetch >= 0 && env::VK_FETCH_MEMO() && std::strcmp(env::VK_FETCH_MEMO(), "0") == 0, "cpu saved 0");
+    check(stats >= 0 && std::strcmp(env::VK_STATS(), "shell") == 0, "shell wins");
+    check(stats >= 0 && env::launch_locked(stats), "vk stats locked");
+    {
+        std::ofstream out(saved, std::ios::trunc);
+        out << "keep=yes\ndbg.NSMBU_LANGUAGE=9\ndbg.NSMBU_VK_FETCH_MEMO=0\ndbg.NSMBU_VK_STATS=9\n";
+    }
+    env::apply_saved();
+    check(env::LANGUAGE() && std::strcmp(env::LANGUAGE(), "1") == 0, "saved value does not overwrite");
+    check(cli >= 0 && env::launch_locked(cli), "cli locks on the next apply");
+    env::store_saved("dbg.NSMBU_LANGUAGE", "2");
+    {
+        std::ifstream in(saved);
+        std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        check(text.find("keep=yes") != std::string::npos, "store keeps other keys");
+        check(text.find("dbg.NSMBU_LANGUAGE=2") != std::string::npos, "store writes the key");
+    }
+    env::store_saved("dbg.NSMBU_LANGUAGE", nullptr);
+    {
+        std::ifstream in(saved);
+        std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        check(text.find("keep=yes") != std::string::npos, "clear keeps other keys");
+        check(text.find("dbg.NSMBU_LANGUAGE=") == std::string::npos, "clear removes the key");
+    }
+    std::filesystem::remove(saved);
+    env::unset(env::LANGUAGE);
+    env::unset(env::VK_STATS);
+    env::unset(env::VK_FETCH_MEMO);
+    env::unset(env::SETTINGS);
 
     if (failures) return 1;
     std::printf("env_test: all checks passed\n");

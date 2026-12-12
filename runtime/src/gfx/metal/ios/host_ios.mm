@@ -7,6 +7,7 @@
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <ctime>
 
 #include "audio/audio_out.h"
@@ -190,7 +191,16 @@ void post(std::function<void()> fn) {
     dispatch_async(dispatch_get_main_queue(), ^{ fn(); });
 }
 bool get(const char* key, std::string& value) { return gfx::host_setting(key, value); }
-void set(const char* key, const std::string& value) { gfx::set_host_setting(key, value); }
+void set(const char* key, const std::string& value) {
+    if (key && std::strncmp(key, "dbg.", 4) == 0) {
+        env::store_saved(key, value.c_str());
+        return;
+    }
+    gfx::set_host_setting(key, value);
+}
+void clear_key(const char* key) {
+    if (key && std::strncmp(key, "dbg.", 4) == 0) env::store_saved(key, nullptr);
+}
 void reload_settings() {}
 float res_scale() { return gfx::menu_res_scale(); }
 void set_res_scale(float s) { gfx::menu_set_res_scale(s); }

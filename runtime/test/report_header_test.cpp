@@ -82,7 +82,7 @@ int main() {
     g_env[env::VK_LAZY_DRAW_DONE.name()] = "0";
     g_env[env::VK_ASYNC_PRESENT.name()] = "off";
     expect(joined(vulkan_overrides(fake_env)),
-           "NSMBU_VK_FETCH_MEMO unset|NSMBU_VK_SAMPLER_MEMO=yes|NSMBU_VK_REUSE_VERTEX_SNAPSHOTS=0|"
+           "NSMBU_VK_FETCH_MEMO unset|NSMBU_VK_REUSE_VERTEX_SNAPSHOTS=0|NSMBU_VK_SAMPLER_MEMO=yes|"
            "NSMBU_VK_LAZY_DRAW_DONE=0|NSMBU_VK_ASYNC_PRESENT=off",
            "overrides in list order");
 

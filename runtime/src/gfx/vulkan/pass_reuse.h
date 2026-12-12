@@ -3,6 +3,8 @@
 // samples an absent target still ends the pass. NSMBU_VK_PASS_SUBSET=1 forces this on
 // and =0 forces it off. Unset follows the GPU: on for Mali and PowerVR.
 #pragma once
+#include "core/env.h"
+
 #include <array>
 #include <atomic>
 #include <cstdint>
@@ -24,8 +26,7 @@ inline bool gpu_default(uint32_t vendorID, const char* deviceName, const char** 
     if (why) *why = r;
     return on;
 }
-inline bool env_on(const char* name, bool def) {
-    const char* e = std::getenv(name);
+inline bool env_on(const char* e, bool def) {
     if (!e || !*e) return def;
     return std::atoi(e) != 0;
 }
@@ -33,7 +34,7 @@ inline std::atomic<bool>& subset_flag() { static std::atomic<bool> f{false}; ret
 inline bool subset_on() { return subset_flag().load(std::memory_order_relaxed); }
 inline bool configure(uint32_t vendorID, const char* deviceName, const char** why = nullptr) {
     const bool def = gpu_default(vendorID, deviceName, why);
-    subset_flag().store(env_on("NSMBU_VK_PASS_SUBSET", def), std::memory_order_relaxed);
+    subset_flag().store(env_on(env::VK_PASS_SUBSET(), def), std::memory_order_relaxed);
     return def;
 }
 struct Targets {

@@ -7,7 +7,6 @@ Notes for building, profiling, and changing the port.
 | Commands | [commands.md](commands.md) |
 | Automation, playtests, and boots | [automation.md](automation.md) |
 | `NSMBU_*` environment variables | [env.md](env.md) |
-| Debug tab for each variable | [../research/debug-env.md](../research/debug-env.md) |
 | Frame rate and the in-between camera | [framerate.md](framerate.md) |
 | How recompilation differs from Cemu | [how-it-works.md](how-it-works.md) |
 | Regional build maps | [builds.md](builds.md) |

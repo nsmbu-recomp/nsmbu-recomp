@@ -1,5 +1,6 @@
 #include "present_trim.h"
 #include "rendering_path.h"
+#include "core/env.h"
 #include "core/runtime.h"
 #include <cstdlib>
 
@@ -26,11 +27,11 @@ void main() {
 }  // namespace
 
 uint32_t mask() {
-    const char* e = std::getenv("NSMBU_VK_PRESENT_TRIM");
+    const char* e = env::VK_PRESENT_TRIM();
     if (e && *e) {
-        static const uint32_t v = [] {
+        static const uint32_t v = [&] {
             const uint32_t all = kShader | kClear | kHidden;
-            const uint32_t m = uint32_t(std::max(0, std::atoi(std::getenv("NSMBU_VK_PRESENT_TRIM")))) & all;
+            const uint32_t m = uint32_t(std::max(0, std::atoi(e))) & all;
             if (m == 0) LOG("[present trim] off (NSMBU_VK_PRESENT_TRIM=0)");
             return m;
         }();

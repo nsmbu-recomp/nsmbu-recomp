@@ -1,8 +1,11 @@
 # Runtime environment variables
 
 `runtime/src/core/env.h` is the list of `NSMBU_*` names the runtime reads.
-Each name is an `inline` `env::Var` in that header.
-`runtime/src/core/env.cpp` implements `env::unset`.
+Each name is one row in that header.
+The row is an inline `env::Var`.
+A flag row has a Debug label.
+A value row has an empty label.
+`runtime/src/core/env.cpp` implements `env::set`, `env::unset`, and `env::apply_saved`.
 
 A read is a call on the object.
 `env::NO_HOST_INPUT()` returns the same pointer `getenv` returns.
@@ -14,12 +17,16 @@ A read is a call on the object.
 The C++ name is the environment name without `NSMBU_`.
 `NSMBU_VK_DRAW_BATCH` is `env::VK_DRAW_BATCH`.
 
-To add a variable, add one `ENV` line in `runtime/src/core/env.h`.
-The Debug tab plan for each variable is [Debug tab for every environment variable](../research/debug-env.md).
+Add an `NSMBU_*` name only as a row in `runtime/src/core/env.h`.
+Give a flag a Debug label.
+Read the name through `env::Var`.
+Settings → Debug lists each row.
+The [Debug tab](#debug-tab) section says how the game saves a choice.
 
-A write stays `setenv` at the call site (`_putenv_s` on Windows).
-An `NSMBU_*` write passes `.name()`, as in `setenv(env::STATE_DIR.name(), path, 0)`.
-`env::unset(env::RENDERER_RUNTIME)` clears a catalog variable on every platform.
+`env::set` writes a catalog name and overwrites the current value.
+A call site can still call `setenv` with `.name()` (`_putenv_s` on Windows).
+`setenv(env::STATE_DIR.name(), path, 0)` is that form.
+`env::unset(env::RENDERER_RUNTIME)` clears a catalog name on every platform.
 
 Host names stay on `getenv`: `HOME`, `APPDATA`, `USER`, `USERNAME`, `USERPROFILE`, and `XDG_CONFIG_HOME`.
 The MoltenVK settings `MVK_CONFIG_USE_METAL_ARGUMENT_BUFFERS` and `MVK_CONFIG_PREFILL_METAL_COMMAND_BUFFERS` stay on `setenv` in the Vulkan backend.
@@ -31,7 +38,66 @@ They are not a second list of variable names.
 What a variable does stays in the doc that already describes it ([automation.md](automation.md), [vulkan.md](vulkan.md), the pages under [features/](../features/), and install notes under [user/](../user/)).
 This file is how a variable is defined in code, not a catalog of gameplay effects.
 
-The host test `env` in `runtime/test/env_test.cpp` covers `.name()`, a read after `setenv`, and `env::unset`.
+The host test `env` covers `.name()`, a read after `setenv`, and `env::unset`.
+It fails when a flag has an empty label.
+It fails when `runtime/src` passes an `NSMBU_` name to `getenv`.
+`env.cpp` is the file that may call `getenv` for a catalog name.
+
+## Debug tab
+
+Settings → Debug lists every row.
+A flag is a checkbox.
+A checked flag sets the variable to `1`.
+A cleared flag removes the variable.
+A cleared CPU-path flag saves `0`.
+`default_vulkan_cpu_paths` writes `1` only when that variable is unset.
+A value is a text field.
+An empty value removes the variable.
+The variable name is under the control.
+A text filter matches the label or the variable name.
+The Tests group starts closed.
+That group holds every `NSMBU_TEST_` row.
+
+Logs, World map, and the collision viewer stay on this tab.
+The five log boxes leave the `NSMBU_LOG_*` variables unset.
+`NSMBU_COLLISION_VIEWER` is tagged `placed`.
+The list skips a placed row.
+The collision box covers that variable.
+When `NSMBU_COLLISION_VIEWER` is set, that box stays locked.
+
+A name that is set at launch stays locked for that start.
+The saved key is `dbg.` plus the variable name.
+The file is `settings.ini` in the config directory.
+`NSMBU_SETTINGS` selects that file.
+When `NSMBU_NO_HOST_INPUT` is set, the game skips the file.
+
+`main` applies saved choices in this order:
+
+1. `apply_portable_mode`.
+2. The platform sets the config directory.
+3. `env::apply_saved`, with overwrite 0.
+4. The `NSMBU_SHADER_WARM` check that calls `setvbuf`.
+5. `default_vulkan_cpu_paths`.
+6. `apply_env_txt` on Android and iOS.
+
+On Android, step 2 sets `XDG_CONFIG_HOME`.
+On iOS, step 2 changes to the Documents directory.
+`apply_env_txt` overwrites a saved Debug choice.
+
+Restart the game after a change.
+A function-local `static const` keeps the first read.
+
+These rows show "This can quit or crash the game."
+
+- `NSMBU_TEST_CRASH_AT`
+- `NSMBU_TEST_HOST_CRASH`
+- `NSMBU_VK_FORCE_INIT_FAIL`
+- `NSMBU_EXIT_AT_FRAME`
+
+`HOME`, `USERPROFILE`, and `CANNON_RAW` stay outside the catalog.
+`env::expand_path` reads `HOME` and `USERPROFILE`.
+The `cpu` tag builds `vulkan_cpu_paths`.
+That array has 15 entries.
 
 ## Frame interpolation
 

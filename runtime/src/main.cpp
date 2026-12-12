@@ -464,34 +464,42 @@ static void apply_env_txt() {
 #endif
 
 int main(int argc, char** argv) {
-    if (const char* warm = env::SHADER_WARM())
-        if (*warm && std::strcmp(warm, "0")) std::setvbuf(stderr, nullptr, _IONBF, 0);
     apply_portable_mode();
-    default_vulkan_cpu_paths();
 #ifdef _WIN32
 
     timeBeginPeriod(1);
 #endif
 #ifdef __ANDROID__
 
-    if (const char* dir = SDL_GetAndroidExternalStoragePath()) {
-        if (chdir(dir) != 0) fprintf(stderr, "cannot enter %s\n", dir);
-        setenv("XDG_CONFIG_HOME", (std::string(dir) + "/config").c_str(), 1);
-
-        setenv(env::VK_DRAW_BATCH.name(), "2048", 0);
-
-        if (!env::INTERP()) interp::set_mode(1);
-
-        apply_env_txt();
+    const char* android_dir = SDL_GetAndroidExternalStoragePath();
+    if (android_dir) {
+        if (chdir(android_dir) != 0) fprintf(stderr, "cannot enter %s\n", android_dir);
+        setenv("XDG_CONFIG_HOME", (std::string(android_dir) + "/config").c_str(), 1);
     }
 #endif
 #if TARGET_OS_IPHONE
     // the app's Documents folder, which the Files app and Finder show: game/, nsmbu/save/, env.txt, logs
+    bool ios_docs = false;
     if (const char* home = getenv("HOME")) {
         const std::string docs = std::string(home) + "/Documents";
         if (chdir(docs.c_str()) != 0) fprintf(stderr, "cannot enter %s\n", docs.c_str());
+        ios_docs = true;
+    }
+#endif
+    env::apply_saved();
+    if (const char* warm = env::SHADER_WARM())
+        if (*warm && std::strcmp(warm, "0")) std::setvbuf(stderr, nullptr, _IONBF, 0);
+    default_vulkan_cpu_paths();
+#ifdef __ANDROID__
+
+    if (android_dir) {
+        setenv(env::VK_DRAW_BATCH.name(), "2048", 0);
+        if (!env::INTERP()) interp::set_mode(1);
         apply_env_txt();
     }
+#endif
+#if TARGET_OS_IPHONE
+    if (ios_docs) apply_env_txt();
 #endif
     bool warm_shaders = false;
 #ifdef NSMBU_HAS_VULKAN

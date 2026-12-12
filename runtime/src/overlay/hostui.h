@@ -10,6 +10,7 @@ void post(std::function<void()> fn);
 
 bool get(const char* key, std::string& value);
 void set(const char* key, const std::string& value);
+void clear_key(const char* key);
 void reload_settings();
 
 float res_scale();

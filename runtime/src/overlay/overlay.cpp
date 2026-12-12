@@ -2082,6 +2082,110 @@ void restart_button(const char* why) {
     if (ImGui::Button("Restart now")) ask_restart(why);
 }
 
+bool env_text_has(const char* hay, const char* needle) {
+    if (!needle || !needle[0]) return true;
+    if (!hay) return false;
+    auto lower = [](char c) { return (c >= 'A' && c <= 'Z') ? char(c - 'A' + 'a') : c; };
+    for (const char* h = hay; *h; ++h) {
+        const char* a = h;
+        const char* b = needle;
+        while (*a && *b && lower(*a) == lower(*b)) {
+            ++a;
+            ++b;
+        }
+        if (!*b) return true;
+    }
+    return false;
+}
+void env_row_help(bool locked, bool quits) {
+    const char* text = nullptr;
+    if (locked && quits) text = "Set at launch. This start keeps that value. This can quit or crash the game.";
+    else if (locked) text = "Set at launch. This start keeps that value.";
+    else if (quits) text = "This can quit or crash the game.";
+    if (text) help(text);
+}
+void draw_env_catalog() {
+    note("Restart the game to apply a change.");
+    static char filter[96] = {};
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 18.0f);
+    ImGui::InputTextWithHint("##env-filter", "Label or variable name", filter, sizeof filter);
+    struct Field {
+        char text[192];
+        bool ready;
+    };
+    static std::vector<Field> fields;
+    if (static_cast<int>(fields.size()) != env::catalog_count) fields.assign(env::catalog_count, Field{});
+    const env::Row* rows = env::catalog();
+    const bool filtering = filter[0] != 0;
+    static bool was_filtering = false;
+    for (unsigned g = 0; g <= static_cast<unsigned>(env::Group::Tests); g++) {
+        const auto group = static_cast<env::Group>(g);
+        int shown = 0;
+        for (int i = 0; i < env::catalog_count; i++) {
+            const env::Row& row = rows[i];
+            if (row.group != group || (row.tags & env::Tag_placed)) continue;
+            if (filtering && !env_text_has(row.label, filter) && !env_text_has(row.var->name(), filter)) continue;
+            shown++;
+        }
+        if (!shown) continue;
+        if (filtering) ImGui::SetNextItemOpen(true, ImGuiCond_Always);
+        else if (was_filtering && group == env::Group::Tests) ImGui::SetNextItemOpen(false, ImGuiCond_Always);
+        ImGuiTreeNodeFlags flags = 0;
+        if (group != env::Group::Tests) flags |= ImGuiTreeNodeFlags_DefaultOpen;
+        if (!ImGui::CollapsingHeader(env::group_label(group), flags)) continue;
+        for (int i = 0; i < env::catalog_count; i++) {
+            const env::Row& row = rows[i];
+            if (row.group != group || (row.tags & env::Tag_placed)) continue;
+            if (filtering && !env_text_has(row.label, filter) && !env_text_has(row.var->name(), filter)) continue;
+            const bool locked = env::launch_locked(i);
+            const bool quits = (row.tags & env::Tag_quit) != 0;
+            const std::string key = std::string("dbg.") + row.var->name();
+            ImGui::PushID(row.var->name());
+            if (row.kind == env::Kind::Flag) {
+                bool v = false;
+                if (check(row.label, row.var->on(), &v, !locked)) {
+                    if (v) {
+                        env::set(*row.var, "1");
+                        hostui::post([key] { hostui::set(key.c_str(), "1"); });
+                    } else if (row.tags & env::Tag_cpu) {
+                        env::set(*row.var, "0");
+                        hostui::post([key] { hostui::set(key.c_str(), "0"); });
+                    } else {
+                        env::unset(*row.var);
+                        hostui::post([key] { hostui::clear_key(key.c_str()); });
+                    }
+                }
+            } else {
+                Field& field = fields[static_cast<size_t>(i)];
+                if (!field.ready) {
+                    if (const char* e = (*row.var)()) std::snprintf(field.text, sizeof field.text, "%s", e);
+                    else field.text[0] = 0;
+                    field.ready = true;
+                }
+                ImGui::BeginDisabled(locked);
+                ImGui::SetNextItemWidth(ImGui::GetFontSize() * 18.0f);
+                ImGui::InputText("##value", field.text, sizeof field.text);
+                const bool edited = ImGui::IsItemDeactivatedAfterEdit();
+                ImGui::EndDisabled();
+                if (edited && !locked) {
+                    if (field.text[0] == 0) {
+                        env::unset(*row.var);
+                        hostui::post([key] { hostui::clear_key(key.c_str()); });
+                    } else {
+                        const std::string text = field.text;
+                        env::set(*row.var, text.c_str());
+                        hostui::post([key, text] { hostui::set(key.c_str(), text); });
+                    }
+                }
+            }
+            ImGui::TextDisabled("%s", row.var->name());
+            env_row_help(locked, quits);
+            ImGui::PopID();
+        }
+    }
+    was_filtering = filtering;
+}
+
 void tab_debug() {
     bool v;
     heading("Logs");
@@ -2121,6 +2225,8 @@ void tab_debug() {
     }
     if (env_locked) help("NSMBU_COLLISION_VIEWER is set for this start and takes precedence.");
     else help("Draw solid tiles in blue and actor hitboxes in red over the course.");
+
+    draw_env_catalog();
 }
 
 #ifdef __ANDROID__

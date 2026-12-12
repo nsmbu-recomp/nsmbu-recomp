@@ -8,9 +8,9 @@
 #include <thread>
 #include <utility>
 
-inline bool batch_runs_on() { return draw_batch::env_on("NSMBU_VK_BATCH_RUNS"); }
+inline bool batch_runs_on() { return draw_batch::env_on(env::VK_BATCH_RUNS()); }
 inline bool batch_can_hold(const uint32_t* r) {
-    static const bool blocked = draw_batch::runs_blocked(std::getenv("NSMBU_VK_BATCH_RUNS"), intel_classic_active());
+    static const bool blocked = draw_batch::runs_blocked(env::VK_BATCH_RUNS(), intel_classic_active());
     const bool gs = r[REGADDR::VGT_GS_MODE] != 0;
     const bool ok = batch_runs_on() && R.device && !gs && !blocked;
     static int logged = 0;
@@ -24,7 +24,7 @@ inline bool batch_can_hold(const uint32_t* r) {
 inline void batch_register() {
     static const bool registered = [] {
         draw_batch::can_hold() = batch_can_hold;
-        if (draw_batch::runs_blocked(std::getenv("NSMBU_VK_BATCH_RUNS"), intel_classic_active()))
+        if (draw_batch::runs_blocked(env::VK_BATCH_RUNS(), intel_classic_active()))
             LOG("[vulkan batch] same-state runs off (Intel Windows render passes; NSMBU_VK_BATCH_RUNS=1 turns them on)");
         else
             LOG("[vulkan batch] same-state runs %s (NSMBU_VK_BATCH_RUNS)", batch_runs_on() ? "on" : "off");
@@ -146,7 +146,7 @@ inline void batch_draw_run(const uint32_t* r, uint32_t prim, uint32_t count, uin
     if (!batch_accept(r, run, b)) return;
     struct Clear { ~Clear() { batch_draw() = nullptr; } } clear;
     static const uint32_t testChunk = [] {
-        const char* e = std::getenv("NSMBU_TEST_BATCH_CHUNK");
+        const char* e = env::TEST_BATCH_CHUNK();
         return e ? uint32_t(std::atoi(e)) : 0u;
     }();
     const uint32_t chunk = testChunk ? std::min(testChunk, b.layout->pieces) : b.layout->pieces;

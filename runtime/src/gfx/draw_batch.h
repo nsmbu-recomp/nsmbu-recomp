@@ -3,6 +3,8 @@
 // turns that off. NSMBU_VK_INDEX_RUNS=0 turns off joining consecutive indexed draws.
 // Render thread only.
 #pragma once
+#include "core/env.h"
+
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -23,12 +25,11 @@ using CanHold = bool (*)(const uint32_t* regs);
 inline CanHold g_canHold = nullptr;
 inline CanHold& can_hold() { return g_canHold; }
 
-inline bool env_on(const char* name) {
-    const char* e = std::getenv(name);
+inline bool env_on(const char* e) {
     return !(e && *e && std::strcmp(e, "0") == 0);
 }
 inline bool runs_on() {
-    static const bool on = env_on("NSMBU_VK_BATCH_RUNS");
+    static const bool on = env_on(env::VK_BATCH_RUNS());
     return on;
 }
 // An explicit NSMBU_VK_BATCH_RUNS value wins. Unset keeps runs off on an old Intel
@@ -38,7 +39,7 @@ inline bool runs_blocked(const char* env, bool classicIntel) {
     return classicIntel;
 }
 inline bool index_runs_on() {
-    static const bool on = env_on("NSMBU_VK_INDEX_RUNS");
+    static const bool on = env_on(env::VK_INDEX_RUNS());
     return on;
 }
 

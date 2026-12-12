@@ -278,6 +278,13 @@ void set(const char* key, const std::string& value) {
     load_locked();
     if (store_locked(key, value)) save_locked();
 }
+void clear_key(const char* key) {
+    if (!key || !*key) return;
+    std::lock_guard<std::mutex> lk(g_mu);
+    load_locked();
+    if (!g_values.erase(key)) return;
+    save_locked();
+}
 void reload_settings() {
     std::lock_guard<std::mutex> lk(g_mu);
     g_loaded = false;
