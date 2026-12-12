@@ -205,6 +205,9 @@ bool page_span(uint32_t addr, uint32_t size, uint32_t& shift, uint32_t& firstPag
 }
 
 bool readable(uint32_t addr, uint32_t size) {
+    // The first 64 KiB is the guest null page. A range that runs past the 32-bit space is absent too.
+    // Both stay absent when write tracking is off. A failed page lookup below reports the rest as readable.
+    if (addr < 0x10000u || (uint64_t)addr + size > 0x100000000ull) return false;
     uint64_t first, last;
     if (!page_range(addr, size, first, last)) return true;
     for (uint64_t p = first; p <= last; p++)

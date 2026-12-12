@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- The game no longer closes on the cannon close-up before Morton (#133).
 - A crash while the game prepares a shader no longer stops the next start.
 - A graphics card you chose that cannot show the window is replaced by the automatic choice.
 - On Wayland, an NVIDIA graphics card shows the picture without a stall.
