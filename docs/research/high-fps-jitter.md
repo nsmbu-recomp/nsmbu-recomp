@@ -1,12 +1,16 @@
 # High frame rate camera jitter
 
-Some terrain and some entities jitter when the frame rate is above 60 and the camera moves.
-The ground tiles and the character models stay smooth.
+Some terrain and some entities jittered when the frame rate was above 60 and the camera moved.
+The ground tiles and the character models stayed smooth.
 This is the same mismatch that 0.9.0 closed.
-The picture uses one camera sample for those draws and a different sample for the others.
+The picture used one camera sample for those draws and a different sample for the others.
 
 The design of the in-between camera is in [Frame rate](../developer/framerate.md).
-This note is why that design is not what the draw hook does now.
+The measured ground steps are in [Measured ground step](../developer/framerate.md#measured-ground-step).
+`hook_029C4FE4` leaves the shared sample installed through the game draw.
+`hook_024FBF6C` writes the blended pose again after `calcView` and does not restore the logic box there.
+The logic box returns after `procDraw_` returns.
+An earlier restore put the ground back on the 60 Hz step, because the course layer reads the live ortho.
 
 ## The earlier fix
 
@@ -30,79 +34,76 @@ It copies that sample into each model view-projection.
 `publish_tile_matrix` writes the same sample into the recorded course-tile matrices.
 The tile draw keeps the negated vertical scale.
 
-The port restores the logic view box before `ApplicationFramework::procDraw_` at `0x029C4FE4`.
-Draws that read the live box stay on the logic step.
-That step matches the positions those draws already computed.
-The baked matrices keep the shared sample.
-The ground and the characters then move together.
+An early restore put the logic view box back before `ApplicationFramework::procDraw_` at `0x029C4FE4`.
+Draws that read the live box then stayed on the logic step.
+The course layer is one of those draws.
+The ground stepped at 60 Hz while the characters kept the shared sample.
 
-## The draw leaves the sample open
+## The draw used to leave the sample open
 
 `hook_029C4FE4` calls `apply_hold_camera` with restore set to false.
-`present_camera` leaves `g_box_open` set.
-The in-between box stays installed.
+`present_camera` used to leave `g_box_open` set through the game draw.
 `present_models` bakes poses while that box is installed.
-`f_029C4FE4_orig` then runs the whole draw.
-`finish_open_camera` restores the logic box only after that draw returns.
+The old hook then ran `f_029C4FE4_orig` and called `finish_open_camera` only after that draw returned.
 
-That is the order the frame-rate page says not to use.
-The in-between box stays up for `calcView` and for every other draw in `procDraw_`.
-Those draws use positions from the logic step.
-The camera sample is the hold fraction.
-The two samples differ while the camera moves.
-The picture jitters.
-
-`hook_024FBF6C` returns when `g_box_open` is set.
-The game `calcView` copies the open box before that return.
-The port does not write a fresh shared sample for that model.
-The port does not restore the logic box.
-A model that `present_models` already baked can be overwritten here.
-The new uniform is the in-between camera and the logic-step pose.
+The in-between box stayed up for `calcView` and for every other draw in `procDraw_`.
+`calcView` rebuilt each model from the logic bones.
+The port did not write the blended pose again after that call.
+The uniform became the in-between camera and the logic-step pose.
+The picture jittered.
 
 The hold path in `hook_029C52CC` calls `apply_hold_camera` with restore left at true, before `f_029C5104`.
 The picture still goes through `hook_029C4FE4` afterward.
-That second call opens the box again and leaves it open for the draw.
+That second call opens the box again for the tile write and the pose bake.
 
-## Which draws jitter
+## What the port does
 
-These draws stay on the shared sample.
-Course tiles get `publish_tile_matrix` before the draw when `note_tile_uniform` kept their projection in `g_tile_proj`.
-Character models keep that sample when `present_models` baked their uniform.
+The picture measurements for this order are in [Measured ground step](../developer/framerate.md#measured-ground-step).
 
-These draws jitter.
-A course-layer draw repeats the logic-step projection from its display list when `g_tile_proj` does not keep that matrix.
-An entity or a terrain batch that reads `Renderer+0x10` during `procDraw_` uses the open in-between box.
-The logic step computed those positions.
+`finish_open_camera` runs after `f_029C4FE4_orig` returns.
+The shared sample stays installed for the course tiles.
+`hook_024FBF6C` runs while that box is open.
+The game `calcView` rebuilds model uniforms from the logic bones.
+The hook then writes the blended pose again and leaves the box in place.
+`finish_open_camera` restores the logic box after the render thread copies the picture.
 
-On the next logic picture the fraction is 1.
-The slip disappears.
-The slip returns on the next hold.
-That alternation is the jitter.
-
-Pipes and enemies that keep a model uniform follow the shared sample.
-The frame-rate page says their uniform block stays in memory.
-They jitter when `procDraw_` runs `calcView` again while the box is open.
-That call replaces the uniform block.
-
-Foreground grass is a separate path.
-`shift_baked_grass` moves recorded vertices by the gap between the record camera and the open box.
-The frame-rate page describes that shift.
-
-## What to change
-
-After the tile write and the pose bake, restore the logic box.
-Do that before `f_029C4FE4_orig`.
-Leave `g_box_open` clear for the game draw.
-`hook_024FBF6C` can then write the shared sample for each model.
-That hook restores the logic box after the write.
-Draws that only read the live box stay on the logic step with their positions.
+The grass shift still reads the open box.
+`baked_grass_delta` runs before the game draw.
 
 Do not publish the tile matrices after that restore.
 `publish_tile_matrix` reads the view box that is installed.
 The box at that moment has to be the shared sample.
 
-Check the picture with the camera moving in a course at 120 fps and at a cap above 120.
-The ground, the bricks, the characters, and the other terrain keep one screen position through a hold and the next logic picture.
-`NSMBU_INTERP_CAM_TRACE` logs the drawn box.
-A hold line shows the blended box.
-A logic line shows the current step.
+## Which draws slipped
+
+These draws stay on the shared sample.
+Course tiles get `publish_tile_matrix` before the draw when `note_tile_uniform` kept their projection in `g_tile_proj`.
+Character models keep that sample when `present_models` baked their uniform.
+
+The ground slipped when the logic box was restored before the draw.
+The course layer reads the live ortho at draw time, so that restore stepped the terrain at 60 Hz.
+The tile-matrix write does not replace that read.
+The view box and the ortho have to be the shared sample together while the course layer draws.
+
+On the next logic picture the fraction is 1.
+The slip disappeared.
+The slip returned on the next hold.
+That alternation was the jitter.
+
+Pipes and enemies that keep a model uniform follow the shared sample.
+The frame-rate page says their uniform block stays in memory.
+They slip when `procDraw_` runs `calcView` again while the box is open and the hook does not write the blended pose after that call.
+`hook_024FBF6C` writes that pose again and leaves the box installed.
+
+Foreground grass is a separate path.
+`shift_baked_grass` moves recorded vertices by the gap between the record camera and the open box.
+The frame-rate page describes that shift.
+
+## Check
+
+Run `tools/replay/ground_shift.py`.
+The script prints the yellow-block deltas from a 120 fps replay of course 1-1.
+`class: sample` means about 4 px on each present.
+`class: logic-step` means about 8 px.
+`class: split` means about 32 px.
+This note stays the task until the script prints `class: sample`.

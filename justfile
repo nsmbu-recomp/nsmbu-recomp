@@ -23,6 +23,10 @@ launch *args:
 replay *args:
     python3 tools/run/replay.py {{ args }}
 
+# Measure the 1-1 ground step at 120 fps. Prints yellow-block deltas.
+ground-shift:
+    python3 tools/replay/ground_shift.py
+
 # Record pad input while you play. just record NAME writes tools/replay/NAME.replay. A course token such as 1-1 opens that course.
 record name *args:
     python3 tools/run/record.py {{ name }} {{ args }}

@@ -26,6 +26,10 @@ Launch the **`decompile`** subagent with Task (`subagent_type` `decompile`) for 
 The parent procedure is the [`decompile` skill](../decompile/SKILL.md).
 Background on checks and the listing is [decomp.md](../../../docs/developer/decomp.md).
 
+A new address in `recomp/hooks.txt` rebuilds every guest file.
+`python3 tools/build/build.py` is that rebuild.
+Log the bound matrix from host code before you add the address.
+
 ## 3. A behavior that should match another run
 
 This loop can fail a behavior that should match another run.
@@ -46,3 +50,9 @@ Do one action.
 Then call `status()`.
 Then call `screenshot()`.
 Read `scene`, `course`, and `map` before you read the screenshot.
+
+A camera-scroll change uses `tools/replay/ground_shift.py`.
+The loop is done when that script prints the yellow-block deltas.
+The first screen of 1-1 keeps the camera fixed. This script is the check that can fail the change.
+Write a changelog Fixed line for that picture after the script prints `class: sample`.
+Until that print, [high-fps-jitter.md](../../../docs/research/high-fps-jitter.md) stays the task.

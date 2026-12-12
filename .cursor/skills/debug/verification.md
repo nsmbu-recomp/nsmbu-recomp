@@ -137,6 +137,8 @@ Checks that must keep passing belong in a `PlayCase`, not a one-off boot.
 `just scripting` with `open()`, then `status()`, `press()`, `stick()`, `screenshot()`, and `close()`.
 One debug game.
 Close it with `just scripting -c 'close()'` before a scripted boot.
+A camera-scroll change uses `tools/replay/ground_shift.py`.
+`python3 -m unittest tools/replay/test_ground_shift.py` checks the yellow-block classifier and does not start the game.
 
 ### Scripted boots
 

@@ -103,6 +103,11 @@ It sets `NSMBU_REPLAY_INPUT` to the file and opens the `course=` pack with `--op
 Other words go to `tools/run/launch.py`, as in `just replay 1-1 -- --trace`.
 A file with no `course=` line needs a course token such as `1-1`.
 
+`tools/replay/ground_shift.py` measures the ground step on course 1-1 at 120 fps.
+`just ground-shift` runs that script.
+It plays `tools/replay/1-1.replay` and prints the yellow-block deltas.
+The measured steps are in [Frame rate](framerate.md#measured-ground-step).
+
 ## Record
 
 `just record NAME` starts the debug game and writes pad input to `tools/replay/NAME.replay`.
