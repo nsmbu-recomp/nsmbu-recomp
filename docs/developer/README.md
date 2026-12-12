@@ -7,6 +7,7 @@ Notes for building, profiling, and changing the port.
 | Commands | [commands.md](commands.md) |
 | Automation, playtests, and boots | [automation.md](automation.md) |
 | `NSMBU_*` environment variables | [env.md](env.md) |
+| Debug tab for each variable | [../research/debug-env.md](../research/debug-env.md) |
 | Frame rate and the in-between camera | [framerate.md](framerate.md) |
 | How recompilation differs from Cemu | [how-it-works.md](how-it-works.md) |
 | Regional build maps | [builds.md](builds.md) |
@@ -15,6 +16,7 @@ Notes for building, profiling, and changing the port.
 | Performance measurements | [performance.md](performance.md) |
 | Wind Waker v0.6 renderer ports | [../research/wwhd-v0.6-renderer.md](../research/wwhd-v0.6-renderer.md) |
 | Host changes from Wind Waker | [../research/wwhd-host.md](../research/wwhd-host.md) |
+| HDR output plan | [../research/hdr.md](../research/hdr.md) |
 | Recompiler changes from Wind Waker | [../research/wwhd-recomp.md](../research/wwhd-recomp.md) |
 | Remaining `--open` work | [../research/open-course.md](../research/open-course.md) |
 | Replay file format | [replay-format.md](replay-format.md) |

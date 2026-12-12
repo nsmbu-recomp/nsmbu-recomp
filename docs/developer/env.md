@@ -15,6 +15,7 @@ The C++ name is the environment name without `NSMBU_`.
 `NSMBU_VK_DRAW_BATCH` is `env::VK_DRAW_BATCH`.
 
 To add a variable, add one `ENV` line in `runtime/src/core/env.h`.
+The Debug tab plan for each variable is [Debug tab for every environment variable](../research/debug-env.md).
 
 A write stays `setenv` at the call site (`_putenv_s` on Windows).
 An `NSMBU_*` write passes `.name()`, as in `setenv(env::STATE_DIR.name(), path, 0)`.
