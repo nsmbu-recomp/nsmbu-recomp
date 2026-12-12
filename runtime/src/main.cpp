@@ -405,7 +405,7 @@ static void print_help(const char* argv0) {
            "  --save DIR            Save data directory\n"
            "  --trace               Log HLE calls\n"
            "  --renderer API        metal or vulkan (also --renderer=API)\n"
-           "  --open W-C            Boot into a course pack with the native intro skip (e.g. 1-1)\n"
+           "  --open W-C[:F]        Boot into a course pack with the native intro skip (e.g. 1-1 or 1-1:2)\n"
 #ifdef NSMBU_HAS_METAL
            "  --warm-shaders        Fill the Metal shader cache and exit\n"
 #endif
@@ -416,18 +416,33 @@ static void print_help(const char* argv0) {
            name);
 }
 
-static bool valid_open_pack(const char* s) {
-    const char* dash = strchr(s, '-');
+static bool valid_open_pack(const char* s, std::string& pack, uint32_t& file) {
+    file = 0;
+    const char* end = s + strlen(s);
+    if (const char* colon = strchr(s, ':')) {
+        if (colon[1] < '1' || colon[1] > '3' || colon[2] != '\0') return false;
+        file = (uint32_t)(colon[1] - '1');
+        end = colon;
+    }
+    const char* dash = nullptr;
+    for (const char* q = s; q != end; ++q) {
+        if (*q == '-') {
+            dash = q;
+            break;
+        }
+    }
     if (!dash || dash == s || dash[-1] < '1' || dash[-1] > '9' || dash != s + 1) return false;
     const char* p = dash + 1;
-    if (*p == '0' || !*p) return false;
+    if (p == end || *p == '0') return false;
     long course = 0;
-    for (; *p; ++p) {
+    for (; p != end; ++p) {
         if (*p < '0' || *p > '9') return false;
         course = course * 10 + (*p - '0');
         if (course > 256) return false;
     }
-    return course >= 1;
+    if (course < 1) return false;
+    pack.assign(s, end);
+    return true;
 }
 
 #if defined(__ANDROID__) || TARGET_OS_IPHONE
@@ -492,22 +507,26 @@ int main(int argc, char** argv) {
         else if (!strcmp(argv[i], "--trace")) g_trace_hle = true;
         else if (!strcmp(argv[i], "--warm-shaders")) warm_shaders = true;
         else if (!strcmp(argv[i], "--open") && i + 1 < argc) {
-            const char* pack = argv[++i];
-            if (!valid_open_pack(pack)) {
-                fprintf(stderr, "--open expects a course pack like 1-1\n");
+            std::string pack;
+            uint32_t file = 0;
+            if (!valid_open_pack(argv[++i], pack, file)) {
+                fprintf(stderr, "--open expects a course pack like 1-1, or 1-1:2\n");
                 print_help(argv[0]);
                 return 1;
             }
-            mods::packages::set_open_pack(pack);
+            mods::packages::set_open_pack(std::move(pack));
+            mods::packages::set_open_file(file);
         }
         else if (!strncmp(argv[i], "--open=", 7)) {
-            const char* pack = argv[i] + 7;
-            if (!valid_open_pack(pack)) {
-                fprintf(stderr, "--open expects a course pack like 1-1\n");
+            std::string pack;
+            uint32_t file = 0;
+            if (!valid_open_pack(argv[i] + 7, pack, file)) {
+                fprintf(stderr, "--open expects a course pack like 1-1, or 1-1:2\n");
                 print_help(argv[0]);
                 return 1;
             }
-            mods::packages::set_open_pack(pack);
+            mods::packages::set_open_pack(std::move(pack));
+            mods::packages::set_open_file(file);
         }
 #ifdef NSMBU_HAS_VULKAN
         else if (!strcmp(argv[i], "--renderer-smoke")) renderer_smoke = true;

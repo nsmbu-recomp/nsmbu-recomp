@@ -22,7 +22,9 @@ struct View {
 void initialize();
 void reinitialize();
 void set_open_pack(std::string pack);
+void set_open_file(uint32_t file);
 std::string open_pack_value();
+uint32_t open_file_value();
 std::string directory();
 std::vector<View> list();
 bool install(const std::string& source,std::string& error,std::string* installed_id=nullptr);

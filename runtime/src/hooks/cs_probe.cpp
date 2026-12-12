@@ -36,11 +36,13 @@ static const uint32_t kFieldGame = GD(0x101D1604);
 static const uint32_t kMainGame = GD(0x101E7D7C);
 static const uint32_t kSaveMgr = GD(0x101E7DA4);
 static const uint32_t kAglRenderer = GD(0x101E8A2C);
+static const uint32_t kCourseSelectTask = GD(0x101CC96C);
+static const uint32_t kMapClearState = GD(0x101FD3C8);
 static const uint32_t kSaveSlotSize = 0x204u;
 static const uint32_t kPathNodeSize = 0x68;
 
 static bool course_pair_ok(uint8_t world, uint8_t course) {
-    return world != 0xFFu && world <= 8u && course != 0xFFu && course <= 40u;
+    return world != 0xFFu && world <= 8u && course != 0xFFu;
 }
 
 static bool read_course_info(uint8_t* world_out, uint8_t* course_out) {
@@ -54,11 +56,11 @@ static bool read_course_info(uint8_t* world_out, uint8_t* course_out) {
         world = next_world;
         course = next_course;
     }
-    if (world == 0xFFu || course == 0xFFu || course > 40u) {
+    if (world == 0xFFu || course == 0xFFu) {
         const uint8_t now_world = ld8(info + 0x00);
         const uint8_t now_course = ld8(info + 0x01);
         if ((world == 0xFFu || world > 8u) && now_world != 0xFFu) world = now_world;
-        if ((course == 0xFFu || course > 40u) && now_course != 0xFFu) course = now_course;
+        if (course == 0xFFu && now_course != 0xFFu) course = now_course;
     }
     if (world_out) *world_out = world;
     if (course_out) *course_out = course;
@@ -135,12 +137,12 @@ static bool find_course_map_node(uint8_t world, uint8_t course, uint32_t* sectio
 }
 
 static void write_checkpoint(uint32_t data, int32_t index, uint8_t world, uint8_t course,
-                             uint8_t file, const uint8_t banner[3]) {
+                             uint8_t file, uint8_t goto_no, const uint8_t banner[3]) {
     st32(data + 0x00u, (uint32_t)index);
     st8(data + 0x04u, world);
     st8(data + 0x05u, course);
     st8(data + 0x06u, file);
-    st8(data + 0x07u, 0);
+    st8(data + 0x07u, goto_no);
     st32(data + 0x08u, 0);
     st8(data + 0x0Cu, 0xFF);
     st8(data + 0x0Du, 0xFF);
@@ -177,6 +179,7 @@ static void seed_player_map_fields(uint32_t player, uint32_t node, uint8_t world
 static bool g_left_course = false;
 static bool g_quit_view_done = false;
 static bool g_return_camera_set = false;
+static bool g_map_unlock_sent = false;
 static void sync_directed_controller();
 static bool g_directed_pose = false;
 static bool g_have_pack = false;
@@ -542,7 +545,7 @@ static bool seed_map_return_pose(uint32_t player, bool pack_create_pos) {
         if (field_game != 0 && (checkpoint_missing() || map_pose_override_active())) {
             uint32_t info = ld32(kCourseInfo);
             uint8_t file = info != 0 ? ld8(info + 0x12) : 0;
-            write_checkpoint(field_game + 0x10, (int32_t)node_idx, world, course, file, banner);
+            write_checkpoint(field_game + 0x10, (int32_t)node_idx, world, course, file, 0xFF, banner);
         }
     }
     uint32_t mgr = ld32(kCourseSelectMgr);
@@ -587,7 +590,7 @@ extern "C" void nsmbu_arm_story_checkpoint(uint8_t world, uint8_t course) {
     uint32_t node_idx = 0;
     int32_t cp = 0;
     if (find_course_map_node(world, course, &section, &node_idx, nullptr)) cp = (int32_t)node_idx;
-    write_checkpoint(data, cp, world, course, file, banner);
+    write_checkpoint(data, cp, world, course, file, 0xFF, banner);
 }
 
 extern "C" bool nsmbu_apply_map_pose(int32_t world, int32_t section, int32_t node, int32_t course) {
@@ -599,6 +602,12 @@ extern "C" bool nsmbu_apply_map_pose(int32_t world, int32_t section, int32_t nod
     st32(game + 0x1A4u, (uint32_t)node);
     st32(game + 0x1A8u, (uint32_t)course);
     write_map_camera_pose(game, (uint32_t)world, (uint32_t)section, (uint32_t)node);
+    if (course >= 0 && course <= 255) {
+        char rail_name[8];
+        snprintf(rail_name, sizeof(rail_name), "W%u%02u", (unsigned)world + 1u, (unsigned)course + 1u);
+        int rail = camera_rail_index((uint32_t)world, (uint32_t)section, rail_name);
+        if (rail >= 0) st32(game + 0x1B4u, (uint32_t)rail);
+    }
     st32(game + 0x2Cu, ld32(game + 0x2Cu) | 8u);
     uint8_t banner[3] = {0xFF, 0xFF, 0xFF};
     if (course >= 0 && course <= 255) {
@@ -617,7 +626,7 @@ extern "C" bool nsmbu_apply_map_pose(int32_t world, int32_t section, int32_t nod
         uint32_t info = ld32(kCourseInfo);
         uint8_t file = info != 0 ? ld8(info + 0x12) : 0;
         uint8_t course_b = course < 0 ? 0 : (uint8_t)course;
-        write_checkpoint(field_game + 0x10, node, (uint8_t)world, course_b, file, banner);
+        write_checkpoint(field_game + 0x10, node, (uint8_t)world, course_b, file, 0xFF, banner);
     }
     uint32_t save_mgr = ld32(kSaveMgr);
     uint32_t savedata = save_mgr != 0 ? ld32(save_mgr + 0x24u) : 0;
@@ -714,7 +723,23 @@ extern "C" void nsmbu_map_pose_tick(void) {
     if (hits == 0) LOG("[map] no bone near the course");
 }
 
+static void arm_open_map_clear() {
+    if (g_map_unlock_sent || !g_have_pack || !g_left_course) return;
+    if (ld32(kAreaTask) != 0) return;
+    uint32_t task = ld32(kCourseSelectTask);
+    if (!in_mem2(task) || task + 0xE8u >= mem::kMem2End) return;
+    if (ld32(task + 0xE4u) != kMapClearState) return;
+    if (ld8(task + 0xDC9u) == 0) {
+        g_map_unlock_sent = true;
+        return;
+    }
+    if (ld8(task + 0xDCAu) != 0) return;
+    st8(task + 0xDCAu, 1);
+    g_map_unlock_sent = true;
+}
+
 extern "C" void nsmbu_align_map_camera(void) {
+    arm_open_map_clear();
     if (!g_left_course || ld32(kAreaTask) != 0) return;
     if (g_quit_view_done) return;
     g_quit_view_done = shift_quit_view();
@@ -835,6 +860,7 @@ extern "C" void nsmbu_mark_course_left(void) {
     g_left_course = true;
     g_quit_view_done = false;
     g_return_camera_set = false;
+    g_map_unlock_sent = false;
     if (!g_have_pack) return;
     sync_directed_controller();
 }

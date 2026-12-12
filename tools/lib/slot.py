@@ -3,7 +3,8 @@ import re
 import sys
 
 _SLOT = re.compile(r"^([1-5])$")
-_WORLD = re.compile(r"^\d+-\d+$")
+_WORLD = re.compile(r"^\d+-\d+(?::[123])?$")
+_WORLD_FILE = re.compile(r"^\d+-\d+:")
 _FILE_PACK = re.compile(r"^([1-9])-([1-9]\d*)$")
 LOAD_FRAME = 200
 def _course_res_packs():
@@ -79,6 +80,8 @@ def take_args(args):
                 sys.exit("pass a save slot or a course pack, not both")
             pack = arg
             continue
+        if _WORLD_FILE.match(arg):
+            sys.exit("course pack file must be 1, 2, or 3, such as 1-1:2")
         match = _SLOT.fullmatch(arg)
         if match:
             if slot is not None:

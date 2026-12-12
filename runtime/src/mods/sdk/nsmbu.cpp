@@ -825,6 +825,7 @@ void native_note(uint64_t step, const std::string& message) {
 
 void native_intro_skip_tick_impl(uint64_t step) {
     static const std::string pack = mods::packages::open_pack_value();
+    static const uint32_t file = mods::packages::open_file_value();
     if (pack.empty()) return;
     if (!g_native_skip.active) {
         int world = 0;
@@ -881,14 +882,14 @@ void native_intro_skip_tick_impl(uint64_t step) {
     g_native_skip.file_select_steps = 0;
     if (!g_native_skip.opened) {
         std::string save_err;
-        if (!apply_save_file(0, g_native_skip.world, g_native_skip.course, true, save_err)) {
+        if (!apply_save_file(file, g_native_skip.world, g_native_skip.course, true, save_err)) {
             native_note(step, "apply_save " + save_err);
             return;
         }
         g_native_skip.opened = true;
         char message[64];
-        std::snprintf(message, sizeof message, "apply save 1 entry %d-%d",
-                      g_native_skip.world + 1, g_native_skip.course + 1);
+        std::snprintf(message, sizeof message, "apply save %u entry %d-%d",
+                      file + 1, g_native_skip.world + 1, g_native_skip.course + 1);
         native_note(step, message);
     }
     if (!g_native_skip.requested) {

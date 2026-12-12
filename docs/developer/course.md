@@ -406,8 +406,9 @@ If the popup remains, the skip forces `TitleScene`.
 The skip does not open `MenuScene`.
 The skip does not call `confirmFile`.
 
-The skip calls `apply_save_file(0, world, course, true)`.
+The default skip still calls `apply_save_file(0, world, course, true)`.
 File index 0 is save file 1.
+`W-C:F` passes file index F-1.
 The keyboard confirm can select file 1, file 2, or file 3.
 `apply_save_file` writes `header.last_file`.
 It writes the pack into `CourseInfo` next world and next course.
@@ -434,7 +435,7 @@ It calls `Scene::setCourse_Story` (`0x029941D0`) for the pack.
 Before that call, `nsmbu_arm_story_checkpoint` writes a checkpoint when the live index is `-1` or the world and course differ.
 The index is the map node when `CourseSelectMgr` already has that node.
 Otherwise the index is 0.
-Goto is 0.
+Goto is `0xFF`.
 The file byte is `header.last_file`.
 After that queue succeeds, `sub_024BADCC` compares the checkpoint with the pack.
 A result of `-1` sets next file 0, next goto `0xFF`, and enter type 1.

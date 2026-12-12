@@ -148,6 +148,8 @@ On macOS the same program is `NSMBU.app/Contents/MacOS/nsmbu`.
   The default folder is `nsmbu/save`.
 - `--open W-C` opens that course and skips the intro.
   `W-C` is one world digit and a course number, such as `1-1`.
+  `:2` or `:3` selects that save file.
+  No suffix still uses save file 1.
 - `--renderer API` chooses `metal` or `vulkan` for this start.
   `--renderer=vulkan` is the same option.
 - `--trace` writes each host library call to the log.

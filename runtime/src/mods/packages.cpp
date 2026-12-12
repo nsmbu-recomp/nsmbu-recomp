@@ -38,6 +38,7 @@ std::mutex mutex;
 std::map<std::string,Record> records;
 Value database;
 std::string open_pack;
+uint32_t open_file=0;
 fs::path root;
 bool ready=false;
 std::string last_problem;
@@ -288,7 +289,9 @@ template<class Fn> bool operation(std::string& error,Fn fn){try{std::lock_guard 
 
 
 void set_open_pack(std::string pack){std::lock_guard guard(mutex);open_pack=std::move(pack);}
+void set_open_file(uint32_t file){std::lock_guard guard(mutex);open_file=file;}
 std::string open_pack_value(){std::lock_guard guard(mutex);return open_pack;}
+uint32_t open_file_value(){std::lock_guard guard(mutex);return open_file;}
 void reinitialize(){
     {
         std::lock_guard guard(mutex);

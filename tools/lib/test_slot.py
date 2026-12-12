@@ -20,6 +20,23 @@ class TakeArgs(unittest.TestCase):
         self.assertEqual(p, "2-3")
         self.assertEqual(rest, [])
 
+    def test_pack_save_file(self):
+        s, p, rest = slot.take_args(["1-1:2", "--trace"])
+        self.assertIsNone(s)
+        self.assertEqual(p, "1-1:2")
+        self.assertEqual(rest, ["--trace"])
+
+    def test_pack_file_is_not_a_slot(self):
+        s, p, rest = slot.take_args(["1-1:1"])
+        self.assertIsNone(s)
+        self.assertEqual(p, "1-1:1")
+        self.assertEqual(rest, [])
+
+    def test_bad_pack_file(self):
+        for arg in ("1-1:0", "1-1:4", "1-1:", "1-1:12", "1-1:2x"):
+            with self.assertRaises(SystemExit):
+                slot.take_args([arg])
+
     def test_take_slot_strips_pack(self):
         s, rest = slot.take_slot(["1-1", "extra"])
         self.assertIsNone(s)
@@ -28,6 +45,8 @@ class TakeArgs(unittest.TestCase):
     def test_rejects_both(self):
         with self.assertRaises(SystemExit):
             slot.take_args(["1", "1-1"])
+        with self.assertRaises(SystemExit):
+            slot.take_args(["1", "1-1:2"])
 
     def test_rejects_two_slots(self):
         with self.assertRaises(SystemExit):

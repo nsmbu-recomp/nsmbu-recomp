@@ -9,7 +9,8 @@ Addresses are USA v1.3.0.
 The runtime has a native boot skip.
 `nsmbu run W-C`, `nsmbu launch W-C`, and `nsmbu open W-C`
 pass `--open W-C`.
-The native skip uses save file 1.
+The native skip uses save file 1 by default.
+`W-C:F` selects file 1, 2, or 3.
 It presses A on the boot GamePad popup, forces the title if needed, applies the save,
 and enters the pack.
 The native skip writes `[open]` log lines.
@@ -23,7 +24,7 @@ The native skip runs on each logic step:
 3. Press A up to four times.
 4. If the popup remains, force `kCreatorTitle`.
 5. Wait for `BootScene` (`kCreatorBoot`) to end.
-6. Apply save file 1 with `apply_save_file`.
+6. Apply save file 1 by default with `apply_save_file`. `W-C:F` selects file 1, 2, or 3.
 7. Call `scene_load_story_transition` for the requested pack.
 8. Stop when `CourseTask` is current.
 
@@ -321,7 +322,7 @@ A direct open can show a blank green number and the save's world name.
 ### Map return after directed open
 
 Before `setCourse_Story`, the host writes a checkpoint for the pack.
-The index is 0 until the map exists, and the goto is 0, so the course uses enter type 2.
+The index is 0 until the map exists, and the goto is `0xFF`, so `0x024D29B8` picks the entrance.
 Quitting back to `CourseSelectTask` then resolves the node by name.
 The runtime seeds that checkpoint and pose from the pack (course-out site `0x024B8324`, map entry `0x0226FBC4`, camera select `0x021E0288`).
 `MainGame + 0x1B4` receives the camera rail of that node name, not the path-node index.
