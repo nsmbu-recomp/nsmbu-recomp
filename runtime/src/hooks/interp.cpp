@@ -902,11 +902,6 @@ void publish_tile_matrix(Cpu* c, uint32_t r) {
             std::memcpy(mem::ptr(a + 4 * k), &w, 4);
         }
     }
-    static bool logged = false;
-    if (!logged) {
-        logged = true;
-        LOG("[interp] course tile camera slots %d", g_tile_proj_n);
-    }
 }
 
 void present_camera(Cpu* c, uint32_t r, const float* live, uint32_t mgr, uint32_t view, uint32_t proj, bool restore) {
@@ -1015,6 +1010,10 @@ void keep_tile_proj(uint32_t addr) {
 void set_tile_capture(uint32_t proj) {
     if (proj) g_capture_proj = proj;
 }
+void capture_course_proj() {
+    const uint32_t r = renderer_instance();
+    g_capture_proj = r ? r + kProjection : 0;
+}
 void clear_tile_capture() { g_capture_proj = 0; }
 bool note_tile_uniform(uint32_t values) {
     if (!enabled() || !blend_enabled() || !course_play_active()) return false;
@@ -1028,6 +1027,24 @@ bool note_tile_uniform(uint32_t values) {
     const bool same = same_proj_matrix(values);
     if (!prev) g_capture_proj = 0;
     return same;
+}
+
+bool retarget_tile_uniform(uint32_t* words) {
+    // The open box already uploaded this sample. Sliding it again moves the ground twice.
+    if (!words || !g_hold || g_box_open || !g_cam.valid || !g_cam_cur_valid || cam_cut(g_cam.v, g_cam_cur)) return false;
+    static const int kZero[] = {1, 2, 4, 6, 8, 9, 12, 13, 14};
+    for (int i : kZero)
+        if (words[i] != 0) return false;
+    if (words[15] != 0x3f800000u) return false;
+    const float t = pacing::present_sample_t(false, pass_t());
+    const float dx = pacing::lerp_f(g_cam.v[0], g_cam_cur[0], t) - g_cam_cur[0];
+    const float dy = pacing::lerp_f(g_cam.v[1], g_cam_cur[1], t) - g_cam_cur[1];
+    const float sx = u32_as_f32(words[0]);
+    const float sy = u32_as_f32(words[5]);
+    if (!(std::fabs(sx) > 1.0e-8f)) return false;
+    words[3] = f32_as_u32(u32_as_f32(words[3]) - sx * dx);
+    words[7] = f32_as_u32(u32_as_f32(words[7]) + std::fabs(sy) * dy);
+    return true;
 }
 namespace {
 void record_model(Cpu* c);
@@ -1049,8 +1066,10 @@ extern "C" void hook_024F30DC(Cpu* c) {
 }
 
 extern "C" void site_0269110C(Cpu* c) {
+    (void)c;
     if (!interp::enabled() || (!interp::unlocked() && interp::output_fps() <= 60)) return;
-    interp::set_tile_capture(c->r[31]);
+    // r31 at this instruction is the shader uniform. The following store is the course camera.
+    interp::capture_course_proj();
 }
 
 
@@ -1802,6 +1821,7 @@ extern "C" void hook_029C4FE4(Cpu* c) {
         if (g_wake_skip || g_skip_map_draw) return;
         const uint32_t self = c->r[3];
         const bool course = course_play_active() && blend_enabled();
+        c->r[3] = self;
         if (course) apply_hold_camera(c, true, false);
         c->r[3] = self;
         float grass_dx = 0.f, grass_dy = 0.f;
@@ -1809,11 +1829,13 @@ extern "C" void hook_029C4FE4(Cpu* c) {
         if (grass_dx != 0.f || grass_dy != 0.f) shift_baked_grass(grass_dx, grass_dy);
         const bool drew = present_models(c);
         c->r[3] = self;
-        f_029C4FE4_orig(c);
-        c->r[3] = self;
+        // Tile matrices already hold the shared sample. The draw has to see the logic box.
         if (course) finish_open_camera(c);
         c->r[3] = self;
+        f_029C4FE4_orig(c);
+        c->r[3] = self;
         if (drew || grass_dx != 0.f || grass_dy != 0.f) gx2::sync_submitted();
+        c->r[3] = self;
         if (g_grass_shifted) restore_baked_grass();
         return;
     }
@@ -1856,7 +1878,16 @@ extern "C" void hook_024FBF6C(Cpu* c) {
     const uint32_t r = renderer_instance();
     if (!r || proj != r + kProjection) return;
     remember_view(mgr, view, proj);
-    if (g_sampling || g_box_open) return;
+    if (g_sampling) return;
+    if (g_box_open) {
+        // calcView rebuilt these uniforms from the logic bones.
+        // Write the blended pose again. hook_029C4FE4 restores the logic box before the game draw.
+        if (!g_in_model_present) present_models(c);
+        c->r[3] = mgr;
+        c->r[4] = view;
+        c->r[6] = proj;
+        return;
+    }
     float cur[4];
     if (!read_box(r, cur)) return;
     shift_camera(cur);

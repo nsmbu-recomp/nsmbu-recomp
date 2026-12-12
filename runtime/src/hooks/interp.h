@@ -63,4 +63,5 @@ void keep_tile_proj(uint32_t addr);
 void set_tile_capture(uint32_t proj);
 void clear_tile_capture();
 bool note_tile_uniform(uint32_t values);
+bool retarget_tile_uniform(uint32_t* words);
 }

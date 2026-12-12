@@ -284,6 +284,8 @@ static void uniform_regs(uint32 stageBase, uint32 offset, uint32 count, uint32 v
     if (offset + count > 0x400) count = 0x400 - std::min<uint32>(offset, 0x400);
     static thread_local uint32 tmp[0x400];
     for (uint32 i = 0; i < count; i++) tmp[i] = ld32(values + 4 * i);
+    if (stageBase == 0x400 && count == 16 && interp::note_tile_uniform(values))
+        interp::retarget_tile_uniform(tmp);
     if (stageBase == 0x400 && count == 16 && aspect::tagged_projection()) {
         uint32 w[17];
         w[0] = mmSQ_ALU_CONSTANT0_0 + stageBase + offset;
