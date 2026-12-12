@@ -41,6 +41,9 @@ struct Surface {
  mutable std::shared_ptr<CachedGuestLayout> guestLayout;
  float scale=1,sx=1,sy=1;
  float ax=1,ay=1;
+ VkDeviceSize allocationBytes=0;
+ uint64_t lastUsedFrame=0;
+ bool evicted=false;
 };
 struct SurfaceDesc { uint32_t addr=0,mipAddr=0,width=0,height=0,slices=1,pitch=0,mips=1,format=0,dim=1,tileMode=0,swizzle=0; bool isDepth=false; };
 struct Screen {
@@ -207,6 +210,7 @@ Surface* surface_from_depth_buffer(uint32_t,uint32_t* firstSlice=nullptr,uint32_
 Surface* sampled_texture(const uint32_t*,bool);
 void finish_deferred_pipelines();
 void upload_surface(Surface*);
+void trim_textures(unsigned idleFrames, uint64_t& bytes, uint64_t& released);
 void resample(Surface*,Surface*,uint32_t slices,float uMax=1,float vMax=1,uint32_t dstW=0,uint32_t dstH=0);
 
 enum class DepthCopyOverride { None, Draw, Unsupported };

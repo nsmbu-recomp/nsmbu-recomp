@@ -19,6 +19,10 @@
 #include "pass.h"
 #include "rendering_path.h"
 #include "device_choice.h"
+#include "compile_journal.h"
+#include "gpu_start_guard.h"
+#include "platform/memory_trim.h"
+#include "platform/wayland_policy.h"
 #include "bc_decode.h"
 #include "android_driver.h"
 #include "buffer_cache.h"
@@ -1186,7 +1190,99 @@ static VkSemaphore new_semaphore() {
 }
 static uint64_t g_acquire_timeout_ns = UINT64_MAX;
 static bool g_presented = false;
+
+static void quit_game();
+static gpu_guard::FirstPicture firstPicture;
+static std::string firstPictureIdentity;
+static bool firstPictureFromSetting = false;
+static int testSurfaceLosses = 0;
+static bool gpuFallbackStarted = false;
+static uint64_t picturesShown = 0;
+
+static bool surface_class_failure(VkResult result) {
+  return result == VK_ERROR_SURFACE_LOST_KHR || result == VK_ERROR_NATIVE_WINDOW_IN_USE_KHR ||
+         result == VK_ERROR_INCOMPATIBLE_DISPLAY_KHR || result == VK_ERROR_INITIALIZATION_FAILED;
+}
+
+static void show_gpu_notice(const char* text) {
+  if (!text || !*text) return;
+  const char* hidden = env::HIDDEN_WINDOWS();
+  if (hidden && *hidden && std::strcmp(hidden, "0") != 0) return;
+  SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING, app_title::kName, text, nullptr);
+}
+
+static void fall_back_to_automatic_gpu(const char* why) {
+  if (gpuFallbackStarted) return;
+  gpuFallbackStarted = true;
+  firstPicture.fallingBack = true;
+  LOG("[vulkan] the chosen GPU (%s) cannot show the picture (%s); using the automatic choice",
+      firstPictureIdentity.c_str(), why);
+  if (firstPictureFromSetting) ::hostui::set("gpu", "dedicated");
+  ::hostui::set(gpu_guard::kFailedKey, firstPictureIdentity);
+  ::hostui::set(gpu_guard::kStartingKey, "");
+  env::set(env::VK_GPU_FAILED, firstPictureIdentity.c_str());
+  if (render::restart()) return;
+  env::unset(env::VK_GPU_FAILED);
+  show_gpu_notice(gpu_guard::kNotice);
+  quit_game();
+}
+
+static void first_picture_shown() {
+  if (!firstPicture.armed) return;
+  firstPicture.armed = false;
+  picturesShown = 1;
+  LOG("[vulkan] the chosen GPU shows the picture");
+  ::hostui::set(gpu_guard::kStartingKey, "");
+}
+
+static void begin_surface_retry(Screen& s, const char* op) {
+  LOG("[vulkan] %s: the chosen GPU's %s surface is lost before the first picture; trying a new surface",
+      op, &s == &R.tv ? "TV" : "GamePad");
+  wait_idle();
+  reset_present_screen(s);
+  if (s.swapchain)
+    vkDestroySwapchainKHR(R.device, s.swapchain, nullptr);
+  s.swapchain = VK_NULL_HANDLE;
+  s.images.clear();
+  s.layouts.clear();
+  s.imageUses.clear();
+  if (s.surface) {
+    vkDestroySurfaceKHR(R.instance, s.surface, nullptr);
+    s.surface = VK_NULL_HANDLE;
+  }
+  if (!s.window || !NSMBU_CREATE_WINDOW_SURFACE(s.window, R.instance, nullptr, &s.surface)) {
+    LOG("[vulkan] new surface: %s", s.window ? SDL_GetError() : "no window");
+    s.surface = VK_NULL_HANDLE;
+    fall_back_to_automatic_gpu("no new surface");
+    return;
+  }
+  VkBool32 supported = VK_FALSE;
+  const VkResult support =
+      vkGetPhysicalDeviceSurfaceSupportKHR(R.physicalDevice, R.queueFamily, s.surface, &supported);
+  if (support != VK_SUCCESS || !supported) {
+    fall_back_to_automatic_gpu("the new surface cannot be presented to");
+    return;
+  }
+  s.resize = true;
+  LOG("[vulkan] new %s surface for the chosen GPU", &s == &R.tv ? "TV" : "GamePad");
+}
+
+static bool first_picture_failure(Screen& s, VkResult result, const char* op) {
+  const auto action = gpu_guard::on_failure(firstPicture, &s == &R.tv ? 0 : 1, surface_class_failure(result),
+                                            picturesShown);
+  switch (action) {
+  case gpu_guard::FailureAction::Report: return false;
+  case gpu_guard::FailureAction::Wait: return true;
+  case gpu_guard::FailureAction::Retry: begin_surface_retry(s, op); return true;
+  case gpu_guard::FailureAction::FallBack:
+    fall_back_to_automatic_gpu("the new surface failed as well");
+    return true;
+  }
+  return false;
+}
+
 static void present(Screen &s) {
+  if (firstPicture.fallingBack) return;
 #ifdef __ANDROID__
   if (&s == &R.tv && s.window) {
     if (surfaceRecreate.exchange(false))
@@ -1260,23 +1356,37 @@ static void present(Screen &s) {
       retire_submission(previous);
     acquireSemaphore = ap.acquire[acquireIndex];
   }
-  VkResult ar = timed_call(timing.acquire, [&] {
-    return vkAcquireNextImageKHR(R.device, s.swapchain, g_acquire_timeout_ns,
-                                acquireSemaphore, VK_NULL_HANDLE, &index);
-  }, rprof::kWaitAcquire);
+  VkResult ar;
+  if (firstPicture.armed && testSurfaceLosses > 0) {
+    --testSurfaceLosses;
+    ar = VK_ERROR_SURFACE_LOST_KHR;
+  } else {
+    ar = timed_call(timing.acquire, [&] {
+      return vkAcquireNextImageKHR(R.device, s.swapchain, g_acquire_timeout_ns,
+                                  acquireSemaphore, VK_NULL_HANDLE, &index);
+    }, rprof::kWaitAcquire);
+  }
   if (ar == VK_TIMEOUT || ar == VK_NOT_READY) return;
   if (ar == VK_ERROR_OUT_OF_DATE_KHR) {
     s.resize = true;
     return;
   }
+  if (ar != VK_SUCCESS && ar != VK_SUBOPTIMAL_KHR) {
 #ifdef __ANDROID__
-  if (ar == VK_ERROR_SURFACE_LOST_KHR) {
-    surfaceLost = true;
-    return;
-  }
+    if (ar == VK_ERROR_SURFACE_LOST_KHR && !::hostui::app_focused()) {
+      surfaceLost = true;
+      return;
+    }
 #endif
-  if (ar != VK_SUBOPTIMAL_KHR)
+    if (first_picture_failure(s, ar, "acquire scan image")) return;
+#ifdef __ANDROID__
+    if (ar == VK_ERROR_SURFACE_LOST_KHR) {
+      surfaceLost = true;
+      return;
+    }
+#endif
     vk_check(ar, "acquire scan image");
+  }
   if (!draw_present_screen(s,index)) {
     transition_image(s.scan.get(), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
                      VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_READ_BIT);
@@ -1357,20 +1467,28 @@ static void present(Screen &s) {
   VkResult pr = timed_call(timing.present, [&] {
     return vkQueuePresentKHR(R.queue, &pi);
   }, rprof::kWaitPresent);
-  if (pr == VK_SUCCESS || pr == VK_SUBOPTIMAL_KHR) g_presented = true;
+  if (pr == VK_SUCCESS || pr == VK_SUBOPTIMAL_KHR) {
+    g_presented = true;
+    if (firstPicture.armed) first_picture_shown();
+  }
 #ifdef __ANDROID__
 
   if (pr == VK_ERROR_OUT_OF_DATE_KHR)
     s.resize = true;
   else if (pr == VK_SUBOPTIMAL_KHR) {
-  } else if (pr == VK_ERROR_SURFACE_LOST_KHR)
-    surfaceLost = true;
-  else
-    vk_check(pr, "present scan buffer");
+  } else if (pr != VK_SUCCESS) {
+    if (pr == VK_ERROR_SURFACE_LOST_KHR && !::hostui::app_focused())
+      surfaceLost = true;
+    else if (first_picture_failure(s, pr, "present scan buffer")) {
+    } else if (pr == VK_ERROR_SURFACE_LOST_KHR)
+      surfaceLost = true;
+    else
+      vk_check(pr, "present scan buffer");
+  }
 #else
   if (pr == VK_ERROR_OUT_OF_DATE_KHR || pr == VK_SUBOPTIMAL_KHR)
     s.resize = true;
-  else
+  else if (pr != VK_SUCCESS && !first_picture_failure(s, pr, "present scan buffer"))
     vk_check(pr, "present scan buffer");
 #endif
   if (!async)
@@ -1703,6 +1821,16 @@ void present_while_shader_pending() {
     gate.missed(ended);
   }
 }
+static void trim_memory_step() {
+  int source = 0;
+  const memory_trim::Level level = memory_trim::take(source);
+  if (level == memory_trim::kNone) return;
+  const unsigned idle = level == memory_trim::kFull ? memory_trim::kFullIdleFrames : memory_trim::kLightIdleFrames;
+  uint64_t bytes = 0, count = 0;
+  trim_textures(idle, bytes, count);
+  LOG("[vulkan] memory trim %s (source %d): released %llu images (%.1f MiB)",
+      level == memory_trim::kFull ? "full" : "light", source, (unsigned long long)count, bytes / 1048576.0);
+}
 void swap() {
   bgshaders::log_frame_omissions(R.frame);
   const int64_t delay = interp::pacing::bunched_present_delay_ns(
@@ -1787,6 +1915,7 @@ void swap() {
   if (vk::shaders_compiling() || pipeline_compile_busy())
     render::hold_repeat();
   service_screenshots();
+  trim_memory_step();
   std::atomic_ref<uint64_t>(R.frame).fetch_add(1);
   R.completed = R.frame;
 #ifdef __ANDROID__
@@ -2131,6 +2260,30 @@ static void log_instance_layers() {
   LOG("[vulkan] layers: %s", count ? line.c_str() : "none");
 }
 
+static void open_compile_journal() {
+  std::string dir;
+  if (const char* cache = env::VK_SHADER_CACHE()) {
+    if (cache[0] && std::strcmp(cache, "0") != 0) dir = std::string(cache) + ".journal";
+  }
+  if (dir.empty()) {
+#ifdef __ANDROID__
+    dir = drivers::pipeline_directory() + "/journal";
+#else
+    dir = host::config_dir() + "/shadercache/journal";
+#endif
+  }
+  char key[320];
+  std::snprintf(key, sizeof key, "%08X %08X %08X %s %s", R.properties.vendorID, R.properties.deviceID,
+                R.properties.driverVersion, build::version() ? build::version() : "",
+                build::commit() ? build::commit() : "");
+  compile_journal::set_logger([](const char* line) { LOG("%s", line); });
+  try {
+    compile_journal::open(dir, key);
+  } catch (const std::exception& e) {
+    LOG("[vulkan] compile journal not opened: %s", e.what());
+  }
+}
+
 static void init_device(std::vector<const char *> extensions,
                         const std::function<void()> &create_surfaces) {
   reset_pipeline_lookup_cache();
@@ -2264,11 +2417,39 @@ static void init_device(std::vector<const char *> extensions,
         info.identity.c_str(), info.usable() ? "usable" : info.unavailable.c_str());
     if (!info.usable()) unsuitable += "\n" + info.name + ": " + info.unavailable;
   }
-  std::string savedGpu;
-  if (hostui::get("gpu", savedGpu) && (savedGpu == "dedicated" || savedGpu == "discrete")) savedGpu.clear();
+  auto named_gpu = [](const std::string& name) {
+    return !name.empty() && name != "dedicated" && name != "discrete" && name != "integrated";
+  };
+  std::string setting;
+  ::hostui::get("gpu", setting);
+  const char* envRaw = env::VK_GPU();
+  const std::string envName = envRaw ? envRaw : "";
+  const bool fromEnv = named_gpu(envName);
+  const bool fromSetting = named_gpu(setting);
+  gpu_guard::StartInput gpuIn;
+  gpuIn.saved = fromEnv ? envName : (fromSetting ? setting : "");
+  ::hostui::get(gpu_guard::kStartingKey, gpuIn.starting);
+  ::hostui::get(gpu_guard::kFailedKey, gpuIn.failed);
+  if (const char* failed = env::VK_GPU_FAILED()) {
+    if (*failed) gpuIn.relaunchFailed = failed;
+    env::unset(env::VK_GPU_FAILED);
+  }
+  const gpu_guard::StartPlan gpuPlan = gpu_guard::plan_start(gpuIn);
+  if (gpuPlan.resetSetting && fromSetting && !fromEnv) {
+    ::hostui::set("gpu", "dedicated");
+    setting = "dedicated";
+  }
+  if (gpuPlan.clearFailed) ::hostui::set(gpu_guard::kFailedKey, "");
+  if (!gpuPlan.reason.empty()) LOG("[vulkan] GPU setting: %s", gpuPlan.reason.c_str());
+  if (!gpuPlan.notice.empty()) show_gpu_notice(gpuPlan.notice.c_str());
+  std::string savedGpu = setting;
+  if (savedGpu == "dedicated" || savedGpu == "discrete") savedGpu.clear();
+  if (gpuPlan.use.empty() && fromSetting) savedGpu.clear();
   set_device_setting(savedGpu);
-  const char* gpuEnv = env::VK_GPU();
-  const GpuChoice choice = choose_gpu(device_inventory, device_setting(), gpuEnv ? gpuEnv : "");
+  std::string useEnv = envName;
+  if (gpuPlan.use.empty() && fromEnv) useEnv.clear();
+  const std::string chosenMode = !useEnv.empty() ? useEnv : (savedGpu.empty() ? std::string("dedicated") : savedGpu);
+  const GpuChoice choice = choose_gpu(device_inventory, device_setting(), useEnv);
   if (choice.index >= 0) {
     const auto& slot = found[size_t(choice.index)];
     const auto& info = device_inventory[size_t(choice.index)];
@@ -2285,6 +2466,19 @@ static void init_device(std::vector<const char *> extensions,
     gpu_fallback = choice.fallback.empty() ? "" : choice.fallback + "; using " + info.name + ".";
     LOG("[vulkan] chosen GPU: %s (%s)", info.name.c_str(), choice.reason.c_str());
     if (!gpu_fallback.empty()) LOG("[vulkan] %s", gpu_fallback.c_str());
+    if (named_gpu(chosenMode) && choice.fallback.empty()) {
+      ::hostui::set(gpu_guard::kStartingKey, chosenMode);
+      firstPicture.armed = true;
+      firstPictureIdentity = chosenMode;
+      firstPictureFromSetting = fromSetting && !fromEnv;
+      const int losses = env::TEST_GPU_SURFACE_LOSS.integer_or(0);
+      testSurfaceLosses = losses > 0 ? losses : 0;
+      if (testSurfaceLosses)
+        LOG("[vulkan] test: the first %d image acquires report a lost surface (NSMBU_TEST_GPU_SURFACE_LOSS)",
+            testSurfaceLosses);
+    } else if (gpuPlan.clearStarting) {
+      ::hostui::set(gpu_guard::kStartingKey, "");
+    }
   }
   if (!R.physicalDevice)
     throw std::runtime_error(
@@ -2434,6 +2628,7 @@ static void init_device(std::vector<const char *> extensions,
   di.ppEnabledExtensionNames = de.data();
   vk_check(vkCreateDevice(R.physicalDevice, &di, nullptr, &R.device),
            "create Vulkan device");
+  open_compile_journal();
   load_device_functions(R.device, R.dynamicRenderingKHR, R.renderPasses);
   if (R.renderPasses) init_pass_caches();
   vkGetDeviceQueue(R.device, R.queueFamily, 0, &R.queue);
@@ -2562,6 +2757,17 @@ void init() {
   use_user_libdecor_plugin();
   if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD | SDL_INIT_AUDIO))
     throw std::runtime_error(SDL_GetError());
+#if defined(__linux__) && !defined(__ANDROID__)
+  {
+    const char* driver = SDL_GetCurrentVideoDriver();
+    const bool wayland = driver && std::strcmp(driver, "wayland") == 0;
+    const bool userSet = std::getenv("__NV_DISABLE_EXPLICIT_SYNC") != nullptr;
+    if (wayland_policy::disable_nvidia_explicit_sync(wayland, userSet)) {
+      setenv("__NV_DISABLE_EXPLICIT_SYNC", "1", 0);
+      LOG("[vulkan] Wayland: __NV_DISABLE_EXPLICIT_SYNC=1");
+    }
+  }
+#endif
 
   if (!SDL_Vulkan_LoadLibrary(nullptr))
     throw std::runtime_error(std::string("Vulkan is not installed on this computer: the Vulkan runtime "

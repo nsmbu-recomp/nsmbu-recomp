@@ -1,6 +1,7 @@
 
 #include "shaders.h"
 #include "backend.h"
+#include "compile_journal.h"
 #include "depth_clamp.h"
 #include "gfx/draw_batch.h"
 #include "gfx/aspect_view.h"
@@ -755,6 +756,10 @@ static std::vector<uint32_t> compile_stage(const std::string& source, EShLanguag
     if (error) error->clear();
     auto fail = [&](const std::string& reason) { if (error) *error = reason; return std::vector<uint32_t>{}; };
     if (!initialized) return fail("glslang initialization failed");
+    const uint64_t journalId = compile_journal::glslang_id(source, int(stage));
+    if (compile_journal::left_out(compile_journal::kGlslang, journalId))
+        return fail("left out: it crashed the shader compiler at an earlier start");
+    compile_journal::Scope journal(compile_journal::kGlslang, journalId);
     glslang::TShader shader(stage);
     const char* text = source.c_str();
     shader.setStrings(&text, 1);

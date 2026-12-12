@@ -23,6 +23,7 @@ import java.io.File;
 public class NsmbuActivity extends SDLActivity {
     private AndroidGame.Selection selection;
     private volatile PhoneRumble phoneRumble;
+    private final MemoryPressure memoryPressure = new MemoryPressure(this);
 
     public static void phoneRumble(int level) {
         if (mSingleton instanceof NsmbuActivity) {
@@ -130,17 +131,25 @@ public class NsmbuActivity extends SDLActivity {
     @Override protected void onResume() {
         super.onResume();
         if (phoneRumble != null) phoneRumble.setActive(true);
+        memoryPressure.start();
         applyFullScreen();
     }
 
     @Override protected void onPause() {
+        memoryPressure.stop();
         if (phoneRumble != null) phoneRumble.setActive(false);
         super.onPause();
     }
 
     @Override protected void onDestroy() {
+        memoryPressure.stop();
         if (phoneRumble != null) phoneRumble.setActive(false);
         super.onDestroy();
+    }
+
+    @Override public void onTrimMemory(int level) {
+        memoryPressure.onTrimMemory(level);
+        super.onTrimMemory(level);
     }
 
     @Override public void onWindowFocusChanged(boolean hasFocus) {

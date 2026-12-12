@@ -137,7 +137,7 @@ file(GLOB RUNTIME_SOURCES CONFIGURE_DEPENDS runtime/src/*.cpp runtime/src/*.c ru
                                             runtime/src/mods/*.cpp runtime/src/mods/sdk/*.cpp runtime/src/input/motion/*.cpp runtime/src/overlay/*.cpp
                                             runtime/src/save/*.cpp runtime/src/test/*.cpp runtime/src/text/*.cpp)
 list(FILTER RUNTIME_SOURCES EXCLUDE REGEX "nsmbu_guest_stubs\\.c$")
-list(APPEND RUNTIME_SOURCES runtime/src/platform/perf_hint.cpp runtime/src/platform/touch_pad.cpp runtime/src/gfx/render_prof.cpp runtime/src/gfx/screenshot.cpp)
+list(APPEND RUNTIME_SOURCES runtime/src/platform/perf_hint.cpp runtime/src/platform/touch_pad.cpp runtime/src/platform/memory_trim.cpp runtime/src/gfx/render_prof.cpp runtime/src/gfx/screenshot.cpp)
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 set(NSMBU_GUEST_STUBS ${CMAKE_BINARY_DIR}/generated/nsmbu_guest_stubs.c)
 file(GLOB_RECURSE NSMBU_GUEST_STUB_INPUTS CONFIGURE_DEPENDS
@@ -354,6 +354,27 @@ target_compile_options(touch_controls_test PRIVATE -UNDEBUG)
 add_executable(interp_pacing_test runtime/test/interp_pacing_test.cpp)
 target_include_directories(interp_pacing_test PRIVATE runtime/src)
 target_compile_options(interp_pacing_test PRIVATE -UNDEBUG)
+
+add_executable(ax_resample_test runtime/test/ax_resample_test.cpp)
+target_include_directories(ax_resample_test PRIVATE runtime/src)
+target_compile_options(ax_resample_test PRIVATE -UNDEBUG)
+
+add_executable(compile_journal_test runtime/test/compile_journal_test.cpp runtime/src/gfx/vulkan/compile_journal.cpp)
+target_include_directories(compile_journal_test PRIVATE runtime/src)
+target_compile_options(compile_journal_test PRIVATE -UNDEBUG)
+target_link_libraries(compile_journal_test PRIVATE Threads::Threads)
+
+add_executable(memory_trim_test runtime/test/memory_trim_test.cpp)
+target_include_directories(memory_trim_test PRIVATE runtime/src)
+target_compile_options(memory_trim_test PRIVATE -UNDEBUG)
+
+add_executable(gpu_start_guard_test runtime/test/gpu_start_guard_test.cpp)
+target_include_directories(gpu_start_guard_test PRIVATE runtime/src)
+target_compile_options(gpu_start_guard_test PRIVATE -UNDEBUG)
+
+add_executable(wayland_policy_test runtime/test/wayland_policy_test.cpp)
+target_include_directories(wayland_policy_test PRIVATE runtime/src)
+target_compile_options(wayland_policy_test PRIVATE -UNDEBUG)
 
 add_executable(interp_joints_test runtime/test/interp_joints_test.cpp)
 target_include_directories(interp_joints_test PRIVATE runtime/src)
@@ -605,6 +626,11 @@ add_test(NAME game_languages COMMAND game_languages_test ${CMAKE_BINARY_DIR}/gam
 add_test(NAME heat_guard COMMAND heat_guard_test)
 add_test(NAME touch_controls COMMAND touch_controls_test)
 add_test(NAME interp_pacing COMMAND interp_pacing_test)
+add_test(NAME ax_resample COMMAND ax_resample_test)
+add_test(NAME compile_journal COMMAND compile_journal_test)
+add_test(NAME memory_trim COMMAND memory_trim_test)
+add_test(NAME gpu_start_guard COMMAND gpu_start_guard_test)
+add_test(NAME wayland_policy COMMAND wayland_policy_test)
 add_test(NAME interp_joints COMMAND interp_joints_test)
 add_test(NAME interp_picture COMMAND interp_picture_test)
 add_test(NAME interp_area COMMAND interp_area_test)

@@ -10,8 +10,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Settings → Debug lists each environment switch. Turn one on there, then restart the game.
 
+### Changed
+
+- The sound is clearer.
+
 ### Fixed
 
+- A crash while the game prepares a shader no longer stops the next start.
+- A graphics card you chose that cannot show the window is replaced by the automatic choice.
+- On Wayland, an NVIDIA graphics card shows the picture without a stall.
+- On Android, when memory is low, the game frees pictures it can make again.
+- On Android, when memory is low, a save does not start.
 - Above 60 fps, the ground stays with the characters when the camera moves.
 - `--open` starts the course with the players from save file 1. Leaving the course returns you to that course on the world map.
 - `--open 1-1:2` starts the course with the players from save file 2. `:3` uses save file 3.

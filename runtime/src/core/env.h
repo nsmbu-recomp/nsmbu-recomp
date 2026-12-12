@@ -156,6 +156,7 @@ struct Row {
     M(SOUND_TRACE, "NSMBU_SOUND_TRACE", Value, Audio, "", none) \
     M(VOICE_RATE, "NSMBU_VOICE_RATE", Flag, Audio, "Log the voice rate", none) \
     M(HOOK_CHECK, "NSMBU_HOOK_CHECK", Flag, Audio, "Check audio hooks", none) \
+    M(AX_LINEAR, "NSMBU_AX_LINEAR", Flag, Audio, "Straight-line audio", none) \
     /* Interpolation */ \
     M(INTERP, "NSMBU_INTERP", Value, Interpolation, "", none) \
     M(INTERP_AT_STEP, "NSMBU_INTERP_AT_STEP", Value, Interpolation, "", none) \
@@ -334,6 +335,7 @@ struct Row {
     M(TEST_DRC_MODE, "NSMBU_TEST_DRC_MODE", Value, Tests, "", none) \
     M(TEST_END, "NSMBU_TEST_END", Value, Tests, "", none) \
     M(TEST_FAIL_COMPILES, "NSMBU_TEST_FAIL_COMPILES", Value, Tests, "", none) \
+    M(TEST_COMPILE_CRASH, "NSMBU_TEST_COMPILE_CRASH", Value, Tests, "", none) \
     M(TEST_FIXED_SEED, "NSMBU_TEST_FIXED_SEED", Flag, Tests, "Fixed test seed", none) \
     M(TEST_FULLSCREEN_KEY, "NSMBU_TEST_FULLSCREEN_KEY", Value, Tests, "", none) \
     M(TEST_GYRO, "NSMBU_TEST_GYRO", Value, Tests, "", none) \
@@ -356,7 +358,9 @@ struct Row {
     M(TEST_SCREENSHOT, "NSMBU_TEST_SCREENSHOT", Value, Tests, "", none) \
     M(TEST_STATUS_TRACE, "NSMBU_TEST_STATUS_TRACE", Value, Tests, "", none) \
     M(TEST_STICK, "NSMBU_TEST_STICK", Value, Tests, "", none) \
-    M(TEST_TOUCH, "NSMBU_TEST_TOUCH", Value, Tests, "", none)
+    M(TEST_TOUCH, "NSMBU_TEST_TOUCH", Value, Tests, "", none) \
+    M(VK_GPU_FAILED, "NSMBU_VK_GPU_FAILED", Value, Vulkan, "", none) \
+    M(TEST_GPU_SURFACE_LOSS, "NSMBU_TEST_GPU_SURFACE_LOSS", Value, Tests, "", none)
 
 #define ENV_DECL(id, lit, kind, group, label, tag) inline const Var id{lit};
 ENV_ROWS(ENV_DECL)

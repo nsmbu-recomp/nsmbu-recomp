@@ -871,6 +871,7 @@ void create_surface_image(Surface* s, bool forRendering, VkExtent3D explicitExte
         VkMemoryAllocateInfo allocation{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};allocation.allocationSize=needs.size;
         allocation.memoryTypeIndex=memory_type(needs.memoryTypeBits,VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
         check_vk(vkAllocateMemory(R.device,&allocation,nullptr,&s->memory),"allocate image memory");
+        s->allocationBytes=needs.size;
         check_vk(vkBindImageMemory(R.device,s->image,s->memory,0),"bind image memory");
         VkImageViewCreateInfo viewInfo{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};viewInfo.image=s->image;
         viewInfo.viewType=s->viewType;viewInfo.format=s->fmt.pixel;
@@ -881,7 +882,7 @@ void create_surface_image(Surface* s, bool forRendering, VkExtent3D explicitExte
         if(s->view)vkDestroyImageView(R.device,s->view,nullptr);
         if(s->image)vkDestroyImage(R.device,s->image,nullptr);
         if(s->memory)vkFreeMemory(R.device,s->memory,nullptr);
-        s->view=VK_NULL_HANDLE;s->image=VK_NULL_HANDLE;s->memory=VK_NULL_HANDLE;
+        s->view=VK_NULL_HANDLE;s->image=VK_NULL_HANDLE;s->memory=VK_NULL_HANDLE;s->allocationBytes=0;
         throw;
     }
 }
@@ -894,7 +895,7 @@ void destroy_surface_image(Surface* s) {
     auto views=std::move(s->layerViews);if(s->view)views.push_back(s->view);
     for(auto& [key,view]:s->sampledViews)if(view)views.push_back(view);s->sampledViews.clear();
     defer_surface_image(s->image,s->memory,std::move(views));
-    s->image=VK_NULL_HANDLE;s->memory=VK_NULL_HANDLE;s->view=VK_NULL_HANDLE;s->layout=VK_IMAGE_LAYOUT_UNDEFINED;s->use={};
+    s->image=VK_NULL_HANDLE;s->memory=VK_NULL_HANDLE;s->view=VK_NULL_HANDLE;s->allocationBytes=0;s->layout=VK_IMAGE_LAYOUT_UNDEFINED;s->use={};
     s->layerViews.clear();
 }
 VkImageView layer_view(Surface* s,uint32_t layer) {
@@ -1231,7 +1232,7 @@ static Surface* rescale(Surface* s) {
     try { resample(s,&replacement,s->arrayLayers,1,1,0,0); }
     catch(...) { destroy_surface_image(&replacement);throw; }
     destroy_surface_image(s);
-    s->image=replacement.image;s->memory=replacement.memory;s->view=replacement.view;s->fmt=replacement.fmt;
+    s->image=replacement.image;s->memory=replacement.memory;s->view=replacement.view;s->allocationBytes=replacement.allocationBytes;s->fmt=replacement.fmt;
     s->extent=replacement.extent;s->layout=replacement.layout;s->use=replacement.use;s->usage=replacement.usage;s->createFlags=replacement.createFlags;s->scale=replacement.scale;s->ax=replacement.ax;s->ay=replacement.ay;s->sx=replacement.sx;s->sy=replacement.sy;
     forget_texture_views();return s;
 }
@@ -1265,6 +1266,51 @@ static Surface* adopt_newer_alias(Surface* s) {
     return s;
 }
 static uint32_t g_surface_lookup_epoch = 1;
+
+static void restore_evicted(Surface* s) {
+    if (!s || !s->evicted) return;
+    try {
+        create_surface_image(s, false);
+        s->evicted = false;
+        s->dirty = true;
+        s->contentHash = 0;
+        s->watched = false;
+        s->lastCheckedFrame = ~0ull;
+        ++g_surface_lookup_epoch;
+    } catch (...) {
+        s->evicted = true;
+        throw;
+    }
+}
+
+static Surface* touch_surface(Surface* s, bool sampled) {
+    if (!s) return nullptr;
+    restore_evicted(s);
+    if (sampled) s->lastUsedFrame = R.frame;
+    return s;
+}
+
+static bool evictable(const Surface* s) {
+    return s && s->image && !s->gpuWritten && !s->evicted && !s->isDepth && s->sx == 1.f && s->sy == 1.f &&
+           s->extent.width == s->width && (s->imageType == VK_IMAGE_TYPE_1D || s->extent.height == s->height);
+}
+
+void trim_textures(unsigned idleFrames, uint64_t& bytes, uint64_t& released) {
+    bytes = 0;
+    released = 0;
+    bool any = false;
+    for (auto& entry : R.surfaces) {
+        Surface* s = entry.second.get();
+        if (!evictable(s)) continue;
+        if (s->lastUsedFrame + uint64_t(idleFrames) > R.frame) continue;
+        bytes += s->allocationBytes;
+        ++released;
+        destroy_surface_image(s);
+        s->evicted = true;
+        any = true;
+    }
+    if (any) ++g_surface_lookup_epoch;
+}
 static uint32_t g_spanStamp = 1;
 
 struct SurfaceLookupMemoSlot {
@@ -1302,8 +1348,11 @@ Surface* find_or_create_surface(const SurfaceDesc& d,bool forRendering) {
             slot.format == d.format && slot.dim == d.dim && slot.mips == d.mips &&
             slot.isDepth == d.isDepth && slot.forRendering == forRendering) {
             Surface* s = slot.surface;
-            if (forRendering) return adopt_newer_alias(rescale(s));
-            return s->gpuWritten ? adopt_newer_alias(s) : s;
+            if (forRendering) {
+                restore_evicted(s);
+                return touch_surface(adopt_newer_alias(rescale(s)), false);
+            }
+            return touch_surface(s->gpuWritten ? adopt_newer_alias(s) : s, true);
         }
     }
     auto range=R.surfaces.equal_range(d.addr);
@@ -1326,8 +1375,9 @@ Surface* find_or_create_surface(const SurfaceDesc& d,bool forRendering) {
         if(s->width==d.width&&s->height==d.height&&s->format==d.format&&s->slices==d.slices&&sameVolume&&
            (forRendering||s->mips>=d.mips||s->gpuWritten)) {
             if(forRendering) {
+                restore_evicted(s);
                 if(std::distance(range.first,range.second)==1)store_surface_lookup_memo(d,forRendering,s);
-                return adopt_newer_alias(rescale(s));
+                return touch_surface(adopt_newer_alias(rescale(s)), false);
             }
             if(!exact||s->writeSeq>exact->writeSeq)exact=s;
         } else if(!forRendering&&s->gpuWritten&&(s->format&0x3f)==(d.format&0x3f))consider(s);
@@ -1335,14 +1385,14 @@ Surface* find_or_create_surface(const SurfaceDesc& d,bool forRendering) {
     if(exact&&(exact->gpuWritten||!rendered||exact->writeSeq>rendered->writeSeq)) {
         if(std::distance(range.first,range.second)==1 && exact->mips>=d.mips)
             store_surface_lookup_memo(d,forRendering,exact);
-        return exact->gpuWritten?adopt_newer_alias(exact):exact;
+        return touch_surface(exact->gpuWritten?adopt_newer_alias(exact):exact, true);
     }
-    if(rendered)return rendered;if(exact)return exact;
+    if(rendered)return touch_surface(rendered, true);if(exact)return touch_surface(exact, true);
     auto s=std::make_unique<Surface>();
     s->addr=d.addr;s->mipAddr=d.mipAddr;s->width=std::max(d.width,1u);s->height=std::max(d.height,1u);
     s->slices=std::max(d.slices,1u);s->pitch=d.pitch;s->mips=forRendering?1:std::max(d.mips,1u);
     s->format=d.format;s->dim=d.dim;s->tileMode=d.tileMode;s->swizzle=d.swizzle;s->isDepth=d.isDepth;
-    s->fmt=format_info(d.format,d.isDepth);create_surface_image(s.get(),forRendering);
+    s->fmt=format_info(d.format,d.isDepth);s->lastUsedFrame=R.frame;create_surface_image(s.get(),forRendering);
     ++g_surface_lookup_epoch;
     auto* raw=s.get();R.surfaces.emplace(d.addr,std::move(s));
     {
@@ -1360,7 +1410,7 @@ Surface* find_or_create_surface(const SurfaceDesc& d,bool forRendering) {
         }
     }
     if(!raw->isDepth&&static_cast<Latte::E_HWTILEMODE>(raw->tileMode)==Latte::E_HWTILEMODE::TM_LINEAR_ALIGNED)R.linearTargets.push_back(raw);
-    return forRendering?adopt_newer_alias(raw):raw;
+    return touch_surface(forRendering?adopt_newer_alias(raw):raw, !forRendering);
 }
 static uint32_t mip_base(Surface* s,uint32_t level) {
     if(!level)return s->addr;
@@ -1675,7 +1725,10 @@ static bool stage_fast_level(Surface* s, uint32_t level, uint32_t base, Buffer& 
 }
 
 void upload_surface(Surface* s) {
-    if(!s||!s->image||s->gpuWritten)return;
+    if(!s)return;
+    restore_evicted(s);
+    if(!s->image||s->gpuWritten)return;
+    s->lastUsedFrame=R.frame;
 
     if (s->lastCheckedFrame == R.frame) return;
     s->lastCheckedFrame = R.frame;

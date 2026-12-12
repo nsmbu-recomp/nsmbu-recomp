@@ -18,6 +18,7 @@
 
 #include "core/env.h"
 #include "core/log_detail.h"
+#include "hle/ax_resample.h"
 namespace interp { const char* phase_name(); }
 namespace {
 
@@ -32,7 +33,8 @@ constexpr uint32_t kVpbIndex = 0x00, kVpbState = 0x04, kVpbPriority = 0x1C, kVpb
 constexpr uint32_t kVpbSize = 0x58;
 
 enum Format : uint16_t { ADPCM = 0, PCM16 = 0x0A, PCM8 = 0x19 };
-enum FilterMode : uint16_t { FILTER_TAP = 0, FILTER_LINEAR = 1, FILTER_NONE = 2 };
+// FILTER_TAP is the full-band 4-tap filter, including every voice of an older save.
+enum FilterMode : uint16_t { FILTER_TAP = 0, FILTER_LINEAR = 1, FILTER_NONE = 2, FILTER_TAP_34 = 3, FILTER_TAP_12 = 4 };
 
 struct ChMix {
     uint16_t vol = 0;
@@ -74,6 +76,16 @@ struct Voice {
 
 std::mutex g_ax_mutex;
 Voice g_voices[kMaxVoices];
+// The two older samples of the 4-tap filter. Voice keeps prev and cur, so a save stays the same size.
+int32_t g_src_old[kMaxVoices][2] = {};
+bool ax_linear() {
+    static const bool on = [] {
+        const bool v = env::AX_LINEAR.on();
+        if (v) LOG("[ax] NSMBU_AX_LINEAR: straight-line rate conversion");
+        return v;
+    }();
+    return on;
+}
 uint32_t g_vpb_base = 0;
 uint32_t g_app_frame_cb[64] = {};
 uint32_t g_final_mix_cb[3] = {};
@@ -160,15 +172,32 @@ void decode(Voice& v, float* out) {
         return;
     }
     uint32_t ratio = std::min<uint32_t>(v.ratio, 0x80000);
+    if (v.filter == FILTER_LINEAR || ax_linear()) {
+        for (int i = 0; i < kSamples; i++) {
+            v.frac += ratio;
+            while (v.frac >= 0x10000) {
+                v.prev = v.cur;
+                v.cur = next_sample(v);
+                v.frac -= 0x10000;
+            }
+            float f = v.frac / 65536.0f;
+            out[i] = ((float)v.prev + (float)(v.cur - v.prev) * f) * 256.0f;
+        }
+        return;
+    }
+    const auto& t = ax_resample::taps(v.filter == FILTER_TAP_34 ? 1 : v.filter == FILTER_TAP_12 ? 2 : 0);
+    int32_t* old = g_src_old[&v - g_voices];
     for (int i = 0; i < kSamples; i++) {
         v.frac += ratio;
         while (v.frac >= 0x10000) {
+            old[0] = old[1];
+            old[1] = v.prev;
             v.prev = v.cur;
             v.cur = next_sample(v);
             v.frac -= 0x10000;
         }
-        float f = v.frac / 65536.0f;
-        out[i] = ((float)v.prev + (float)(v.cur - v.prev) * f) * 256.0f;
+        const float* c = t.c[(v.frac >> 10) & (ax_resample::kPhases - 1)];
+        out[i] = (c[0] * (float)old[0] + c[1] * (float)old[1] + c[2] * (float)v.prev + c[3] * (float)v.cur) * 256.0f;
     }
 }
 
@@ -237,7 +266,7 @@ void log_stats() {
         if (!v.acquired || v.state != 1) continue;
         n++;
         fmt[v.format == ADPCM ? 0 : v.format == PCM16 ? 1 : 2]++;
-        filt[v.filter]++;
+        filt[v.filter == FILTER_LINEAR ? 1 : v.filter == FILTER_NONE ? 2 : 0]++;
         loops += v.loop != 0;
         streams += v.type == 1;
     }
@@ -289,12 +318,12 @@ struct GuestBuffers {
     uint32_t drc48 = 0, drc_ptrs = 0, drc_param = 0;
 } G;
 int g_aux_frame = 0;
-float g_up_hist[kTvChannels] = {};
+ax_resample::UpHist g_up_hist[kTvChannels] = {};
 
 uint32_t g_drc_aux[2][kAuxBuses] = {};
 int g_drc_aux_idle[kAuxBuses] = {};
-float g_drc_up_hist[kDrcChannels] = {};
-float g_post_hist[2][2] = {};
+ax_resample::UpHist g_drc_up_hist[kDrcChannels] = {};
+ax_resample::UpHist g_post_hist[2][2] = {};
 
 void init_buffers() {
     for (auto& f : G.aux)
@@ -421,8 +450,12 @@ void merge_drc(int32_t out[kDrcChannels][kSamples]) {
         }
 }
 
-void upsample(const int32_t* in, int32_t* out, float& hist, int shift) {
-    float prev = hist;
+void upsample(const int32_t* in, int32_t* out, ax_resample::UpHist& hist, int shift) {
+    if (!ax_linear()) {
+        ax_resample::upsample(in, kSamples, out, hist, shift);
+        return;
+    }
+    float prev = hist.x[0];
     for (int i = 0; i < kSamples; i += 2) {
         float s0 = (float)in[i], s1 = (float)in[i + 1];
         *out++ = (int32_t)(prev * 0.66666669f + s0 * 0.33333331f) >> shift;
@@ -430,7 +463,7 @@ void upsample(const int32_t* in, int32_t* out, float& hist, int shift) {
         *out++ = (int32_t)(s1 * 0.66666669f + s0 * 0.33333331f) >> shift;
         prev = s1;
     }
-    hist = prev;
+    hist.x[0] = prev;
 }
 
 void call_final_mix(Cpu* c, int dev, uint32_t param, uint32_t ptrs, uint32_t data, int channels, int devices, int samples) {
@@ -443,7 +476,7 @@ void call_final_mix(Cpu* c, int dev, uint32_t param, uint32_t ptrs, uint32_t dat
     if (g_final_mix_cb[dev]) guest_call(c, g_final_mix_cb[dev], {param});
 }
 
-int final_mix_input(const int32_t (*in)[kSamples], int channels, uint32_t data, bool before, float* hist) {
+int final_mix_input(const int32_t (*in)[kSamples], int channels, uint32_t data, bool before, ax_resample::UpHist* hist) {
     int n = before ? kSamples48 : kSamples;
     for (int ch = 0; ch < channels; ch++) {
         if (before) {
@@ -457,7 +490,7 @@ int final_mix_input(const int32_t (*in)[kSamples], int channels, uint32_t data, 
     return n;
 }
 
-void final_mix_lr(uint32_t data, int n, float* hist, int32_t lr[2][kSamples48]) {
+void final_mix_lr(uint32_t data, int n, ax_resample::UpHist* hist, int32_t lr[2][kSamples48]) {
     for (int ch = 0; ch < 2; ch++) {
         if (n == kSamples48) {
             for (int i = 0; i < kSamples48; i++) lr[ch][i] = (int32_t)ld32(data + 4 * (ch * n + i));
@@ -581,6 +614,7 @@ void ax_ss_load(ss::Reader& r) {
     memset(g_up_hist, 0, sizeof g_up_hist);
     memset(g_drc_up_hist, 0, sizeof g_drc_up_hist);
     memset(g_post_hist, 0, sizeof g_post_hist);
+    memset(g_src_old, 0, sizeof g_src_old);
     memset(g_drc_aux_idle, 0, sizeof g_drc_aux_idle);
     audio::flush();
 }
@@ -786,6 +820,7 @@ HLE(snd_core, AXAcquireVoiceEx) {
         uint32_t vpb = v.vpb;
         v = Voice{};
         memset(g_drc.mix[&v - g_voices], 0, sizeof g_drc.mix[0]);
+        memset(g_src_old[&v - g_voices], 0, sizeof g_src_old[0]);
         v.vpb = vpb;
         v.acquired = true;
         st32(vpb + kVpbState, 0);
@@ -908,13 +943,14 @@ HLE(snd_core, AXSetVoiceSrc) {
         v->frac = ld16(s + 4);
         v->prev = (int16_t)ld16(s + 6);
         v->cur = (int16_t)ld16(s + 8);
+        memset(g_src_old[v - g_voices], 0, sizeof g_src_old[0]);
     }
 }
 HLE(snd_core, AXSetVoiceSrcType) {
     std::lock_guard<std::mutex> lk(g_ax_mutex);
     if (Voice* v = voice(arg(c, 0))) {
         uint32_t t = arg(c, 1);
-        v->filter = t == 0 ? FILTER_NONE : t == 1 ? FILTER_LINEAR : FILTER_TAP;
+        v->filter = t == 0 ? FILTER_NONE : t == 1 ? FILTER_LINEAR : t == 2 ? FILTER_TAP_12 : t == 3 ? FILTER_TAP_34 : FILTER_TAP;
     }
 }
 HLE(snd_core, AXSetVoiceVe) {

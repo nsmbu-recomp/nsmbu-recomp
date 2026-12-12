@@ -34,6 +34,7 @@
 
 #include "core/runtime.h"
 #include "core/build_info.h"
+#include "platform/memory_trim.h"
 #include "crash/crashrec.h"
 #include "save/portable_state.h"
 #include "mods/sdk/nsmbu.h"
@@ -430,6 +431,11 @@ bool check_dispatch(Reader r, std::string& why) {
 }
 
 bool do_save(int slot) {
+    if (memory_trim::save_refused(memory_trim::headroom_mb(), memory_trim::kSaveMinHeadroomMb)) {
+        if (!is_auto(slot)) message("Slot %d: not saved (low memory)", slot);
+        report_done(slot, false, "low memory");
+        return true;
+    }
     std::string busy, why;
     auto t0 = std::chrono::steady_clock::now();
     if (!threads::quiesce(250, busy, 1, 30)) {
