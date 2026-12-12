@@ -38,6 +38,9 @@ static const uint32_t kSaveMgr = GD(0x101E7DA4);
 static const uint32_t kAglRenderer = GD(0x101E8A2C);
 static const uint32_t kCourseSelectTask = GD(0x101CC96C);
 static const uint32_t kMapClearState = GD(0x101FD3C8);
+static const uint32_t kActorMgr = GD(0x101C30C8);
+static const uint32_t kMapPlayerProfile = 854u;
+static const uint32_t kActorArraySize = 520u;
 static const uint32_t kSaveSlotSize = 0x204u;
 static const uint32_t kPathNodeSize = 0x68;
 
@@ -177,9 +180,9 @@ static void seed_player_map_fields(uint32_t player, uint32_t node, uint8_t world
 }
 
 static bool g_left_course = false;
-static bool g_quit_view_done = false;
 static bool g_return_camera_set = false;
 static bool g_map_unlock_sent = false;
+static bool g_open_return_seeded = false;
 static void sync_directed_controller();
 static bool g_directed_pose = false;
 static bool g_have_pack = false;
@@ -286,214 +289,8 @@ static float guest_f(uint32_t ea) {
     return (float)ldf32(ea);
 }
 
-static void guest_set_f(uint32_t ea, float v) {
-    stf32(ea, (double)v);
-}
-
 static bool world_coord(float v) {
     return v > -100000.f && v < 100000.f;
-}
-
-static float dist2(float ax, float ay, float az, float bx, float by, float bz) {
-    float dx = ax - bx;
-    float dy = ay - by;
-    float dz = az - bz;
-    return dx * dx + dy * dy + dz * dz;
-}
-
-static bool nearest_world_bone(float tx, float ty, float tz, float* ox, float* oy, float* oz) {
-    uint32_t map = ld32(kCourseSelectMap);
-    if (!in_mem2(map)) return false;
-    uint32_t list = map + 0x20u;
-    int models = (int)ld32(list + 0x08u);
-    uint32_t tail = ld32(list + 0x04u);
-    uint32_t off = ld32(list + 0x0Cu);
-    if (models <= 0 || !in_mem2(tail) || off > tail) return false;
-    uint32_t item = tail - off;
-    uint32_t holder = in_mem2(item) ? ld32(item + 0x04u) : 0;
-    uint32_t model = in_mem2(holder) ? ld32(holder) : 0;
-    if (!in_mem2(model)) return false;
-    uint32_t obj = ld32(model + 0x28u + 0x18u);
-    uint32_t block = in_mem2(obj) ? ld32(obj + 0x10u) : 0;
-    if (!in_mem2(block)) return false;
-    float best = 1.0e30f;
-    bool found = false;
-    for (uint32_t i = 0; i < 120u; i++) {
-        uint32_t mtx = block + i * 0x30u;
-        if (!in_mem2(mtx) || mtx + 0x30u >= mem::kMem2End) break;
-        float x = guest_f(mtx + 0x0Cu);
-        float y = guest_f(mtx + 0x1Cu);
-        float z = guest_f(mtx + 0x2Cu);
-        if (!world_coord(x) || !world_coord(y) || !world_coord(z)) continue;
-        float d = dist2(x, y, z, tx, ty, tz);
-        if (d >= best) continue;
-        best = d;
-        *ox = x;
-        *oy = y;
-        *oz = z;
-        found = true;
-    }
-    return found && best < 400.f * 400.f;
-}
-
-static bool shift_quit_view() {
-    uint32_t course_node = 0;
-    uint32_t start_node = 0;
-    if (!opened_node(&course_node)) return false;
-    if (!find_named_map_node("W2M0", &start_node)) return false;
-    const float cx = guest_f(course_node + 0x44u);
-    const float cy = guest_f(course_node + 0x48u);
-    const float cz = guest_f(course_node + 0x4Cu);
-    const float sx = guest_f(start_node + 0x44u);
-    const float sy = guest_f(start_node + 0x48u);
-    const float sz = guest_f(start_node + 0x4Cu);
-    if (!world_coord(cx) || !world_coord(cy) || !world_coord(cz)) return false;
-    if (!world_coord(sx) || !world_coord(sy) || !world_coord(sz)) return false;
-    const float dx = cx - sx;
-    const float dy = cy - sy;
-    const float dz = cz - sz;
-    if (dx * dx + dy * dy + dz * dz < 1.f) return true;
-
-    uint32_t renderer = ld32(kAglRenderer);
-    if (!in_mem2(renderer)) return false;
-    uint32_t count = ld32(renderer + 0xDA8u);
-    uint32_t table = ld32(renderer + 0xDACu);
-    if (count > 48u) count = 48u;
-    if (!in_mem2(table)) return false;
-
-    const float ox = sx - cx;
-    const float oy = sy - cy;
-    const float oz = sz - cz;
-    int shifted = 0;
-    uint32_t seen[48];
-    int nseen = 0;
-    for (uint32_t i = 0; i < count; i++) {
-        uint32_t layer = ld32(table + i * 4u);
-        if (!in_mem2(layer)) continue;
-        uint32_t cam = ld32(layer + 0x44u);
-        if (!in_mem2(cam) || cam + 0x30u >= mem::kMem2End) continue;
-        bool dup = false;
-        for (int s = 0; s < nseen; s++) {
-            if (seen[s] == cam) dup = true;
-        }
-        if (dup) continue;
-        if (nseen < 48) seen[nseen++] = cam;
-        const float m00 = guest_f(cam + 0x00u);
-        const float m01 = guest_f(cam + 0x04u);
-        const float m02 = guest_f(cam + 0x08u);
-        const float m03 = guest_f(cam + 0x0Cu);
-        const float m10 = guest_f(cam + 0x10u);
-        const float m11 = guest_f(cam + 0x14u);
-        const float m12 = guest_f(cam + 0x18u);
-        const float m13 = guest_f(cam + 0x1Cu);
-        const float m20 = guest_f(cam + 0x20u);
-        const float m21 = guest_f(cam + 0x24u);
-        const float m22 = guest_f(cam + 0x28u);
-        if (!world_coord(m00) || !world_coord(m03) || !world_coord(m13)) continue;
-        const float vx = m00 * sx + m01 * sy + m02 * sz + m03;
-        const float vy = m10 * sx + m11 * sy + m12 * sz + m13;
-        const float ux = m00 * cx + m01 * cy + m02 * cz + m03;
-        const float uy = m10 * cx + m11 * cy + m12 * cz + m13;
-        const float start_c = vx * vx + vy * vy;
-        const float course_c = ux * ux + uy * uy;
-        if (!(start_c + 100.f < course_c && start_c < 800.f * 800.f)) continue;
-        const float rx = m00 * ox + m01 * oy + m02 * oz;
-        const float ry = m10 * ox + m11 * oy + m12 * oz;
-        const float rz = m20 * ox + m21 * oy + m22 * oz;
-        guest_set_f(cam + 0x0Cu, m03 + rx);
-        guest_set_f(cam + 0x1Cu, m13 + ry);
-        guest_set_f(cam + 0x2Cu, guest_f(cam + 0x2Cu) + rz);
-        shifted++;
-    }
-    for (uint32_t i = 0; i < count; i++) {
-        uint32_t layer = ld32(table + i * 4u);
-        if (!in_mem2(layer)) continue;
-        uint32_t mgr = ld32(layer + 0x420u);
-        if (!in_mem2(mgr)) continue;
-        uint32_t nview = ld32(mgr + 0x4C4u);
-        uint32_t views = ld32(mgr + 0x4C8u);
-        if (nview == 0 || nview > 8u || !in_mem2(views)) continue;
-        for (uint32_t v = 0; v < nview; v++) {
-            uint32_t mtx = views + v * 0x80u + 0x04u;
-            if (!in_mem2(mtx) || mtx + 0x30u >= mem::kMem2End) continue;
-            const float m00 = guest_f(mtx + 0x00u);
-            const float m01 = guest_f(mtx + 0x04u);
-            const float m02 = guest_f(mtx + 0x08u);
-            const float m03 = guest_f(mtx + 0x0Cu);
-            const float m10 = guest_f(mtx + 0x10u);
-            const float m11 = guest_f(mtx + 0x14u);
-            const float m12 = guest_f(mtx + 0x18u);
-            const float m13 = guest_f(mtx + 0x1Cu);
-            const float m20 = guest_f(mtx + 0x20u);
-            const float m21 = guest_f(mtx + 0x24u);
-            const float m22 = guest_f(mtx + 0x28u);
-            if (!world_coord(m00) || !world_coord(m03) || !world_coord(m13)) continue;
-            const float vx = m00 * sx + m01 * sy + m02 * sz + m03;
-            const float vy = m10 * sx + m11 * sy + m12 * sz + m13;
-            const float ux = m00 * cx + m01 * cy + m02 * cz + m03;
-            const float uy = m10 * cx + m11 * cy + m12 * cz + m13;
-            const float start_c = vx * vx + vy * vy;
-            const float course_c = ux * ux + uy * uy;
-            if (!(start_c + 100.f < course_c && start_c < 800.f * 800.f)) continue;
-            const float rx = m00 * ox + m01 * oy + m02 * oz;
-            const float ry = m10 * ox + m11 * oy + m12 * oz;
-            const float rz = m20 * ox + m21 * oy + m22 * oz;
-            guest_set_f(mtx + 0x0Cu, m03 + rx);
-            guest_set_f(mtx + 0x1Cu, m13 + ry);
-            guest_set_f(mtx + 0x2Cu, guest_f(mtx + 0x2Cu) + rz);
-            shifted++;
-        }
-    }
-    float bx = cx;
-    float by = cy;
-    float bz = cz;
-    if (nearest_world_bone(cx, cy, cz, &bx, &by, &bz) && 7u < count) {
-        uint32_t layer = ld32(table + 7u * 4u);
-        uint32_t mgr = in_mem2(layer) ? ld32(layer + 0x420u) : 0;
-        uint32_t views = in_mem2(mgr) ? ld32(mgr + 0x4C8u) : 0;
-        if (in_mem2(views) && views + 0x34u < mem::kMem2End) {
-            uint32_t mtx = views + 0x04u;
-            const float dx = bx - sx;
-            const float dy = by - sy;
-            const float dz = bz - sz;
-            const float m00 = guest_f(mtx + 0x00u);
-            const float m01 = guest_f(mtx + 0x04u);
-            const float m02 = guest_f(mtx + 0x08u);
-            const float m10 = guest_f(mtx + 0x10u);
-            const float m11 = guest_f(mtx + 0x14u);
-            const float m12 = guest_f(mtx + 0x18u);
-            const float m20 = guest_f(mtx + 0x20u);
-            const float m21 = guest_f(mtx + 0x24u);
-            const float m22 = guest_f(mtx + 0x28u);
-            guest_set_f(mtx + 0x0Cu, guest_f(mtx + 0x0Cu) - (m00 * dx + m01 * dy + m02 * dz));
-            guest_set_f(mtx + 0x1Cu, guest_f(mtx + 0x1Cu) - (m10 * dx + m11 * dy + m12 * dz));
-            guest_set_f(mtx + 0x2Cu, guest_f(mtx + 0x2Cu) - (m20 * dx + m21 * dy + m22 * dz));
-            shifted++;
-        }
-    }
-    float c7x = 0.f;
-    float c7y = 0.f;
-    float zcol = 0.f;
-    if (7u < count) {
-        uint32_t layer = ld32(table + 7u * 4u);
-        uint32_t mgr = in_mem2(layer) ? ld32(layer + 0x420u) : 0;
-        uint32_t views = in_mem2(mgr) ? ld32(mgr + 0x4C8u) : 0;
-        if (in_mem2(views) && views + 0x34u < mem::kMem2End) {
-            uint32_t mtx = views + 0x04u;
-            c7x = guest_f(mtx + 0x00u) * cx + guest_f(mtx + 0x04u) * cy + guest_f(mtx + 0x08u) * cz + guest_f(mtx + 0x0Cu);
-            c7y = guest_f(mtx + 0x10u) * cx + guest_f(mtx + 0x14u) * cy + guest_f(mtx + 0x18u) * cz + guest_f(mtx + 0x1Cu);
-            zcol = guest_f(mtx + 0x08u);
-        }
-    }
-    static int logged = 0;
-    if (logged < 2) {
-        logged++;
-        int rail = camera_rail_index(1, 0, "W201");
-        uint32_t tag = in_mem2(course_node) ? ld32(course_node + 0x5Cu) : 0;
-        LOG("[map] quit view shifted %d rail %d tag %u course7=(%.1f, %.1f) zcol %.3f",
-            shifted, rail, tag, c7x, c7y, zcol);
-    }
-    return true;
 }
 
 static void write_map_camera_pose(uint32_t game, uint32_t world, uint32_t section, uint32_t node_idx) {
@@ -533,7 +330,6 @@ static bool seed_map_return_pose(uint32_t player, bool pack_create_pos) {
     snprintf(rail_name, sizeof(rail_name), "W%u%02u", (unsigned)world + 1u, (unsigned)course + 1u);
     int rail = camera_rail_index(world, section, rail_name);
     if (rail >= 0) st32(game + 0x1B4u, (uint32_t)rail);
-    st32(game + 0x2Cu, ld32(game + 0x2Cu) | 8u);
     {
         uint8_t banner[3];
         uint8_t bw = 0;
@@ -545,7 +341,13 @@ static bool seed_map_return_pose(uint32_t player, bool pack_create_pos) {
         if (field_game != 0 && (checkpoint_missing() || map_pose_override_active())) {
             uint32_t info = ld32(kCourseInfo);
             uint8_t file = info != 0 ? ld8(info + 0x12) : 0;
-            write_checkpoint(field_game + 0x10, (int32_t)node_idx, world, course, file, 0xFF, banner);
+            uint32_t data = field_game + 0x10u;
+            int32_t cur = (int32_t)ld32(data);
+            // 0x0259A6B4 shows the red midway mark when this index is >= 0.
+            // Slots 0 and 1 are a flag the course collected. The map node is not.
+            bool collected = cur >= 0 && cur < 2 && cur != (int32_t)node_idx &&
+                             ld8(data + 0x04u) == world && ld8(data + 0x05u) == course;
+            if (!collected) write_checkpoint(data, -1, world, course, file, 0xFF, banner);
         }
     }
     uint32_t mgr = ld32(kCourseSelectMgr);
@@ -576,7 +378,7 @@ extern "C" void nsmbu_arm_story_checkpoint(uint8_t world, uint8_t course) {
     if (field_game == 0 || !in_mem2(field_game) || field_game + 0x24u >= mem::kMem2End) return;
     uint32_t data = field_game + 0x10u;
     int32_t index = (int32_t)ld32(data);
-    if (index != -1 && ld8(data + 0x04u) == world && ld8(data + 0x05u) == course) return;
+    if (index >= 0 && index < 2 && ld8(data + 0x04u) == world && ld8(data + 0x05u) == course) return;
     uint8_t banner[3] = {0xFF, 0xFF, 0xFF};
     banner_digits_for_course(course, banner);
     uint8_t file = 0;
@@ -586,11 +388,7 @@ extern "C" void nsmbu_arm_story_checkpoint(uint8_t world, uint8_t course) {
         file = ld8(savedata + 0x07u);
         if (file >= 3u) file = 0;
     }
-    uint32_t section = 0;
-    uint32_t node_idx = 0;
-    int32_t cp = 0;
-    if (find_course_map_node(world, course, &section, &node_idx, nullptr)) cp = (int32_t)node_idx;
-    write_checkpoint(data, cp, world, course, file, 0xFF, banner);
+    write_checkpoint(data, -1, world, course, file, 0xFF, banner);
 }
 
 extern "C" bool nsmbu_apply_map_pose(int32_t world, int32_t section, int32_t node, int32_t course) {
@@ -723,26 +521,59 @@ extern "C" void nsmbu_map_pose_tick(void) {
     if (hits == 0) LOG("[map] no bone near the course");
 }
 
-static void arm_open_map_clear() {
-    if (g_map_unlock_sent || !g_have_pack || !g_left_course) return;
+// A pause-menu quit does not pass the course-out site, so g_left_course stays
+// clear and the save-start node is still in the live actor. The first world
+// map after --open is that return. Put Mario on the opened node while the
+// map lock is set, then ask the locked state to clear. A clear lock is the stick.
+static void hold_open_player_on_course_node() {
+    if (!g_have_pack) return;
     if (ld32(kAreaTask) != 0) return;
     uint32_t task = ld32(kCourseSelectTask);
     if (!in_mem2(task) || task + 0xE8u >= mem::kMem2End) return;
-    if (ld32(task + 0xE4u) != kMapClearState) return;
-    if (ld8(task + 0xDC9u) == 0) {
-        g_map_unlock_sent = true;
-        return;
+    g_left_course = true;
+    if (!g_open_return_seeded) g_open_return_seeded = seed_map_return_pose(0, false);
+    if (ld8(task + 0xDC9u) == 0) return;
+    uint32_t node = 0;
+    if (!opened_node(&node)) return;
+    if (node + 0x4Cu >= mem::kMem2End) return;
+    const double nx = ldf32(node + 0x44u);
+    const double ny = ldf32(node + 0x48u);
+    const double nz = ldf32(node + 0x4Cu);
+    uint32_t mgr = ld32(kActorMgr);
+    if (!in_mem2(mgr) || mgr + 0x6A30u >= mem::kMem2End) return;
+    uint32_t cache = mgr + 0x6A20u;
+    uint32_t array = ld32(cache + 0x4u);
+    uint32_t size = ld32(cache + 0x0u);
+    uint32_t live = ld32(cache + 0xCu);
+    if (size != kActorArraySize || !in_mem2(array)) return;
+    if (live < array || live > array + size * 4u || ((live - array) & 3u) != 0) return;
+    bool saw = false;
+    bool on_node = true;
+    for (uint32_t slot = array; slot < live; slot += 4u) {
+        if (slot + 4u > mem::kMem2End) break;
+        uint32_t actor = ld32(slot);
+        if (!in_mem2(actor) || actor + 0x58u >= mem::kMem2End) continue;
+        uint32_t profile = ld32(actor + 0x8u);
+        if (!in_mem2(profile) || ld32(profile + 0x4u) != kMapPlayerProfile) continue;
+        saw = true;
+        const double dx = ldf32(actor + 0x50u) - nx;
+        const double dy = ldf32(actor + 0x54u) - ny;
+        const double dz = ldf32(actor + 0x58u) - nz;
+        if (dx * dx + dy * dy + dz * dz <= 1.0) continue;
+        stf32(actor + 0x50u, nx);
+        stf32(actor + 0x54u, ny);
+        stf32(actor + 0x58u, nz);
+        on_node = false;
     }
+    if (!saw || !on_node || g_map_unlock_sent) return;
+    if (ld32(task + 0xE4u) != kMapClearState) return;
     if (ld8(task + 0xDCAu) != 0) return;
     st8(task + 0xDCAu, 1);
     g_map_unlock_sent = true;
 }
 
-extern "C" void nsmbu_align_map_camera(void) {
-    arm_open_map_clear();
-    if (!g_left_course || ld32(kAreaTask) != 0) return;
-    if (g_quit_view_done) return;
-    g_quit_view_done = shift_quit_view();
+extern "C" void nsmbu_align_map_camera(Cpu*) {
+    hold_open_player_on_course_node();
 }
 
 extern "C" void hook_02994164(Cpu* c) {
@@ -750,6 +581,8 @@ extern "C" void hook_02994164(Cpu* c) {
     if (factory == GC(0x0202B4C8)) {
         g_left_course = false;
         g_directed_pose = false;
+        g_open_return_seeded = false;
+        g_map_unlock_sent = false;
     }
     if (factory == GC(0x0298AD3C))
         LOG("[scene] FileSelect (controller %s)", input::act_as_name());
@@ -858,7 +691,6 @@ extern "C" bool nsmbu_hold_gamepad_clear() {
 
 extern "C" void nsmbu_mark_course_left(void) {
     g_left_course = true;
-    g_quit_view_done = false;
     g_return_camera_set = false;
     g_map_unlock_sent = false;
     if (!g_have_pack) return;
@@ -876,11 +708,12 @@ extern "C" void site_024B8324(Cpu* c) {
     seed_map_return_pose(0, false);
 }
 
+// r3 is the tower actor (cobToride setup). It is not the map player.
+// Writing the course node through it parks the doors on the node.
 extern "C" void hook_0226FBC4(Cpu* c) {
-    uint32_t player = c->r[3];
-    seed_map_return_pose(player, true);
+    seed_map_return_pose(0, false);
     f_0226FBC4_orig(c);
-    seed_map_return_pose(player, false);
+    seed_map_return_pose(0, false);
 }
 
 extern "C" void hook_021E0288(Cpu* c) {

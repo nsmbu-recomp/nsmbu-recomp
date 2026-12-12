@@ -432,9 +432,9 @@ The host then writes `MainGame + 0x14` from the Pro Controller setting.
 It calls `Scene::setCourse_Story` (`0x029941D0`) for the pack.
 `setCourse_Story` writes the next world and the next course, then calls `setNextScene` for `CourseTask`.
 `setNextScene` (`0x02994164`) queues the scene when `sub_0299477C` returns true, then calls `sub_02029B9C`.
-Before that call, `nsmbu_arm_story_checkpoint` writes a checkpoint when the live index is `-1` or the world and course differ.
-The index is the map node when `CourseSelectMgr` already has that node.
-Otherwise the index is 0.
+Before that call, `nsmbu_arm_story_checkpoint` writes a checkpoint.
+It leaves index 0 or 1 in place when that slot already matches this course.
+Otherwise the index is `-1`.
 Goto is `0xFF`.
 The file byte is `header.last_file`.
 After that queue succeeds, `sub_024BADCC` compares the checkpoint with the pack.
@@ -457,15 +457,14 @@ These keyboard steps do not run for `--open`:
 - `sub_029872BC` does not request `0x0202B570` for an empty file.
 - `sub_029872BC` does not write `Scene + 0x6C`.
 - The host does store the new-game flag from the exists byte, and it does store 0 at `FieldGameData + 0x15C`.
-- The host writes the checkpoint before `setCourse_Story`. The map node index replaces index 0 when the map loads.
+- The host writes the checkpoint before `setCourse_Story`. The index stays `-1` unless slot 0 or 1 already matches this course.
 - `MainGame + 0x1AC`, `+0x1B0`, and `+0x1B4` stay at `-1` until the map camera hook runs.
   That hook writes the opened course's rail index into `+0x1B4`.
 
 ## Exit from the course
 
 A keyboard quit uses the checkpoint from `setCheckPoint`.
-`--open` writes a checkpoint before the course.
-The index is 0 until the map seed replaces it with the node index.
+`--open` writes index `-1` before the course, unless slot 0 or 1 already matches.
 
 `hook_02994164` clears `g_directed_pose` and `g_left_course` when the next scene is `CourseTask`.
 That clear runs as `--open` enters the course.
@@ -493,6 +492,8 @@ Later map frames do not write that rail again.
 
 The player stands on the pack node.
 The quit shot uses that same node's rail.
+The FieldGame checkpoint index stays `-1` on that quit unless the course collected a midway flag in slot 0 or 1.
+`0x0259A6B4` reads that index. An index of 0 or higher draws the red midway mark beside the coins.
 `CourseSelectCamera` at profile 857 stays at the origin.
 That origin is not the shot.
 
@@ -502,7 +503,7 @@ Slot `+0x05` receives the section.
 Slot `+0x06` and checkpoint byte `+0x43` receive the node index.
 A later write of `rp_savedata.dat` stores that node in place of the location from boot.
 The keyboard path leaves the slot location until the player moves on the map and the game saves.
-Open items for this path are in [Remaining work for `--open`](../research/open-course.md).
+The pause-menu quit and the checks that did not run are in [Native boot skip](../modding/intro-skip.md#map-return-after-directed-open).
 
 ## Course data files
 

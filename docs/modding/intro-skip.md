@@ -318,24 +318,82 @@ A direct `load_pack` / `load_story` skips that fill, so the glyph bytes stay `0x
 When the copied `FieldGameData` already matches the current world/course, setup skips `f_024BAD4C` entirely (`f_024BADCC` hit).
 The port does not hook that path.
 A direct open can show a blank green number and the save's world name.
+A USA 1.3.0 `--open 1-2` card reads Acorn Plains-2 and Tilted Tunnel.
+The banner bytes are `1`, `255`, `255`.
 
 ### Map return after directed open
 
-Before `setCourse_Story`, the host writes a checkpoint for the pack.
-The index is 0 until the map exists, and the goto is `0xFF`, so `0x024D29B8` picks the entrance.
-Quitting back to `CourseSelectTask` then resolves the node by name.
-The runtime seeds that checkpoint and pose from the pack (course-out site `0x024B8324`, map entry `0x0226FBC4`, camera select `0x021E0288`).
-`MainGame + 0x1B4` receives the camera rail of that node name, not the path-node index.
-Node lookup uses `CourseSelectMgr` path entries by name (`W101` for pack `1-1`).
-Path node `+0x50/+0x54` are not a reliable world/course pair (many nodes share `0,0`), so name match is required.
-Live `CourseSelectPlayer+0x110` is a pointer after spawn.
-Writing node floats there crashes in the map sound path (`ld` at `+0xC` off a null vtable).
+Before `setCourse_Story`, `nsmbu_arm_story_checkpoint` writes a checkpoint for the pack.
+The index is `-1` unless slot 0 or 1 already matches this course.
+The goto byte is `0xFF`.
+`setCourse_Story` (`0x029941D0`) sees index `-1` and selects enter type 1.
+That is the entrance a map enter uses when the course has no midway flag.
+
+`0x0259A6B4` shows the red midway mark when the checkpoint index is `>= 0`.
+Checkpoint byte `+0x0E` selects the character.
+A value of 0 is the Mario mark.
+The map seed does not store the node index in that field.
+It writes index `-1` unless slot 0 or 1 is a flag this course collected.
+
+`hook_0226FBC4` is the tower setup (`cobToride`).
+`r3` is the tower actor, not the map player.
+The seed passes player 0.
+A write through that actor parks the doors on the node.
+
+The player stands on the pack node while `CourseSelectTask+0xDC9` is 1.
+Function `0x02267C70` stores 0 at `+0xDC9` when `+0xDCA` is 1.
+The host stores 1 at `+0xDCA` once when `+0xE4` is `0x101FD3C8`.
+The next calc clears the lock, and the stick moves Mario.
+
+A pause-menu quit of `--open 1-2` on USA 1.3.0 stands on `W102`.
+`map_x` and `node_x` are both `-4960`.
+`map_lock` is 0.
+The header reads Acorn Plains-2 and Tilted Tunnel.
+The tower door is open wood, and the flag is on the roof.
+The coin row shows three gold coins and no red M mark.
+A right stick moves Mario.
+This check moved `map_x` from `-4960` to about `-4728`.
+Plus is pressed once.
+The stick moves onto Quit.
+The map prompt starts on Cancel.
+Right selects OK, then A.
+`leave()` requests a course-out and skips that menu.
+It is not this quit.
+
+The seed writes the opened node into the live save slot before the game saves.
+A keyboard quit keeps the old map location until you move and the game saves.
+See [Exit from the course](../developer/course.md#exit-from-the-course).
+
+`MainGame+0x1B4` receives the camera rail of the node name, not the path-node index.
+Pack `1-1` uses `W101`.
+Pack `2-1` uses `W201`.
+Node lookup uses `CourseSelectMgr` path entries by name.
+Path node `+0x50` and `+0x54` are not a reliable world and course pair.
+Many nodes share `0,0`, so the name match is required.
+Hook `0x021E0288` runs the camera seed once.
+`CourseSelectPlayer+0x110` is a pointer after spawn.
+Do not write node floats there.
+That write crashes in the map sound path.
 Do not use the save `worldMapLocation` alone.
-The course-out hook and the map-entry hook write that pose once.
-They do not run again on later map frames.
-They stay out of the opening cinematic and out of loading a save from the file select.
-Both of those set a course-exit type without going through course-out, and the map keeps its own camera until it gives you control.
-See [Opening a course](../developer/course.md#opening-a-course).
+The opening cinematic and a file-select load keep the map camera until the game gives you control.
+
+### Checks that did not run
+
+The live check used one existing save and course `1-2` on USA 1.3.0.
+An empty record was not booted.
+An empty record stores 1 at `MainGame+0x1C` and clears the `u16` at `MainGame+0x21E0A`.
+
+These supported versions were not booted:
+
+- USA base disc
+- Europe 1.3.0
+- Europe base disc
+- USA combo pack
+- Europe combo pack
+
+Dumps for those versions are on this machine.
+Hook `0x021E0288` is the USA 1.3.0 address.
+`recomp.py` maps that address for the other builds.
 
 ### Normal enter path
 

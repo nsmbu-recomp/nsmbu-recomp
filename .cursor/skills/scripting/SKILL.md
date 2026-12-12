@@ -65,6 +65,16 @@ Button names: `A` `B` `X` `Y` `L` `R` `ZL` `ZR` `Plus` `Minus` `Home` `Up` `Down
 `ui` returns overlay, menu, and button rows. A selected row starts with `*`.
 `actors` returns one actor on each line.
 `status` returns an object with `frame`, `step`, `scene`, `course`, `map`, `pack`, and `player`.
+That object drops map fields. Post `{"cmd":"status"}` to the session URL for `node_name`, `map_lock`, `map_x`, `node_x`, and `map_players`.
+`open` replaces the builtin in the script. Read files with `builtins.open`.
+Saved map-exit scripts are `tools/scripting/map_exit_walk.py` and `tools/scripting/map_exit_open.py`.
+Run the walk script first.
+Wait until that game is closed.
+Then run the open script.
+Both quit from the pause menu.
+Plus is pressed once. The stick moves onto Quit. The map prompt starts on Cancel, and Right selects OK.
+`leave()` skips that menu.
+The name after `-s` must match `SESSION` in the file. The notes are in `docs/developer/commands.md`.
 
 A call that fails raises `GameError`. An uncaught error exits non-zero.
 Rebuild the debug game after this listener changes. The log line `[agent]` names the URL.

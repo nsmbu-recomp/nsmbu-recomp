@@ -17,4 +17,4 @@ Any other package kind is rejected.
 
 | Doc | What it covers |
 | --- | --- |
-| [intro-skip.md](intro-skip.md) | Native boot path; open work is which confirm button the popup uses |
+| [intro-skip.md](intro-skip.md) | Native boot path, the `--open` map return, and which confirm button the popup uses |

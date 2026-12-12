@@ -18,7 +18,6 @@ Notes for building, profiling, and changing the port.
 | Host changes from Wind Waker | [../research/wwhd-host.md](../research/wwhd-host.md) |
 | HDR output plan | [../research/hdr.md](../research/hdr.md) |
 | Recompiler changes from Wind Waker | [../research/wwhd-recomp.md](../research/wwhd-recomp.md) |
-| Remaining `--open` work | [../research/open-course.md](../research/open-course.md) |
 | Replay file format | [replay-format.md](replay-format.md) |
 | Decomp | [decomp.md](decomp.md) |
 | Decomp accuracy | [../research/decomp-accuracy.md](../research/decomp-accuracy.md) |

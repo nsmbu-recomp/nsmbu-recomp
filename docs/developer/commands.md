@@ -52,6 +52,48 @@ A debug build listens on `127.0.0.1`.
 The log line `[agent]` names the URL.
 The listener is not built for Windows.
 
+## Map exit scripts
+
+Two scripts compare a quit after you enter course `1-2` from the map with a quit after `--open 1-2`.
+
+```bash
+just scripting -s exitmatch tools/scripting/map_exit_walk.py
+just scripting -s exitmatch tools/scripting/map_exit_open.py
+```
+
+Run the walk script first.
+Wait until that game is closed.
+Then run the open script.
+A second `open()` in the same script can fail while the first process still holds the listen port.
+The name after `-s` must match `SESSION` at the top of each file.
+The default name is `exitmatch`.
+
+`status()` omits the map fields.
+Each script posts `{"cmd":"status"}` and reads `node_name`, `map_lock`, `map_x`, and `node_x`.
+`open` in the script replaces the Python builtin.
+File reads use `builtins.open`.
+
+The 100% save starts on node `W1M0` at map x `-5440`.
+A stick held for 90 frames walks past `W102` and stops on `W1K1`.
+The walk script uses short steps and pauses when map x is near `-4960`.
+That pause selects node `W102`, which is pack `1-2`.
+Press A twice.
+The course can be up while `scene` is still `Map`.
+Both scripts quit from the pause menu.
+Plus opens it once.
+Continue is the top button.
+The stick moves the cursor onto Quit.
+A opens the map prompt.
+That prompt starts on Cancel.
+Right selects OK, then A.
+`leave()` is a course-out request.
+It skips that menu, so it is not this quit.
+Wait until the map has a node name, then wait 90 more frames before the screenshot.
+The first named frame can be black.
+
+Pictures and `result.json` go under the temp directory `nsmbu-recomp/exit-match/`.
+The 2026-12-12 quit is in [Native boot skip](../modding/intro-skip.md#map-return-after-directed-open).
+
 ## Replay
 
 `just replay tools/replay/1-1.replay` plays that file in the debug game.

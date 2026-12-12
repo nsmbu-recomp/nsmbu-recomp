@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - `--open 1-1:2` starts the course with the players from save file 2. `:3` uses save file 3.
 - `--open` starts the course at the entrance for that course.
 - After you leave a course that `--open` started, the world map takes the stick.
+- After you leave a course that `--open` started, the tower is open and the coin row has no checkpoint mark you did not collect.
 - A loaded save state on the world map frames that course.
 - After you leave a course numbered 42 or higher that `--open` started, the world map camera frames that course.
 
