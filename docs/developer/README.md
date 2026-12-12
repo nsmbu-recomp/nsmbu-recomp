@@ -13,6 +13,7 @@ Notes for building, profiling, and changing the port.
 | Regional build maps | [builds.md](builds.md) |
 | Function names and hook addresses | [names.md](names.md) |
 | Vulkan renderer | [vulkan.md](vulkan.md) |
+| OpenGL backend plan | [../research/opengl-backend.md](../research/opengl-backend.md) |
 | Performance measurements | [performance.md](performance.md) |
 | Wind Waker v0.6 renderer ports | [../research/wwhd-v0.6-renderer.md](../research/wwhd-v0.6-renderer.md) |
 | Host changes from Wind Waker | [../research/wwhd-host.md](../research/wwhd-host.md) |
