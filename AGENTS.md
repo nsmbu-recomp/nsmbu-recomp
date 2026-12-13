@@ -3,7 +3,7 @@
 ## Rules
 
 - Never commit any game files to the repo they must always be gitignored.
-- A live game session is one debug process. Write the check as a file in `tools/scripting/` that imports `nsmbu`, and leave that file for the next run. The `scripting` skill requires `nsmbu.session(NAME)` in that file.
+- A live game session is one debug process. Write the check as a file in `tools/scripting/` that imports `nsmbu`, and leave that file for the next run. Pass `-s NAME` on each run so the next script uses that game. The `scripting` skill has the rule.
 - Read the `scripting` skill before a live script.
 - For automated testing, run headless with `just scripted <name>` after setting `NSMBU_EXIT_AT_FRAME` (see `docs/developer/automation.md`).
 - Before a live check or a decompile, read the debug skill.

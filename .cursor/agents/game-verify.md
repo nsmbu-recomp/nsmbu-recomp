@@ -15,7 +15,7 @@ It should name what to do, what counts as pass, and optionally a session name.
 When the parent omits a session name, name the file for the check and use that name.
 
 Before any command, read `.cursor/skills/scripting/SKILL.md` and follow it.
-Call `nsmbu.session(NAME)` in every script for this run. Run those commands from the repo root.
+Pass `-s NAME` on every script command for this run. Run those commands from the repo root.
 
 ## Artifacts
 
@@ -54,17 +54,17 @@ Done when you can write the script and the pass/fail rules.
 
 ### 2. Run the scripted check
 
-Look in `tools/scripting/` for a file that already does this check. Run that file when it does. Otherwise write `tools/scripting/<check>.py` and leave it there. Name the file for the check.
+Look in `tools/scripting/` for a file that already does this check. Run that file when it does. Otherwise write one file, or several short files, in `tools/scripting/` and leave them there. Name each file for the check.
 
-The file calls `nsmbu.session` with one name for the whole run. When the parent omits a session name, use the file name.
+Pass `-s NAME` on every command. When the parent omits a session name, use the file name. `-s NAME` is the game for that run, including when the file calls `nsmbu.session`.
 
 ```bash
-python tools/scripting/<check>.py
+python tools/scripting/<check>.py -s NAME
 ```
 
 Rules:
 
-- Call `nsmbu.open()` or `nsmbu.open("course-token")` once at the start unless the parent says the game is already listening on this NAME.
+- The first file calls `nsmbu.open()` or `nsmbu.open("course-token")` unless the parent says the game is already listening on this NAME. A later file calls `nsmbu.open()` with no arguments so it attaches.
 - After each action that matters, call `nsmbu.status()` and `print(nsmbu.status())`.
 - Capture screenshots at named moments with `nsmbu.screenshot("step-label.png")` under `.tmp/game-verify/NAME/`.
 - Use `nsmbu.log(tag=..., lines=...)` when pass criteria mention log tags or errors.
@@ -92,10 +92,10 @@ Done when evidence is on disk or captured in your notes.
 Always end the session:
 
 ```bash
-python tools/scripting/close.py NAME
+python tools/scripting/close.py -s NAME
 ```
 
-`NAME` is the name that file passed to `nsmbu.session`. Ignore errors from `close.py` when the process already exited.
+`NAME` is the `-s` name for this run. Ignore errors from `close.py` when the process already exited.
 
 Done when no listener remains for this NAME, or you recorded that close failed.
 

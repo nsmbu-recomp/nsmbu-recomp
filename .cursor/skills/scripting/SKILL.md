@@ -1,33 +1,55 @@
 ---
 name: scripting
-description: "Drive the live NSMBU debug game from a file in tools/scripting/ that imports nsmbu. Call nsmbu.session(NAME) in that file and leave the file for the next run. Use when you open the game, press a button, move a stick, read status, take a screenshot, or close the game."
+description: "Drive the live NSMBU debug game from a file in tools/scripting/ that imports nsmbu. Pass -s NAME so the next script uses that same game. Leave the file for the next run. Use when you open the game, press a button, move a stick, read status, take a screenshot, or close the game."
 ---
 
 # scripting
 
 Write each live check as a file in `tools/scripting/`, next to `nsmbu.py`. Leave that file when the run finishes. Run an existing file when it already does this check. Name the file for the check.
 
+Pass `-s NAME` on the command. `--session NAME` is the same flag. The same `-s` on the next script uses that game. Each name is its own process, save, and log.
+
 ```bash
-python tools/scripting/play.py
+python tools/scripting/press_a.py -s play
+python tools/scripting/status.py -s play
+python tools/scripting/close.py -s play
 ```
 
 ```python
 import nsmbu
 
-nsmbu.session("play")
-nsmbu.open("1-1")
+nsmbu.open()
+nsmbu.press("A")
 print(nsmbu.status())
-nsmbu.screenshot("shot.png")
-nsmbu.close()
 ```
 
-`nsmbu.session(NAME)` selects that game. Each name is its own process, save, and log. The save is `nsmbu/sessions/NAME/`. Each `nsmbu.open()` that starts the game copies `game/scripting-save/` (`common/rp_savedata.dat` and `user/rp_personal_savedata.dat`) into that directory before launch. `game/scripting-save/` is gitignored and the game does not write it. The TV window title ends with `[NAME]`.
+`-s NAME` is the game for that run, including when the file calls `nsmbu.session`. Importing `nsmbu` removes that flag from the arguments. With no `-s`, `nsmbu.session(NAME)` in the file selects the game.
+
+Leave the game open between scripts. Call `nsmbu.close()` in the last script, or run `close.py` with the same `-s`. After `nsmbu.close()`, the next `nsmbu.open()` starts a new process and copies the save again.
+
+The save is `nsmbu/sessions/NAME/`. Each `nsmbu.open()` that starts the game copies `game/scripting-save/` (`common/rp_savedata.dat` and `user/rp_personal_savedata.dat`) into that directory before launch. `game/scripting-save/` is gitignored and the game does not write it. The TV window title ends with `[NAME]`.
 
 Quit a session that is already open with the saved close script:
 
 ```bash
-python tools/scripting/close.py play
+python tools/scripting/close.py -s play
 ```
+
+Open a game and print status with the saved status script. A course token boots that course. Omit the token to attach to a game that is already listening, or to boot to the title.
+
+```bash
+python tools/scripting/status.py -s play
+python tools/scripting/status.py -s play 1-1
+```
+
+Wait until the status scene matches with the saved wait script. Omit the course token when that game is already listening.
+
+```bash
+python tools/scripting/wait_scene.py -s play Title
+python tools/scripting/wait_scene.py -s play CourseTask 1-1
+```
+
+On these three scripts, the first argument is the session when the command omits `-s`.
 
 `nsmbu.open` starts the game with no audio when no game is listening. The TV window opens on the primary display and does not take focus. A course token such as `1-1` is a launch argument. Extra words go to `tools/run/launch.py`. If the game is already open, `nsmbu.open` with arguments fails. Call `nsmbu.goto` to change place.
 If a listener is already up, `nsmbu.open()` with no arguments attaches to that process. A hidden scripted run is that process. Call `nsmbu.close()`, then `nsmbu.open()` again, when you need the TV window.

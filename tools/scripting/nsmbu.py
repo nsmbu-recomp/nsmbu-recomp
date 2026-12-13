@@ -3,10 +3,13 @@
 A script in this directory runs with python:
 
     import nsmbu
-    nsmbu.session("play")
     nsmbu.open("1-1")
     print(nsmbu.status())
     nsmbu.close()
+
+Pass -s NAME on the command. --session NAME is the same flag.
+The same -s on the next script uses that game.
+With no -s, nsmbu.session(NAME) in the file selects the game.
 """
 import json
 import os
@@ -49,7 +52,9 @@ BUTTONS = {
 }
 
 _session = "default"
+_cli_session = None
 _SESSION_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,31}")
+_SESSION_FLAGS = ("-s", "--session")
 
 
 def _temp(*parts):
@@ -76,8 +81,12 @@ def session_name():
     return _session
 
 
-def session(name=None):
-    """Select the game this process talks to. `default` is the unnamed session."""
+def cli_session():
+    """Session selected by `-s`, or None when the command omitted it."""
+    return _cli_session
+
+
+def _assign_session(name):
     global _session
     if name is None or name == "" or name == "default":
         _session = "default"
@@ -86,6 +95,56 @@ def session(name=None):
         raise GameError(f"bad session name: {name}")
     _session = name
     return _session
+
+
+def session(name=None):
+    """Select the game this process talks to. `default` is the unnamed session.
+
+    `-s NAME` on the command keeps that game. A later call does not change it.
+    """
+    if _cli_session is not None:
+        return _assign_session(_cli_session)
+    return _assign_session(name)
+
+
+def _owns_session_flag(argv0):
+    main = os.path.abspath(argv0)
+    here = os.path.dirname(os.path.abspath(__file__))
+    if os.path.dirname(main) != here:
+        return False
+    return os.path.basename(main) not in ("test_nsmbu.py", "nsmbu.py")
+
+
+def _take_session_args(argv):
+    """Remove `-s NAME` from argv and select that game."""
+    global _cli_session
+    out = []
+    chosen = None
+    i = 0
+    while i < len(argv):
+        arg = argv[i]
+        if arg in _SESSION_FLAGS:
+            if chosen is not None:
+                raise SystemExit("-s given twice")
+            if i + 1 >= len(argv) or str(argv[i + 1]).startswith("-"):
+                raise SystemExit("usage: -s NAME")
+            chosen = argv[i + 1]
+            i += 2
+            continue
+        out.append(arg)
+        i += 1
+    if chosen is not None:
+        try:
+            _assign_session(chosen)
+        except GameError as exc:
+            raise SystemExit(str(exc)) from exc
+        _cli_session = _session
+    return out
+
+
+def _install_cli_session():
+    if sys.argv and _owns_session_flag(sys.argv[0]):
+        sys.argv[:] = _take_session_args(sys.argv)
 
 
 def agent_url_path():
@@ -431,5 +490,7 @@ def open(*launch):
     raise GameError("game did not listen")
 
 
+_install_cli_session()
+
 if __name__ == "__main__":
-    raise SystemExit("import nsmbu from a script in this directory, then call nsmbu.session(NAME)")
+    raise SystemExit("import nsmbu from a script in this directory. Pass -s NAME, or call nsmbu.session(NAME)")

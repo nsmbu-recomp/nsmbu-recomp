@@ -1,13 +1,19 @@
 import os
+import sys
 import tempfile
 import unittest
 
 import nsmbu
 
 
+def reset_session():
+    nsmbu._cli_session = None
+    nsmbu.session("default")
+
+
 class Calls(unittest.TestCase):
     def setUp(self):
-        nsmbu.session("default")
+        reset_session()
         self._exchange = nsmbu.exchange
         self.seen = []
 
@@ -47,7 +53,7 @@ class Calls(unittest.TestCase):
 
     def tearDown(self):
         nsmbu.exchange = self._exchange
-        nsmbu.session("default")
+        reset_session()
 
     def test_press_name(self):
         nsmbu.press("A", frames=8)
@@ -133,7 +139,7 @@ class Calls(unittest.TestCase):
 
 class Format(unittest.TestCase):
     def test_read_url_missing_file(self):
-        nsmbu.session("default")
+        reset_session()
         self.assertIsInstance(nsmbu.read_url(), str)
 
     def test_status_no_player(self):
@@ -142,10 +148,10 @@ class Format(unittest.TestCase):
 
 class Session(unittest.TestCase):
     def tearDown(self):
-        nsmbu.session("default")
+        reset_session()
 
     def test_default_url(self):
-        nsmbu.session("default")
+        reset_session()
         self.assertTrue(nsmbu.agent_url_path().endswith(os.path.join("nsmbu-recomp", "agent.url")))
         self.assertIsNone(nsmbu.session_user_dir())
 
@@ -226,10 +232,136 @@ class FullSave(unittest.TestCase):
             self.assertTrue(nsmbu.session_save_dir().endswith(
                 os.path.join("nsmbu", "sessions", "map", "save")))
         finally:
-            nsmbu.session("default")
+            reset_session()
+
+
+class StatusScript(unittest.TestCase):
+    def setUp(self):
+        import status as status_script
+
+        self.script = status_script
+        self.opened = []
+        self._open = nsmbu.open
+        self._status = nsmbu.status
+        nsmbu.open = lambda *args: self.opened.append(args)
+        nsmbu.status = lambda: "frame=1 scene=Title"
+
+    def tearDown(self):
+        nsmbu.open = self._open
+        nsmbu.status = self._status
+        reset_session()
+
+    def test_status_attaches(self):
+        self.script.main(["play"])
+        self.assertEqual(self.opened, [()])
+        self.assertEqual(nsmbu.session_name(), "play")
+
+    def test_status_opens_a_course(self):
+        self.script.main(["course", "1-1"])
+        self.assertEqual(self.opened, [("1-1",)])
+        self.assertEqual(nsmbu.session_name(), "course")
+
+    def test_status_needs_a_name(self):
+        with self.assertRaises(SystemExit):
+            self.script.main([])
+
+    def test_status_flag_attaches(self):
+        nsmbu._take_session_args(["status.py", "-s", "play"])
+        self.script.main([])
+        self.assertEqual(self.opened, [()])
+        self.assertEqual(nsmbu.session_name(), "play")
+
+    def test_status_flag_opens_a_course(self):
+        nsmbu._take_session_args(["status.py", "-s", "play", "1-1"])
+        self.script.main(["1-1"])
+        self.assertEqual(self.opened, [("1-1",)])
+        self.assertEqual(nsmbu.session_name(), "play")
+
+    def test_status_flag_rejects_extra(self):
+        nsmbu._take_session_args(["status.py", "-s", "play"])
+        with self.assertRaises(SystemExit):
+            self.script.main(["1-1", "extra"])
+
+
+class _Scene:
+    def __init__(self, scene):
+        self.scene = scene
+
+    def __str__(self):
+        return f"scene={self.scene}"
+
+
+class WaitSceneScript(unittest.TestCase):
+    def setUp(self):
+        import wait_scene as wait_script
+
+        self.script = wait_script
+        self.opened = []
+        self.scenes = []
+        self._open = nsmbu.open
+        self._status = nsmbu.status
+        nsmbu.open = lambda *args: self.opened.append(args)
+
+        def fake_status():
+            scene = self.scenes.pop(0) if self.scenes else "Title"
+            return _Scene(scene)
+
+        nsmbu.status = fake_status
+
+    def tearDown(self):
+        nsmbu.open = self._open
+        nsmbu.status = self._status
+        reset_session()
+
+    def test_wait_returns_when_the_scene_matches(self):
+        self.scenes = ["CourseTask"]
+        found = self.script.wait_for("CourseTask", timeout=0, pause=lambda _seconds: None)
+        self.assertEqual(found.scene, "CourseTask")
+
+    def test_wait_times_out(self):
+        self.scenes = ["Title"]
+        with self.assertRaises(SystemExit) as caught:
+            self.script.wait_for("Map", timeout=0, pause=lambda _seconds: None)
+        self.assertIn("Map", str(caught.exception))
+
+    def test_wait_opens_a_course(self):
+        self.scenes = ["CourseTask"]
+        self.script.main(["play", "CourseTask", "1-1"])
+        self.assertEqual(self.opened, [("1-1",)])
+        self.assertEqual(nsmbu.session_name(), "play")
+
+    def test_wait_attaches(self):
+        self.scenes = ["Title"]
+        self.script.main(["play", "Title"])
+        self.assertEqual(self.opened, [()])
+
+    def test_wait_needs_a_scene(self):
+        with self.assertRaises(SystemExit):
+            self.script.main(["play"])
+
+    def test_wait_flag_attaches(self):
+        nsmbu._take_session_args(["wait.py", "-s", "play"])
+        self.scenes = ["Title"]
+        self.script.main(["Title"])
+        self.assertEqual(self.opened, [()])
+        self.assertEqual(nsmbu.session_name(), "play")
+
+    def test_wait_flag_opens_a_course(self):
+        nsmbu._take_session_args(["wait.py", "-s", "play"])
+        self.scenes = ["CourseTask"]
+        self.script.main(["CourseTask", "1-1"])
+        self.assertEqual(self.opened, [("1-1",)])
+
+    def test_wait_flag_needs_a_scene(self):
+        nsmbu._take_session_args(["wait.py", "-s", "play"])
+        with self.assertRaises(SystemExit):
+            self.script.main([])
 
 
 class CloseScript(unittest.TestCase):
+    def tearDown(self):
+        reset_session()
+
     def test_close_uses_the_name(self):
         import close as close_script
 
@@ -246,7 +378,7 @@ class CloseScript(unittest.TestCase):
             close_script.main(["course"])
         finally:
             nsmbu.exchange = original
-            nsmbu.session("default")
+            reset_session()
         self.assertEqual(seen, {"cmd": "quit", "session": "course"})
 
     def test_close_needs_a_name(self):
@@ -254,6 +386,104 @@ class CloseScript(unittest.TestCase):
 
         with self.assertRaises(SystemExit):
             close_script.main([])
+
+    def test_close_flag(self):
+        import close as close_script
+
+        seen = {}
+
+        def fake(payload):
+            seen["cmd"] = payload["cmd"]
+            seen["session"] = nsmbu.session_name()
+            return {"ok": True}
+
+        nsmbu._take_session_args(["close.py", "-s", "course"])
+        original = nsmbu.exchange
+        nsmbu.exchange = fake
+        try:
+            close_script.main([])
+        finally:
+            nsmbu.exchange = original
+            reset_session()
+        self.assertEqual(seen, {"cmd": "quit", "session": "course"})
+
+    def test_close_flag_rejects_extra(self):
+        import close as close_script
+
+        nsmbu._take_session_args(["close.py", "-s", "course"])
+        with self.assertRaises(SystemExit):
+            close_script.main(["nope"])
+
+
+class SessionFlag(unittest.TestCase):
+    def setUp(self):
+        reset_session()
+
+    def tearDown(self):
+        reset_session()
+
+    def test_s_strips_and_locks(self):
+        out = nsmbu._take_session_args(["press_a.py", "-s", "play", "extra"])
+        self.assertEqual(out, ["press_a.py", "extra"])
+        self.assertEqual(nsmbu.session_name(), "play")
+        nsmbu.session("other")
+        self.assertEqual(nsmbu.session_name(), "play")
+
+    def test_long_flag(self):
+        out = nsmbu._take_session_args(["press_a.py", "--session", "map"])
+        self.assertEqual(out, ["press_a.py"])
+        self.assertEqual(nsmbu.cli_session(), "map")
+
+    def test_bad_name(self):
+        with self.assertRaises(SystemExit) as caught:
+            nsmbu._take_session_args(["s.py", "-s", "../x"])
+        self.assertIn("bad session name", str(caught.exception))
+
+    def test_given_twice(self):
+        with self.assertRaises(SystemExit):
+            nsmbu._take_session_args(["s.py", "-s", "a", "--session", "b"])
+
+    def test_missing_name(self):
+        with self.assertRaises(SystemExit):
+            nsmbu._take_session_args(["s.py", "-s"])
+
+    def test_no_flag_keeps_the_call(self):
+        nsmbu.session("course")
+        out = nsmbu._take_session_args(["s.py", "1-1"])
+        self.assertEqual(out, ["s.py", "1-1"])
+        self.assertIsNone(nsmbu.cli_session())
+        self.assertEqual(nsmbu.session_name(), "course")
+
+    def test_owns_only_scripts_here(self):
+        here = os.path.dirname(nsmbu.__file__)
+        self.assertTrue(nsmbu._owns_session_flag(os.path.join(here, "status.py")))
+        self.assertFalse(nsmbu._owns_session_flag(os.path.join(here, "test_nsmbu.py")))
+        self.assertFalse(nsmbu._owns_session_flag(os.path.join(here, "nsmbu.py")))
+        self.assertFalse(nsmbu._owns_session_flag("/tmp/status.py"))
+
+    def test_install_on_a_script(self):
+        saved = sys.argv
+        script = os.path.join(os.path.dirname(nsmbu.__file__), "status.py")
+        sys.argv = [script, "-s", "play", "1-1"]
+        try:
+            nsmbu._install_cli_session()
+            self.assertEqual(sys.argv, [script, "1-1"])
+            self.assertEqual(nsmbu.cli_session(), "play")
+            nsmbu.session("other")
+            self.assertEqual(nsmbu.session_name(), "play")
+        finally:
+            sys.argv = saved
+
+    def test_install_skips_other_programs(self):
+        saved = sys.argv
+        original = ["/usr/bin/python3", "-m", "unittest", "discover", "-s", "tools"]
+        sys.argv = list(original)
+        try:
+            nsmbu._install_cli_session()
+            self.assertEqual(sys.argv, original)
+            self.assertIsNone(nsmbu.cli_session())
+        finally:
+            sys.argv = saved
 
 
 if __name__ == "__main__":

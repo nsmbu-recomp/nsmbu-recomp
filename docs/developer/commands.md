@@ -2,7 +2,7 @@
 
 There is no TypeScript CLI and no `nsmbu` executable on `PATH`.
 The game binary is the debug or release executable under `build/`.
-A live check is a file in `tools/scripting/` that imports `nsmbu`. Leave the file there. `python tools/scripting/<file>.py` runs it. `nsmbu.session(NAME)` selects that game so more than one can stay open. `python tools/scripting/close.py NAME` quits that game.
+A live check is a file in `tools/scripting/` that imports `nsmbu`. Leave the file there. `python tools/scripting/<file>.py -s NAME` runs it on that game. The same `-s` on the next script uses that process. `nsmbu.session(NAME)` in the file selects the game when the command omits `-s`. `python tools/scripting/close.py -s NAME` quits that game.
 
 ## Build and launch
 
