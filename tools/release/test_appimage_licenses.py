@@ -68,6 +68,40 @@ class RuntimeLicenses(unittest.TestCase):
         os.remove(os.path.join(self.appdir, "AppRun"))
         self.assertEqual(self.license_problems(self.appdir), [])
 
+    def test_guard_scans_an_appimage_file(self):
+        image = os.path.join(self.tmp.name, "NSMBU-test.AppImage")
+        appdir = self.appdir
+        with open(image, "w") as f:
+            f.write("""#!/usr/bin/env python3
+import os, shutil, sys
+if len(sys.argv) > 1 and sys.argv[1] == "--appimage-extract":
+    shutil.copytree(os.environ["NSMBU_TEST_APPDIR"], "squashfs-root")
+    sys.exit(0)
+sys.exit(1)
+""")
+        os.chmod(image, 0o755)
+        env = os.environ.get("NSMBU_TEST_APPDIR")
+        os.environ["NSMBU_TEST_APPDIR"] = appdir
+        try:
+            problems, count = guard.scan(image)
+        finally:
+            if env is None:
+                os.environ.pop("NSMBU_TEST_APPDIR", None)
+            else:
+                os.environ["NSMBU_TEST_APPDIR"] = env
+        self.assertEqual([p for p in problems if "license" in p], [])
+        self.assertGreater(count, 0)
+
+    def test_guard_reports_an_appimage_that_does_not_extract(self):
+        image = os.path.join(self.tmp.name, "bad.AppImage")
+        with open(image, "wb") as f:
+            f.write(b"not an appimage")
+        os.chmod(image, 0o755)
+        problems, count = guard.scan(image)
+        self.assertEqual(count, 0)
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("could not extract", problems[0])
+
     def test_the_readme_lists_every_text(self):
         with open(os.path.join(appimage.RUNTIME_LICENSES, "AppImage-runtime-README.txt")) as f:
             readme = f.read()

@@ -40,7 +40,9 @@
 #include "crash/report_header.h"
 #include "crash/crash_addr.h"
 #include "core/build_info.h"
+#ifdef NSMBU_HAS_VULKAN
 #include "gfx/vulkan/compile_journal.h"
+#endif
 #include "core/game_folder.h"
 #include "core/user_error.h"
 #include "crash/crashrec.h"
@@ -132,7 +134,9 @@ static void init_crash_log_dir() {
 static void crash_out(int fd, const char* s, size_t n) { crash_context::redact(fd, {s,n}, crash_raw); }
 static void crash_log_only(int fd, const char* s, size_t n) { crash_context::redact(fd, {s,n}, crash_log_raw); }
 static void crash_handler(int sig, siginfo_t* si, void* uctx) {
+#ifdef NSMBU_HAS_VULKAN
     nsmbu_compile_journal_on_crash();
+#endif
     uintptr_t a = (uintptr_t)si->si_addr;
     uintptr_t base = (uintptr_t)PPC_MEM_BASE;
     char path[640];
@@ -231,7 +235,9 @@ static void init_crash_log_dir() {
     std::snprintf(g_crash_log_dir, sizeof g_crash_log_dir, "%s", host::log_dir().c_str());
 }
 static LONG WINAPI crash_handler(EXCEPTION_POINTERS* ex) {
+#ifdef NSMBU_HAS_VULKAN
     nsmbu_compile_journal_on_crash();
+#endif
     auto code=ex->ExceptionRecord->ExceptionCode;
     if (g_crash_log_dir[0]) {
         std::error_code ec;

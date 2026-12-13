@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Release guard: fails if a release artifact contains anything derived from the game or any key.
 
-usage: guard.py [--allow-android-test-fixtures] ARTIFACT.zip|DIR [...]
+usage: guard.py [--allow-android-test-fixtures] ARTIFACT.zip|ARTIFACT.AppImage|DIR [...]
 
 Release packages may contain only this project's runtime, tools and installer (plus third-party
 licenses). This check rejects, by name and by content:
@@ -26,7 +26,8 @@ in tools/release/python-windows-files.json (python-windows-arm64-files.json in a
 each with its listed SHA-256.
 An AppImage tree (a folder with AppRun at its root, e.g. the extracted squashfs-root) must carry the
 AppImage runtime's license texts (tools/release/appimage-runtime-licenses, copied by appimage.py)
-unchanged in third-party-licenses/.
+unchanged in third-party-licenses/. A .AppImage file is extracted with --appimage-extract and that
+tree is checked.
 Android Python source archives must not contain debug fixture registration or smoke
 entry points. Only debug CI artifacts may opt in with --allow-android-test-fixtures.
 Exit status 1 lists every problem.
@@ -36,7 +37,9 @@ import io
 import json
 import os
 import re
+import subprocess
 import sys
+import tempfile
 import zipfile
 
 BAD_NAME = [
@@ -120,7 +123,29 @@ def check_appimage_licenses(path, problems):
             if a.read() != b.read():
                 problems.append("third-party-licenses/%s: differs from tools/release/appimage-runtime-licenses" % name)
 
+def scan_appimage_file(path, allow_android_test_fixtures):
+    """A .AppImage file: run --appimage-extract and check the squashfs-root tree."""
+    name = os.path.basename(path)
+    with tempfile.TemporaryDirectory(prefix="nsmbu-appimage-") as tmp:
+        try:
+            result = subprocess.run(
+                [path, "--appimage-extract"],
+                cwd=tmp,
+                capture_output=True,
+                timeout=180,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            return ["%s: could not extract the AppImage (%s)" % (name, exc)], 0
+        root = os.path.join(tmp, "squashfs-root")
+        if result.returncode != 0 or not os.path.isdir(root):
+            err = (result.stderr or b"").decode("utf-8", "replace").strip().splitlines()
+            detail = err[-1] if err else "exit %s" % result.returncode
+            return ["%s: could not extract the AppImage (%s)" % (name, detail)], 0
+        return scan(root, allow_android_test_fixtures=allow_android_test_fixtures)
+
 def scan(path, allow_android_test_fixtures=False):
+    if os.path.isfile(path) and path.endswith(".AppImage"):
+        return scan_appimage_file(path, allow_android_test_fixtures)
     problems, count, python = [], 0, set()
     files = python_files(path)
 
