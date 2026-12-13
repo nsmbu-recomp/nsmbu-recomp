@@ -29,18 +29,26 @@ class ReleaseWorkflowLinux(unittest.TestCase):
         self.assertIn('notes.py README.md "$VERSION" --test "$TEST_TAG"', publish)
         self.assertIn("gh release delete devel-build --cleanup-tag --yes", publish)
 
+    def test_publish_runs_after_partial_platform_failure(self):
+        publish = job("publish")
+        self.assertIn("always()", publish)
+        self.assertIn("needs.version.result == 'success'", publish)
+        self.assertIn("no platform produced release artifacts", publish)
+        self.assertIn('shopt -s nullglob', publish)
+
     def test_nightly_schedule_dispatches_devel_build_from_version_job(self):
         version = job("version")
         self.assertNotIn("if: github.event_name != 'schedule'", version)
         self.assertIn('[[ "$GITHUB_EVENT_NAME" == schedule ]]', version)
         self.assertIn("gh workflow run release.yml --ref main -f devel_build=true", version)
         self.assertIn('echo "skip=true" >> "$GITHUB_OUTPUT"', version)
-        for name in ("macos", "linux", "windows", "android", "publish"):
+        for name in ("macos", "linux", "windows", "android"):
             self.assertIn(
                 "if: needs.version.outputs.skip != 'true'",
                 job(name),
                 msg="job %s must skip the nightly schedule-only run" % name,
             )
+        self.assertIn("needs.version.outputs.skip != 'true'", job("publish"))
 
 
 if __name__ == "__main__":
