@@ -27,7 +27,13 @@ Setup compiles course shaders before you play, the sound keeps its highs, and th
 - **On Wayland, an NVIDIA card shows the picture without a stall.** The game turns off a sync step that card waits on. A value you set yourself is kept.
 - **On Android, low memory frees pictures the game can draw again, and a save does not start.** The save says that slot was not saved because memory is low.
 - **Above 60 fps, the ground stays with the characters when the camera moves.** Some ground was drawn from an older camera moment than the characters, so it slid. Both now use the same moment.
-- **`--open` starts the course, and leaving it returns you to that spot on the world map.** `--open 1-1` skips the intro and starts at that course's entrance with the players from save file 1. `--open 1-1:2` uses save file 2, and `:3` uses save file 3. After you leave, the map takes the stick, the tower is open, and the coin row does not show a checkpoint you did not collect. For a course numbered 42 or higher, the map camera frames that course.
+- **`--open` starts the course, and leaving it returns you to that spot on the world map.**
+  `--open 1-1` skips the intro and starts at that course's entrance with the players from save file 1.
+  `--open 1-1:2` uses save file 2, and `:3` uses save file 3.
+  After you leave, the map takes the stick, the tower is open, and the coin row does not show a checkpoint you did not collect.
+  For a course numbered 42 or higher, the map camera frames that course.
+  The game opened that course again while the first open was still loading, and the game closed.
+  The course now opens once.
 - **A loaded save state on the world map frames that course.** Loading the state puts the map camera on the course in that state.
 
 ## [0.13.3] - 2026-12-10

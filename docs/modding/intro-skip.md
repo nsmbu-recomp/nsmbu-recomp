@@ -305,7 +305,9 @@ Older notes that pointed at ROM tables near `0x100C97xx` for the pack filename w
 The source argument is the live flow task.
 A null source crashes inside `Scene::setNextScene` (`ld32` at `0x029947D0`).
 They return `scene busy` while a scene change is queued or the fader is busy.
-The native skip requests the pack once, then waits for `course_task()`.
+The native skip requests the pack, then waits for `CourseTask` or a live course area.
+It does not request the pack again while that load is running.
+If the load is accepted and the game sits idle on the map with no course area, it requests the pack again.
 
 The agent `goto` command uses the same transition.
 The native skip uses it for the `--open` pack.

@@ -812,6 +812,7 @@ struct NativeSkip {
     bool requested = false;
     int file_select_steps = 0;
     int map_wait = 0;
+    int area_seen = 0;
     int retries = 0;
     int popup_pulses = 0;
     uint8_t world = 0;
@@ -826,6 +827,13 @@ void native_note(uint64_t step, const std::string& message) {
     if (message == g_native_skip.last) return;
     g_native_skip.last = message;
     LOG("[open] step %llu %s", (unsigned long long)step, message.c_str());
+}
+
+bool course_area_live() {
+    uint32_t area = 0;
+    std::string err;
+    if (!guest::read_u32(kAreaTaskInstance, area, err)) return false;
+    return area != 0;
 }
 
 void native_intro_skip_tick_impl(uint64_t step) {
@@ -856,13 +864,31 @@ void native_intro_skip_tick_impl(uint64_t step) {
         return;
     }
     if (g_native_skip.requested) {
+        const bool area = course_area_live();
         if (creator == kCreatorCourseTask) {
             g_native_skip.done = true;
             native_note(step, "course up");
             return;
         }
-        // A load during boot can be accepted and still finish on the map.
+        // The course can stay on screen while the scene id is still the map.
+        // A second load in that window builds a layout on the live course heap.
+        if (area) {
+            g_native_skip.map_wait = 0;
+            g_native_skip.area_seen++;
+            if (g_native_skip.area_seen >= 30) {
+                g_native_skip.done = true;
+                native_note(step, "course up");
+            }
+            return;
+        }
+        g_native_skip.area_seen = 0;
+        // A load during boot can be accepted and still finish on the idle map.
         if (creator == kCreatorMap) {
+            std::string busy;
+            if (!scene_change_open(busy)) {
+                g_native_skip.map_wait = 0;
+                return;
+            }
             g_native_skip.map_wait++;
             if (g_native_skip.map_wait >= 120 && g_native_skip.retries < 3) {
                 g_native_skip.requested = false;
