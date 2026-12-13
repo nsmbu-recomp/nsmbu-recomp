@@ -8,7 +8,9 @@ Each update opens with a short summary, then New, Changed, and Fixed.
 
 ## [Unreleased]
 
-Setup compiles course shaders before you play, the sound keeps its highs, and the cannon close-up before Morton no longer closes the game (#133).
+## [0.14.0] - 2026-12-13
+
+Frame rate can follow the display, setup compiles course shaders before you play, the sound keeps its highs, and the cannon close-up before Morton no longer closes the game (#133).
 
 ### New
 
@@ -18,16 +20,14 @@ Setup compiles course shaders before you play, the sound keeps its highs, and th
   The cap updates when the game window moves to another display.
 
 - **Course shaders before you play.** Setup compiles the shaders for the course entrances in worlds 1 through 9, so the first visit to those courses waits on fewer shaders. A shader that is not in the game files, or a room the entrance did not draw, can still wait once the first time it appears. After a graphics driver update, **Recompile shaders** builds those pipelines again. The translated shaders from the last run stay.
-- **Settings → Debug keeps a short Advanced list.**
-  Useful switches for bug reports and special setups stay there.
-  The long developer catalog is docs-only unless you turn on **Show automation variables** or filter by name.
 
 ### Changed
 
-- **Settings → Debug shows fewer environment switches.**
-  Logs, collision viewer, and world-map settings are unchanged.
+- **Settings → Debug keeps a short Advanced list.**
+  Useful switches for bug reports and special setups stay there.
+  Logs, collision viewer, and world-map settings stay.
   **Advanced** keeps a small curated set (for example no GamePad window, save states on disk, dump each presented picture, Vulkan validation).
-  Other `NSMBU_*` names stay in the developer docs.
+  The long developer catalog is docs-only unless you turn on **Show automation variables** or filter by name.
   Saved `dbg.*` lines still apply on the next start when you set them by hand.
 
 ### Removed
@@ -632,7 +632,8 @@ The download is the program and the installer. The first start builds the game f
 
 - **The TV and the GamePad show their pictures together,** on one refresh of the screen.
 
-[Unreleased]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.13.3...HEAD
+[Unreleased]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.13.3...v0.14.0
 [0.13.3]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.13.2...v0.13.3
 [0.13.2]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.13.1...v0.13.2
 [0.13.1]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.13.0...v0.13.1
