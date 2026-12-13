@@ -20,7 +20,7 @@ The C++ name is the environment name without `NSMBU_`.
 Add an `NSMBU_*` name only as a row in `runtime/src/core/env.h`.
 Give a flag a Debug label.
 Read the name through `env::Var`.
-Settings → Debug lists each row.
+Settings → Debug lists each row tagged `debug` in this header (and optional automation rows).
 The [Debug tab](#debug-tab) section says how the game saves a choice.
 
 `env::set` writes a catalog name and overwrites the current value.
@@ -46,13 +46,13 @@ It fails when `runtime/src` passes an `NSMBU_` name to `getenv`.
 
 ## Debug tab
 
-Settings → Debug lists every row.
+Settings → Debug lists a short **Advanced** set tagged `debug` in `env.h`, plus optional automation rows.
 A flag is a checkbox.
 A checked flag sets the variable to `1`.
 A cleared flag removes the variable.
 A cleared CPU-path flag saves `0`.
 `default_vulkan_cpu_paths` writes `1` only when that variable is unset.
-A value is a text field.
+A value is a text field when it appears in the Advanced list (automation values only today).
 An empty value removes the variable.
 The variable name is under the control.
 A text filter matches the label or the variable name.
@@ -61,10 +61,15 @@ It stays hidden until you turn on **Show automation variables**, or you filter b
 
 Logs, World map, and the collision viewer stay on this tab.
 The five log boxes leave the `NSMBU_LOG_*` variables unset.
-`NSMBU_COLLISION_VIEWER` is tagged `placed`.
-The list skips a placed row.
-The collision box covers that variable.
+A row tagged `placed` already has a Settings control elsewhere.
+`env::apply_saved` still applies any `dbg.*` line in `settings.ini` for catalog names except `placed` rows, even when Debug does not list that row.
+The Settings control owns a `placed` choice.
+A name set in the shell still overrides the control for that start.
+`NSMBU_COLLISION_VIEWER` is placed.
+The collision box on this tab covers it.
 When `NSMBU_COLLISION_VIEWER` is set, that box stays locked.
+`NSMBU_FXAA` is placed.
+Graphics → Edge smoothing covers it.
 
 A name that is set at launch stays locked for that start.
 The saved key is `dbg.` plus the variable name.

@@ -60,6 +60,7 @@ enum Tag : unsigned {
     Tag_placed = 1u << 0,
     Tag_cpu = 1u << 1,
     Tag_quit = 1u << 2,
+    Tag_debug = 1u << 3,
 };
 
 struct Row {
@@ -72,7 +73,9 @@ struct Row {
 
 // id, name, kind, group, Debug label, tag.
 // A flag has a label. A value has an empty label.
-// The tag is none, placed, cpu, or quit.
+// The tag is none, placed, cpu, quit, or debug.
+// placed: Settings already has this control, so Debug skips the row.
+// debug: listed on Settings → Debug for the next start.
 #define ENV_ROWS(M) \
     /* Session */ \
     M(SESSION, "NSMBU_SESSION", Value, Session, "", none) \
@@ -83,53 +86,53 @@ struct Row {
     M(MOD_MANAGER_DIR, "NSMBU_MOD_MANAGER_DIR", Value, Session, "", none) \
     M(LAUNCHER_MODS, "NSMBU_LAUNCHER_MODS", Value, Session, "", none) \
     M(QUIT_PROMPT, "NSMBU_QUIT_PROMPT", Value, Session, "", none) \
-    M(LANGUAGE, "NSMBU_LANGUAGE", Value, Session, "", none) \
+    M(LANGUAGE, "NSMBU_LANGUAGE", Value, Session, "", placed) \
     M(RTL, "NSMBU_RTL", Value, Session, "", none) \
     M(SWKBD_TEXT, "NSMBU_SWKBD_TEXT", Value, Session, "", none) \
-    M(RENDERER_RUNTIME, "NSMBU_RENDERER_RUNTIME", Value, Session, "", none) \
-    M(RUN_IN_BACKGROUND, "NSMBU_RUN_IN_BACKGROUND", Value, Session, "", none) \
+    M(RENDERER_RUNTIME, "NSMBU_RENDERER_RUNTIME", Value, Session, "", placed) \
+    M(RUN_IN_BACKGROUND, "NSMBU_RUN_IN_BACKGROUND", Value, Session, "", placed) \
     M(PERF_HINT, "NSMBU_PERF_HINT", Value, Session, "", none) \
     M(FAST_CORES, "NSMBU_FAST_CORES", Value, Session, "", none) \
-    M(HEAT_GUARD, "NSMBU_HEAT_GUARD", Value, Session, "", none) \
+    M(HEAT_GUARD, "NSMBU_HEAT_GUARD", Value, Session, "", placed) \
     M(NO_QOS, "NSMBU_NO_QOS", Flag, Session, "No quality of service", none) \
     M(NO_SCHED, "NSMBU_NO_SCHED", Flag, Session, "No thread scheduler", none) \
     M(PROFILE, "NSMBU_PROFILE", Value, Session, "", none) \
     /* Display */ \
-    M(FULLSCREEN, "NSMBU_FULLSCREEN", Value, Display, "", none) \
+    M(FULLSCREEN, "NSMBU_FULLSCREEN", Value, Display, "", placed) \
     M(HIDDEN_WINDOWS, "NSMBU_HIDDEN_WINDOWS", Flag, Display, "Hide the windows", none) \
     M(DISPLAY_HZ, "NSMBU_DISPLAY_HZ", Value, Display, "", none) \
     M(SIM_SCREEN, "NSMBU_SIM_SCREEN", Value, Display, "", none) \
     M(VIEW_BUTTON, "NSMBU_VIEW_BUTTON", Value, Display, "", none) \
     M(TOUCH_CONTROLS, "NSMBU_TOUCH_CONTROLS", Value, Display, "", none) \
-    M(NO_GAMEPAD, "NSMBU_NO_GAMEPAD", Flag, Display, "No GamePad window", none) \
+    M(NO_GAMEPAD, "NSMBU_NO_GAMEPAD", Flag, Display, "No GamePad window", debug) \
     M(DRC_AUTO, "NSMBU_DRC_AUTO", Value, Display, "", none) \
     M(DRC_AUTO_LOG, "NSMBU_DRC_AUTO_LOG", Flag, Display, "Log the GamePad auto mode", none) \
-    M(DRC_MODE, "NSMBU_DRC_MODE", Value, Display, "", none) \
+    M(DRC_MODE, "NSMBU_DRC_MODE", Value, Display, "", placed) \
     M(DRC_PAUSE, "NSMBU_DRC_PAUSE", Value, Display, "", none) \
-    M(DRC_PIP, "NSMBU_DRC_PIP", Value, Display, "", none) \
-    M(ASPECT, "NSMBU_ASPECT", Value, Display, "", none) \
-    M(ASPECT_STRETCH, "NSMBU_ASPECT_STRETCH", Value, Display, "", none) \
+    M(DRC_PIP, "NSMBU_DRC_PIP", Value, Display, "", placed) \
+    M(ASPECT, "NSMBU_ASPECT", Value, Display, "", placed) \
+    M(ASPECT_STRETCH, "NSMBU_ASPECT_STRETCH", Value, Display, "", placed) \
     M(ASPECT_AT, "NSMBU_ASPECT_AT", Value, Display, "", none) \
     M(ASPECT_LOG, "NSMBU_ASPECT_LOG", Flag, Display, "Log aspect changes", none) \
     M(ASPECT_TRACE_FRAME, "NSMBU_ASPECT_TRACE_FRAME", Value, Display, "", none) \
-    M(RES_SCALE, "NSMBU_RES_SCALE", Value, Display, "", none) \
+    M(RES_SCALE, "NSMBU_RES_SCALE", Value, Display, "", placed) \
     M(RES_SCALE_AT, "NSMBU_RES_SCALE_AT", Value, Display, "", none) \
     M(SHADOW_SCALE, "NSMBU_SHADOW_SCALE", Value, Display, "", none) \
-    M(SCALE_FILTER, "NSMBU_SCALE_FILTER", Value, Display, "", none) \
-    M(ANISO, "NSMBU_ANISO", Flag, Display, "Anisotropic filtering", none) \
-    M(FXAA, "NSMBU_FXAA", Flag, Display, "FXAA", none) \
-    M(UNCAPPED, "NSMBU_UNCAPPED", Flag, Display, "Fast forward", none) \
+    M(SCALE_FILTER, "NSMBU_SCALE_FILTER", Value, Display, "", placed) \
+    M(ANISO, "NSMBU_ANISO", Flag, Display, "Anisotropic filtering", placed) \
+    M(FXAA, "NSMBU_FXAA", Flag, Display, "FXAA", placed) \
+    M(UNCAPPED, "NSMBU_UNCAPPED", Flag, Display, "Fast forward", placed) \
     M(COLLISION_VIEWER, "NSMBU_COLLISION_VIEWER", Flag, Display, "Collision viewer", placed) \
     /* Input */ \
     M(NO_HOST_INPUT, "NSMBU_NO_HOST_INPUT", Flag, Input, "No host input", none) \
     M(NO_CONTROLLERS, "NSMBU_NO_CONTROLLERS", Flag, Input, "No controllers", none) \
-    M(ANDROID_KEYBOARD, "NSMBU_ANDROID_KEYBOARD", Flag, Input, "Android keyboard", none) \
-    M(PRO_CONTROLLER, "NSMBU_PRO_CONTROLLER", Value, Input, "", none) \
+    M(ANDROID_KEYBOARD, "NSMBU_ANDROID_KEYBOARD", Flag, Input, "Android keyboard", debug) \
+    M(PRO_CONTROLLER, "NSMBU_PRO_CONTROLLER", Value, Input, "", placed) \
     M(CONTROLS_HOVER, "NSMBU_CONTROLS_HOVER", Value, Input, "", none) \
     M(CONTROLS_SELFTEST, "NSMBU_CONTROLS_SELFTEST", Flag, Input, "Controls self-test", none) \
     M(CONTROLS_SNAPSHOT, "NSMBU_CONTROLS_SNAPSHOT", Value, Input, "", none) \
     M(CONTROLS_SNAPSHOT_AT, "NSMBU_CONTROLS_SNAPSHOT_AT", Value, Input, "", none) \
-    M(SHOW_CONTROLS, "NSMBU_SHOW_CONTROLS", Flag, Input, "Show the controls window", none) \
+    M(SHOW_CONTROLS, "NSMBU_SHOW_CONTROLS", Flag, Input, "Show the controls window", debug) \
     M(PRESS, "NSMBU_PRESS", Value, Input, "", none) \
     M(KEYS, "NSMBU_KEYS", Value, Input, "", none) \
     M(STICK, "NSMBU_STICK", Value, Input, "", none) \
@@ -140,30 +143,30 @@ struct Row {
     M(REPLAY_INPUT, "NSMBU_REPLAY_INPUT", Value, Input, "", none) \
     M(REPLAY_EXIT, "NSMBU_REPLAY_EXIT", Value, Input, "", none) \
     M(REPLAY_TRACE, "NSMBU_REPLAY_TRACE", Flag, Input, "Trace the replay", none) \
-    M(GYRO, "NSMBU_GYRO", Value, Input, "", none) \
+    M(GYRO, "NSMBU_GYRO", Value, Input, "", placed) \
     M(GYRO_LOG, "NSMBU_GYRO_LOG", Flag, Input, "Log gyro", none) \
-    M(RUMBLE, "NSMBU_RUMBLE", Value, Input, "", none) \
+    M(RUMBLE, "NSMBU_RUMBLE", Value, Input, "", placed) \
     M(RUMBLE_LOG, "NSMBU_RUMBLE_LOG", Flag, Input, "Log rumble", none) \
     M(LOG_RUMBLE, "NSMBU_LOG_RUMBLE", Flag, Input, "Log rumble calls", none) \
-    M(PHONE_RUMBLE, "NSMBU_PHONE_RUMBLE", Value, Input, "", none) \
+    M(PHONE_RUMBLE, "NSMBU_PHONE_RUMBLE", Value, Input, "", placed) \
     M(PAD_TRACE, "NSMBU_PAD_TRACE", Value, Input, "", none) \
     /* Audio */ \
-    M(NO_AUDIO, "NSMBU_NO_AUDIO", Flag, Audio, "No audio", none) \
+    M(NO_AUDIO, "NSMBU_NO_AUDIO", Flag, Audio, "No audio", placed) \
     M(AUDIO_DUMP, "NSMBU_AUDIO_DUMP", Value, Audio, "", none) \
-    M(AUDIO_OUTPUT, "NSMBU_AUDIO_OUTPUT", Value, Audio, "", none) \
-    M(AUDIO_VOLUME, "NSMBU_AUDIO_VOLUME", Value, Audio, "", none) \
+    M(AUDIO_OUTPUT, "NSMBU_AUDIO_OUTPUT", Value, Audio, "", placed) \
+    M(AUDIO_VOLUME, "NSMBU_AUDIO_VOLUME", Value, Audio, "", placed) \
     M(AX_STATS, "NSMBU_AX_STATS", Flag, Audio, "AX voice stats", none) \
     M(SOUND_TRACE, "NSMBU_SOUND_TRACE", Value, Audio, "", none) \
     M(VOICE_RATE, "NSMBU_VOICE_RATE", Flag, Audio, "Log the voice rate", none) \
     M(HOOK_CHECK, "NSMBU_HOOK_CHECK", Flag, Audio, "Check audio hooks", none) \
     M(AX_LINEAR, "NSMBU_AX_LINEAR", Flag, Audio, "Straight-line audio", none) \
     /* Interpolation */ \
-    M(INTERP, "NSMBU_INTERP", Value, Interpolation, "", none) \
+    M(INTERP, "NSMBU_INTERP", Value, Interpolation, "", placed) \
     M(INTERP_AT_STEP, "NSMBU_INTERP_AT_STEP", Value, Interpolation, "", none) \
     M(INTERP_CAM_TRACE, "NSMBU_INTERP_CAM_TRACE", Value, Interpolation, "", none) \
     M(INTERP_GRASS_TRACE, "NSMBU_INTERP_GRASS_TRACE", Value, Interpolation, "", none) \
     M(INTERP_CUT, "NSMBU_INTERP_CUT", Value, Interpolation, "", none) \
-    M(INTERP_FPS, "NSMBU_INTERP_FPS", Value, Interpolation, "", none) \
+    M(INTERP_FPS, "NSMBU_INTERP_FPS", Value, Interpolation, "", placed) \
     M(INTERP_MODEL_TRACE, "NSMBU_INTERP_MODEL_TRACE", Value, Interpolation, "", none) \
     M(INTERP_NO_REPEAT, "NSMBU_INTERP_NO_REPEAT", Flag, Interpolation, "No repeated interpolation frames", none) \
     M(INTERP_PACED, "NSMBU_INTERP_PACED", Value, Interpolation, "", none) \
@@ -171,24 +174,24 @@ struct Row {
     M(INTERP_EVEN_PACING, "NSMBU_INTERP_EVEN_PACING", Value, Interpolation, "", none) \
     M(TRACE_INPUT_PHASE, "NSMBU_TRACE_INPUT_PHASE", Value, Interpolation, "", none) \
     /* Saves */ \
-    M(STATE_DEBUG, "NSMBU_STATE_DEBUG", Flag, Saves, "Save state debug", none) \
+    M(STATE_DEBUG, "NSMBU_STATE_DEBUG", Flag, Saves, "Save state debug", debug) \
     M(STATE_DIR, "NSMBU_STATE_DIR", Value, Saves, "", none) \
     M(STATE_DUMP, "NSMBU_STATE_DUMP", Value, Saves, "", none) \
     M(STATE_LOAD_AT, "NSMBU_STATE_LOAD_AT", Value, Saves, "", none) \
-    M(STATE_RESIDENT_OFF, "NSMBU_STATE_RESIDENT_OFF", Flag, Saves, "Keep save states out of RAM", none) \
+    M(STATE_RESIDENT_OFF, "NSMBU_STATE_RESIDENT_OFF", Flag, Saves, "Keep save states out of RAM", debug) \
     M(STATE_SAVE_AT, "NSMBU_STATE_SAVE_AT", Value, Saves, "", none) \
     M(STATE_STAGE_ADDR, "NSMBU_STATE_STAGE_ADDR", Value, Saves, "", none) \
-    M(FULL_SAVE_STATES, "NSMBU_FULL_SAVE_STATES", Value, Saves, "", none) \
+    M(FULL_SAVE_STATES, "NSMBU_FULL_SAVE_STATES", Value, Saves, "", placed) \
     M(PORTABLE_LOAD, "NSMBU_PORTABLE_LOAD", Value, Saves, "", none) \
     M(PORTABLE_LOAD_AT, "NSMBU_PORTABLE_LOAD_AT", Value, Saves, "", none) \
     M(PORTABLE_SAVE_AT, "NSMBU_PORTABLE_SAVE_AT", Value, Saves, "", none) \
-    M(CRASH_RECOVERY, "NSMBU_CRASH_RECOVERY", Value, Saves, "", none) \
+    M(CRASH_RECOVERY, "NSMBU_CRASH_RECOVERY", Value, Saves, "", placed) \
     M(CRASH_RECOVERY_INTERVAL, "NSMBU_CRASH_RECOVERY_INTERVAL", Value, Saves, "", none) \
     M(REPLAY, "NSMBU_REPLAY", Value, Saves, "", none) \
     M(REPLAY_AT, "NSMBU_REPLAY_AT", Value, Saves, "", none) \
     /* Capture */ \
     M(SCREENSHOT_DIR, "NSMBU_SCREENSHOT_DIR", Value, Capture, "", none) \
-    M(SCREENSHOT_GAMEPAD, "NSMBU_SCREENSHOT_GAMEPAD", Flag, Capture, "Screenshot the GamePad", none) \
+    M(SCREENSHOT_GAMEPAD, "NSMBU_SCREENSHOT_GAMEPAD", Flag, Capture, "Screenshot the GamePad", placed) \
     M(CAPTURE, "NSMBU_CAPTURE", Value, Capture, "", none) \
     M(CAPTURE_PATH, "NSMBU_CAPTURE_PATH", Value, Capture, "", none) \
     M(PRESENT_CAPTURE_FRAME, "NSMBU_PRESENT_CAPTURE_FRAME", Value, Capture, "", none) \
@@ -196,7 +199,7 @@ struct Row {
     M(DUMP_FRAMES, "NSMBU_DUMP_FRAMES", Value, Capture, "", none) \
     M(DUMP_TITLE, "NSMBU_DUMP_TITLE", Value, Capture, "", none) \
     M(DUMP_LOAD_FRAMES, "NSMBU_DUMP_LOAD_FRAMES", Value, Capture, "", none) \
-    M(DUMP_PRESENT, "NSMBU_DUMP_PRESENT", Flag, Capture, "Dump the presented picture", none) \
+    M(DUMP_PRESENT, "NSMBU_DUMP_PRESENT", Flag, Capture, "Dump the presented picture", debug) \
     M(EXIT_AT_FRAME, "NSMBU_EXIT_AT_FRAME", Value, Capture, "", quit) \
     /* Shaders */ \
     M(SHADER_CACHE, "NSMBU_SHADER_CACHE", Value, Shaders, "", none) \
@@ -262,7 +265,7 @@ struct Row {
     M(VK_FORCE_INIT_FAIL, "NSMBU_VK_FORCE_INIT_FAIL", Flag, Vulkan, "Force Vulkan init to fail", quit) \
     M(VK_FORCE_RENDERPASS, "NSMBU_VK_FORCE_RENDERPASS", Value, Vulkan, "", none) \
     M(VK_FUSE_SMALL_REGS, "NSMBU_VK_FUSE_SMALL_REGS", Value, Vulkan, "", none) \
-    M(VK_GPU, "NSMBU_VK_GPU", Value, Vulkan, "", none) \
+    M(VK_GPU, "NSMBU_VK_GPU", Value, Vulkan, "", placed) \
     M(VK_GPU_PASS_TIMESTAMPS, "NSMBU_VK_GPU_PASS_TIMESTAMPS", Flag, Vulkan, "GPU pass timestamps", none) \
     M(VK_GPU_TIMESTAMPS, "NSMBU_VK_GPU_TIMESTAMPS", Flag, Vulkan, "GPU timestamps", none) \
     M(VK_HIDE_EXTENSIONS, "NSMBU_VK_HIDE_EXTENSIONS", Value, Vulkan, "", none) \
@@ -272,7 +275,7 @@ struct Row {
     M(VK_PASS_SUBSET, "NSMBU_VK_PASS_SUBSET", Value, Vulkan, "", none) \
     M(VK_PIPELINE_CACHE, "NSMBU_VK_PIPELINE_CACHE", Value, Vulkan, "", none) \
     M(VK_PIPELINE_LOOKASIDE, "NSMBU_VK_PIPELINE_LOOKASIDE", Flag, Vulkan, "Pipeline lookaside", cpu) \
-    M(VK_PRESENT_MODE, "NSMBU_VK_PRESENT_MODE", Value, Vulkan, "", none) \
+    M(VK_PRESENT_MODE, "NSMBU_VK_PRESENT_MODE", Value, Vulkan, "", placed) \
     M(VK_PRESENT_TRIM, "NSMBU_VK_PRESENT_TRIM", Value, Vulkan, "", none) \
     M(VK_READY_FLIP_PARK, "NSMBU_VK_READY_FLIP_PARK", Value, Vulkan, "", none) \
     M(VK_READY_FLIP_WAIT, "NSMBU_VK_READY_FLIP_WAIT", Value, Vulkan, "", none) \
@@ -294,7 +297,7 @@ struct Row {
     M(VK_SYNC_NEGATIVE_CONTROL, "NSMBU_VK_SYNC_NEGATIVE_CONTROL", Flag, Vulkan, "Sync negative control", none) \
     M(VK_UNCAPPED, "NSMBU_VK_UNCAPPED", Flag, Vulkan, "Vulkan fast forward", none) \
     M(VK_UPLOAD_READS, "NSMBU_VK_UPLOAD_READS", Value, Vulkan, "", none) \
-    M(VK_VALIDATION, "NSMBU_VK_VALIDATION", Flag, Vulkan, "Vulkan validation", none) \
+    M(VK_VALIDATION, "NSMBU_VK_VALIDATION", Flag, Vulkan, "Vulkan validation", debug) \
     M(VK_VERTEX_COPY_WINDOW, "NSMBU_VK_VERTEX_COPY_WINDOW", Flag, Vulkan, "Vertex copy window", none) \
     M(VK_VERTEX_HISTORY_PROBE, "NSMBU_VK_VERTEX_HISTORY_PROBE", Flag, Vulkan, "Probe vertex history", none) \
     M(VK_VERTEX_HISTORY_REUSE, "NSMBU_VK_VERTEX_HISTORY_REUSE", Flag, Vulkan, "Reuse vertex history", cpu) \
@@ -378,6 +381,10 @@ extern const Var vulkan_cpu_paths[vulkan_cpu_path_count];
 
 const Row* catalog();
 const char* group_label(Group group);
+inline bool debug_catalog_row(const Row& row, bool show_test_env) {
+    if (row.group == Group::Tests) return show_test_env;
+    return (row.tags & Tag_debug) != 0;
+}
 bool launch_locked(int index);
 void set(const Var& var, const char* value);
 void unset(const Var& var);

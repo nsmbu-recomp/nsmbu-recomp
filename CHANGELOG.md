@@ -13,7 +13,10 @@ Setup compiles course shaders before you play, the sound keeps its highs, and th
 ### New
 
 - **Course shaders before you play.** Setup compiles the shaders for the course entrances in worlds 1 through 9, so the first visit to those courses waits on fewer shaders. A shader that is not in the game files, or a room the entrance did not draw, can still wait once the first time it appears. After a graphics driver update, **Recompile shaders** builds those pipelines again. The translated shaders from the last run stay.
-- **Settings → Debug lists each switch.** Turn one on there, then restart the game. Automation switches (`NSMBU_TEST_*`) stay hidden until you turn on **Show automation variables**.
+- **Settings → Debug lists each switch that has no other control.**
+  Turn one on there, then restart the game.
+  Edge smoothing, anisotropic filtering, fast forward, and the other choices that already have a setting stay on those tabs.
+  Automation switches (`NSMBU_TEST_*`) stay hidden until you turn on **Show automation variables**.
 
 ### Fixed
 

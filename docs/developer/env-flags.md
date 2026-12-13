@@ -13,9 +13,13 @@ Most players should use normal Settings and the top of Settings → Debug:
 
 - **Logs** — Performance, Graphics, Input, Audio, Stalls (do not set the matching `NSMBU_LOG_*` flags by hand).
 - **Collision viewer** and **world-map settings** — dedicated controls, not this table.
-- **Fast forward** — `NSMBU_UNCAPPED` or the in-game overlay when available.
+- **Advanced** — a small curated set (no GamePad window, save-state disk mode, Vulkan validation, and the like).
+- **Fast forward**, **edge smoothing (FXAA)**, **anisotropic filtering**, and the other choices that already have a Settings control stay on those tabs.
+  Debug does not list them.
+  A shell value still overrides that control for one start.
 
 Use this table when a developer doc, issue reply, or script names a specific flag.
+Settings → Debug only lists rows tagged `debug` in `env.h`, not every flag in this file.
 
 ## Session
 
@@ -36,10 +40,10 @@ Windows, aspect, and graphics overrides. Many mirror Settings → Graphics or Di
 | `NSMBU_NO_GAMEPAD` | No GamePad window | Does not open the GamePad / second-screen window. |
 | `NSMBU_DRC_AUTO_LOG` | Log the GamePad auto mode | Writes GamePad auto-attach decisions to nsmbu.log. |
 | `NSMBU_ASPECT_LOG` | Log aspect changes | Writes aspect-ratio hook changes to nsmbu.log. |
-| `NSMBU_ANISO` | Anisotropic filtering | Forces anisotropic filtering on for this start (overrides the saved Graphics choice). |
-| `NSMBU_FXAA` | FXAA | Forces FXAA on for this start (overrides the saved Graphics choice). |
-| `NSMBU_UNCAPPED` | Fast forward | Fast forward: one guest logic step per picture with no frame cap (see [Frame rate](framerate.md#interpolation-variables)). |
-| `NSMBU_COLLISION_VIEWER` | Collision viewer | Draws course collision and actor hitboxes over the picture. Prefer Settings → Debug → Collision Viewer. *(listed elsewhere on the Debug tab)* |
+| `NSMBU_ANISO` | Anisotropic filtering | Forces anisotropic filtering on for this start (overrides the saved Graphics choice). *(Settings has this control. Debug does not list it)* |
+| `NSMBU_FXAA` | FXAA | Forces FXAA on for this start (overrides the saved Graphics choice). *(Settings has this control. Debug does not list it)* |
+| `NSMBU_UNCAPPED` | Fast forward | Fast forward: one guest logic step per picture with no frame cap (see [Frame rate](framerate.md#interpolation-variables)). *(Settings has this control. Debug does not list it)* |
+| `NSMBU_COLLISION_VIEWER` | Collision viewer | Draws course collision and actor hitboxes over the picture. Prefer Settings → Debug → Collision Viewer. *(Settings has this control. Debug does not list it)* |
 
 ## Input
 
@@ -64,7 +68,7 @@ Output mode and AX diagnostics.
 
 | Variable | Debug label | Effect |
 | --- | --- | --- |
-| `NSMBU_NO_AUDIO` | No audio | Disables audio output and skips most audio work. |
+| `NSMBU_NO_AUDIO` | No audio | Disables audio output and skips most audio work. *(Settings has this control. Debug does not list it)* |
 | `NSMBU_AX_STATS` | AX voice stats | Periodically logs AX voice statistics to nsmbu.log. |
 | `NSMBU_VOICE_RATE` | Log the voice rate | Logs voice playback rate to nsmbu.log. Covered by Settings → Debug → Logs → Audio. |
 | `NSMBU_HOOK_CHECK` | Check audio hooks | Validates audio hook layouts at startup (developer sanity check). |
@@ -94,7 +98,7 @@ Screenshots and frame dumps for compare runs.
 
 | Variable | Debug label | Effect |
 | --- | --- | --- |
-| `NSMBU_SCREENSHOT_GAMEPAD` | Screenshot the GamePad | Includes the GamePad window in framed screenshots. |
+| `NSMBU_SCREENSHOT_GAMEPAD` | Screenshot the GamePad | Includes the GamePad window in framed screenshots. *(Settings has this control. Debug does not list it)* |
 | `NSMBU_DUMP_PRESENT` | Dump the presented picture | Writes each presented TV picture to disk for visual compare runs. |
 
 ## Shaders

@@ -146,7 +146,7 @@ def parse_flags() -> list[FlagRow]:
 
 def tag_note(tag: str) -> str:
     if tag == "placed":
-        return " *(listed elsewhere on the Debug tab)*"
+        return " *(Settings has this control. Debug does not list it)*"
     if tag == "quit":
         return " *(can quit or crash)*"
     if tag == "cpu":
@@ -171,7 +171,9 @@ def render(flags: list[FlagRow]) -> str:
         "",
         "- **Logs** — Performance, Graphics, Input, Audio, Stalls (do not set the matching `NSMBU_LOG_*` flags by hand).",
         "- **Collision viewer** and **world-map settings** — dedicated controls, not this table.",
-        "- **Fast forward** — `NSMBU_UNCAPPED` or the in-game overlay when available.",
+        "- **Fast forward**, **edge smoothing (FXAA)**, **anisotropic filtering**, and the other choices that already have a Settings control stay on those tabs.",
+        "  Debug does not list them.",
+        "  A shell value still overrides that control for one start.",
         "",
         "Use this table when a developer doc, issue reply, or script names a specific flag.",
         "",

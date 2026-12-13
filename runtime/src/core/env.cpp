@@ -183,7 +183,7 @@ void apply_saved() {
         if (item.first.compare(0, 4, "dbg.") != 0) continue;
         if (item.second.empty()) continue;
         const int index = row_index(item.first.c_str() + 4);
-        if (index < 0 || g_locked[index]) continue;
+        if (index < 0 || g_locked[index] || (g_rows[index].tags & Tag_placed)) continue;
         put_new(g_rows[index].var->name(), item.second.c_str());
     }
 }

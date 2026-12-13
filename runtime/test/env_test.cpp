@@ -63,8 +63,51 @@ int main() {
 
     const env::Row* rows = env::catalog();
     check(rows != nullptr, "catalog");
+    static const char* kPlaced[] = {
+        "NSMBU_LANGUAGE",
+        "NSMBU_RENDERER_RUNTIME",
+        "NSMBU_RUN_IN_BACKGROUND",
+        "NSMBU_HEAT_GUARD",
+        "NSMBU_FULLSCREEN",
+        "NSMBU_DRC_MODE",
+        "NSMBU_DRC_PIP",
+        "NSMBU_ASPECT",
+        "NSMBU_ASPECT_STRETCH",
+        "NSMBU_RES_SCALE",
+        "NSMBU_SCALE_FILTER",
+        "NSMBU_ANISO",
+        "NSMBU_FXAA",
+        "NSMBU_UNCAPPED",
+        "NSMBU_COLLISION_VIEWER",
+        "NSMBU_PRO_CONTROLLER",
+        "NSMBU_GYRO",
+        "NSMBU_RUMBLE",
+        "NSMBU_PHONE_RUMBLE",
+        "NSMBU_NO_AUDIO",
+        "NSMBU_AUDIO_OUTPUT",
+        "NSMBU_AUDIO_VOLUME",
+        "NSMBU_INTERP",
+        "NSMBU_INTERP_FPS",
+        "NSMBU_FULL_SAVE_STATES",
+        "NSMBU_CRASH_RECOVERY",
+        "NSMBU_SCREENSHOT_GAMEPAD",
+        "NSMBU_VK_GPU",
+        "NSMBU_VK_PRESENT_MODE",
+    };
+    constexpr int kPlacedCount = int(sizeof kPlaced / sizeof kPlaced[0]);
+    static const char* kDebugCatalog[] = {
+        "NSMBU_NO_GAMEPAD",
+        "NSMBU_SHOW_CONTROLS",
+        "NSMBU_ANDROID_KEYBOARD",
+        "NSMBU_STATE_DEBUG",
+        "NSMBU_STATE_RESIDENT_OFF",
+        "NSMBU_DUMP_PRESENT",
+        "NSMBU_VK_VALIDATION",
+    };
+    constexpr int kDebugCatalogCount = int(sizeof kDebugCatalog / sizeof kDebugCatalog[0]);
     int cpu_rows = 0;
     int placed_rows = 0;
+    int debug_rows = 0;
     bool saw_batch_chunk = false;
     auto index_of = [&](const char* name) {
         for (int i = 0; i < env::catalog_count; i++) {
@@ -80,18 +123,44 @@ int main() {
         }
         if (row.tags & env::Tag_cpu) cpu_rows++;
         if (row.tags & env::Tag_placed) placed_rows++;
+        if (row.tags & env::Tag_debug) {
+            debug_rows++;
+            if (row.group == env::Group::Tests) {
+                std::fprintf(stderr, "FAIL: Tests row has a debug tag: %s\n", row.var->name());
+                failures++;
+            }
+        }
         if (std::strcmp(row.var->name(), "NSMBU_TEST_BATCH_CHUNK") == 0) {
             saw_batch_chunk = true;
             check(row.kind == env::Kind::Value, "batch chunk is a value");
             check(row.group == env::Group::Tests, "batch chunk group");
         }
-        if (std::strcmp(row.var->name(), "NSMBU_COLLISION_VIEWER") == 0)
-            check((row.tags & env::Tag_placed) != 0, "collision viewer placed");
+        if (row.tags & env::Tag_placed) {
+            bool listed = false;
+            for (int p = 0; p < kPlacedCount; p++)
+                if (std::strcmp(row.var->name(), kPlaced[p]) == 0) listed = true;
+            if (!listed) {
+                std::fprintf(stderr, "FAIL: placed row is not a Settings control: %s\n", row.var->name());
+                failures++;
+            }
+        }
+    }
+    for (int p = 0; p < kPlacedCount; p++) {
+        const int index = index_of(kPlaced[p]);
+        if (index < 0 || (rows[index].tags & env::Tag_placed) == 0) {
+            std::fprintf(stderr, "FAIL: Settings control still listed on Debug: %s\n", kPlaced[p]);
+            failures++;
+        }
     }
     check(saw_batch_chunk, "TEST_BATCH_CHUNK row");
     check(cpu_rows == env::vulkan_cpu_path_count, "cpu row count");
     check(env::vulkan_cpu_path_count == 15, "15 cpu paths");
-    check(placed_rows == 1, "one placed row");
+    check(placed_rows == kPlacedCount, "placed row count");
+    check(debug_rows == kDebugCatalogCount, "debug catalog row count");
+    for (int d = 0; d < kDebugCatalogCount; d++) {
+        const int index = index_of(kDebugCatalog[d]);
+        check(index >= 0 && (rows[index].tags & env::Tag_debug) != 0, "debug catalog member");
+    }
     for (int i = 0; i < env::vulkan_cpu_path_count; i++) {
         const int index = index_of(env::vulkan_cpu_paths[i].name());
         check(index >= 0 && (rows[index].tags & env::Tag_cpu) != 0, "cpu path tag");
@@ -131,7 +200,8 @@ int main() {
     }
 #endif
 
-    env::unset(env::LANGUAGE);
+    env::unset(env::SHADOW_SCALE);
+    env::unset(env::FXAA);
     env::unset(env::VK_STATS);
     env::unset(env::VK_FETCH_MEMO);
     env::unset(env::NO_HOST_INPUT);
@@ -140,41 +210,45 @@ int main() {
     put_env(env::VK_STATS.name(), "shell", 1);
     {
         std::ofstream out(saved, std::ios::trunc);
-        out << "# comment\nkeep=yes\ndbg.NSMBU_LANGUAGE=1\ndbg.NSMBU_VK_FETCH_MEMO=0\ndbg.NSMBU_VK_STATS=9\n";
+        out << "# comment\nkeep=yes\ndbg.NSMBU_SHADOW_SCALE=1\ndbg.NSMBU_FXAA=1\ndbg.NSMBU_VK_FETCH_MEMO=0\ndbg.NSMBU_VK_STATS=9\n";
         check(static_cast<bool>(out), "write settings");
     }
     env::apply_saved();
-    const int cli = index_of("NSMBU_LANGUAGE");
+    const int shadow = index_of("NSMBU_SHADOW_SCALE");
+    const int fxaa = index_of("NSMBU_FXAA");
     const int stats = index_of("NSMBU_VK_STATS");
     const int fetch = index_of("NSMBU_VK_FETCH_MEMO");
-    check(cli >= 0 && env::LANGUAGE() && std::strcmp(env::LANGUAGE(), "1") == 0, "saved language");
-    check(cli >= 0 && !env::launch_locked(cli), "cli not locked");
+    check(shadow >= 0 && env::SHADOW_SCALE() && std::strcmp(env::SHADOW_SCALE(), "1") == 0, "saved shadow scale");
+    check(shadow >= 0 && !env::launch_locked(shadow), "shadow scale not locked");
+    check(fxaa >= 0 && !env::FXAA.present(), "saved FXAA stays with Graphics");
     check(fetch >= 0 && env::VK_FETCH_MEMO() && std::strcmp(env::VK_FETCH_MEMO(), "0") == 0, "cpu saved 0");
     check(stats >= 0 && std::strcmp(env::VK_STATS(), "shell") == 0, "shell wins");
     check(stats >= 0 && env::launch_locked(stats), "vk stats locked");
     {
         std::ofstream out(saved, std::ios::trunc);
-        out << "keep=yes\ndbg.NSMBU_LANGUAGE=9\ndbg.NSMBU_VK_FETCH_MEMO=0\ndbg.NSMBU_VK_STATS=9\n";
+        out << "keep=yes\ndbg.NSMBU_SHADOW_SCALE=9\ndbg.NSMBU_FXAA=1\ndbg.NSMBU_VK_FETCH_MEMO=0\ndbg.NSMBU_VK_STATS=9\n";
     }
     env::apply_saved();
-    check(env::LANGUAGE() && std::strcmp(env::LANGUAGE(), "1") == 0, "saved value does not overwrite");
-    check(cli >= 0 && env::launch_locked(cli), "cli locks on the next apply");
-    env::store_saved("dbg.NSMBU_LANGUAGE", "2");
+    check(env::SHADOW_SCALE() && std::strcmp(env::SHADOW_SCALE(), "1") == 0, "saved value does not overwrite");
+    check(shadow >= 0 && env::launch_locked(shadow), "shadow scale locks on the next apply");
+    check(!env::FXAA.present(), "FXAA stays unset after a second apply");
+    env::store_saved("dbg.NSMBU_SHADOW_SCALE", "2");
     {
         std::ifstream in(saved);
         std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
         check(text.find("keep=yes") != std::string::npos, "store keeps other keys");
-        check(text.find("dbg.NSMBU_LANGUAGE=2") != std::string::npos, "store writes the key");
+        check(text.find("dbg.NSMBU_SHADOW_SCALE=2") != std::string::npos, "store writes the key");
     }
-    env::store_saved("dbg.NSMBU_LANGUAGE", nullptr);
+    env::store_saved("dbg.NSMBU_SHADOW_SCALE", nullptr);
     {
         std::ifstream in(saved);
         std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
         check(text.find("keep=yes") != std::string::npos, "clear keeps other keys");
-        check(text.find("dbg.NSMBU_LANGUAGE=") == std::string::npos, "clear removes the key");
+        check(text.find("dbg.NSMBU_SHADOW_SCALE=") == std::string::npos, "clear removes the key");
     }
     std::filesystem::remove(saved);
-    env::unset(env::LANGUAGE);
+    env::unset(env::SHADOW_SCALE);
+    env::unset(env::FXAA);
     env::unset(env::VK_STATS);
     env::unset(env::VK_FETCH_MEMO);
     env::unset(env::SETTINGS);
