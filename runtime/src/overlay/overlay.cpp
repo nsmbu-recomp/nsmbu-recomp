@@ -1242,11 +1242,64 @@ void tab_cheats() {
         hostui::post([v] { hostui::set("infiniteLives", v ? "1" : "0"); });
     }
     help("Keeps Mario at 99 lives.");
-    if (check("Invincible", cheats::invincible(), &v, on)) {
-        cheats::set_invincible(v);
-        hostui::post([v] { hostui::set("invincible", v ? "1" : "0"); });
+    ImGui::SameLine();
+    ImGui::BeginDisabled(!on);
+    if (ImGui::Button("+1")) cheats::add_lives(1);
+    ImGui::SameLine();
+    if (ImGui::Button("+5")) cheats::add_lives(5);
+    ImGui::SameLine();
+    if (ImGui::Button("+10")) cheats::add_lives(10);
+    ImGui::SameLine();
+    if (ImGui::Button("-1")) cheats::add_lives(-1);
+    ImGui::SameLine();
+    if (ImGui::Button("-5")) cheats::add_lives(-5);
+    ImGui::SameLine();
+    if (ImGui::Button("-10")) cheats::add_lives(-10);
+    ImGui::EndDisabled();
+    if (check("Infinite time", cheats::infinite_time(), &v, on)) {
+        cheats::set_infinite_time(v);
+        hostui::post([v] { hostui::set("infiniteTime", v ? "1" : "0"); });
     }
-    help("Hits do not hurt Mario while this is on.");
+    help("Stops the course timer at the current value.");
+    ImGui::SameLine();
+    ImGui::BeginDisabled(!on);
+    if (ImGui::Button("999")) cheats::set_time_seconds(999);
+    ImGui::SameLine();
+    if (ImGui::Button("+100")) cheats::add_time_seconds(100);
+    ImGui::SameLine();
+    if (ImGui::Button("-100")) cheats::add_time_seconds(-100);
+    ImGui::EndDisabled();
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Coins");
+    ImGui::SameLine();
+    ImGui::BeginDisabled(!on);
+    if (ImGui::Button("+1##coins")) cheats::add_coins(1);
+    ImGui::SameLine();
+    if (ImGui::Button("+5##coins")) cheats::add_coins(5);
+    ImGui::SameLine();
+    if (ImGui::Button("+10##coins")) cheats::add_coins(10);
+    ImGui::SameLine();
+    if (ImGui::Button("-1##coins")) cheats::add_coins(-1);
+    ImGui::SameLine();
+    if (ImGui::Button("-5##coins")) cheats::add_coins(-5);
+    ImGui::SameLine();
+    if (ImGui::Button("-10##coins")) cheats::add_coins(-10);
+    ImGui::EndDisabled();
+    if (check("Rapid fireballs", cheats::rapid_fire(), &v, on)) {
+        cheats::set_rapid_fire(v);
+        hostui::post([v] { hostui::set("rapidFire", v ? "1" : "0"); });
+    }
+    help("Removes the cooldown and on-screen fireball cap.");
+    if (check("Super Star", cheats::super_star(), &v, on)) {
+        cheats::set_super_star(v);
+        hostui::post([v] { hostui::set("superStar", v ? "1" : "0"); });
+    }
+    help("Gives Mario invincibility, star music, and the rainbow effect. Turn off to end it.");
+    if (check("Noclip", cheats::noclip(), &v, on)) {
+        cheats::set_noclip(v);
+        hostui::post([v] { hostui::set("noclip", v ? "1" : "0"); });
+    }
+    help("Turns off gravity and collision. Up and down float. Left and right move.");
 
     heading("Power-up");
     note("Click a power-up to give it to Mario in a course.");
@@ -2903,7 +2956,11 @@ ImDrawData* frame(float pw, float ph, void (*renderer_init)()) {
         if (hostui::get("mapMenuSettings", v)) map_menu::set_enabled(v == "1");
         if (hostui::get("cheatsEnabled", v)) cheats::set_enabled(v != "0");
         if (hostui::get("infiniteLives", v)) cheats::set_infinite_lives(v == "1");
-        if (hostui::get("invincible", v)) cheats::set_invincible(v == "1");
+        if (hostui::get("infiniteTime", v)) cheats::set_infinite_time(v == "1");
+        if (hostui::get("rapidFire", v)) cheats::set_rapid_fire(v == "1");
+        if (!hostui::get("superStar", v) && hostui::get("invincible", v)) hostui::set("superStar", v);
+        if (hostui::get("superStar", v)) cheats::set_super_star(v == "1");
+        if (hostui::get("noclip", v)) cheats::set_noclip(v == "1");
 
         auto apply_act = [](input::ActAs kind) {
             if (kind == input::ActAs::Pro && !guest_has_pro_controller()) kind = input::ActAs::Remote;

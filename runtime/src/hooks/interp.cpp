@@ -1763,6 +1763,7 @@ extern "C" void hook_029C52CC(Cpu* c) {
             cheats::before_logic(c);
             clear_tile_capture();
             f_029C52CC_orig(c);
+            cheats::after_logic(c);
             clear_tile_capture();
             nsmbu_align_map_camera(c);
             finish_logic_pass();
@@ -1809,6 +1810,7 @@ extern "C" void hook_029C52CC(Cpu* c) {
         cheats::before_logic(c);
         clear_tile_capture();
         f_029C52CC_orig(c);
+        cheats::after_logic(c);
         clear_tile_capture();
     }
     nsmbu_align_map_camera(c);

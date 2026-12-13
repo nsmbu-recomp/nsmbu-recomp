@@ -8,6 +8,22 @@ Each update opens with a short summary, then New, Changed, and Fixed.
 
 ## [Unreleased]
 
+Settings lets the game show through, and the Lives buttons change the number in a level.
+
+### Changed
+
+- **Settings lets the game show through.**
+  The settings window is a little transparent.
+  Labels stay solid.
+  A confirm window or a drop-down list stays darker so you can read it.
+
+### Fixed
+
+- **Lives buttons change the number in a level.**
+  The number on screen reads the course's own life count.
+  The buttons changed a different copy, so the number stayed put.
+  They now change the number you see.
+
 ## [0.14.0] - 2026-12-13
 
 Frame rate can follow the display, setup compiles course shaders before you play, the sound keeps its highs, and the cannon close-up before Morton no longer closes the game (#133).
