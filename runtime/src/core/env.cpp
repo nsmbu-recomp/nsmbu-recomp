@@ -40,6 +40,7 @@ static_assert((0 ENV_ROWS(ENV_CPU_N)) == vulkan_cpu_path_count, "cpu path rows")
 #undef CPUN_none
 #undef CPUN_placed
 #undef CPUN_quit
+#undef CPUN_debug
 #undef CPUN_cpu
 
 std::string trim(std::string s) {
