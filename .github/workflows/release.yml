@@ -924,6 +924,12 @@ jobs:
             fi
           done
 
+      - name: Install squashfs-tools
+        # This runner is x86_64. An aarch64 AppImage cannot run here, so the guard reads it with unsquashfs.
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y squashfs-tools
+
       - name: Guard all artifacts again
         run: |
           shopt -s nullglob

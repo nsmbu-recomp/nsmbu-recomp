@@ -4,6 +4,8 @@ third-party-licenses/, and guard.py rejects an AppImage tree without them (or wi
 import os
 import re
 import shutil
+import struct
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -68,6 +70,7 @@ class RuntimeLicenses(unittest.TestCase):
         os.remove(os.path.join(self.appdir, "AppRun"))
         self.assertEqual(self.license_problems(self.appdir), [])
 
+    @unittest.skipIf(sys.platform == "win32", "a shebang AppImage does not run on Windows")
     def test_guard_scans_an_appimage_file(self):
         image = os.path.join(self.tmp.name, "NSMBU-test.AppImage")
         appdir = self.appdir
@@ -83,12 +86,36 @@ sys.exit(1)
         env = os.environ.get("NSMBU_TEST_APPDIR")
         os.environ["NSMBU_TEST_APPDIR"] = appdir
         try:
-            problems, count = guard.scan(image)
+            # Publish passes dist/*.AppImage. Extraction runs in another directory.
+            problems, count = guard.scan(os.path.relpath(image))
         finally:
             if env is None:
                 os.environ.pop("NSMBU_TEST_APPDIR", None)
             else:
                 os.environ["NSMBU_TEST_APPDIR"] = env
+        self.assertEqual([p for p in problems if "license" in p], [])
+        self.assertGreater(count, 0)
+
+    def test_guard_reads_an_appimage_it_cannot_run(self):
+        if not shutil.which("mksquashfs") or not shutil.which("unsquashfs"):
+            self.skipTest("squashfs-tools is not installed")
+        sq = os.path.join(self.tmp.name, "image.squashfs")
+        subprocess.check_call(["mksquashfs", self.appdir, sq, "-noappend", "-quiet"])
+        # A 64-bit ELF header whose section table ends where the squashfs starts.
+        # This machine cannot execute it. The guard must read the image anyway.
+        offset = 128
+        runtime = bytearray(offset)
+        runtime[0:4] = b"\x7fELF"
+        runtime[4] = 2
+        runtime[5] = 1
+        struct.pack_into("<Q", runtime, 0x28, offset - 64)
+        struct.pack_into("<HHH", runtime, 0x3A, 64, 1, 0)
+        image = os.path.join(self.tmp.name, "foreign.AppImage")
+        with open(sq, "rb") as src, open(image, "wb") as out:
+            out.write(runtime)
+            out.write(src.read())
+        os.chmod(image, 0o644)
+        problems, count = guard.scan(image)
         self.assertEqual([p for p in problems if "license" in p], [])
         self.assertGreater(count, 0)
 

@@ -26,8 +26,9 @@ in tools/release/python-windows-files.json (python-windows-arm64-files.json in a
 each with its listed SHA-256.
 An AppImage tree (a folder with AppRun at its root, e.g. the extracted squashfs-root) must carry the
 AppImage runtime's license texts (tools/release/appimage-runtime-licenses, copied by appimage.py)
-unchanged in third-party-licenses/. A .AppImage file is extracted with --appimage-extract and that
-tree is checked.
+unchanged in third-party-licenses/. A .AppImage file is extracted with --appimage-extract from
+its absolute path, and that tree is checked. When this machine cannot run the file, unsquashfs
+reads the squashfs image that follows the runtime.
 Android Python source archives must not contain debug fixture registration or smoke
 entry points. Only debug CI artifacts may opt in with --allow-android-test-fixtures.
 Exit status 1 lists every problem.
@@ -37,6 +38,8 @@ import io
 import json
 import os
 import re
+import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -123,24 +126,97 @@ def check_appimage_licenses(path, problems):
             if a.read() != b.read():
                 problems.append("third-party-licenses/%s: differs from tools/release/appimage-runtime-licenses" % name)
 
+def appimage_squashfs_offset(path):
+    """Byte offset of the squashfs image after an AppImage runtime, or None.
+
+    The runtime is a 64-bit ELF. appimagetool appends the image at the end of the section table
+    (the same offset appimage.extract_runtime checks).
+    """
+    try:
+        with open(path, "rb") as f:
+            head = f.read(1 << 24)
+    except OSError:
+        return None
+    if len(head) < 0x40 or head[:4] != b"\x7fELF" or head[4] != 2:
+        return None
+    endian = "<" if head[5] == 1 else ">"
+    try:
+        shoff, = struct.unpack_from(endian + "Q", head, 0x28)
+        shentsize, shnum, _shstrndx = struct.unpack_from(endian + "HHH", head, 0x3A)
+    except struct.error:
+        return None
+    end = shoff + shentsize * shnum
+    if end < 0 or end + 4 > len(head):
+        return None
+    if head[end:end + 4] not in (b"hsqs", b"sqsh"):
+        return None
+    return end
+
+
+def extract_appimage_unsquashfs(path, root):
+    """Read the squashfs image without running the AppImage. None on success, else a short reason."""
+    offset = appimage_squashfs_offset(path)
+    if offset is None:
+        return "no squashfs image after the runtime"
+    tool = shutil.which("unsquashfs")
+    if not tool:
+        return "unsquashfs is not installed"
+    if os.path.isdir(root):
+        shutil.rmtree(root)
+    result = subprocess.run(
+        [tool, "-o", str(offset), "-d", root, "-f", path],
+        capture_output=True,
+        timeout=180,
+    )
+    if result.returncode != 0 or not os.path.isdir(root):
+        err = (result.stderr or b"").decode("utf-8", "replace").strip().splitlines()
+        return err[-1] if err else "exit %s" % result.returncode
+    return None
+
+
+def run_appimage_extract(path, tmp, root):
+    """Run --appimage-extract. The path is absolute, so cwd can be the output directory.
+
+    None on success, else a short reason. A missing execute bit is set first: a downloaded
+    artifact often loses it.
+    """
+    try:
+        os.chmod(path, os.stat(path).st_mode | 0o111)
+    except OSError:
+        pass
+    try:
+        result = subprocess.run(
+            [path, "--appimage-extract"],
+            cwd=tmp,
+            capture_output=True,
+            timeout=180,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return str(exc)
+    if result.returncode == 0 and os.path.isdir(root):
+        return None
+    err = (result.stderr or b"").decode("utf-8", "replace").strip().splitlines()
+    return err[-1] if err else "exit %s" % result.returncode
+
+
 def scan_appimage_file(path, allow_android_test_fixtures):
-    """A .AppImage file: run --appimage-extract and check the squashfs-root tree."""
+    """A .AppImage file: extract it and check the squashfs-root tree.
+
+    Publish passes a relative dist/*.AppImage and extraction runs in another directory, so the
+    path is made absolute first. An AppImage for another architecture cannot be executed here;
+    unsquashfs reads that file instead.
+    """
+    path = os.path.abspath(path)
     name = os.path.basename(path)
     with tempfile.TemporaryDirectory(prefix="nsmbu-appimage-") as tmp:
-        try:
-            result = subprocess.run(
-                [path, "--appimage-extract"],
-                cwd=tmp,
-                capture_output=True,
-                timeout=180,
-            )
-        except (OSError, subprocess.TimeoutExpired) as exc:
-            return ["%s: could not extract the AppImage (%s)" % (name, exc)], 0
         root = os.path.join(tmp, "squashfs-root")
-        if result.returncode != 0 or not os.path.isdir(root):
-            err = (result.stderr or b"").decode("utf-8", "replace").strip().splitlines()
-            detail = err[-1] if err else "exit %s" % result.returncode
-            return ["%s: could not extract the AppImage (%s)" % (name, detail)], 0
+        detail = run_appimage_extract(path, tmp, root)
+        if detail is not None:
+            if os.path.isdir(root):
+                shutil.rmtree(root)
+            fallback = extract_appimage_unsquashfs(path, root)
+            if fallback is not None:
+                return ["%s: could not extract the AppImage (%s; %s)" % (name, detail, fallback)], 0
         return scan(root, allow_android_test_fixtures=allow_android_test_fixtures)
 
 def scan(path, allow_android_test_fixtures=False):
