@@ -60,7 +60,6 @@ env:
 
 jobs:
   version:
-    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -730,6 +729,7 @@ jobs:
 
   android:
     needs: version
+    if: needs.version.outputs.skip != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     strategy:
