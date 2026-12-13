@@ -39,8 +39,9 @@ class ReleaseWorkflow(unittest.TestCase):
     def test_publish_ships_the_apks(self):
         publish = job("publish")
         self.assertRegex(publish, r"needs: \[[^\]]*\bandroid\b")
-        self.assertIn("guard.py dist/*.zip dist/*.apk", publish)
-        self.assertIn("*.apk > SHA256SUMS.txt", publish)
+        self.assertIn("files=(dist/*.zip dist/*.AppImage dist/*.apk)", publish)
+        self.assertIn('python3 tools/release/guard.py "${files[@]}"', publish)
+        self.assertIn('sha256sum "${assets[@]}" > SHA256SUMS.txt', publish)
         self.assertIn("dist/*.apk dist/SHA256SUMS.txt", publish)
 
     def test_release_downloads_the_compiler_release(self):

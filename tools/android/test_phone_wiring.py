@@ -16,7 +16,7 @@ class PhoneWiring(unittest.TestCase):
         native = text("runtime/src/platform/perf_hint.cpp")
         self.assertIn("Java_org_nsmbrecomp_nsmbu_HeatGuardDevice_nativeSetDeviceClass", native)
         self.assertIn("private static native void nativeSetDeviceClass(int deviceClass);", text(JAVA / "HeatGuardDevice.java"))
-        self.assertIn('ENV(HEAT_GUARD, "NSMBU_HEAT_GUARD")', text("runtime/src/core/env.h"))
+        self.assertIn('M(HEAT_GUARD, "NSMBU_HEAT_GUARD", Value, Session, "", placed)', text("runtime/src/core/env.h"))
 
     def test_shared_logs_are_the_ones_the_runtime_writes(self):
         main = text("runtime/src/main.cpp")
@@ -40,7 +40,7 @@ class PhoneWiring(unittest.TestCase):
     def test_phone_rumble_reaches_the_activity(self):
         self.assertIn('GetStaticMethodID(cls,"phoneRumble","(I)V")', text("runtime/src/platform/input_sdl.cpp"))
         self.assertIn("public static void phoneRumble(int level)", text(JAVA / "NsmbuActivity.java"))
-        self.assertIn('ENV(PHONE_RUMBLE, "NSMBU_PHONE_RUMBLE")', text("runtime/src/core/env.h"))
+        self.assertIn('M(PHONE_RUMBLE, "NSMBU_PHONE_RUMBLE", Value, Input, "", placed)', text("runtime/src/core/env.h"))
 
     def test_installer_opens_again_after_a_new_install(self):
         setup = text(JAVA / "SetupActivity.java")
