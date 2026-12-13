@@ -52,8 +52,6 @@ A unit file can name the source:
 
 `python3 tools/verify/verify.py course_select_node -only 024D37A0 -n 100 -seed 1`
 
-What that `ok` line proves, and how to check a body by hand, is in [Decomp accuracy](../research/decomp-accuracy.md).
-
 ## Decomp build
 
 The decomp build swaps a verified C++ body in for the recompiled function.

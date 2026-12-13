@@ -80,8 +80,8 @@ A nested `class` in the file adds to the scope: in `references/headers/scene/Sce
 | Generated C comments | the header name in a `/* ... */` comment | `/* Scene::setNextScene */` | `recomp/names.py` builds `headers_names.txt` from `references/headers`; `recomp.py` writes the name above the definition, next to the prototype in `funcs.h`, and at every call site of a named function |
 | `recomp/hooks.txt` | `XXXXXXXX` for a function entry, `@XXXXXXXX` for an instruction site | `@022A79C4` | the recompiler reads this file |
 | A hooked function | `hook_XXXXXXXX` in the runtime, `f_XXXXXXXX_orig` for the game code | `hook_02994164` | `f_` plus the same digits |
-| Runtime code and data | `GC(0xXXXXXXXX)` for code, `GD(0xXXXXXXXX)` for data | `GC(0x02994164)` | [runtime/include/guest_addr.h](../runtime/include/guest_addr.h) |
-| A runtime constant | a `kName` constant that holds the address | `kSetNextScene = GC(0x02994164)` | [runtime/src/mods/sdk/nsmbu.cpp](../runtime/src/mods/sdk/nsmbu.cpp) |
+| Runtime code and data | `GC(0xXXXXXXXX)` for code, `GD(0xXXXXXXXX)` for data | `GC(0x02994164)` | [runtime/include/guest_addr.h](../../runtime/include/guest_addr.h) |
+| A runtime constant | a `kName` constant that holds the address | `kSetNextScene = GC(0x02994164)` | [runtime/src/mods/sdk/nsmbu.cpp](../../runtime/src/mods/sdk/nsmbu.cpp) |
 
 `GC` and `GD` are the identity for the USA build.
 They stay in the code so a later regional build can shift the address through that build's map.

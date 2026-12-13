@@ -1,8 +1,13 @@
 # Vulkan renderer
 
-The Vulkan renderer (by OpenAI Codex, originally the `vulcan` branch) translates GX2 to Vulkan; on a
-Mac it runs on MoltenVK. The shader translator and texture addressing reuse the vendored Cemu
-components under MPL-2.0; Cemu's emulator runtime is not needed.
+The Vulkan renderer translates GX2 to Vulkan.
+On a Mac it runs on MoltenVK.
+The first version landed on the `vulcan` branch.
+The shader translator and the texture addressing reuse the vendored Cemu components under MPL-2.0.
+The build does not need Cemu's emulator runtime.
+
+[Build](#build) and [Check the renderer](#check-the-renderer) are the setup steps.
+The sections after that are the renderer reference: scope, CPU paths, draw batching, and the diagnostics.
 
 ## One app, two renderers (macOS)
 

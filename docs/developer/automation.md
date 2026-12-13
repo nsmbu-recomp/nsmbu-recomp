@@ -220,6 +220,8 @@ Environment: `NSMBU_BIN`, `GAME`, `SAVE`, `ALIGN`, `STEPS`, `FIXED_SEED` (defaul
 `OUT/status.txt` has one line per logic step: step, scene, map, course, pack, and player x, y, z.
 `-` marks a value the game does not have yet.
 The runtime writes it when `NSMBU_TEST_STATUS_TRACE` is set.
+`NSMBU_TEST_ALIGN_SCENE` names the scene (`Title`, `Map`, or `CourseTask`).
+The runtime logs `[test] align at logic step N scene=NAME` there and records that TV frame.
 
 `nsmbu compare-runs RUN_A RUN_B [--scene CourseTask]` aligns both runs on the log line `[test] align at logic step N scene=NAME`, rebases the step numbers, and diffs the lines.
 It prints the first differing step.
@@ -236,7 +238,8 @@ The TV frame of that logic step counts as frame 1800.
 Frames before it stay raw TV frames, so keep boot presses below 1800.
 Dumped files are named with the rebased frame.
 `NSMBU_EXIT_AT_FRAME` stays on raw TV frames.
-The switch changes no guest state; it only rebases those frame numbers.
+The switch writes no guest state.
+It only rebases those frame numbers.
 
 ### Mute
 

@@ -22,7 +22,7 @@ DESCRIPTIONS: dict[str, str] = {
     "NSMBU_ASPECT_LOG": "Writes aspect-ratio hook changes to nsmbu.log.",
     "NSMBU_ANISO": "Forces anisotropic filtering on for this start (overrides the saved Graphics choice).",
     "NSMBU_FXAA": "Forces FXAA on for this start (overrides the saved Graphics choice).",
-    "NSMBU_UNCAPPED": "Fast forward: one guest logic step per picture with no frame cap (see [env.md](env.md#frame-interpolation)).",
+    "NSMBU_UNCAPPED": "Fast forward: one guest logic step per picture with no frame cap (see [Frame rate](framerate.md#interpolation-variables)).",
     "NSMBU_COLLISION_VIEWER": "Draws course collision and actor hitboxes over the picture. Prefer Settings → Debug → Collision Viewer.",
     "NSMBU_NO_HOST_INPUT": "Ignores keyboard, mouse, and gamepad from the host (scripted runs and shader warm).",
     "NSMBU_NO_CONTROLLERS": "Does not open host controller devices.",
@@ -108,7 +108,7 @@ DESCRIPTIONS: dict[str, str] = {
     "NSMBU_TEST_CEMU_TRACE": "Logs Cemu-style pack reads during automated tests.",
     "NSMBU_TEST_CONTENT_TRACE": "Logs mod content file reads during automated tests.",
     "NSMBU_TEST_DEBUG": "Enables extra `[test]` logging for harness-driven runs.",
-    "NSMBU_TEST_FIXED_SEED": "Resets scripted input timelines from the align TV frame (see [env.md](env.md#scripted-compare-runs)).",
+    "NSMBU_TEST_FIXED_SEED": "Resets scripted input timelines from the align TV frame (see [Compare two scripted runs](automation.md#compare-two-scripted-runs)).",
     "NSMBU_TEST_HOST_CRASH": "Crashes the host deliberately after startup (automation only; can quit).",
 }
 

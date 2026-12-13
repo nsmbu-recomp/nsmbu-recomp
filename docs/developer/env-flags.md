@@ -38,7 +38,7 @@ Windows, aspect, and graphics overrides. Many mirror Settings → Graphics or Di
 | `NSMBU_ASPECT_LOG` | Log aspect changes | Writes aspect-ratio hook changes to nsmbu.log. |
 | `NSMBU_ANISO` | Anisotropic filtering | Forces anisotropic filtering on for this start (overrides the saved Graphics choice). |
 | `NSMBU_FXAA` | FXAA | Forces FXAA on for this start (overrides the saved Graphics choice). |
-| `NSMBU_UNCAPPED` | Fast forward | Fast forward: one guest logic step per picture with no frame cap (see [env.md](env.md#frame-interpolation)). |
+| `NSMBU_UNCAPPED` | Fast forward | Fast forward: one guest logic step per picture with no frame cap (see [Frame rate](framerate.md#interpolation-variables)). |
 | `NSMBU_COLLISION_VIEWER` | Collision viewer | Draws course collision and actor hitboxes over the picture. Prefer Settings → Debug → Collision Viewer. *(listed elsewhere on the Debug tab)* |
 
 ## Input
@@ -187,7 +187,7 @@ Automation hooks (`NSMBU_TEST_*`). Hidden on Settings → Debug until you turn o
 | `NSMBU_TEST_CEMU_TRACE` | Cemu trace | Logs Cemu-style pack reads during automated tests. |
 | `NSMBU_TEST_CONTENT_TRACE` | Trace content reads | Logs mod content file reads during automated tests. |
 | `NSMBU_TEST_DEBUG` | Test debug | Enables extra `[test]` logging for harness-driven runs. |
-| `NSMBU_TEST_FIXED_SEED` | Fixed test seed | Resets scripted input timelines from the align TV frame (see [env.md](env.md#scripted-compare-runs)). |
+| `NSMBU_TEST_FIXED_SEED` | Fixed test seed | Resets scripted input timelines from the align TV frame (see [Compare two scripted runs](automation.md#compare-two-scripted-runs)). |
 | `NSMBU_TEST_HOST_CRASH` | Crash in the host | Crashes the host deliberately after startup (automation only; can quit). *(can quit or crash)* |
 
 ## Regenerating this file

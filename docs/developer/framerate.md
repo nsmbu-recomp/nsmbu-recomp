@@ -3,7 +3,7 @@
 Guest logic stays at 60 steps a second.
 Pictures above that rate are extra draws between those steps.
 The present cap is 30, 60, 120, 144, 165, or 240, or a custom cap from 60 to 1000.
-The `NSMBU_*` variables are in [env.md](env.md) under Frame interpolation.
+The present-cap variables are in [Interpolation variables](#interpolation-variables).
 The sead frame order is in `vendor/decomp/docs/frame-loop.md`.
 
 ## In-between pictures
@@ -106,3 +106,37 @@ When `+0xD28` is zero that list is one vec3, and writing the quad count past it 
 `scr` is that quad in TV pixels under the view box at record time.
 `slip` is how many pixels the quad moved relative to that camera since the previous line.
 `hold=0` on every line means the samples are logic pictures only.
+
+## Interpolation variables
+
+`NSMBU_INTERP_FPS` is the present cap.
+The listed rates are 30, 60, 120, 144, 165, and 240.
+Any other value from 60 to 1000 is a custom cap.
+A value below 60, other than 30, is treated as 60.
+The 30 fps preset runs two logic steps per picture.
+
+`NSMBU_UNCAPPED=1` starts in Fast forward.
+That mode runs one game step per picture and sets no frame limit.
+`NSMBU_INTERP=0` forces in-between pictures off for that start.
+`NSMBU_INTERP=1` forces them on.
+When `NSMBU_INTERP` is unset, in-between pictures above 60 fps stay on.
+Off keeps one picture per game step and paces those pictures at 60 fps.
+The 30 fps preset still runs two logic steps per picture.
+Other interpolation names, including `NSMBU_INTERP_PACED`, stay in `runtime/src/core/env.h` until a feature page describes them.
+How a Debug choice is saved is in [env.md](env.md).
+
+## Pose checks
+
+A picture's pose is the uniform block copied when its display list runs.
+Copy that block at submit.
+`vendor/ZeldaWWHDRecomp/runtime/src/gx2/submitted_uniforms.h` is that copy.
+`interp_picture_test` checks that a later write to the live block leaves the copied pose unchanged.
+A pose or camera change is done when that test passes and two consecutive TV frames are dumped with `NSMBU_DUMP_FRAMES`.
+`NSMBU_INTERP_MODEL_TRACE` is how many moving course pictures to log.
+Each `[interp] pose` line has the hold flag, the blend weight, and the previous, current, and drawn bone translations.
+The `pose-direction-120` playtest walks in `1-1` at 120 fps.
+It checks that the drawn point stays on the segment between the two logic poses.
+Each player's head is a one-bone model with no skeleton uniform.
+That playtest also checks the uploaded shape matrix.
+A hold does not run `calcGPU`, so the uniform would otherwise keep the full camera step.
+The dump steps are in [automation.md](automation.md).

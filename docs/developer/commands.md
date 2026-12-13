@@ -132,7 +132,7 @@ Course pad logs live in `tools/replay/`.
 Both boots are hidden.
 The tool logs each status difference while both boots run.
 Set `NSMBU_EXIT_AT_FRAME` or pass `--exit-frame`.
-The details are in [Decomp accuracy](../research/decomp-accuracy.md).
+The harness check is in [Decompile one function](decomp.md#check).
 
 ## Shader course list
 

@@ -36,7 +36,7 @@ On Android, `env.txt` lines are file data applied with `setenv`.
 They are not a second list of variable names.
 
 Every **flag** has a one-line effect in [env-flags.md](env-flags.md).
-Value variables (paths, numbers, timelines) are named in `env.h` and described in the feature docs that use them ([automation.md](automation.md), [vulkan.md](vulkan.md), the pages under [features/](../features/), and install notes under [user/](../user/)).
+Value variables (paths, numbers, timelines) are named in `env.h` and described in the pages that use them ([automation.md](automation.md), [vulkan.md](vulkan.md), [framerate.md](framerate.md), and the pages under [features/](../features/)).
 This file is how a variable is defined in code and how the Debug tab saves it.
 
 The host test `env` covers `.name()`, a read after `setenv`, and `env::unset`.
@@ -102,41 +102,8 @@ That array has 15 entries.
 
 ## Frame interpolation
 
-Course models blend between the last two logic poses when in-between frames are on.
-A picture's pose is the uniform block copied when its display list runs.
-Snapshot that block at submit, as `vendor/ZeldaWWHDRecomp/runtime/src/gx2/submitted_uniforms.h` does.
-`vendor/decomp/docs/frame-loop.md` is the order of `ModelG3d::calc`, `calcGPU`, and the render-thread copy.
-`interp_picture_test` checks that a later write to the live block leaves the copied pose unchanged.
-A pose or camera change is done when that test passes and two consecutive TV frames are dumped with `NSMBU_DUMP_FRAMES`.
-`NSMBU_INTERP_MODEL_TRACE` is how many moving course pictures to log.
-Each `[interp] pose` line has the hold flag, the blend weight, and the previous, current, and drawn bone translations.
-`nsmbu test pose-direction-120` walks in `1-1` at 120 fps and checks that drawn point stays on the segment between the two logic poses.
-Each player's head is a one-bone model with no skeleton uniform, and that test also checks the uploaded shape matrix.
-The model view-projection is rebuilt from that same halfway camera.
-Course tiles read the live ortho instead, so that split and the tile-only sample are in [framerate.md](framerate.md).
-A hold does not run `calcGPU`, so the uniform would otherwise keep the full camera step.
-The dump steps are in `docs/developer/automation.md`.
-`NSMBU_INTERP_FPS` is a present cap.
-30, 60, 120, 144, 165, and 240 are the listed rates.
-Any other value from 60 to 1000 is a custom cap.
-A value below 60 other than the 30 preset is 60.
-Guest logic stays at 60 steps/s.
-The 30 fps preset runs two logic steps per picture.
-`NSMBU_UNCAPPED=1` starts in Fast forward: one game step per picture and no frame limit.
-`NSMBU_INTERP=0` forces interpolation off for that start.
-`NSMBU_INTERP=1` forces it on.
-When `NSMBU_INTERP` is unset, in-between frames above 60 fps are on.
-Off keeps one picture per game step and paces those pictures at 60 fps.
-The 30 fps preset still runs two logic steps per picture.
-Other interpolation variables (`NSMBU_INTERP_PACED`, and the rest in `env.h`) are listed only in `env.h` unless a feature doc describes them.
+Present-cap variables and pose checks are in [Frame rate](framerate.md#interpolation-variables).
 
 ## Scripted compare runs
 
-These variables are used by `nsmbu scenario` and `nsmbu compare-runs` (see `docs/developer/automation.md`).
-
-- `NSMBU_TEST_STATUS_TRACE=path` appends one line per logic step: step, scene, map, course, pack, and player x, y, z.
-- `NSMBU_TEST_ALIGN_SCENE=name` names the scene (`Title`, `Map`, `CourseTask`, ...) whose first logic step is the align point.
-  The runtime logs `[test] align at logic step N scene=NAME` there and records the TV frame.
-- `NSMBU_TEST_FIXED_SEED=1` counts `NSMBU_PRESS`, `NSMBU_KEYS`, `NSMBU_STICK`, `NSMBU_RSTICK`, and `NSMBU_DUMP_FRAMES` from that TV frame, which counts as frame 1800.
-  It writes no guest memory.
-  `NSMBU_EXIT_AT_FRAME` stays on raw TV frames.
+`NSMBU_TEST_STATUS_TRACE`, `NSMBU_TEST_ALIGN_SCENE`, and `NSMBU_TEST_FIXED_SEED` are in [Compare two scripted runs](automation.md#compare-two-scripted-runs).

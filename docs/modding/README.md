@@ -1,20 +1,17 @@
 # Modding
 
-This folder is the modding documentation for NSMBU recomp.
+The Mods tab installs Cemu graphics packs and shader packs.
+It rejects every other package kind.
 
-## Live
+## Install a pack
 
-| Doc | What it covers |
+| Page | What it covers |
 | --- | --- |
-| [mod-manager.md](mod-manager.md) | In-game Mods tab, install, storage, shared manifest fields |
-| [cemu.md](cemu.md) | `kind: cemu` graphics and shader packs |
-| [Guest UI / layout hooks](../../vendor/decomp/docs/ui-system.md#mod-integration) | Pause, `Multi2D`, and native menu hook map (decomp note; C++ hooks today) |
+| [mod-manager.md](mod-manager.md) | In-game Mods tab, install path, storage, and shared manifest fields |
+| [cemu.md](cemu.md) | `kind: cemu` graphics packs and shader packs |
 
-The Mods tab installs Cemu graphics and shader packs only.
-Any other package kind is rejected.
+## Boot skip notes
 
-## Investigation
-
-| Doc | What it covers |
+| Page | What it covers |
 | --- | --- |
-| [intro-skip.md](intro-skip.md) | Native boot path, the `--open` map return, and which confirm button the popup uses |
+| [intro-skip.md](intro-skip.md) | Native boot path, the `--open` map return, and the confirm button on the popup |

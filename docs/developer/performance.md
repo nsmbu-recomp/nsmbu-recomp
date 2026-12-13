@@ -1,6 +1,10 @@
 # Performance notes
 
-Measurements from this port. Profile with the steps below.
+Measurements from this port.
+
+[How to profile](#how-to-profile) is the procedure.
+Each later heading is one measurement.
+The title names the date of that run.
 
 ## How to profile
 

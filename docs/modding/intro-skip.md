@@ -1,8 +1,10 @@
 # Native boot skip
 
-This page covers the native boot skip.
-
 Addresses are USA v1.3.0.
+
+[Usage](#usage) and [Flow](#flow) are the boot steps.
+[Map return after directed open](#map-return-after-directed-open) is the `--open` quit.
+The other sections are the save layout and the course addresses for that path.
 
 ## Usage
 

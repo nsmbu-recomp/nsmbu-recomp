@@ -2,6 +2,10 @@
 
 Addresses are USA v1.3.0 unless a section says otherwise.
 
+[Port](#port) through [Recompile](#recompile) is the upstream base and the build.
+[Opening a course](#opening-a-course) through [Exit from the course](#exit-from-the-course) is a direct open.
+[Course data files](#course-data-files) through [Decompilation gaps](#decompilation-gaps) is how a level file is loaded.
+
 ## Port
 
 Use this commit as the last upstream recomp commit merged into this tree.
@@ -79,7 +83,7 @@ Keys: `game/keys.txt`, or `WIIU_COMMON_KEY` for the common key only.
 Extract (from `nsmbu game` or `nsmbu extract`) checks `update/` under the active dump when present.
 It extracts the matching root `.wux` into `code/`, `content/`, and `meta/`.
 It applies `update/` over those folders when present, then checks that `code/red-pro2.rpx` is a known build.
-See [builds.md](../builds.md) for the address map between those builds.
+See [builds.md](builds.md) for the address map between those builds.
 
 `nsmbu build` configures `build/` in **Debug** and builds `nsmbu`.
 
