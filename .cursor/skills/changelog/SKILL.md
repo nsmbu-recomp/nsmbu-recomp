@@ -16,8 +16,8 @@ A note belongs here when a player can see it or act on it: setup, a crash, the p
 A note that only names a source file, a guest address, a test flag, or a CI job does not.
 When the change is speed or a picture, say what the player waits for or sees.
 
-Version blocks through `## [0.13.3]` stay word for word.
-New wording goes under `## [Unreleased]`.
+Every version block uses this form, including releases that already shipped.
+A release cut writes the new block and leaves the older blocks as they are.
 
 ## Form
 
@@ -45,7 +45,7 @@ Unreleased has no date.
 At a release cut, point the compare links at the bottom at the new tag.
 
 On an ordinary commit, refresh the opening paragraph when the main changes are no longer what it names.
-At the release cut, rewrite it as `An update to X.Y.Z: ...`.
+The paragraph starts with the change. It does not name the previous version.
 
 ## Add a note
 
@@ -59,7 +59,7 @@ At the release cut, rewrite it as `An update to X.Y.Z: ...`.
 
 1. Read `## [Unreleased]`.
 2. Drop a note a player cannot see. Fold repeated notes for one change into one bullet.
-3. Rewrite the opening paragraph so it starts with `An update to X.Y.Z:`, where `X.Y.Z` is the previous release.
+3. Rewrite the opening paragraph so it names what a player would notice. Start with the change.
 4. Move the block under `## [X.Y.Z] - YYYY-MM-DD`. Leave `## [Unreleased]` empty.
 5. Point the Unreleased compare link at `vX.Y.Z...HEAD`, and add the link for `X.Y.Z`.
-6. Done when the new block has the opening paragraph and only New, Changed, Fixed, and Removed, and every heading through `## [0.13.3]` is unchanged.
+6. Done when the new block has the opening paragraph and only New, Changed, Fixed, and Removed. Leave the older version blocks as they are.
