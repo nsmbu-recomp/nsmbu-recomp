@@ -1,15 +1,14 @@
 import os
-import sys
 import tempfile
 import unittest
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import scripting
+import nsmbu
 
 
 class Calls(unittest.TestCase):
     def setUp(self):
-        self._exchange = scripting.exchange
+        nsmbu.session("default")
+        self._exchange = nsmbu.exchange
         self.seen = []
 
         def fake(payload):
@@ -44,52 +43,54 @@ class Calls(unittest.TestCase):
                 return {"ok": True}
             return {"ok": True}
 
-        scripting.exchange = fake
+        nsmbu.exchange = fake
 
     def tearDown(self):
-        scripting.exchange = self._exchange
+        nsmbu.exchange = self._exchange
+        nsmbu.session("default")
 
     def test_press_name(self):
-        scripting.run_source('press("A", frames=8)')
+        nsmbu.press("A", frames=8)
         self.assertEqual(self.seen[0]["cmd"], "press")
         self.assertEqual(self.seen[0]["bits"], 0x8000)
         self.assertEqual(self.seen[0]["frames"], 8)
 
     def test_press_hex(self):
-        scripting.run_source('press("8000", frames=None)')
+        nsmbu.press("8000", frames=None)
         self.assertEqual(self.seen[0]["bits"], 0x8000)
         self.assertNotIn("frames", self.seen[0])
 
     def test_press_default_frames(self):
-        scripting.press("B")
+        nsmbu.press("B")
         self.assertEqual(self.seen[0]["frames"], 20)
 
     def test_unknown_button(self):
-        with self.assertRaises(scripting.GameError):
-            scripting.run_source('press("Start")')
+        with self.assertRaises(nsmbu.GameError):
+            nsmbu.press("Start")
 
     def test_stick(self):
-        scripting.run_source("rstick(0, -1, frames=4)")
+        nsmbu.rstick(0, -1, frames=4)
         self.assertEqual(self.seen[0]["cmd"], "rstick")
         self.assertEqual(self.seen[0]["x"], 0)
         self.assertEqual(self.seen[0]["y"], -1)
         self.assertEqual(self.seen[0]["frames"], 4)
 
     def test_goto(self):
-        scripting.run_source('goto("1-1")')
+        nsmbu.goto("1-1")
         self.assertEqual(self.seen[0], {"cmd": "goto", "place": "1-1"})
 
     def test_actors(self):
-        scripting.run_source("actors(limit=4, radius=10)")
+        nsmbu.actors(limit=4, radius=10)
         self.assertEqual(self.seen[0]["limit"], 4)
         self.assertEqual(self.seen[0]["radius"], 10)
 
     def test_screenshot_default(self):
-        scripting.run_source("path = screenshot()")
+        path = nsmbu.screenshot()
         self.assertTrue(self.seen[0]["path"].endswith(os.path.join("nsmbu-recomp", "game-shot.png")))
+        self.assertEqual(path, self.seen[0]["path"])
 
     def test_status_object(self):
-        found = scripting.status()
+        found = nsmbu.status()
         self.assertEqual(found.scene, "CourseTask")
         self.assertTrue(found.course)
         self.assertFalse(found.map)
@@ -101,116 +102,83 @@ class Calls(unittest.TestCase):
         )
 
     def test_ui_marks_selection(self):
-        text = scripting.ui()
+        text = nsmbu.ui()
         self.assertIn("menu=1 cursor=1", text)
         self.assertIn("*1 World", text)
 
     def test_log_keeps_tail(self):
-        self.assertEqual(scripting.log(lines=2), "b\nc")
+        self.assertEqual(nsmbu.log(lines=2), "b\nc")
 
     def test_close(self):
-        self.assertEqual(scripting.close(), "closed")
+        self.assertEqual(nsmbu.close(), "closed")
         self.assertEqual(self.seen[0]["cmd"], "quit")
 
     def test_picture_needs_paths(self):
-        with self.assertRaises(scripting.GameError):
-            scripting.picture()
+        with self.assertRaises(nsmbu.GameError):
+            nsmbu.picture()
 
     def test_failed_reply(self):
         def fail(payload, timeout):
             return {"ok": False, "error": "timeout"}
 
-        scripting.exchange = self._exchange
-        original = scripting.post
-        scripting.post = fail
+        nsmbu.exchange = self._exchange
+        original = nsmbu.post
+        nsmbu.post = fail
         try:
-            with self.assertRaises(scripting.GameError):
-                scripting.status()
+            with self.assertRaises(nsmbu.GameError):
+                nsmbu.status()
         finally:
-            scripting.post = original
+            nsmbu.post = original
 
 
 class Format(unittest.TestCase):
-    def test_read_url_uses_the_file_open(self):
-        self.assertIsInstance(scripting.read_url(), str)
+    def test_read_url_missing_file(self):
+        nsmbu.session("default")
+        self.assertIsInstance(nsmbu.read_url(), str)
 
     def test_status_no_player(self):
-        self.assertIn("player=none", scripting.status_line({"frame": 1, "step": 1, "player": None}))
+        self.assertIn("player=none", nsmbu.status_line({"frame": 1, "step": 1, "player": None}))
 
 
 class Session(unittest.TestCase):
     def tearDown(self):
-        scripting.set_session("default")
+        nsmbu.session("default")
 
     def test_default_url(self):
-        self.assertTrue(scripting.agent_url_path().endswith(os.path.join("nsmbu-recomp", "agent.url")))
-        self.assertIsNone(scripting.session_user_dir())
+        nsmbu.session("default")
+        self.assertTrue(nsmbu.agent_url_path().endswith(os.path.join("nsmbu-recomp", "agent.url")))
+        self.assertIsNone(nsmbu.session_user_dir())
 
     def test_named_url_and_save(self):
-        scripting.set_session("map")
-        self.assertEqual(scripting.session_name(), "map")
-        self.assertTrue(scripting.agent_url_path().endswith("agent-map.url"))
-        self.assertTrue(scripting.session_user_dir().endswith(os.path.join("nsmbu", "sessions", "map")))
+        nsmbu.session("map")
+        self.assertEqual(nsmbu.session_name(), "map")
+        self.assertTrue(nsmbu.agent_url_path().endswith("agent-map.url"))
+        self.assertTrue(nsmbu.session_user_dir().endswith(os.path.join("nsmbu", "sessions", "map")))
 
     def test_bad_name(self):
-        with self.assertRaises(SystemExit):
-            scripting.set_session("../x")
-
-    def test_flag_selects_session(self):
-        seen = []
-
-        def fake(payload):
-            seen.append(scripting.session_name())
-            return {"ok": True, "frame": 1, "step": 1, "player": None}
-
-        original = scripting.exchange
-        scripting.exchange = fake
-        try:
-            scripting.main(["-s", "course", "-c", "status()"])
-        finally:
-            scripting.exchange = original
-        self.assertEqual(seen, ["course"])
+        with self.assertRaises(nsmbu.GameError):
+            nsmbu.session("../x")
 
     def test_named_screenshot(self):
-        scripting.set_session("course")
+        nsmbu.session("course")
         seen = {}
 
         def fake(payload):
             seen.update(payload)
             return {"ok": True, "path": payload["path"]}
 
-        original = scripting.exchange
-        scripting.exchange = fake
+        original = nsmbu.exchange
+        nsmbu.exchange = fake
         try:
-            scripting.screenshot()
+            nsmbu.screenshot()
         finally:
-            scripting.exchange = original
+            nsmbu.exchange = original
         self.assertTrue(seen["path"].endswith("game-shot-course.png"))
-
-
-class Runner(unittest.TestCase):
-    def test_removed_command(self):
-        with self.assertRaises(SystemExit) as caught:
-            scripting.main(["status"])
-        self.assertIn("script", str(caught.exception))
-
-    def test_main_prints_error(self):
-        def fail(payload):
-            raise scripting.GameError("timeout")
-
-        original = scripting.exchange
-        scripting.exchange = fail
-        try:
-            with self.assertRaises(SystemExit) as caught:
-                scripting.main(["-c", "status()"])
-        finally:
-            scripting.exchange = original
-        self.assertIn("timeout", str(caught.exception))
 
 
 class FullSave(unittest.TestCase):
     def test_source_dir(self):
-        self.assertTrue(scripting.FULL_SAVE_DIR.endswith(os.path.join("game", "scripting-save")))
+        self.assertTrue(nsmbu.FULL_SAVE_DIR.endswith(os.path.join("game", "scripting-save")))
 
     def _write_source(self, root, common, personal):
         for rel, data in (
@@ -227,7 +195,7 @@ class FullSave(unittest.TestCase):
             source = os.path.join(tmp, "full-save")
             self._write_source(source, b"COMMON", b"PERSONAL")
             dest = os.path.join(tmp, "out")
-            scripting.install_full_save(dest, source)
+            nsmbu.install_full_save(dest, source)
             with open(os.path.join(dest, "common", "rp_savedata.dat"), "rb") as f:
                 self.assertEqual(f.read(), b"COMMON")
             with open(os.path.join(dest, "user", "rp_personal_savedata.dat"), "rb") as f:
@@ -244,21 +212,48 @@ class FullSave(unittest.TestCase):
             os.makedirs(os.path.dirname(common))
             with open(common, "wb") as f:
                 f.write(b"OLD")
-            scripting.install_full_save(dest, source)
+            nsmbu.install_full_save(dest, source)
             with open(common, "rb") as f:
                 self.assertEqual(f.read(), b"NEW")
 
     def test_missing_source(self):
-        with self.assertRaises(scripting.GameError):
-            scripting.install_full_save("/tmp", "/no/such/full-save")
+        with self.assertRaises(nsmbu.GameError):
+            nsmbu.install_full_save("/tmp", "/no/such/full-save")
 
     def test_named_session_save_dir(self):
-        scripting.set_session("map")
+        nsmbu.session("map")
         try:
-            self.assertTrue(scripting.session_save_dir().endswith(
+            self.assertTrue(nsmbu.session_save_dir().endswith(
                 os.path.join("nsmbu", "sessions", "map", "save")))
         finally:
-            scripting.set_session("default")
+            nsmbu.session("default")
+
+
+class CloseScript(unittest.TestCase):
+    def test_close_uses_the_name(self):
+        import close as close_script
+
+        seen = {}
+
+        def fake(payload):
+            seen["cmd"] = payload["cmd"]
+            seen["session"] = nsmbu.session_name()
+            return {"ok": True}
+
+        original = nsmbu.exchange
+        nsmbu.exchange = fake
+        try:
+            close_script.main(["course"])
+        finally:
+            nsmbu.exchange = original
+            nsmbu.session("default")
+        self.assertEqual(seen, {"cmd": "quit", "session": "course"})
+
+    def test_close_needs_a_name(self):
+        import close as close_script
+
+        with self.assertRaises(SystemExit):
+            close_script.main([])
 
 
 if __name__ == "__main__":

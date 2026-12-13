@@ -3,7 +3,7 @@
 ## Rules
 
 - Never commit any game files to the repo they must always be gitignored.
-- A live game session is one debug process. Drive it with `just scripting -s NAME`. The `scripting` skill requires that name.
+- A live game session is one debug process. Write the check as a file in `tools/scripting/` that imports `nsmbu`, and leave that file for the next run. The `scripting` skill requires `nsmbu.session(NAME)` in that file.
 - Read the `scripting` skill before a live script.
 - For automated testing, run headless with `just scripted <name>` after setting `NSMBU_EXIT_AT_FRAME` (see `docs/developer/automation.md`).
 - Before a live check or a decompile, read the debug skill.
@@ -23,8 +23,10 @@ If a dump is not on this machine, say which versions you could not run.
 
 ## Changelog
 
-Record every user-facing change only in the changelog (Skip developer-facing changes).
-When a change fixes a tracked issue, include its number in the entry (for example `#123`).
+Read the changelog skill before you add or edit a note in `CHANGELOG.md`.
+Record a change a player can see.
+When a change fixes a tracked issue, include its number (for example `#123`).
+Version blocks through 0.13.3 stay as they shipped.
 
 ## GitHub comments
 

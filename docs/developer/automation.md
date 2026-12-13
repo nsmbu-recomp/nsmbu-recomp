@@ -2,7 +2,7 @@
 
 The TypeScript `nsmbu` CLI is gone.
 A scripted boot is `tools/run/scripted-run.sh` with `NSMBU_EXIT_AT_FRAME` set.
-A live look uses the `scripting` skill (`docs/developer/commands.md`). `just scripting` runs the script.
+A live look uses the `scripting` skill (`docs/developer/commands.md`). Write the check as a file in `tools/scripting/` and leave it there.
 The sections below still name the old `nsmbu test` runner.
 Use them for the environment variables and the pass conditions, not as commands to run.
 

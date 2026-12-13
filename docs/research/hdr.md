@@ -148,9 +148,9 @@ Put that hint in Vulkan `init()` in `backend.cpp`, before `SDL_Init`.
 
 ## 5. Write the player notes after the setting works
 
-Add this line under `## [Unreleased]` in `CHANGELOG.md`, as an Added entry:
+Add this note under `## [Unreleased]` in `CHANGELOG.md`, under New. Follow the changelog skill.
 
-> On Windows and Linux, **Settings → Graphics → HDR output** can send the TV window as HDR. The control stays off until you turn it on.
+> **HDR output.** On Windows and Linux, Settings → Graphics → HDR output can send the TV window as HDR. The control stays off until you turn it on.
 
 Add `docs/features/hdr.md`.
 Link that page from `docs/features/README.md`.

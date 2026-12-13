@@ -99,7 +99,7 @@ The active dump is the `game/active` file described in `game/README.md`.
 
 The TypeScript playtest runner is gone.
 Scripted checks use `tools/run/scripted-run.sh`.
-A live look uses the `scripting` skill. `just scripting` runs the script.
+A live look uses the `scripting` skill. Write the check as a file in `tools/scripting/` and leave it there.
 
 Registered cases (run `--list` for summaries):
 
@@ -134,9 +134,9 @@ Checks that must keep passing belong in a `PlayCase`, not a one-off boot.
 
 ### Live look (while writing a case)
 
-`just scripting` with `open()`, then `status()`, `press()`, `stick()`, `screenshot()`, and `close()`.
+Write the check as a file in `tools/scripting/` and leave it there. The file calls `nsmbu.open()`, then `nsmbu.status()`, `nsmbu.press()`, `nsmbu.stick()`, `nsmbu.screenshot()`, and `nsmbu.close()`.
 One debug game.
-Close it with `just scripting -c 'close()'` before a scripted boot.
+Close it with `python tools/scripting/close.py NAME` before a scripted boot.
 A camera-scroll change uses `tools/replay/ground_shift.py`.
 `python3 -m unittest tools/replay/test_ground_shift.py` checks the yellow-block classifier and does not start the game.
 

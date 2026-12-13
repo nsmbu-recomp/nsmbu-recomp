@@ -1,12 +1,12 @@
-#!/usr/bin/env python3
-"""Run one inline Python script against one live NSMBU debug game.
+"""Drive one live NSMBU debug game.
 
-    just scripting -c 'open("1-1"); print(status())'
-    just scripting - <<'PY'
-    open("1-1")
-    print(status())
-    close()
-    PY
+A script in this directory runs with python:
+
+    import nsmbu
+    nsmbu.session("play")
+    nsmbu.open("1-1")
+    print(nsmbu.status())
+    nsmbu.close()
 """
 import json
 import os
@@ -15,15 +15,13 @@ import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-sys.path.insert(0, os.path.join(ROOT, "tools", "lib"))
-import tmpdir
-
 _open_file = open
 LAUNCH = os.path.join(ROOT, "tools", "run", "launch.py")
 FULL_SAVE_DIR = os.path.join(ROOT, "game", "scripting-save")
@@ -50,32 +48,12 @@ BUTTONS = {
     "Right": 0x0400,
 }
 
-REMOVED = {
-    "open",
-    "status",
-    "close",
-    "leave",
-    "press",
-    "stick",
-    "rstick",
-    "screenshot",
-    "log",
-    "goto",
-    "ui",
-    "actors",
-    "picture",
-}
-
-USAGE = """\
-usage: just scripting [-s NAME] (-c SCRIPT | - | FILE)
-
-  just scripting -c 'open("1-1"); print(status())'
-  just scripting -s map -c 'open(); print(status())'
-  just scripting -
-"""
-
 _session = "default"
 _SESSION_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,31}")
+
+
+def _temp(*parts):
+    return os.path.join(tempfile.gettempdir(), "nsmbu-recomp", *parts)
 
 
 class GameError(Exception):
@@ -98,21 +76,22 @@ def session_name():
     return _session
 
 
-def set_session(name):
+def session(name=None):
     """Select the game this process talks to. `default` is the unnamed session."""
     global _session
     if name is None or name == "" or name == "default":
         _session = "default"
-        return
+        return _session
     if not _SESSION_RE.fullmatch(name):
-        raise SystemExit(f"bad session name: {name}")
+        raise GameError(f"bad session name: {name}")
     _session = name
+    return _session
 
 
 def agent_url_path():
     if _session == "default":
-        return tmpdir.path("agent.url")
-    return tmpdir.path(f"agent-{_session}.url")
+        return _temp("agent.url")
+    return _temp(f"agent-{_session}.url")
 
 
 def session_user_dir():
@@ -348,7 +327,7 @@ def rstick(x, y, frames=20):
 def screenshot(path=None):
     if not path:
         shot = "game-shot.png" if _session == "default" else f"game-shot-{_session}.png"
-        path = tmpdir.path(shot)
+        path = _temp(shot)
     else:
         path = os.path.abspath(path)
     reply = exchange({"cmd": "screenshot", "path": path})
@@ -413,7 +392,7 @@ def open(*launch):
     os.makedirs(os.path.dirname(agent_url_path()), exist_ok=True)
     started = url_mtime()
     err_name = "game-open.err" if _session == "default" else f"game-open-{_session}.err"
-    err_path = tmpdir.path(err_name)
+    err_path = _temp(err_name)
     env = os.environ.copy()
     env["NSMBU_NO_AUDIO"] = "1"
     user = session_user_dir()
@@ -452,79 +431,5 @@ def open(*launch):
     raise GameError("game did not listen")
 
 
-def script_namespace():
-    return {
-        "__name__": "__game__",
-        "open": open,
-        "close": close,
-        "status": status,
-        "press": press,
-        "stick": stick,
-        "rstick": rstick,
-        "screenshot": screenshot,
-        "log": log,
-        "leave": leave,
-        "goto": goto,
-        "ui": ui,
-        "actors": actors,
-        "picture": picture,
-        "GameError": GameError,
-    }
-
-
-def run_source(source, filename="<script>"):
-    exec(compile(source, filename, "exec"), script_namespace())
-
-
-def take_session(argv):
-    """Pull `-s NAME` off the front of the command. The name selects one running game."""
-    out = []
-    i = 0
-    while i < len(argv):
-        arg = argv[i]
-        if arg in ("-s", "--session"):
-            if i + 1 >= len(argv):
-                raise SystemExit("just scripting -s needs a session name")
-            set_session(argv[i + 1])
-            i += 2
-            continue
-        if arg.startswith("--session="):
-            set_session(arg.split("=", 1)[1])
-            i += 1
-            continue
-        out.append(arg)
-        i += 1
-    return out
-
-
-def main(argv=None):
-    argv = take_session(list(sys.argv[1:] if argv is None else argv))
-    if not argv or argv[0] in ("-h", "--help"):
-        print(USAGE, end="")
-        return
-    if argv[0] in REMOVED:
-        raise SystemExit("the game CLI is gone; pass a script with -c, -, or a file path")
-    if argv[0] == "-c":
-        if len(argv) != 2:
-            raise SystemExit("just scripting -c needs one script")
-        source = argv[1]
-        filename = "<command>"
-    elif argv[0] == "-":
-        if len(argv) != 1:
-            raise SystemExit(USAGE)
-        source = sys.stdin.read()
-        filename = "<stdin>"
-    elif len(argv) == 1 and not argv[0].startswith("-"):
-        filename = argv[0]
-        with _open_file(filename, "r", encoding="utf-8") as f:
-            source = f.read()
-    else:
-        raise SystemExit(USAGE)
-    try:
-        run_source(source, filename)
-    except GameError as e:
-        raise SystemExit(str(e))
-
-
 if __name__ == "__main__":
-    main()
+    raise SystemExit("import nsmbu from a script in this directory, then call nsmbu.session(NAME)")

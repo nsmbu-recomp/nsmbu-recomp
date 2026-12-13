@@ -1,4 +1,4 @@
-# Common developer commands. `just scripting` runs a script against a debug game on 127.0.0.1.
+# Common developer commands. A live script imports nsmbu from tools/scripting/nsmbu.py.
 
 default:
     @just --list
@@ -52,11 +52,6 @@ run-release *args:
 # Debug game, muted, in the foreground. Example: just mcp --open 1-1
 mcp *args:
     NSMBU_NO_AUDIO=1 python3 tools/run/launch.py {{ args }}
-
-# Inline game script. -s NAME selects one game. Example: just scripting -s map -c 'open(); print(status())'
-[positional-arguments]
-scripting *args:
-    python3 tools/run/scripting.py "$@"
 
 # Launch under gdb.
 gdb *args:

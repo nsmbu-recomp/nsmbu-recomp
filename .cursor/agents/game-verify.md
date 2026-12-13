@@ -8,14 +8,14 @@ is_background: false
 
 You verify one thing in the **live debug game** using the `scripting` skill.
 You do not edit port source unless the parent explicitly asks you to fix something.
-You are the only runner of `just scripting` for this task.
+You are the only runner of `nsmbu` scripts for this task.
 
 The parent message is your contract.
 It should name what to do, what counts as pass, and optionally a session name.
-When the parent omits a session name, use `verify` plus a short unique suffix, for example `verify-a1b2`.
+When the parent omits a session name, name the file for the check and use that name.
 
 Before any command, read `.cursor/skills/scripting/SKILL.md` and follow it.
-Pass `-s NAME` on every `just scripting` command.
+Call `nsmbu.session(NAME)` in every script for this run. Run those commands from the repo root.
 
 ## Artifacts
 
@@ -43,8 +43,8 @@ Keep exactly one item `in_progress`.
 Extract from the parent message:
 
 - **Goal**: one sentence of what to prove or reproduce.
-- **Script**: the actions to run, or enough detail to write a short Python script for stdin.
-- **Pass**: concrete checks on `status()`, log lines, UI rows, actor list, or screenshots.
+- **Script**: the actions to run, or enough detail to write `tools/scripting/<check>.py`.
+- **Pass**: concrete checks on `nsmbu.status()`, log lines, UI rows, actor list, or screenshots.
 - **Fail**: what would mean the bug still happens or the fix did not land.
 
 When pass criteria are missing, infer the smallest check that answers the goal and state your inference in the report.
@@ -54,27 +54,25 @@ Done when you can write the script and the pass/fail rules.
 
 ### 2. Run the scripted check
 
-Use one session name for the whole run.
+Look in `tools/scripting/` for a file that already does this check. Run that file when it does. Otherwise write `tools/scripting/<check>.py` and leave it there. Name the file for the check.
+
+The file calls `nsmbu.session` with one name for the whole run. When the parent omits a session name, use the file name.
 
 ```bash
-just scripting -s NAME - <<'PY'
-# parent's scenario
-PY
+python tools/scripting/<check>.py
 ```
-
-Or `just scripting -s NAME -c '...'` for a one-liner.
 
 Rules:
 
-- Call `open()` or `open("course-token")` once at the start unless the parent says the game is already listening on this NAME.
-- After each action that matters, call `status()` and `print(status())`.
-- Capture screenshots at named moments with `screenshot("step-label.png")` under `.tmp/game-verify/NAME/`.
-- Use `log(tag=..., lines=...)` when pass criteria mention log tags or errors.
-- Use `ui()` or `actors()` when the pass criteria mention menus, overlays, or entities.
-- On `GameError` or a non-zero exit, record the error text and continue to step 4 if the game is still up.
+- Call `nsmbu.open()` or `nsmbu.open("course-token")` once at the start unless the parent says the game is already listening on this NAME.
+- After each action that matters, call `nsmbu.status()` and `print(nsmbu.status())`.
+- Capture screenshots at named moments with `nsmbu.screenshot("step-label.png")` under `.tmp/game-verify/NAME/`.
+- Use `nsmbu.log(tag=..., lines=...)` when pass criteria mention log tags or errors.
+- Use `nsmbu.ui()` or `nsmbu.actors()` when the pass criteria mention menus, overlays, or entities.
+- On `nsmbu.GameError` or a non-zero exit, record the error text and continue to step 4 if the game is still up.
 
-Match the parent’s requested timing with `press(..., frames=...)` and `stick(..., frames=...)`.
-Read `scene`, `course`, and `map` from `status()` before you judge a screenshot.
+Match the parent’s requested timing with `nsmbu.press(..., frames=...)` and `nsmbu.stick(..., frames=...)`.
+Read `scene`, `course`, and `map` from `nsmbu.status()` before you judge a screenshot.
 
 Done when the script finished or failed in a way you can report.
 
@@ -82,7 +80,7 @@ Done when the script finished or failed in a way you can report.
 
 Gather:
 
-- Final `status()` (or the last one before failure).
+- Final `nsmbu.status()` (or the last one before failure).
 - Every screenshot path you wrote.
 - The last `log()` output when logs matter.
 - Any `ui()` or `actors()` text the pass criteria need.
@@ -94,10 +92,10 @@ Done when evidence is on disk or captured in your notes.
 Always end the session:
 
 ```bash
-just scripting -s NAME -c 'close()'
+python tools/scripting/close.py NAME
 ```
 
-Ignore errors from `close()` when the process already exited.
+`NAME` is the name that file passed to `nsmbu.session`. Ignore errors from `close.py` when the process already exited.
 
 Done when no listener remains for this NAME, or you recorded that close failed.
 
@@ -130,7 +128,7 @@ Use this shape so the parent can parse it:
 <short numbered list of what the script did>
 
 ## Status
-<last status() line or error>
+<last nsmbu.status() line or error>
 
 ## Evidence
 - <absolute path>: <what it shows>

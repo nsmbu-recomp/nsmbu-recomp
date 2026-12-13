@@ -1,40 +1,32 @@
 # Changelog
 
-All notable changes to this project will be documented in this file.
+What changed in each update of the New Super Mario Bros. U native port.
+The same notes are on [Releases](https://github.com/nsmbu-recomp/nsmbu-recomp/releases).
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
+[Unreleased](#unreleased) is the next update.
+Releases through 0.13.3 keep the lists they shipped with.
+From the next release on, each update opens with a short summary, then New, Changed, and Fixed.
 
 ## [Unreleased]
 
-### Added
+The next update: setup compiles course shaders before you play, the sound keeps its highs, and the cannon close-up before Morton no longer closes the game (#133).
 
-- Setup compiles shaders for a recorded course before you play.
-- You wait for fewer shaders on the first visit to that course.
-- A shader that is not in the game files can still wait once.
-- After a graphics driver update, Recompile shaders builds the pipelines again.
-- Settings → Debug lists each environment switch. Turn one on there, then restart the game.
+### New
 
-### Changed
-
-- Settings → Debug hides automation variables (`NSMBU_TEST_*`) until you turn them on.
-- The sound is clearer.
+- **Course shaders before you play.** Setup compiles the shaders for the course entrances in worlds 1 through 9, so the first visit to those courses waits on fewer shaders. A shader that is not in the game files, or a room the entrance did not draw, can still wait once the first time it appears. After a graphics driver update, **Recompile shaders** builds those pipelines again. The translated shaders from the last run stay.
+- **Settings → Debug lists each switch.** Turn one on there, then restart the game. Automation switches (`NSMBU_TEST_*`) stay hidden until you turn on **Show automation variables**.
 
 ### Fixed
 
-- The game no longer closes on the cannon close-up before Morton (#133).
-- A crash while the game prepares a shader no longer stops the next start.
-- A graphics card you chose that cannot show the window is replaced by the automatic choice.
-- On Wayland, an NVIDIA graphics card shows the picture without a stall.
-- On Android, when memory is low, the game frees pictures it can make again.
-- On Android, when memory is low, a save does not start.
-- Above 60 fps, the ground stays with the characters when the camera moves.
-- `--open` starts the course with the players from save file 1. Leaving the course returns you to that course on the world map.
-- `--open 1-1:2` starts the course with the players from save file 2. `:3` uses save file 3.
-- `--open` starts the course at the entrance for that course.
-- After you leave a course that `--open` started, the world map takes the stick.
-- After you leave a course that `--open` started, the tower is open and the coin row has no checkpoint mark you did not collect.
-- A loaded save state on the world map frames that course.
-- After you leave a course numbered 42 or higher that `--open` started, the world map camera frames that course.
+- **The game's sound has its highs back.** Each voice was mixed with a straight line between two samples, and the step from 32 kHz to 48 kHz used that same line. Highs were quieter, and the top of the sound was gritty. The mix now uses the audio chip's own sample-rate conversion.
+- **The cannon close-up before Morton no longer closes the game** (#133). That shot read an empty spot in memory, and the game closed. The close-up plays, and the game stays open.
+- **A shader that crashes while it compiles no longer stops the next start.** The game leaves that shader out and starts. A later update can try it again.
+- **A graphics card you chose that cannot show the window goes back to the automatic choice.** The game tells you, then uses the automatic card. On Windows and iOS it shows that notice and stops, because those systems cannot restart the game for you.
+- **On Wayland, an NVIDIA card shows the picture without a stall.** The game turns off a sync step that card waits on. A value you set yourself is kept.
+- **On Android, low memory frees pictures the game can draw again, and a save does not start.** The save says that slot was not saved because memory is low.
+- **Above 60 fps, the ground stays with the characters when the camera moves.** Some ground was drawn from an older camera moment than the characters, so it slid. Both now use the same moment.
+- **`--open` starts the course, and leaving it returns you to that spot on the world map.** `--open 1-1` skips the intro and starts at that course's entrance with the players from save file 1. `--open 1-1:2` uses save file 2, and `:3` uses save file 3. After you leave, the map takes the stick, the tower is open, and the coin row does not show a checkpoint you did not collect. For a course numbered 42 or higher, the map camera frames that course.
+- **A loaded save state on the world map frames that course.** Loading the state puts the map camera on the course in that state.
 
 ## [0.13.3] - 2026-12-10
 

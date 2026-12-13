@@ -20,5 +20,10 @@ Walk that list from the top and stop at the first loop that can fail this change
    If it cannot, go back to step 2.
    Take the next loop.
 
-4. If a live game is open, run `just scripting -s NAME -c 'close()'` for that session.
+4. If a live game is open, close that session from the repo root.
+
+   ```bash
+   python tools/scripting/close.py NAME
+   ```
+
    Done when that game is closed.

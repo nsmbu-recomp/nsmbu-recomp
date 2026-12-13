@@ -751,8 +751,11 @@ bool scene_load_story_transition(int32_t world, int32_t course, std::string& err
     }
     uint32_t live_course = 0;
     std::string live_err;
+    uint32_t creator_now = 0;
+    // The world map keeps a course-task object. Only a CourseTask scene has to leave first.
+    const bool in_course_scene = scene_now_creator(creator_now, live_err) && creator_now == kCreatorCourseTask;
     guest::read_u32(kCourseTaskInstance, live_course, live_err);
-    if (live_course != 0) {
+    if (in_course_scene && live_course != 0) {
         if (!g_story_leave_queued.load(std::memory_order_acquire)) {
             if (!scene_change_open(err)) return false;
             uint32_t scene = 0;
@@ -808,6 +811,8 @@ struct NativeSkip {
     bool opened = false;
     bool requested = false;
     int file_select_steps = 0;
+    int map_wait = 0;
+    int retries = 0;
     int popup_pulses = 0;
     uint8_t world = 0;
     uint8_t course = 0;
@@ -850,13 +855,21 @@ void native_intro_skip_tick_impl(uint64_t step) {
         native_note(step, "unexpected challenge select");
         return;
     }
-    uint32_t task = 0;
-    std::string task_err;
-    const bool in_course = guest::read_u32(kCourseTaskInstance, task, task_err) && task != 0;
     if (g_native_skip.requested) {
-        if (creator == kCreatorCourseTask || in_course) {
+        if (creator == kCreatorCourseTask) {
             g_native_skip.done = true;
             native_note(step, "course up");
+            return;
+        }
+        // A load during boot can be accepted and still finish on the map.
+        if (creator == kCreatorMap) {
+            g_native_skip.map_wait++;
+            if (g_native_skip.map_wait >= 120 && g_native_skip.retries < 3) {
+                g_native_skip.requested = false;
+                g_native_skip.retries++;
+                g_native_skip.map_wait = 0;
+                native_note(step, "retry load from map");
+            }
         }
         return;
     }

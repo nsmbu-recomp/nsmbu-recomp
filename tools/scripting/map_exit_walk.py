@@ -1,27 +1,25 @@
 """Walk from the 100% save start onto course 1-2, quit from the pause menu, and hold the stick.
 
-Run this before tools/scripting/map_exit_open.py. The name after -s must match SESSION.
+Run this before tools/scripting/map_exit_open.py.
 
-    just scripting -s exitmatch tools/scripting/map_exit_walk.py
+    python tools/scripting/map_exit_walk.py
 
-just scripting injects open, close, status, press, stick, leave, goto, screenshot, and GameError.
-open replaces the builtin, so this file reads paths with builtins.open.
-status() omits map fields. raw_status posts {"cmd":"status"} for node_name, map_lock, map_x, and node_x.
+nsmbu.status() omits map fields. raw_status uses nsmbu.exchange for node_name, map_lock, map_x, and node_x.
 A 90-frame stick from W1M0 walks past W102 and stops on W1K1. This script uses short steps.
 """
-import builtins
 import json
 import os
 import re
+import sys
 import time
-import urllib.error
-import urllib.request
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
+import nsmbu
 import tmpdir
 
 SESSION = "exitmatch"
+nsmbu.session(SESSION)
 OUT = tmpdir.path("exit-match")
-URL_PATH = tmpdir.path("agent-{}.url".format(SESSION))
 COURSE_NODE = re.compile(r"W(\d)(\d{2})\Z")
 os.makedirs(OUT, exist_ok=True)
 
@@ -31,30 +29,12 @@ results = {"walk": []}
 def log(msg):
     line = time.strftime("%H:%M:%S") + " " + str(msg)
     print(line, flush=True)
-    with builtins.open(os.path.join(OUT, "progress.log"), "a", encoding="utf-8") as handle:
+    with open(os.path.join(OUT, "progress.log"), "a", encoding="utf-8") as handle:
         handle.write(line + "\n")
 
 
 def raw_status():
-    url = builtins.open(URL_PATH, encoding="utf-8").read().strip()
-    req = urllib.request.Request(
-        url,
-        data=json.dumps({"cmd": "status"}).encode(),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            body = json.loads(resp.read().decode())
-    except urllib.error.HTTPError as exc:
-        raw = exc.read().decode()
-        try:
-            body = json.loads(raw)
-        except json.JSONDecodeError:
-            raise GameError(raw or "HTTP {}".format(exc.code))
-    if body.get("ok") is False:
-        raise GameError(body.get("error") or "status failed")
-    return body
+    return nsmbu.exchange({"cmd": "status"})
 
 
 def read_status():
@@ -66,7 +46,7 @@ def read_status():
             last = exc
             log("status error: {}".format(exc))
             time.sleep(0.3)
-    raise GameError("status failed: {}".format(last))
+    raise nsmbu.GameError("status failed: {}".format(last))
 
 
 def brief(st):
@@ -176,15 +156,15 @@ def shot(path, st):
             st.get("scene"), st.get("course"), st.get("map"), path
         )
     )
-    print(status(), flush=True)
-    saved = screenshot(path)
+    print(nsmbu.status(), flush=True)
+    saved = nsmbu.screenshot(path)
     log("wrote {}".format(saved))
     return saved
 
 
 def save_results():
     path = os.path.join(OUT, "result.json")
-    with builtins.open(path, "w", encoding="utf-8") as handle:
+    with open(path, "w", encoding="utf-8") as handle:
         json.dump(results, handle, indent=2, default=str)
     log("wrote {}".format(path))
 
@@ -212,7 +192,7 @@ def creep(x, y, steps, frames, label):
     for index in range(steps):
         before_x = num(last.get("map_x"))
         before_y = num(last.get("map_y"))
-        stick(x, y, frames=frames)
+        nsmbu.stick(x, y, frames=frames)
         last = wait_frames(frames + 6)
         pack = note_step("{} {}".format(label, index + 1), last)
         if pack:
@@ -243,7 +223,7 @@ def creep(x, y, steps, frames, label):
 
 def reach_map():
     log("open()")
-    print(open(), flush=True)
+    print(nsmbu.open(), flush=True)
     first = read_status()
     results["boot_pid"] = first.get("pid")
     try:
@@ -261,26 +241,26 @@ def reach_map():
         scene = st.get("scene") or ""
         log("boot {}".format(brief(st)))
         if scene == "FileSelect" and a_presses < 4:
-            press("A", frames=20)
+            nsmbu.press("A", frames=20)
             a_presses += 1
             log("file select A {}".format(a_presses))
-            print(status(), flush=True)
+            print(nsmbu.status(), flush=True)
             wait_frames(40)
             continue
         if scene and scene != "Boot":
             try:
-                goto("map")
+                nsmbu.goto("map")
                 reached = True
                 log("goto map ok")
-                print(status(), flush=True)
+                print(nsmbu.status(), flush=True)
                 break
-            except GameError as exc:
+            except nsmbu.GameError as exc:
                 goto_tries += 1
                 log("goto map failed ({}): {}".format(goto_tries, exc))
                 if goto_tries >= 4:
                     results["stop"] = "goto map failed: {} {}".format(exc, brief(st))
                     return None
-                press("A", frames=20)
+                nsmbu.press("A", frames=20)
                 wait_frames(40)
             continue
         time.sleep(0.3)
@@ -324,10 +304,10 @@ def enter_course():
     entered = None
     deadline = time.time() + 90
     while time.time() < deadline and presses < 6:
-        press("A", frames=20)
+        nsmbu.press("A", frames=20)
         presses += 1
         log("enter A {}".format(presses))
-        print(status(), flush=True)
+        print(nsmbu.status(), flush=True)
         slice_end = time.time() + 2.0
         while time.time() < slice_end:
             st = read_status()
@@ -343,7 +323,7 @@ def enter_course():
     results["manual_a_presses"] = presses
     results["manual_course"] = entered
     log("manual course {}".format(brief(entered)))
-    print(status(), flush=True)
+    print(nsmbu.status(), flush=True)
     return entered
 
 
@@ -386,20 +366,20 @@ def menu_quit(label):
     wait_frames(90)
     before = player_xy(read_status())
     log("pause {}".format(label))
-    press("Plus", frames=10)
+    nsmbu.press("Plus", frames=10)
     wait_frames(90)
     if moved_far(before, player_xy(read_status())):
         raise TimeoutError("plus did not open the pause menu")
     shot(os.path.join(OUT, "{}-pause.png".format(label)), read_status())
-    stick(0, -1, frames=12)
+    nsmbu.stick(0, -1, frames=12)
     wait_frames(30)
     shot(os.path.join(OUT, "{}-quit.png".format(label)), read_status())
-    press("A", frames=16)
+    nsmbu.press("A", frames=16)
     wait_frames(70)
     shot(os.path.join(OUT, "{}-prompt.png".format(label)), read_status())
-    press("Right", frames=12)
+    nsmbu.press("Right", frames=12)
     wait_frames(25)
-    press("A", frames=16)
+    nsmbu.press("A", frames=16)
     log("menu confirm {}".format(label))
     return poll(20, label + "-menu", lambda row: map_settled(row) and not course_still(row))
 
@@ -407,7 +387,7 @@ def menu_quit(label):
 def capture_exit(label, png):
     st = menu_quit(label)
     log("menu {}".format(label))
-    print(status(), flush=True)
+    print(nsmbu.status(), flush=True)
     st = settle_exit(label + "-exit")
     path = os.path.join(OUT, png)
     shot(path, st)
@@ -417,7 +397,7 @@ def capture_exit(label, png):
 
 
 def capture_moved(label, png):
-    stick(1, 0, frames=90)
+    nsmbu.stick(1, 0, frames=90)
     log("stick {}".format(label))
     st = wait_frames(100)
     path = os.path.join(OUT, png)
@@ -447,7 +427,7 @@ def main():
     results["manual_moved"] = capture_moved("manual", "manual-moved.png")
     save_results()
 
-    close()
+    nsmbu.close()
     log("closed after manual")
     results["manual_closed"] = True
     log("next script is map_exit_open.py for pack {}".format(pack))
@@ -466,7 +446,7 @@ except Exception as exc:
 finally:
     save_results()
     try:
-        close()
+        nsmbu.close()
         log("final close")
     except Exception as exc:
         log("final close: {}".format(exc))

@@ -42,17 +42,18 @@ There is no `nsmbu scenario` command.
 
 This loop can fail a live picture of a course, the world map, file select, or the pause menu.
 The live-control interface is the `scripting` skill (`.cursor/skills/scripting/SKILL.md`).
-Pass `-s NAME` on every command. The `scripting` skill has the command.
-`open()` starts it with no audio.
-`close()` quits it.
+Write the check as a file in `tools/scripting/` and leave it there. Run an existing file when it already does this check.
+Call `nsmbu.session(NAME)` in that file. `python tools/scripting/<file>.py` runs it.
+`nsmbu.open()` starts the game with no audio.
+`nsmbu.close()` quits it.
 
 Do one action.
-Then call `status()`.
-Then call `screenshot()`.
+Then call `nsmbu.status()`.
+Then call `nsmbu.screenshot()`.
 Read `scene`, `course`, and `map` before you read the screenshot.
 
 A camera-scroll change uses `tools/replay/ground_shift.py`.
 The loop is done when that script prints the yellow-block deltas.
 The first screen of 1-1 keeps the camera fixed. This script is the check that can fail the change.
-Write a changelog Fixed line for that picture after the script prints `class: sample`.
+After the script prints `class: sample`, add the changelog note for that picture. Follow the changelog skill.
 Until that print, [high-fps-jitter.md](../../../docs/research/high-fps-jitter.md) stays the task.

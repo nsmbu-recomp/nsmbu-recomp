@@ -17,21 +17,22 @@ import tempfile
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-SCRIPTING = os.path.join(ROOT, "tools", "run", "scripting.py")
 REPLAY = os.path.join(ROOT, "tools", "replay", "1-1.replay")
 FRAME_COUNT = 6
 
 GAME_SCRIPT = """
 import os
 import time
+import nsmbu
 
+nsmbu.session(os.environ["GROUND_SHIFT_SESSION"])
 paths = os.environ["GROUND_SHIFT_FRAMES"].split("|")
-open("1-1")
+nsmbu.open("1-1")
 try:
     seen = None
     hit = None
     for _ in range(160):
-        st = status()
+        st = nsmbu.status()
         player = st.player
         if player and st.pack == "1-1":
             x = player.get("x") or 0
@@ -43,9 +44,9 @@ try:
         time.sleep(0.15)
     if hit is None:
         raise SystemExit("camera not scrolling")
-    print(picture(*paths), flush=True)
+    print(nsmbu.picture(*paths), flush=True)
 finally:
-    close()
+    nsmbu.close()
 """
 
 
@@ -109,8 +110,11 @@ def capture(session):
     env["NSMBU_INTERP_FPS"] = "120"
     env["NSMBU_UNCAPPED"] = "0"
     env["GROUND_SHIFT_FRAMES"] = "|".join(paths)
+    env["GROUND_SHIFT_SESSION"] = session
+    scripting = os.path.join(ROOT, "tools", "scripting")
+    env["PYTHONPATH"] = scripting + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
     completed = subprocess.run(
-        [sys.executable, SCRIPTING, "-s", session, "-"],
+        [sys.executable, "-"],
         input=GAME_SCRIPT,
         text=True,
         env=env,

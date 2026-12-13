@@ -1,8 +1,8 @@
 # Shader compile before the first course
 
-A hitch on a new course is the host compile of a GPU program the boot scene never drew. The disc already holds the program. Setup compiles one recorded course, 1-1, before you play. That compile is the head start. A later course can still compile on the first draw.
+A hitch on a new course is the host compile of a GPU program the boot scene never drew. The disc already holds the program. Setup compiles the recorded course entrances for worlds 1 through 9 before you play. That compile is the head start. A room the entrance did not draw can still compile on the first draw.
 
-On an Intel Arc B580, that head start cut the long course swap from 1178.6 ms to 340.7 ms. Pipeline creates on that GPU stayed under 5 ms. Translation was the long wait. The dumps on this machine supplied the archive counts on 2026-12-13.
+On an Intel Arc B580, the 1-1 head start cut the long course swap from 1178.6 ms to 340.7 ms. Pipeline creates on that GPU stayed under 5 ms. Translation was the long wait. The dumps on this machine supplied the archive counts on 2026-12-13.
 
 ## Two compiles cause the hitch
 
@@ -14,7 +14,7 @@ The driver pipeline is the second stop. `vkCreateGraphicsPipelines` builds one p
 
 On the Wind Waker ports, the pipeline compile is the long hitch. A complete SPIR-V file does not remove that hitch. On this Arc B580, translation was the long hitch. [The 1-1 head start cut the long swap](#the-1-1-head-start-cut-the-long-swap) has the times.
 
-## Setup compiles the boot scene and course 1-1
+## Setup compiles the boot scene and the recorded courses
 
 Setup calls `precompile_shaders` in `installer/setup.py` after the game is built. `build_course_headstart` runs first. The function resolves `tools/shadercache/courses.nsht` against the player's dump and writes `shadercache/headstart.bin` in the data directory. The command is `tools/shader/shaderprep.py vbuild` with `--max 0`.
 
@@ -24,7 +24,7 @@ Setup calls `precompile_shaders` in `installer/setup.py` after the game is built
 
 `decide_shader_warm` in `runtime/src/gfx/shader_warm.h` locks the shader count after 1.5 seconds with no new shader. That limit is `kShaderWarmDiscoverMs`. The warm then compiles the locked set. A stop file, or the 15 minute cap, ends the warm at once. An empty run ends after 90 seconds. After the count locks, a compile that stays stalled for 60 seconds ends the warm. When the last shader is ready, the game draws for 2 more seconds so the caches can save, and then the warm ends.
 
-On this machine the locked boot count was 15 shaders in one install and 23 in another. Both runs drew the title and the file-select scene. The 1-1 shaders in that same warm come from the head start.
+On this machine the locked boot count was 15 shaders in one install and 23 in another. Both runs drew the title and the file-select scene. The recorded course shaders in that same warm come from the head start.
 
 Setup passes `--max 0`. Setup does not copy a recorded register block onto a program the template never drew. A higher `--max` copies that block onto a program the template never drew. The extra records can cover a skipped course, and the extra records can also compile a variation the game never draws.
 
@@ -68,7 +68,7 @@ The count used `walk` and `sharcfb_shaders` from `vendor/ZeldaWWHDRecomp/tools/s
 
 A scan of these archives cannot list the pipelines. The game chooses the blend, the depth test, the target formats, and the vertex fetch when it draws. Many AGL variations may never draw. Translating all 2,680 programs would still miss the draw state that `vkCreateGraphicsPipelines` needs. That call is the compile that removes the hitch, for states the game uses.
 
-A partial Cemu cache of this game had 886 pipelines and 149 shaders, about six pipelines for each shader. If every one of the 2,680 programs were used at that ratio, the set would be on the order of 16,000 pipelines. That estimate is still smaller than Wind Waker's 40,000 recorded pipelines. The boot warm of 15 to 23 shaders does not cover that estimate. Setup compiles the states in the 1-1 recording. The 1-1 measurement shows the swap that remains.
+A partial Cemu cache of this game had 886 pipelines and 149 shaders, about six pipelines for each shader. If every one of the 2,680 programs were used at that ratio, the set would be on the order of 16,000 pipelines. That estimate is still smaller than Wind Waker's 40,000 recorded pipelines. The boot warm of 15 to 23 shaders does not cover that estimate. Setup compiles the states in the shipped recording. The 1-1 measurement shows the swap that remained for that smaller list.
 
 ## Wind Waker records state, then compiles on the player GPU
 
@@ -119,7 +119,7 @@ A public Cemu cache for New Super Mario Bros. U plus New Super Luigi U lists 149
 
 The check ran on 2026-12-13. The host was Linux. The GPU was an Intel Arc B580. The Vulkan driver was 26.3.2. The binary was the debug build. The live compare used the USA 1.3.0 dump only. The shared shader archives on the Europe dumps match the USA 1.3.0 archives. The check did not start the Europe dumps.
 
-Both runs opened course 1-1. The cold run started with an empty SPIR-V cache and an empty pipeline cache. The second run used the caches that the head start filled. The recording is one visit to 1-1, from boot through the course. The template does not cover a later course.
+Both runs opened course 1-1. The cold run started with an empty SPIR-V cache and an empty pipeline cache. The second run used the caches that the head start filled. These times used one visit to 1-1, from boot through the course. The shipped template is now the entrance list for worlds 1 through 9: 1017 shader states and 834 pipelines. A room past an entrance can still compile on first use. Worlds 11 through 18 were not opened.
 
 The recording has 73 shader states and 58 pipelines. Those states are 62 distinct programs. 44 of the 62 programs match an archive program byte for byte. The other 18 do not: 8 vertex programs and 10 pixel programs. `courses.nsht` has no program bytes. The local head start resolved 53 states and left 20 empty. Replay compiled 53 shaders and 36 pipelines in 1093 ms. Replay skipped 22 pipelines because a shader was missing.
 
@@ -132,6 +132,6 @@ On this GPU the long wait was SPIR-V translation. Driver pipeline creates stayed
 | Pipeline creates in that report | 52 in 4.2 ms | 52 in 2.0 ms |
 | End of the run | 73 SPIR-V compiles, 1845.4 ms | 18 SPIR-V compiles, 552.7 ms, 55 disk hits |
 
-The 18 programs that are not in the archives wait on the first draw. That wait is the 340.7 ms swap. A course that this template does not record can still wait once. After a driver update, the SPIR-V file can stay, and **Recompile shaders** builds the pipelines again. Setup passes `--max 0`, so setup does not add programs the recording never drew.
+The 18 programs that are not in the archives wait on the first draw. That wait is the 340.7 ms swap on the 1-1 list. A draw the shipped list does not record can still wait once. After a driver update, the SPIR-V file can stay, and **Recompile shaders** builds the pipelines again. Setup passes `--max 0`, so setup does not add programs the recording never drew.
 
 Refresh the shipped list with [Refresh the shader course list](../developer/shader-tour.md).

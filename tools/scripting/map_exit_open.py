@@ -1,34 +1,31 @@
 """Boot --open 1-2, quit from the pause menu, and hold the stick.
 
 Run tools/scripting/map_exit_walk.py first, and wait until that game is closed.
-The name after -s must match SESSION.
 
-    just scripting -s exitmatch tools/scripting/map_exit_open.py
+    python tools/scripting/map_exit_open.py
 
-just scripting injects open, close, status, stick, leave, screenshot, and GameError.
-open replaces the builtin, so this file reads paths with builtins.open.
-status() omits map fields. raw_status posts {"cmd":"status"} for node_name, map_lock, map_x, and node_x.
-Do not wait for scene CourseTask. The course can be up while scene stays Map.
+nsmbu.status() omits map fields. raw_status uses nsmbu.exchange for node_name, map_lock, map_x, and node_x.
+The course can be up while scene stays Map.
 Wait 90 frames after the map node appears. The first frame can be black.
 """
-import builtins
 import json
 import os
+import sys
 import time
-import urllib.error
-import urllib.request
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
+import nsmbu
 import tmpdir
 
 SESSION = "exitmatch"
+nsmbu.session(SESSION)
 OUT = tmpdir.path("exit-match")
-URL_PATH = tmpdir.path("agent-{}.url".format(SESSION))
 PACK = "1-2"
 
 os.makedirs(OUT, exist_ok=True)
 _result_path = os.path.join(OUT, "result.json")
 if os.path.isfile(_result_path):
-    with builtins.open(_result_path, encoding="utf-8") as handle:
+    with open(_result_path, encoding="utf-8") as handle:
         results = json.load(handle)
 else:
     results = {}
@@ -40,30 +37,12 @@ results.pop("stop", None)
 def log(msg):
     line = time.strftime("%H:%M:%S") + " " + str(msg)
     print(line, flush=True)
-    with builtins.open(os.path.join(OUT, "progress.log"), "a", encoding="utf-8") as handle:
+    with open(os.path.join(OUT, "progress.log"), "a", encoding="utf-8") as handle:
         handle.write(line + "\n")
 
 
 def raw_status():
-    url = builtins.open(URL_PATH, encoding="utf-8").read().strip()
-    req = urllib.request.Request(
-        url,
-        data=json.dumps({"cmd": "status"}).encode(),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            body = json.loads(resp.read().decode())
-    except urllib.error.HTTPError as exc:
-        raw = exc.read().decode()
-        try:
-            body = json.loads(raw)
-        except json.JSONDecodeError:
-            raise GameError(raw or "HTTP {}".format(exc.code))
-    if body.get("ok") is False:
-        raise GameError(body.get("error") or "status failed")
-    return body
+    return nsmbu.exchange({"cmd": "status"})
 
 
 def read_status():
@@ -75,7 +54,7 @@ def read_status():
             last = exc
             log("status error: {}".format(exc))
             time.sleep(0.3)
-    raise GameError("status failed: {}".format(last))
+    raise nsmbu.GameError("status failed: {}".format(last))
 
 
 def brief(st):
@@ -176,20 +155,20 @@ def menu_quit(label):
     wait_frames(90)
     before = player_xy(read_status())
     log("pause {}".format(label))
-    press("Plus", frames=10)
+    nsmbu.press("Plus", frames=10)
     wait_frames(90)
     if moved_far(before, player_xy(read_status())):
         raise TimeoutError("plus did not open the pause menu")
     shot(os.path.join(OUT, "{}-pause.png".format(label)), read_status())
-    stick(0, -1, frames=12)
+    nsmbu.stick(0, -1, frames=12)
     wait_frames(30)
     shot(os.path.join(OUT, "{}-quit.png".format(label)), read_status())
-    press("A", frames=16)
+    nsmbu.press("A", frames=16)
     wait_frames(70)
     shot(os.path.join(OUT, "{}-prompt.png".format(label)), read_status())
-    press("Right", frames=12)
+    nsmbu.press("Right", frames=12)
     wait_frames(25)
-    press("A", frames=16)
+    nsmbu.press("A", frames=16)
     log("menu confirm {}".format(label))
     return poll(20, label + "-menu", lambda row: map_settled(row) and not course_still(row))
 
@@ -208,22 +187,22 @@ def shot(path, st):
             st.get("scene"), st.get("course"), st.get("map"), path
         )
     )
-    print(status(), flush=True)
-    saved = screenshot(path)
+    print(nsmbu.status(), flush=True)
+    saved = nsmbu.screenshot(path)
     log("wrote {}".format(saved))
     return saved
 
 
 def save_results():
     path = os.path.join(OUT, "result.json")
-    with builtins.open(path, "w", encoding="utf-8") as handle:
+    with open(path, "w", encoding="utf-8") as handle:
         json.dump(results, handle, indent=2, default=str)
     log("wrote {}".format(path))
 
 
 def main():
     log("open({})".format(PACK))
-    print(open(PACK), flush=True)
+    print(nsmbu.open(PACK), flush=True)
     first = read_status()
     results["open_pid"] = first.get("pid")
     try:
@@ -234,11 +213,11 @@ def main():
     opened = poll(120, "open-course", course_up)
     results["open_course"] = opened
     log("open course {}".format(brief(opened)))
-    print(status(), flush=True)
+    print(nsmbu.status(), flush=True)
 
     menu_quit("open")
     log("menu open")
-    print(status(), flush=True)
+    print(nsmbu.status(), flush=True)
     st = poll(75, "open-exit", map_settled)
     st = wait_frames(90)
     if not map_settled(st):
@@ -250,7 +229,7 @@ def main():
     results["open_exit"] = st
     log("open settled {}".format(brief(st)))
 
-    stick(1, 0, frames=90)
+    nsmbu.stick(1, 0, frames=90)
     log("stick open")
     st = wait_frames(100)
     shot(os.path.join(OUT, "open-moved.png"), st)
@@ -258,7 +237,7 @@ def main():
     results["open_moved"] = st
     log("open moved {}".format(brief(st)))
     save_results()
-    close()
+    nsmbu.close()
     log("closed after open")
     results["open_closed"] = True
 
@@ -276,7 +255,7 @@ except Exception as exc:
 finally:
     save_results()
     try:
-        close()
+        nsmbu.close()
         log("final close")
     except Exception as exc:
         log("final close: {}".format(exc))
