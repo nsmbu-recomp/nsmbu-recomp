@@ -146,9 +146,11 @@ Done when the setup window shows the shader count and `build/installer/data/setu
 
 ### Game
 
-The last `click` is Play. The setup window closes and the packaged executable under `build/installer` opens on the same display.
-Done when that window shows the title, the file select, or the new-save message.
-Quit the game after that picture is on screen.
+The last `click` is Play.
+The setup window closes and the packaged executable under `build/installer` opens on the same display.
+That window shows the title, the file select, or the new-save message.
+The user closes that window once the picture is on screen.
+Done when the window is gone.
 
 ## Push
 
