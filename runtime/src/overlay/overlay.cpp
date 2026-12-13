@@ -267,6 +267,33 @@ void setup_style() {
     c[ImGuiCol_TableRowBgAlt] = ImVec4(1, 1, 1, 0.03f);
 }
 
+// Settings fills stay a little transparent so the game shows through.
+// Labels, checks, and popup lists keep their own opacity.
+constexpr float kSettingsFillAlpha = 0.95f;
+constexpr ImGuiCol kSettingsGlassCols[] = {
+    ImGuiCol_WindowBg,        ImGuiCol_ChildBg,           ImGuiCol_TitleBg,
+    ImGuiCol_TitleBgActive,   ImGuiCol_TitleBgCollapsed,  ImGuiCol_FrameBg,
+    ImGuiCol_FrameBgHovered,  ImGuiCol_FrameBgActive,     ImGuiCol_Button,
+    ImGuiCol_ButtonHovered,   ImGuiCol_ButtonActive,      ImGuiCol_Header,
+    ImGuiCol_HeaderHovered,   ImGuiCol_HeaderActive,      ImGuiCol_Tab,
+    ImGuiCol_TabHovered,      ImGuiCol_TabSelected,       ImGuiCol_TabDimmed,
+    ImGuiCol_TabDimmedSelected, ImGuiCol_TableHeaderBg,   ImGuiCol_ScrollbarBg,
+    ImGuiCol_ScrollbarGrab,   ImGuiCol_ScrollbarGrabHovered, ImGuiCol_ScrollbarGrabActive,
+};
+
+void push_settings_glass() {
+    const ImVec4* c = ImGui::GetStyle().Colors;
+    for (ImGuiCol col : kSettingsGlassCols) {
+        ImVec4 v = c[col];
+        v.w = kSettingsFillAlpha;
+        ImGui::PushStyleColor(col, v);
+    }
+}
+
+void pop_settings_glass() {
+    ImGui::PopStyleColor(int(sizeof(kSettingsGlassCols) / sizeof(kSettingsGlassCols[0])));
+}
+
 void setup_fonts() {
     ImGuiIO& io = ImGui::GetIO();
     static const ImWchar glyphs[] = {
@@ -2657,6 +2684,7 @@ void settings_window() {
     const ImGuiStyle& style = ImGui::GetStyle();
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(style.WindowPadding.x, 5.0f));
 #endif
+    push_settings_glass();
     const bool begun = ImGui::Begin(app_title::kSettings, &open, fl);
 #ifdef __ANDROID__
     ImGui::PopStyleVar();
@@ -2733,6 +2761,7 @@ void settings_window() {
         exit_popup();
     }
     ImGui::End();
+    pop_settings_glass();
 
     if (!open) set_open(false);
     // Back closes an open list through ImGui. It leaves Settings open.
