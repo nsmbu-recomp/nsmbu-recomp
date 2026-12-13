@@ -723,6 +723,7 @@ void tab_graphics() {
     heading("Frame rate (experimental)");
     int m = interp::mode(), f = interp::fps();
     const bool ff = gx2::uncapped();
+    const bool match = interp::match_display_on() && !ff;
     const bool custom = interp::custom_on() && !ff;
     static int custom_value = -1;
     static char custom_buf[8] = "";
@@ -732,30 +733,38 @@ void tab_graphics() {
     was_custom = custom;
     int n_rates = 0;
     const int* rates = interp::pacing::fps_ladder(n_rates);
-    const bool free = interp::unlocked() && !ff;
     ImGui::BeginDisabled(ff);
-    if (radio("Unlocked", free)) post_changed([] {
-        interp::set_fast_forward(false);
-        interp::set_unlocked(true);
-    });
     for (int i = 0; i < n_rates; i++) {
         const int r = rates[i];
-        ImGui::SameLine();
+        if (i) ImGui::SameLine();
         char label[16];
         snprintf(label, sizeof label, "%d fps", r);
-        const bool on = !custom && !free && (r == 60 ? m != 1 : m == 1 && f == r);
+        const bool on = !custom && !match && (r == 60 ? m != 1 : m == 1 && f == r);
         if (radio(label, on)) post_changed([r] {
             interp::set_unlocked(false);
             interp::set_fast_forward(false);
+            interp::set_match_display(false);
             if (r == 60) { interp::set_fps(60); interp::set_mode(0); }
             else { interp::set_fps(r); interp::set_mode(1); }
         });
     }
+    {
+        char match_label[40];
+        const int dhz = interp::display_hz();
+        if (dhz > 0) snprintf(match_label, sizeof match_label, "Match display (%d)", dhz);
+        else snprintf(match_label, sizeof match_label, "Match display");
+        if (radio(match_label, match)) post_changed([] {
+            interp::set_unlocked(false);
+            interp::set_fast_forward(false);
+            interp::set_match_display(true);
+        });
+    }
     ImGui::EndDisabled();
     ImGui::BeginDisabled(ff);
-    if (radio("Custom", custom && !free)) {
+    if (radio("Custom", custom)) {
         interp::set_unlocked(false);
         interp::set_fast_forward(false);
+        interp::set_match_display(false);
         interp::set_custom_fps(custom_value);
         post_changed([] {});
     }
@@ -765,6 +774,7 @@ void tab_graphics() {
     if (ImGui::IsItemActivated()) {
         interp::set_unlocked(false);
         interp::set_fast_forward(false);
+        interp::set_match_display(false);
         interp::set_custom_fps(custom_value);
     }
     if (ImGui::IsItemDeactivatedAfterEdit()) {
@@ -774,6 +784,7 @@ void tab_graphics() {
         snprintf(custom_buf, sizeof custom_buf, "%d", v);
         interp::set_unlocked(false);
         interp::set_fast_forward(false);
+        interp::set_match_display(false);
         interp::set_custom_fps(v);
         post_changed([] {});
     }
@@ -790,17 +801,16 @@ void tab_graphics() {
     help("30 fps draws half as often: two logic steps per picture, so the game keeps its speed.\n"
          "60 fps is the game rate. 120, 144, 165 and 240 are present caps: more draws between\n"
          "fixed 60 Hz logic steps, blended from wall-clock time left in the open step.\n"
-         "Custom is any rate from 60 to 1000. Unlocked draws pictures as fast as the machine can while the game stays at 60 logic steps per second.\n"
+         "Match display uses the refresh rate this window is on (shown in parentheses when known).\n"
+         "Custom is any rate from 60 to 1000.\n"
          "The fps number is that render rate, even when the display cannot show every picture. 30 fps is only the preset. Fast forward (debug) runs the game as fast as this\n"
          "computer can: each picture is one game step, with no frame limit. Hotkeys: 6 = 60 fps,\n"
          "7 = cycle caps, 9 = toggle 60 fps and the last non-60 cap.");
 
-    if (!ff && !interp::blend_enabled() && (interp::unlocked() || interp::fps() > 60))
+    if (!ff && !interp::blend_enabled() && interp::fps() > 60)
         note("NSMBU_INTERP=0 is set, so pictures stay at 60 fps.");
     else if (ff)
         note("Fast forward runs the game as fast as this computer can.");
-    else if (free)
-        note("Unlocked draws as many pictures as this device can. The fps number is that render rate. The display may show fewer.");
     else if (const int hz = interp::display_hz(); hz > 0) {
         const int out = interp::output_fps();
         if (m == 1 && out < f)
@@ -2106,7 +2116,7 @@ void env_row_help(bool locked, bool quits) {
 }
 void draw_env_catalog() {
     ImGui::PushID("env");
-    note("Restart the game to apply a change.");
+    note("Restart the game to apply a change. Developer variables stay in the docs; turn on automation below only when a script names one.");
     static char filter[96] = {};
     static bool show_test_env = false;
     ImGui::SetNextItemWidth(ImGui::GetFontSize() * 18.0f);
@@ -2128,7 +2138,7 @@ void draw_env_catalog() {
         int shown = 0;
         for (int i = 0; i < env::catalog_count; i++) {
             const env::Row& row = rows[i];
-            if (row.group != group || (row.tags & env::Tag_placed)) continue;
+            if (row.group != group || !env::debug_catalog_row(row, show_test_env || filtering)) continue;
             if (filtering && !env_text_has(row.label, filter) && !env_text_has(row.var->name(), filter)) continue;
             shown++;
         }
@@ -2140,7 +2150,7 @@ void draw_env_catalog() {
         if (!ImGui::CollapsingHeader(env::group_label(group), flags)) continue;
         for (int i = 0; i < env::catalog_count; i++) {
             const env::Row& row = rows[i];
-            if (row.group != group || (row.tags & env::Tag_placed)) continue;
+            if (row.group != group || !env::debug_catalog_row(row, show_test_env || filtering)) continue;
             if (filtering && !env_text_has(row.label, filter) && !env_text_has(row.var->name(), filter)) continue;
             const bool locked = env::launch_locked(i);
             const bool quits = (row.tags & env::Tag_quit) != 0;
@@ -2236,6 +2246,7 @@ void tab_debug() {
     if (env_locked) help("NSMBU_COLLISION_VIEWER is set for this start and takes precedence.");
     else help("Draw solid tiles in blue and actor hitboxes in red over the course.");
 
+    heading("Advanced");
     draw_env_catalog();
 }
 

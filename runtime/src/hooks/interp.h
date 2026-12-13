@@ -32,6 +32,8 @@ void set_fps(int f);
 bool custom_on();
 int custom_fps();
 void set_custom_fps(int f);
+bool match_display_on();
+void set_match_display(bool on);
 void set_fast_forward(bool on);
 bool fast_forward();
 void set_unlocked(bool on);

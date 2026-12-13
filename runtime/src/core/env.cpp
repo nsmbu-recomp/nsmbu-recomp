@@ -27,11 +27,13 @@ bool g_locked[catalog_count];
 #define CPU_none(id)
 #define CPU_placed(id)
 #define CPU_quit(id)
+#define CPU_debug(id)
 #define CPU_cpu(id) id,
 #define ENV_CPU_N(id, lit, kind, group, label, tag) CPUN_##tag(id)
 #define CPUN_none(id)
 #define CPUN_placed(id)
 #define CPUN_quit(id)
+#define CPUN_debug(id)
 #define CPUN_cpu(id) +1
 static_assert((0 ENV_ROWS(ENV_CPU_N)) == vulkan_cpu_path_count, "cpu path rows");
 #undef ENV_CPU_N
@@ -104,6 +106,7 @@ const Var vulkan_cpu_paths[vulkan_cpu_path_count] = {ENV_ROWS(ENV_CPU)};
 #undef CPU_none
 #undef CPU_placed
 #undef CPU_quit
+#undef CPU_debug
 #undef CPU_cpu
 #undef ENV_ROWS
 

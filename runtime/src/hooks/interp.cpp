@@ -65,6 +65,7 @@ static int read_env_fps() {
 static const int g_env_fps = read_env_fps();
 static const bool g_env_custom = g_env_fps && !listed_fps(g_env_fps);
 static std::atomic<bool> g_custom_on{g_env_custom};
+static std::atomic<bool> g_match_display{false};
 static std::atomic<int> g_custom_fps{g_env_custom ? g_env_fps : 90};
 static std::atomic<int> g_fps{!g_env_fps || g_env_custom ? 60 : g_env_fps};
 static std::atomic<bool> g_unlocked{false};
@@ -83,18 +84,39 @@ bool interp_on() { return g_on.load(std::memory_order_relaxed); }
 static std::atomic<int> g_granule{4};
 
 bool enabled() { return unlocked() || interp_on(); }
+void pose_reset();
+void set_enabled(bool v);
+static int match_display_fps();
 int fps() {
+    if (g_match_display.load(std::memory_order_relaxed)) return match_display_fps();
     if (g_custom_on.load(std::memory_order_relaxed)) return g_custom_fps.load(std::memory_order_relaxed);
     return g_fps.load(std::memory_order_relaxed);
 }
 bool custom_on() { return g_custom_on.load(std::memory_order_relaxed); }
 int custom_fps() { return g_custom_fps.load(std::memory_order_relaxed); }
+bool match_display_on() { return g_match_display.load(std::memory_order_relaxed); }
+void set_match_display(bool on) {
+    if (g_match_display.exchange(on, std::memory_order_relaxed) == on) return;
+    g_unlocked.store(false, std::memory_order_relaxed);
+    g_custom_on.store(false, std::memory_order_relaxed);
+    pose_reset();
+    if (on) {
+        set_enabled(match_display_fps() > 60);
+        const int hz = display_hz();
+        LOG("[interp] match display%s", hz > 0 ? "" : " (refresh rate not known yet)");
+        if (hz > 0) LOG("[interp] frame interpolation at display %d fps", match_display_fps());
+    } else if (fps() == 60) {
+        g_on.store(false, std::memory_order_relaxed);
+    }
+}
 bool fast_forward() { return gx2::uncapped(); }
 void set_fast_forward(bool on) {
-    if (on) g_unlocked.store(false, std::memory_order_relaxed);
+    if (on) {
+        g_unlocked.store(false, std::memory_order_relaxed);
+        g_match_display.store(false, std::memory_order_relaxed);
+    }
     gx2::set_uncapped(on);
 }
-void pose_reset();
 void apply_pose_reset();
 void set_unlocked(bool on) {
     if (g_unlocked.exchange(on, std::memory_order_relaxed) == on) return;
@@ -102,6 +124,7 @@ void set_unlocked(bool on) {
     if (on) {
         gx2::set_uncapped(false);
         g_custom_on.store(false, std::memory_order_relaxed);
+        g_match_display.store(false, std::memory_order_relaxed);
         g_on.store(true, std::memory_order_relaxed);
     } else if (fps() == 60) {
         g_on.store(false, std::memory_order_relaxed);
@@ -114,11 +137,16 @@ static const int g_env_hz = env::DISPLAY_HZ.integer_or(-1);
 static std::atomic<int> g_display_hz{0};
 static std::atomic<bool> g_present_vsync{true};
 int display_hz() { return g_env_hz >= 0 ? g_env_hz : g_display_hz.load(std::memory_order_relaxed); }
+static int match_display_fps() {
+    const int hz = display_hz();
+    if (hz <= 0) return 60;
+    return pacing::clamp_custom_fps(hz);
+}
 bool present_vsync() { return g_present_vsync.load(std::memory_order_relaxed); }
 int output_fps() {
     const int f = std::max(1, fps());
     int out = f;
-    if (g_custom_on.load(std::memory_order_relaxed)) {
+    if (g_custom_on.load(std::memory_order_relaxed) || g_match_display.load(std::memory_order_relaxed)) {
         const int hz = display_hz();
         if (present_vsync() && hz > 0) out = std::min(f, std::max(1, hz));
     } else {
@@ -133,12 +161,21 @@ void set_display_hz(int hz) {
     if (old == hz) return;
     if (g_env_hz >= 0) LOG("[interp] display refresh rate %d Hz (NSMBU_DISPLAY_HZ=%d is used)", hz, g_env_hz);
     else LOG("[interp] display refresh rate %d Hz: frame interpolation draws up to %d fps", hz, pacing::cap_fps(240, hz, present_vsync()));
+    if (g_match_display.load(std::memory_order_relaxed)) {
+        const int cap = match_display_fps();
+        if (cap > 60 && !interp_on()) set_enabled(true);
+        if (old > 0 && old != hz) pose_reset();
+    }
 }
 void set_present_vsync(bool on) {
     if (g_present_vsync.exchange(on) != on) LOG("[interp] presentation %s the display's vsync", on ? "waits for" : "does not wait for");
 }
 static const char* fps_name(int f) {
     static char buf[32];
+    if (g_match_display.load(std::memory_order_relaxed)) {
+        snprintf(buf, sizeof buf, "display %d fps", f);
+        return buf;
+    }
     if (g_custom_on.load(std::memory_order_relaxed)) {
         snprintf(buf, sizeof buf, "%d fps", f);
         return buf;
@@ -160,6 +197,7 @@ void set_enabled(bool v) {
 }
 void set_fps(int f) {
     g_unlocked.store(false, std::memory_order_relaxed);
+    g_match_display.store(false, std::memory_order_relaxed);
     g_custom_on.store(false, std::memory_order_relaxed);
     f = valid_fps(f);
     if (g_fps.exchange(f) == f) return;
@@ -168,6 +206,7 @@ void set_fps(int f) {
 }
 void set_custom_fps(int f) {
     g_unlocked.store(false, std::memory_order_relaxed);
+    g_match_display.store(false, std::memory_order_relaxed);
     f = pacing::clamp_custom_fps(f);
     const int old = g_custom_fps.exchange(f);
     const bool was = g_custom_on.exchange(true);
@@ -179,9 +218,16 @@ void set_custom_fps(int f) {
     if (old != f || !was) pose_reset();
     set_enabled(true);
 }
-int mode() { return unlocked() || (interp_on() && fps() != 60) ? 1 : 0; }
+int mode() {
+    if (unlocked()) return 1;
+    if (match_display_on()) return match_display_fps() > 60 ? 1 : 0;
+    return interp_on() && fps() != 60 ? 1 : 0;
+}
 void set_mode(int m) {
-    if (m == 0) g_unlocked.store(false, std::memory_order_relaxed);
+    if (m == 0) {
+        g_unlocked.store(false, std::memory_order_relaxed);
+        g_match_display.store(false, std::memory_order_relaxed);
+    }
     if (m != 1) {
         if (g_on.exchange(false)) pose_reset();
         return;
@@ -201,7 +247,7 @@ const char* mode_name() {
     static char buf[48];
     if (fast_forward()) return "fast forward";
     if (unlocked()) return "unlocked";
-    if (mode() != 1 && !custom_on()) return "60 fps";
+    if (mode() != 1 && !custom_on() && !match_display_on()) return "60 fps";
     const int f = fps(), out = output_fps();
     if (out >= f) return fps_name(f);
     snprintf(buf, sizeof buf, "%d fps (%d shown)", f, out);

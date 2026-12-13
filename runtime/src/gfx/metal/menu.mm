@@ -122,8 +122,14 @@ static void load_prefs() {
 
     if (saved(@"interpFps", {env::INTERP_FPS})) interp::set_fps([pref(@"interpFps") intValue]);
     if (saved(@"fps60", {env::INTERP, env::INTERP_FPS})) interp::set_mode([pref(@"fps60") intValue]);
+    if (saved(@"fpsMatchDisplay", {env::INTERP_FPS}) && [pref(@"fpsMatchDisplay") boolValue]) interp::set_match_display(true);
     if (saved(@"fps60Paced", {env::INTERP_PACED})) interp::set_paced_interpolation_at(60, [pref(@"fps60Paced") boolValue]);
-    if (saved(@"fpsUnlocked", {env::INTERP_FPS}) && [pref(@"fpsUnlocked") boolValue]) interp::set_unlocked(true);
+    if (pref(@"fpsUnlocked") && [pref(@"fpsUnlocked") boolValue]) {
+        interp::set_unlocked(false);
+        interp::set_fps(60);
+        interp::set_mode(0);
+        set_pref(@"fpsUnlocked", @NO);
+    }
     if (saved(@"fpsHighPaced", {env::INTERP_PACED})) interp::set_paced_interpolation_at(120, [pref(@"fpsHighPaced") boolValue]);
     if (saved(@"aspect", {env::ASPECT})) aspect::apply_choice([pref(@"aspect") UTF8String]);
     if (saved(@"aspectStretch", {env::ASPECT_STRETCH}))
@@ -133,7 +139,7 @@ static void load_prefs() {
 #ifdef NSMBU_HAS_VULKAN
     if (saved(@"vkPresentMode", {env::VK_PRESENT_MODE})) gfxvk::set_present_mode([pref(@"vkPresentMode") intValue]);
 #endif
-    for (NSString* key in @[ @"resScale", @"aniso", @"fxaa", @"fps60", @"fpsUnlocked", @"interpFps", @"fps60Paced",
+    for (NSString* key in @[ @"resScale", @"aniso", @"fxaa", @"fps60", @"fpsMatchDisplay", @"interpFps", @"fps60Paced",
                              @"fpsHighPaced", @"aspect", @"aspectStretch", @"vkPresentMode" ])
         log_saved_pref(key);
 }
@@ -145,7 +151,7 @@ static void save_prefs() {
     if (!env_set({env::INTERP, env::INTERP_FPS})) set_pref(@"fps60", @(interp::mode()));
     if (!env_set({env::INTERP_FPS})) {
         set_pref(@"interpFps", @(interp::fps()));
-        set_pref(@"fpsUnlocked", @(interp::unlocked()));
+        set_pref(@"fpsMatchDisplay", @(interp::match_display_on()));
     }
     if (!env_set({env::ASPECT})) {
         char aspect[32];

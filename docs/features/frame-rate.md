@@ -9,8 +9,8 @@ Frame rate is under **Settings → Graphics → Frame rate (experimental)**.
 | 30 fps | Two logic steps per picture so the game keeps its speed |
 | 60 fps | The Wii U rate — one logic step per picture |
 | 120, 144, 165, 240 fps | Extra pictures between fixed 60 Hz logic steps |
+| Match display | Uses your monitor refresh rate; the setting shows the detected rate in parentheses (for example **Match display (120)**) |
 | Custom | Any rate from 60 to 1000 |
-| Unlocked | As many pictures as the device can draw while logic stays at 60 steps per second |
 
 Rates above 60 draw in-between pictures from the last two game poses.
 That is smoother motion, not faster gameplay.

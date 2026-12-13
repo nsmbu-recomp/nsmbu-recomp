@@ -130,7 +130,7 @@
         "aspect": "16:9",
         "fps60": "0",
         "fpsCustom": "0",
-        "fpsUnlocked": "0",
+        "fpsMatchDisplay": "0",
         "vkPresentMode": "0",
         "vkPresentChosen": "1",
         "fxaa": "0",
@@ -184,13 +184,13 @@
       "id": "frame_rate",
       "label": "Frame rate",
       "group": "Picture",
-      "help": "60 is the Wii U rate. 120 draws extra pictures between game steps. Uncapped draws as fast as the PC can. The game logic stays at 60.",
+      "help": "60 is the Wii U rate. 120 draws extra pictures between game steps. The game logic stays at 60.",
       "choices": [
-        { "label": "60 fps (console)", "set": { "fps60": "0", "fpsCustom": "0", "fpsUnlocked": "0" } },
-        { "label": "120 fps", "set": { "fps60": "1", "fpsCustom": "1", "interpFps": "120", "fpsUnlocked": "0" } },
-        { "label": "Uncapped", "set": { "fps60": "0", "fpsCustom": "0", "fpsUnlocked": "1" } }
+        { "label": "60 fps (console)", "set": { "fps60": "0", "fpsCustom": "0", "fpsMatchDisplay": "0" } },
+        { "label": "120 fps", "set": { "fps60": "1", "fpsCustom": "1", "interpFps": "120", "fpsMatchDisplay": "0" } },
+        { "label": "Match display", "set": { "fps60": "1", "fpsCustom": "0", "fpsMatchDisplay": "1" } }
       ],
-      "defaults": { "fps60": "0", "fpsCustom": "0", "fpsUnlocked": "0" }
+      "defaults": { "fps60": "0", "fpsCustom": "0", "fpsMatchDisplay": "0" }
     },
     {
       "id": "vsync",

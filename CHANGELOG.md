@@ -12,11 +12,18 @@ Setup compiles course shaders before you play, the sound keeps its highs, and th
 
 ### New
 
+- **Match display frame rate.** **Settings → Graphics → Frame rate (experimental)** can follow your monitor refresh rate. The button shows the detected rate in parentheses, for example **Match display (120)**. The cap updates when the game window moves to another display.
+
 - **Course shaders before you play.** Setup compiles the shaders for the course entrances in worlds 1 through 9, so the first visit to those courses waits on fewer shaders. A shader that is not in the game files, or a room the entrance did not draw, can still wait once the first time it appears. After a graphics driver update, **Recompile shaders** builds those pipelines again. The translated shaders from the last run stay.
-- **Settings → Debug lists each switch that has no other control.**
-  Turn one on there, then restart the game.
-  Edge smoothing, anisotropic filtering, fast forward, and the other choices that already have a setting stay on those tabs.
-  Automation switches (`NSMBU_TEST_*`) stay hidden until you turn on **Show automation variables**.
+- **Settings → Debug keeps a short Advanced list.** Useful switches for bug reports and special setups stay there; the long developer catalog is docs-only unless you turn on **Show automation variables** or filter by name.
+
+### Changed
+
+- **Settings → Debug shows fewer environment switches.** Logs, collision viewer, and world-map settings are unchanged. **Advanced** keeps a small curated set (for example no GamePad window, save states on disk, dump each presented picture, Vulkan validation). Other `NSMBU_*` names stay in the developer docs; saved `dbg.*` lines still apply on the next start when you set them by hand.
+
+### Removed
+
+- **Unlocked frame rate.** Settings and the launcher no longer offer drawing as fast as the device can while logic stays at 60 steps per second. A saved choice there goes back to 60 fps. Presets, custom caps, and Fast forward (debug) are unchanged.
 
 ### Fixed
 
