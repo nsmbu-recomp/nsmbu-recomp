@@ -48,6 +48,7 @@
 #include "platform/perf_hint.h"
 #include "perf_metrics.h"
 #include "core/runtime.h"
+#include "shader_capture.h"
 #include "gfx/screenshot.h"
 #include "shaders.h"
 #include "shader_job.h"
@@ -3116,6 +3117,7 @@ static void test_fullscreen_key() {
 static void quit_game() {
   screenshot::finish();
   gx2::checkpoint_vulkan_caches();
+  save_shader_capture();
   std::_Exit(0);
 }
 static bool close_request(const SDL_Event& event) {

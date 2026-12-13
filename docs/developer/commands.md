@@ -134,13 +134,19 @@ The tool logs each status difference while both boots run.
 Set `NSMBU_EXIT_AT_FRAME` or pass `--exit-frame`.
 The details are in [Decomp accuracy](../research/decomp-accuracy.md).
 
+## Shader course list
+
+Refresh `tools/shadercache/courses.nsht` with [Refresh the shader course list](shader-tour.md).
+The script is `tools/scripting/shader_tour.py`.
+The session name is `shadertour`.
+
 ## Other Python tools
 
 - `recomp/analyze.py` — branch islands in recomp output
 - `tools/rpx/ppcdis.py` — disassemble guest `.text`
 - `tools/frames/flicker.py` — compare frame dumps
 - `tools/bench/bench_lib.py` — save-state A/B statistics
-- `tools/shader/shaderprep.py` — Metal shader head-start cache
+- `tools/shader/shaderprep.py` — Metal head start (`template`, `build`) and Vulkan course template (`vtemplate`, `vbuild`)
 
 Host tests are CTest targets.
 

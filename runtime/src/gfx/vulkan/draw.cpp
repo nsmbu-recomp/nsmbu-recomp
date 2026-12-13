@@ -21,6 +21,7 @@
 #include "gx2/gx2_cmd.h"
 #include "gx2/uniform_pack_gen.h"
 #include "shaders.h"
+#include "shader_capture.h"
 #include "depth_clamp.h"
 #include "shader_job.h"
 #include "batch_draw.h"
@@ -920,6 +921,7 @@ Pipeline &pipeline(const uint32_t *r, vk::Shader *vs, vk::Shader *ps,
     return remember(it->second);
   if (g_pipePending.contains(key))
     return pipeline_not_ready(key);
+  note_new_pipeline(r, vs, ps, fs, uint32_t(topology), colors.data(), depth);
   Pipeline p;
   vk::Shader *shaders[] = {vs, ps};
   uint32_t uniformBindings = 0;
@@ -2344,6 +2346,16 @@ void finish_deferred_pipelines() {
   if (g_pipeThread.joinable()) g_pipeThread.join();
   adopt_deferred_pipelines();
   g_pipeStop = false;
+}
+
+void compile_recorded_pipeline(const uint32_t* regs, vk::Shader* vs, vk::Shader* ps,
+                               LatteFetchShader* fetch, uint32_t topology,
+                               Surface** colors, Surface* depth) {
+  if (!regs || !vs || !ps || !fetch)
+    throw std::runtime_error("recorded pipeline is incomplete");
+  std::array<Surface*, 8> c{};
+  for (int i = 0; i < 8; ++i) c[i] = colors ? colors[i] : nullptr;
+  pipeline(regs, vs, ps, fetch, VkPrimitiveTopology(topology), c, depth, false, 0);
 }
 
 bool pipeline_compile_busy() {

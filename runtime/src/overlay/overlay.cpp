@@ -2105,10 +2105,14 @@ void env_row_help(bool locked, bool quits) {
     if (text) help(text);
 }
 void draw_env_catalog() {
+    ImGui::PushID("env");
     note("Restart the game to apply a change.");
     static char filter[96] = {};
+    static bool show_test_env = false;
     ImGui::SetNextItemWidth(ImGui::GetFontSize() * 18.0f);
     ImGui::InputTextWithHint("##env-filter", "Label or variable name", filter, sizeof filter);
+    check("Show automation variables (NSMBU_TEST_*)", show_test_env, &show_test_env);
+    help("For scripted runs and CI. Leave off unless you were told to set one.");
     struct Field {
         char text[192];
         bool ready;
@@ -2120,6 +2124,7 @@ void draw_env_catalog() {
     static bool was_filtering = false;
     for (unsigned g = 0; g <= static_cast<unsigned>(env::Group::Tests); g++) {
         const auto group = static_cast<env::Group>(g);
+        if (group == env::Group::Tests && !show_test_env && !filtering) continue;
         int shown = 0;
         for (int i = 0; i < env::catalog_count; i++) {
             const env::Row& row = rows[i];
@@ -2184,6 +2189,7 @@ void draw_env_catalog() {
         }
     }
     was_filtering = filtering;
+    ImGui::PopID();
 }
 
 void tab_debug() {
@@ -2197,9 +2203,11 @@ void tab_debug() {
         "Voice starts and how many voices play.",
         "Long thread waits and vsync.",
     };
+    ImGui::PushID("logs");
     for (int i = 0; i < log_detail::kCount; i++) {
         const auto c = (log_detail::Category)i;
         const bool locked = log_detail::env_forced(c);
+        ImGui::PushID(log_detail::setting_key(c));
         if (check(log_detail::label(c), log_detail::on(c), &v, !locked)) {
             log_detail::set_chosen(c, v);
             const char* key = log_detail::setting_key(c);
@@ -2208,7 +2216,9 @@ void tab_debug() {
         }
         if (locked) help("An environment variable is set for this start and takes precedence.");
         else help(tips[i]);
+        ImGui::PopID();
     }
+    ImGui::PopID();
 
     heading("World map");
     if (check("Settings button on the start menu", map_menu::enabled(), &v)) {

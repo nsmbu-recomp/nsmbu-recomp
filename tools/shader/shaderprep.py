@@ -10,6 +10,8 @@ Usage:
                                                                  --merge keeps what template T already has
   shaderprep.py build    [OUT] [--template T] [--max N]          head start from the game files + template
                          [--no-pipelines]                        (default OUT: game/shadercache/headstart.bin)
+  shaderprep.py vtemplate RECORDING OUT                         code-free NSHT0001 from a Vulkan recording
+  shaderprep.py vbuild OUT --template T [--game DIR] [--max N]  Vulkan head start; omitted --max means 0
 
 Where the shaders are (NSMBU, USA):
   - SHARCFB archives ("BAHS" = byte-swapped "SHAB", AGL binary shader archive, version 9, little-endian
@@ -68,6 +70,9 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 TEMPLATE = os.path.join(ROOT, "game", "shadercache", "template.bin")
 
 REC_SHADER, REC_PIPELINE, REC_SPECULATIVE = 1, 2, 3
+REC_VK_SHADER, REC_VK_PIPE = 11, 12
+NSHT_MAGIC = b"NSHT0001"
+ATTR_N = 14
 VS, PS, GS = 0, 1, 2
 
 _yaz0 = None
@@ -112,14 +117,24 @@ def walk(b, path):
 
 def sharcfb_shaders(b):
     """yield (type, register words, microcode) for every vertex/pixel shader binary"""
-    if b[:4] != b"BAHS":
+    if len(b) < 0x20 or b[:4] != b"BAHS":
         return
-    u = lambda o: struct.unpack_from("<I", b, o)[0]
-    o = 0x18 + u(0x14)
-    count = u(o + 4)
+    def u(buf, off):
+        if off < 0 or off + 4 > len(buf):
+            return None
+        return struct.unpack_from("<I", buf, off)[0]
+    name_len = u(b, 0x14)
+    if name_len is None:
+        return
+    o = 0x18 + name_len
+    count = u(b, o + 4)
+    if count is None or count > 100000:
+        return
     p = o + 8
     for _ in range(count):
-        size, typ, _unk, dsz = u(p), u(p + 4), u(p + 8), u(p + 12)
+        size, typ, dsz = u(b, p), u(b, p + 4), u(b, p + 12)
+        if None in (size, typ, dsz) or size < 16 or p + size > len(b) or dsz > size - 16:
+            return
         data = b[p + 16:p + 16 + dsz]
         p += size
         w = lambda off: struct.unpack_from("<I", data, off)[0]
@@ -184,6 +199,7 @@ def prog_hash(code):
 
 mmSQ_PGM_START_PS, mmSQ_PGM_RESOURCES_PS = 0xA210, 0xA214
 mmSQ_PGM_START_VS, mmSQ_PGM_RESOURCES_VS, mmSQ_PGM_START_FS = 0xA216, 0xA21A, 0xA225
+POINTER_REGS = (mmSQ_PGM_START_PS, mmSQ_PGM_START_VS, mmSQ_PGM_START_FS)
 mmVGT_PRIMITIVEID_EN, mmSPI_VS_OUT_CONFIG, mmPA_CL_VS_OUT_CNTL = 0xA2A1, 0xA1B1, 0xA207
 mmSPI_VS_OUT_ID_0, mmSQ_VTX_SEMANTIC_0, mmSQ_VTX_SEMANTIC_CLEAR = 0xA185, 0xA0E0, 0xA238
 mmSPI_PS_IN_CONTROL_0, mmSPI_PS_INPUT_CNTL_0 = 0xA1B3, 0xA191
@@ -298,6 +314,14 @@ def cmd_scan(game):
     for k, v in per.most_common(20):
         print("%6d  %s" % (v, k))
 
+def parse_vk_shader_code(raw):
+    if len(raw) < 20:
+        return None
+    vertex, _linked, size, _nattr, _nregs = struct.unpack_from("<IIIII", raw, 0)
+    if 20 + size > len(raw):
+        return None
+    return vertex, bytes(raw[20:20 + size])
+
 def cmd_coverage(game, cache):
     shaders = game_shaders(game)
     progs = set()
@@ -305,6 +329,10 @@ def cmd_coverage(game, cache):
         if t in (REC_SHADER, REC_SPECULATIVE):
             vertex, code, fs, regs = parse_shader_record(r)
             progs.add((VS if vertex else PS, code))
+        elif t == REC_VK_SHADER:
+            parsed = parse_vk_shader_code(r)
+            if parsed and parsed[1]:
+                progs.add((VS if parsed[0] else PS, parsed[1]))
     have = sum(1 for k in progs if k in shaders)
     print("programs: %d, found in archives: %d (%.1f%%)" % (len(progs), have, 100.0 * have / max(len(progs), 1)))
     missing = [k for k in progs if k not in shaders]
@@ -355,9 +383,263 @@ def cmd_build(game, out, template, limit, with_pipelines=True):
     print("archive shaders %d; known records %d; pipeline records %d; speculative records %d -> %s (%d bytes)" %
           (len(shaders), known, len(pipelines), spec, out, os.path.getsize(out)))
 
+def strip_pointers(regs):
+    return [(a, v) for a, v in regs if a not in POINTER_REGS]
+
+def encode_vk_shader(vertex, linked, code, attrs, regs):
+    regs = strip_pointers(regs)
+    raw = struct.pack("<IIIII", 1 if vertex else 0, linked & 0xFFFFFFFF, len(code), len(attrs), len(regs))
+    raw += bytes(code)
+    for attr in attrs:
+        if len(attr) != ATTR_N:
+            raise ValueError("attribute width")
+        raw += struct.pack("<" + "i" * ATTR_N, *attr)
+    for addr, value in regs:
+        raw += struct.pack("<II", addr & 0xFFFFFFFF, value & 0xFFFFFFFF)
+    return raw
+
+def decode_vk_shader(raw):
+    if len(raw) < 20:
+        raise ValueError("short shader record")
+    vertex, linked, size, nattr, nregs = struct.unpack_from("<IIIII", raw, 0)
+    if nattr > 64 or nregs > 16384 or size > 1024 * 1024:
+        raise ValueError("shader record limits")
+    o = 20
+    if o + size > len(raw):
+        raise ValueError("short shader code")
+    code = bytes(raw[o:o + size])
+    o += size
+    attrs = []
+    for _ in range(nattr):
+        if o + 4 * ATTR_N > len(raw):
+            raise ValueError("short shader attributes")
+        attrs.append(struct.unpack_from("<" + "i" * ATTR_N, raw, o))
+        o += 4 * ATTR_N
+    regs = []
+    for _ in range(nregs):
+        if o + 8 > len(raw):
+            raise ValueError("short shader registers")
+        regs.append(struct.unpack_from("<II", raw, o))
+        o += 8
+    if o != len(raw):
+        raise ValueError("shader record length")
+    return vertex, linked, code, attrs, regs
+
+def encode_vk_pipe(vs, ps, topology, color_fmt, color_kind, depth_fmt, depth_flags, regs):
+    regs = strip_pointers(regs)
+    if len(color_fmt) != 8 or len(color_kind) != 8:
+        raise ValueError("pipeline colors")
+    raw = struct.pack("<III", vs, ps, topology)
+    raw += struct.pack("<8I", *[v & 0xFFFFFFFF for v in color_fmt])
+    raw += struct.pack("<8I", *[v & 0xFFFFFFFF for v in color_kind])
+    raw += struct.pack("<III", depth_fmt & 0xFFFFFFFF, depth_flags & 0xFFFFFFFF, len(regs))
+    for addr, value in regs:
+        raw += struct.pack("<II", addr & 0xFFFFFFFF, value & 0xFFFFFFFF)
+    return raw
+
+def take_vk_pipe(raw, o):
+    if o + 88 > len(raw):
+        raise ValueError("short pipeline record")
+    vs, ps, topology = struct.unpack_from("<III", raw, o)
+    color_fmt = struct.unpack_from("<8I", raw, o + 12)
+    color_kind = struct.unpack_from("<8I", raw, o + 44)
+    depth_fmt, depth_flags, nregs = struct.unpack_from("<III", raw, o + 76)
+    if nregs > 16384:
+        raise ValueError("pipeline register count")
+    o += 88
+    regs = []
+    for _ in range(nregs):
+        if o + 8 > len(raw):
+            raise ValueError("short pipeline registers")
+        regs.append(struct.unpack_from("<II", raw, o))
+        o += 8
+    pipe = {"vs": vs, "ps": ps, "topology": topology, "color_fmt": color_fmt, "color_kind": color_kind,
+            "depth_fmt": depth_fmt, "depth_flags": depth_flags, "regs": regs}
+    return pipe, o
+
+def decode_vk_pipe(raw):
+    pipe, end = take_vk_pipe(raw, 0)
+    if end != len(raw):
+        raise ValueError("pipeline record length")
+    return (pipe["vs"], pipe["ps"], pipe["topology"], pipe["color_fmt"], pipe["color_kind"],
+            pipe["depth_fmt"], pipe["depth_flags"], pipe["regs"])
+
+def pack_nsht(states, pipes):
+    raw = bytearray(struct.pack("<II", 1, len(states)))
+    for state in states:
+        attrs = state["attrs"]
+        regs = strip_pointers(state["regs"])
+        raw += struct.pack("<QIII", state["hash"] & 0xFFFFFFFFFFFFFFFF, state["vertex"] & 0xFFFFFFFF,
+                           state["linked"] & 0xFFFFFFFF, len(attrs))
+        for attr in attrs:
+            raw += struct.pack("<14i", *attr)
+        raw += struct.pack("<I", len(regs))
+        for addr, value in regs:
+            raw += struct.pack("<II", addr & 0xFFFFFFFF, value & 0xFFFFFFFF)
+    raw += struct.pack("<I", len(pipes))
+    for pipe in pipes:
+        raw += encode_vk_pipe(pipe["vs"], pipe["ps"], pipe["topology"], pipe["color_fmt"], pipe["color_kind"],
+                              pipe["depth_fmt"], pipe["depth_flags"], pipe["regs"])
+    return NSHT_MAGIC + zlib.compress(bytes(raw), 9)
+
+def unpack_nsht(data):
+    if len(data) < 8 or data[:8] != NSHT_MAGIC:
+        raise ValueError("not an NSHT0001 template")
+    try:
+        raw = zlib.decompress(data[8:])
+    except zlib.error as error:
+        raise ValueError("damaged course template: %s" % error)
+    if len(raw) < 8:
+        raise ValueError("short course template")
+    version, nstates = struct.unpack_from("<II", raw, 0)
+    if version != 1:
+        raise ValueError("unsupported course template")
+    o = 8
+    states = []
+    for _ in range(nstates):
+        if o + 20 > len(raw):
+            raise ValueError("short course state")
+        digest, vertex, linked, nattr = struct.unpack_from("<QIII", raw, o)
+        o += 20
+        if nattr > 64:
+            raise ValueError("course attribute count")
+        attrs = []
+        for _attr in range(nattr):
+            if o + 4 * ATTR_N > len(raw):
+                raise ValueError("short course attributes")
+            attrs.append(struct.unpack_from("<14i", raw, o))
+            o += 4 * ATTR_N
+        if o + 4 > len(raw):
+            raise ValueError("short course registers")
+        nregs = struct.unpack_from("<I", raw, o)[0]
+        o += 4
+        if nregs > 16384:
+            raise ValueError("course register count")
+        regs = []
+        for _reg in range(nregs):
+            if o + 8 > len(raw):
+                raise ValueError("short course registers")
+            regs.append(struct.unpack_from("<II", raw, o))
+            o += 8
+        states.append({"hash": digest, "vertex": vertex, "linked": linked, "attrs": attrs, "regs": regs})
+    if o + 4 > len(raw):
+        raise ValueError("short course pipelines")
+    npipes = struct.unpack_from("<I", raw, o)[0]
+    o += 4
+    pipes = []
+    for _ in range(npipes):
+        pipe, o = take_vk_pipe(raw, o)
+        pipes.append(pipe)
+    if o != len(raw):
+        raise ValueError("course template length")
+    return states, pipes
+
+def cmd_vtemplate(cache, out):
+    states, pipes = [], []
+    for kind, raw in read_records(cache):
+        if kind == REC_VK_SHADER:
+            vertex, linked, code, attrs, regs = decode_vk_shader(raw)
+            states.append({"hash": prog_hash(code) if code else 0, "vertex": vertex, "linked": linked,
+                           "attrs": attrs, "regs": strip_pointers(regs)})
+        elif kind == REC_VK_PIPE:
+            vs, ps, topology, color_fmt, color_kind, depth_fmt, depth_flags, regs = decode_vk_pipe(raw)
+            pipes.append({"vs": vs, "ps": ps, "topology": topology, "color_fmt": color_fmt,
+                          "color_kind": color_kind, "depth_fmt": depth_fmt, "depth_flags": depth_flags,
+                          "regs": strip_pointers(regs)})
+    os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
+    blob = pack_nsht(states, pipes)
+    with open(out, "wb") as f:
+        f.write(blob)
+    print("vtemplate: %d states, %d pipelines, %d bytes -> %s" % (len(states), len(pipes), len(blob), out))
+
+def content_root(game):
+    content = os.path.join(game, "content")
+    return content if os.path.isdir(content) else game
+
+def scan_programs(game, needed):
+    """(hash, vertex) -> (code, register words). Skip a length that is not a multiple of 8.
+    needed is that set, or None for every program. Stop once every needed hash is found."""
+    found = {}
+    if needed is not None and not needed:
+        return found
+    root = content_root(game)
+    if not os.path.isdir(root):
+        return found
+    for path in sorted(glob.glob(os.path.join(root, "**", "*"), recursive=True)):
+        if not (os.path.isfile(path) and path.endswith((".szs", ".pack", ".sarc", ".sharcfb"))):
+            continue
+        with open(path, "rb") as f:
+            blob = f.read()
+        for _name, data in walk(blob, os.path.relpath(path, root)):
+            for typ, words, code in sharcfb_shaders(data):
+                if typ not in (VS, PS) or (len(code) & 7):
+                    continue
+                vertex = typ == VS
+                key = (prog_hash(code), vertex)
+                if key in found:
+                    continue
+                if needed is None or key in needed:
+                    found[key] = (bytes(code), words)
+                if needed is not None and needed.issubset(found):
+                    return found
+    return found
+
+def block_in_regs(words, vertex, regs):
+    regmap = dict(regs)
+    return all(regmap.get(addr, 0) == value for addr, value in own_block(vertex, words).items())
+
+def cmd_vbuild(game, out, template, limit):
+    try:
+        if not template or not os.path.isfile(template):
+            raise ValueError("no course template at %s" % template)
+        with open(template, "rb") as template_file:
+            states, pipes = unpack_nsht(template_file.read())
+        needed = {(state["hash"], bool(state["vertex"])) for state in states if state["hash"]}
+        found = scan_programs(game, None if limit > 0 else needed)
+        speculative = []
+        if limit > 0:
+            known = {(state["hash"], bool(state["vertex"])) for state in states}
+            for (digest, vertex), (code, words) in found.items():
+                if (digest, vertex) in known:
+                    continue
+                copies = 0
+                for state in states:
+                    if bool(state["vertex"]) != vertex:
+                        continue
+                    if not block_in_regs(words, vertex, state["regs"]):
+                        continue
+                    speculative.append((code, state))
+                    copies += 1
+                    if copies >= limit:
+                        break
+        os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
+        missing = 0
+        with open(out, "wb") as f:
+            for state in states:
+                hit = found.get((state["hash"], bool(state["vertex"])))
+                code = hit[0] if hit else b""
+                if not code:
+                    missing += 1
+                write_record(f, REC_VK_SHADER, encode_vk_shader(
+                    state["vertex"], state["linked"], code, state["attrs"], state["regs"]))
+            for pipe in pipes:
+                write_record(f, REC_VK_PIPE, encode_vk_pipe(
+                    pipe["vs"], pipe["ps"], pipe["topology"], pipe["color_fmt"], pipe["color_kind"],
+                    pipe["depth_fmt"], pipe["depth_flags"], pipe["regs"]))
+            for code, state in speculative:
+                write_record(f, REC_VK_SHADER, encode_vk_shader(
+                    state["vertex"], state["linked"], code, state["attrs"], state["regs"]))
+    except (OSError, ValueError) as error:
+        print(str(error), file=sys.stderr)
+        return 1
+    print("vbuild: %d states, %d missing, %d pipelines, %d speculative -> %s" %
+          (len(states), missing, len(pipes), len(speculative), out))
+    return 0
+
 def main():
     args = sys.argv[1:]
     opts = {"--game": os.path.join(ROOT, "game", "content"), "--max": "2", "--template": TEMPLATE, "--merge": None}
+    max_given = "--max" in args
     no_pipelines = "--no-pipelines" in args
     if no_pipelines:
         args.remove("--no-pipelines")
@@ -379,6 +661,17 @@ def main():
     elif cmd == "build":
         out = args[1] if len(args) > 1 else os.path.join(ROOT, "game", "shadercache", "headstart.bin")
         cmd_build(game, out, opts["--template"], int(opts["--max"]), not no_pipelines)
+    elif cmd == "vtemplate":
+        if len(args) < 3:
+            print(__doc__)
+            return
+        cmd_vtemplate(args[1], args[2])
+    elif cmd == "vbuild":
+        if len(args) < 2:
+            print(__doc__)
+            return
+        limit = int(opts["--max"]) if max_given else 0
+        sys.exit(cmd_vbuild(game, args[1], opts["--template"], limit))
     else:
         print(__doc__)
 

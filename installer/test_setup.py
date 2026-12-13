@@ -1361,6 +1361,25 @@ class Issue7(unittest.TestCase):
         self.assertEqual(seen["env"]["NSMBU_HIDDEN_WINDOWS"], "1")
         self.assertEqual(seen["env"]["NSMBU_NO_AUDIO"], "1")
         self.assertNotIn("NSMBU_SHADER_CACHE", seen["env"])
+        self.assertNotIn("NSMBU_HEADSTART", seen["env"])
+
+    def test_warm_passes_a_course_headstart(self):
+        seen = {}
+
+        def popen(cmd, **kw):
+            seen["env"] = kw["env"]
+            raise OSError("stop")
+
+        with mock.patch.object(setup.subprocess, "Popen", side_effect=popen):
+            with self.assertRaises(OSError):
+                setup.run_shader_warm("nsmbu", "game", "save", "stop", lambda *a: None,
+                                      headstart="/tmp/headstart.bin")
+        self.assertEqual(seen["env"]["NSMBU_HEADSTART"], "/tmp/headstart.bin")
+        self.assertEqual(seen["env"]["NSMBU_SHADER_WARM"], "stop")
+
+    def test_template_zero_skips_the_course_list(self):
+        with mock.patch.dict(os.environ, {"NSMBU_SHADER_TEMPLATE": "0"}, clear=False):
+            self.assertIsNone(setup.course_template_path())
 
 
 class Issue17(unittest.TestCase):

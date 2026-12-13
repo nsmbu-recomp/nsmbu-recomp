@@ -9,6 +9,7 @@
 - Before a live check or a decompile, read the debug skill.
 - File a RecompLauncher player-reports zip with the sync-recomp-issues skill. Do not store those reports under `issues/reports`.
 - Add an `NSMBU_*` name only as a row in `runtime/src/core/env.h`. Give a flag a Debug label. Read the name through `env::Var`.
+- When you refresh `tools/shadercache/courses.nsht`, follow `docs/developer/shader-tour.md`.
 
 ## Versions
 

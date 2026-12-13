@@ -207,6 +207,7 @@ struct Row {
     M(COPYDBG, "NSMBU_COPYDBG", Flag, Shaders, "Log graphics copies", none) \
     M(NO_RT_MIPS, "NSMBU_NO_RT_MIPS", Flag, Shaders, "No render-target mipmaps", none) \
     M(HEADSTART, "NSMBU_HEADSTART", Value, Shaders, "", none) \
+    M(SHADER_RECORD, "NSMBU_SHADER_RECORD", Value, Shaders, "", none) \
     M(MTL_SHADER_KEY_VERIFY, "NSMBU_MTL_SHADER_KEY_VERIFY", Flag, Shaders, "Verify Metal shader keys", none) \
     M(MTL_WIDE_SHADER_KEYS, "NSMBU_MTL_WIDE_SHADER_KEYS", Flag, Shaders, "Wide Metal shader keys", none) \
     M(SHADER_WARM, "NSMBU_SHADER_WARM", Flag, Shaders, "Warm shaders", none) \

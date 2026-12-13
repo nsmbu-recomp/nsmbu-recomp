@@ -8,10 +8,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- Setup compiles shaders for a recorded course before you play.
+- You wait for fewer shaders on the first visit to that course.
+- A shader that is not in the game files can still wait once.
+- After a graphics driver update, Recompile shaders builds the pipelines again.
 - Settings → Debug lists each environment switch. Turn one on there, then restart the game.
 
 ### Changed
 
+- Settings → Debug hides automation variables (`NSMBU_TEST_*`) until you turn them on.
 - The sound is clearer.
 
 ### Fixed

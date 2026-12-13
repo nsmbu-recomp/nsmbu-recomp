@@ -2685,6 +2685,39 @@ def warm_progress_text(done, total, detail):
         return "%d of %d shaders" % (done, total)
     return "Counting shaders."
 
+def course_template_path():
+    spec = os.environ.get("NSMBU_SHADER_TEMPLATE")
+    if spec == "0":
+        return None
+    if spec and os.path.isfile(spec):
+        return spec
+    default = os.path.join(PKG, "tools", "shadercache", "courses.nsht")
+    return default if os.path.isfile(default) else None
+
+def build_course_headstart(game_dir, data_dir):
+    """Resolve the shipped course list against this computer's game files.
+    A failure leaves the boot-scene compile. The head start stays in the data directory."""
+    template = course_template_path()
+    if not template:
+        return None
+    out = os.path.join(data_dir, "shadercache", "headstart.bin")
+    script = os.path.join(PKG, "tools", "shader", "shaderprep.py")
+    try:
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        proc = subprocess.run(
+            [sys.executable, script, "vbuild", out, "--template", template, "--game", game_dir, "--max", "0"],
+            check=False, capture_output=True, text=True, timeout=900)
+    except (OSError, subprocess.TimeoutExpired):
+        say("  Course shaders will compile during play.")
+        return None
+    if proc.returncode != 0 or not os.path.isfile(out):
+        say("  Course shaders will compile during play.")
+        return None
+    line = (proc.stdout or "").strip().splitlines()
+    if line:
+        say("  " + line[-1])
+    return os.path.abspath(out)
+
 def precompile_shaders(exe, game_dir, data_dir):
     """Count the scene's shaders, then compile them. A skip or a stuck game does not fail setup."""
     if not exe or not os.path.isfile(exe):
@@ -2709,8 +2742,9 @@ def precompile_shaders(exe, game_dir, data_dir):
         bar.update(done, total, text)
         say("  " + text)
 
+    headstart = build_course_headstart(game_dir, data_dir)
     try:
-        code, compiled, cancelled, tail = run_shader_warm(exe, game_dir, save, stop, on_progress)
+        code, compiled, cancelled, tail = run_shader_warm(exe, game_dir, save, stop, on_progress, headstart=headstart)
     except OSError as e:
         raise SetupError("Could not start the game to compile shaders.\n%s" % e)
     finally:
@@ -2728,11 +2762,13 @@ def precompile_shaders(exe, game_dir, data_dir):
         bar.done("No new shaders")
         say("  Shader precompile finished. No new shaders to compile.")
 
-def run_shader_warm(exe, game_dir, save_dir, stop_file, on_progress):
+def run_shader_warm(exe, game_dir, save_dir, stop_file, on_progress, headstart=None):
     env = os.environ.copy()
     for key in ("NSMBU_USER_DIR", "NSMBU_SHADER_CACHE", "NSMBU_VK_SHADER_CACHE",
                 "NSMBU_VK_PIPELINE_CACHE", "NSMBU_HEADSTART", "NSMBU_EXIT_AT_FRAME"):
         env.pop(key, None)
+    if headstart:
+        env["NSMBU_HEADSTART"] = headstart
     env["NSMBU_SHADER_WARM"] = stop_file
     env["NSMBU_HIDDEN_WINDOWS"] = "1"
     env["NSMBU_NO_AUDIO"] = "1"
@@ -3139,8 +3175,10 @@ def gui_main(args):
             GUI.emit({"event": "shader", "phase": phase, "done": done, "total": total, "detail": text})
             say("  " + text)
 
+        headstart = build_course_headstart(game_dir, ctx.data_dir)
         try:
-            code, compiled, cancelled, tail = run_shader_warm(exe, game_dir, save, stop, on_progress)
+            code, compiled, cancelled, tail = run_shader_warm(
+                exe, game_dir, save, stop, on_progress, headstart=headstart)
         except OSError as e:
             return fail(req, "spawn",
                         "Could not start the game to compile shaders.\n%s\n"

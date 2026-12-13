@@ -30,6 +30,9 @@
 
 #include "app_title.h"
 #include "gfx/renderer.h"
+#ifdef NSMBU_HAS_VULKAN
+#include "gfx/vulkan/shader_capture.h"
+#endif
 #include "mods/cemu_pack.h"
 #include "mods/content.h"
 #include "gx2/gx2.h"
@@ -637,6 +640,10 @@ int main(int argc, char** argv) {
                 render::api_name(render::active()));
         return 1;
     }
+#ifdef NSMBU_HAS_VULKAN
+    if (render::active() == render::Api::Vulkan)
+        gfxvk::replay_shader_headstart();
+#endif
     std::thread([m, argv_arr] {
         threads::run_main(m, 1, argv_arr);
         LOG("[boot] game main thread returned");

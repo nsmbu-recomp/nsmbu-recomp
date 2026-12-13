@@ -1,5 +1,6 @@
 
 #include "shaders.h"
+#include "shader_capture.h"
 #include "backend.h"
 #include "compile_journal.h"
 #include "depth_clamp.h"
@@ -1093,6 +1094,7 @@ Shader* translate(const uint32_t* regs, bool vertex, LatteFetchShader* fetch, ui
             ++stats.variantAliases;
             free_decompiler(shader->dec);
             variants.emplace(key, it->second);
+            gfxvk::note_translated_shader(it->second, regs, vertex, fetch, linkedVs);
             return remember(it->second);
         }
     shader->key = key;
@@ -1152,6 +1154,7 @@ Shader* translate(const uint32_t* regs, bool vertex, LatteFetchShader* fetch, ui
     if (vertex && draw_batch::runs_on() && !shader->glsl.empty())
         shader->batchSource = std::make_shared<const std::string>(shader->glsl);
     if (!holdWarmSource) release_shader_text(*shader);
+    gfxvk::note_translated_shader(shader, regs, vertex, fetch, linkedVs);
     return shader;
 }
 
@@ -1259,6 +1262,12 @@ void warm_shader_counts(uint64_t& seen, uint64_t& done, bool& compiling) {
     seen = warmTally.seen;
     done = warmTally.done;
     compiling = !pendingShaderRecords.empty();
+}
+
+void note_warm_extra() {
+    if (!counting_warm_shaders()) return;
+    ++warmTally.seen;
+    ++warmTally.done;
 }
 
 void release_warm_compiles(uint64_t frame) {

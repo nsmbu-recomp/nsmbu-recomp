@@ -35,8 +35,9 @@ Those names are not in `runtime/src/core/env.h`.
 On Android, `env.txt` lines are file data applied with `setenv`.
 They are not a second list of variable names.
 
-What a variable does stays in the doc that already describes it ([automation.md](automation.md), [vulkan.md](vulkan.md), the pages under [features/](../features/), and install notes under [user/](../user/)).
-This file is how a variable is defined in code, not a catalog of gameplay effects.
+Every **flag** has a one-line effect in [env-flags.md](env-flags.md).
+Value variables (paths, numbers, timelines) are named in `env.h` and described in the feature docs that use them ([automation.md](automation.md), [vulkan.md](vulkan.md), the pages under [features/](../features/), and install notes under [user/](../user/)).
+This file is how a variable is defined in code and how the Debug tab saves it.
 
 The host test `env` covers `.name()`, a read after `setenv`, and `env::unset`.
 It fails when a flag has an empty label.
@@ -55,8 +56,8 @@ A value is a text field.
 An empty value removes the variable.
 The variable name is under the control.
 A text filter matches the label or the variable name.
-The Tests group starts closed.
-That group holds every `NSMBU_TEST_` row.
+The Tests group holds every `NSMBU_TEST_` row.
+It stays hidden until you turn on **Show automation variables**, or you filter by a test name.
 
 Logs, World map, and the collision viewer stay on this tab.
 The five log boxes leave the `NSMBU_LOG_*` variables unset.

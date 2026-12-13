@@ -104,6 +104,9 @@ class Archives(unittest.TestCase):
         self.assertEqual(list(prep.sharcfb_shaders(blob)),
                          [(prep.VS, vs_regs, b"vsvsvsvs"), (prep.PS, ps_regs, b"pspspsps")])
 
+    def test_sharcfb_skips_a_truncated_header(self):
+        self.assertEqual(list(prep.sharcfb_shaders(b"BAHS" + b"\xff" * 40)), [])
+
     def test_sharcfb_skips_bad_pointer_and_foreign_magic(self):
         blob = bytearray(sharcfb([(prep.PS, [0] * PS_WORDS, b"codecode")]))
         self.assertEqual(list(prep.sharcfb_shaders(b"SHAB" + bytes(blob[4:]))), [])
@@ -256,6 +259,100 @@ class TemplateBuild(unittest.TestCase):
                     prep.cmd_build(d, out, template, 2, with_pipelines=False)
             kinds = [t for t, _ in prep.read_records(out)]
         self.assertEqual(kinds, [prep.REC_SHADER])
+
+
+def course_state(code, regs):
+    return {"hash": prep.prog_hash(code) if code else 0, "vertex": 0, "linked": 0xFFFFFFFF,
+            "attrs": [(0, 4, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1)], "regs": regs}
+
+
+class VulkanCourse(unittest.TestCase):
+    def test_template_roundtrip_omits_microcode(self):
+        code = b"UNIQUE_MICROCODE_BYTES_ZZ"
+        regs = [(0xA214, 9), (prep.mmSQ_PGM_START_PS, 0x1111)]
+        color_kind = [255] * 8
+        color_kind[0] = 0
+        color_fmt = [0] * 8
+        color_fmt[0] = 37
+        with tempfile.TemporaryDirectory() as d:
+            recording = os.path.join(d, "rec.bin")
+            template = os.path.join(d, "courses.nsht")
+            with open(recording, "wb") as f:
+                prep.write_record(f, prep.REC_VK_SHADER, prep.encode_vk_shader(0, 0xFFFFFFFF, code, course_state(code, regs)["attrs"], regs))
+                prep.write_record(f, prep.REC_VK_PIPE, prep.encode_vk_pipe(
+                    0, 1, 3, color_fmt, color_kind, 126, 3, [(0xA1E4, 4), (prep.mmSQ_PGM_START_VS, 5)]))
+            with patch("sys.stdout", io.StringIO()):
+                prep.cmd_vtemplate(recording, template)
+            blob = open(template, "rb").read()
+            self.assertTrue(blob.startswith(prep.NSHT_MAGIC))
+            self.assertNotIn(code, blob)
+            states, pipes = prep.unpack_nsht(blob)
+        self.assertEqual(states[0]["hash"], prep.prog_hash(code))
+        self.assertEqual(states[0]["attrs"][0][1], 4)
+        self.assertEqual(states[0]["attrs"][0][13], 1)
+        self.assertEqual(states[0]["regs"], [(0xA214, 9)])
+        self.assertEqual(pipes[0]["topology"], 3)
+        self.assertEqual(pipes[0]["color_kind"][1], 255)
+        self.assertEqual(pipes[0]["regs"], [(0xA1E4, 4)])
+
+    def _archive(self, directory, shaders):
+        with open(os.path.join(directory, "a.sharcfb"), "wb") as f:
+            f.write(sharcfb(shaders))
+
+    def test_vbuild_keeps_a_slot_when_the_hash_is_missing(self):
+        with tempfile.TemporaryDirectory() as d:
+            template = os.path.join(d, "courses.nsht")
+            out = os.path.join(d, "headstart.bin")
+            with open(template, "wb") as f:
+                f.write(prep.pack_nsht([course_state(b"absent00", [])], []))
+            with patch("sys.stdout", io.StringIO()):
+                self.assertEqual(prep.cmd_vbuild(d, out, template, 0), 0)
+            records = list(prep.read_records(out))
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0][0], prep.REC_VK_SHADER)
+        self.assertEqual(prep.decode_vk_shader(records[0][1])[2], b"")
+
+    def test_vbuild_rejects_a_bad_template(self):
+        with tempfile.TemporaryDirectory() as d:
+            bad = os.path.join(d, "bad.nsht")
+            with open(bad, "wb") as f:
+                f.write(b"not-a-template")
+            with patch("sys.stderr", io.StringIO()):
+                self.assertEqual(prep.cmd_vbuild(d, os.path.join(d, "out.bin"), bad, 0), 1)
+                self.assertEqual(prep.cmd_vbuild(d, os.path.join(d, "out.bin"), os.path.join(d, "missing.nsht"), 0), 1)
+
+    def test_family_match_runs_only_above_max_zero(self):
+        words = [0] * PS_WORDS
+        words[0] = 5
+        known, sibling = b"knowncod", b"sibling!"
+        state = course_state(known, [(prep.mmSQ_PGM_RESOURCES_PS, 5)])
+        with tempfile.TemporaryDirectory() as d:
+            self._archive(d, [(prep.PS, words, known), (prep.PS, words, sibling), (prep.PS, words, b"odd")])
+            template = os.path.join(d, "courses.nsht")
+            with open(template, "wb") as f:
+                f.write(prep.pack_nsht([state], []))
+            quiet = os.path.join(d, "max0.bin")
+            guessed = os.path.join(d, "max1.bin")
+            with patch("sys.stdout", io.StringIO()):
+                self.assertEqual(prep.cmd_vbuild(d, quiet, template, 0), 0)
+                self.assertEqual(prep.cmd_vbuild(d, guessed, template, 1), 0)
+            quiet_codes = [prep.decode_vk_shader(raw)[2] for _t, raw in prep.read_records(quiet)]
+            guessed_codes = [prep.decode_vk_shader(raw)[2] for _t, raw in prep.read_records(guessed)]
+        self.assertEqual(quiet_codes, [known])
+        self.assertEqual(guessed_codes, [known, sibling])
+
+    def test_odd_length_microcode_does_not_match(self):
+        words = [0] * PS_WORDS
+        code = b"1234567"
+        with tempfile.TemporaryDirectory() as d:
+            self._archive(d, [(prep.PS, words, code)])
+            template = os.path.join(d, "courses.nsht")
+            out = os.path.join(d, "headstart.bin")
+            with open(template, "wb") as f:
+                f.write(prep.pack_nsht([course_state(code, [])], []))
+            with patch("sys.stdout", io.StringIO()):
+                self.assertEqual(prep.cmd_vbuild(d, out, template, 0), 0)
+            self.assertEqual(prep.decode_vk_shader(list(prep.read_records(out))[0][1])[2], b"")
 
 
 if __name__ == "__main__":

@@ -12,7 +12,7 @@ This port translates the game's code into a native macOS program ahead of time a
 | Scope | thousands of Wii U titles | one game; the recompiler output is specific to this binary |
 | Cafe OS | high-level emulation of the system libraries | high-level emulation of the libraries this game imports, as native code |
 | Graphics | GX2 writes PM4 command packets; an emulated GPU command processor parses them, tracks state, and renders via Vulkan/OpenGL/Metal | the GX2 API itself is implemented on Metal; no command packets, no command-processor emulation |
-| Shaders | Latte microcode → GLSL/SPIR-V/MSL (Cemu decompiler) | same decompiler (vendored), MSL only, persistent recipe cache |
+| Shaders | Latte microcode → GLSL/SPIR-V/MSL (Cemu decompiler) | same decompiler (vendored). Metal keeps a recipe cache. Vulkan setup compiles a recorded course list |
 | Threads | emulated cores with a cycle-quantum scheduler on host fibers | each guest thread is a host thread; a per-core scheduler reproduces Cafe OS priority rules |
 | Memory | emulated address space | guest memory mapped at a fixed host address; loads/stores are byte-swapped host accesses |
 | Audio / input / text entry | emulated AX DSP + host audio; configurable controllers; ImGui keyboard | AX mixing to CoreAudio; keyboard + up to four controllers as a GamePad and Pro Controllers; native macOS text field |
@@ -90,7 +90,9 @@ Cemu emulates that command processor: it parses the packets, rebuilds GPU regist
    - tracks which memory the GPU has written;
    - renders into Metal textures, including texture-array targets for shadow cascades.
 3. Shaders (Latte microcode) are translated to Metal Shading Language with Cemu's decompiler.
-   Every translated shader and pipeline is recorded in `~/Library/Caches/nsmbu/shaders.bin`; later launches replay it at startup, compiling in the background and on first use.
+   Every translated shader and pipeline is recorded in `~/Library/Caches/nsmbu/shaders.bin`. Later launches replay that file at startup, compiling in the background and on first use.
+   Vulkan setup compiles the recorded course shaders before play. The program bytes stay on the player's computer.
+   [Shader compile before the first course](../research/shader-precompile.md) describes the Vulkan course compile.
 4. Presentation models the display: 60 Hz vsync (the game's native rate), and an sRGB TV buffer.
    The TV and GamePad screens are separate windows.
 

@@ -83,6 +83,8 @@ ShaderStats shader_stats();
 uint64_t disk_shader_count();
 // Unique shaders this warm run has asked for, how many of those are ready, and whether one is still compiling.
 void warm_shader_counts(uint64_t& seen, uint64_t& done, bool& compiling);
+// Count one pipeline create in the warm total. The shader tally does not include it.
+void note_warm_extra();
 // Start compiles that were recorded while the scene count was still open. Later shaders compile at once.
 void release_warm_compiles(uint64_t frame);
 
