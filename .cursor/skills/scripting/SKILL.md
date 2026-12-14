@@ -74,6 +74,10 @@ nsmbu.leave()
 nsmbu.goto("1-1")
 nsmbu.ui()
 nsmbu.actors(limit=16, radius=400)
+nsmbu.overlay()
+nsmbu.overlay_open("cheats")
+nsmbu.overlay_click("Yoshi by player 1")
+nsmbu.overlay_close()
 nsmbu.picture("a.png", "b.png")
 nsmbu.close()
 ```
@@ -85,6 +89,15 @@ Button names: `A` `B` `X` `Y` `L` `R` `ZL` `ZR` `Plus` `Minus` `Home` `Up` `Down
 `nsmbu.log` returns the newest lines. `tag` keeps lines that contain that log tag. `lines` defaults to 40.
 `nsmbu.picture` writes one TV frame to each path.
 `nsmbu.ui` returns overlay, menu, and button rows. A selected row starts with `*`.
+`nsmbu.overlay` returns the settings state and one row for each control in the last drawn frame.
+`tab` is the open tab id.
+Each item has `name`, `id`, the normalized rect, and `checked` when it is a toggle.
+`nsmbu.overlay_open(tab)` opens Settings and selects that tab.
+`nsmbu.overlay_close()` closes it.
+`nsmbu.overlay_click(name)` clicks a control by its visible name.
+It retries while the overlay or a tab is still drawing.
+`nsmbu.overlay_click(x=..., y=...)` clicks a point in the TV window from 0 to 1.
+The click holds the button one frame, then releases it.
 `nsmbu.actors` returns one actor on each line.
 `nsmbu.status` returns an object with `frame`, `step`, `scene`, `course`, `map`, `pack`, and `player`.
 That object drops map fields. `nsmbu.exchange({"cmd": "status"})` returns `node_name`, `map_lock`, `map_x`, `node_x`, and `map_players`.

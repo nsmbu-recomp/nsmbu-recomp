@@ -8,7 +8,13 @@ Each update opens with a short summary, then New, Changed, and Fixed.
 
 ## [Unreleased]
 
-Settings lets the game show through, and the Lives buttons change the number in a level.
+Cheats can put a rideable Yoshi next to player 1, Settings lets the game show through, and the Lives buttons change the number in a level.
+
+### New
+
+- **Spawn a Yoshi next to player 1.**
+  **Settings → Cheats** has a Spawn section with a **Yoshi by player 1** button.
+  It puts a rideable Yoshi beside player 1 in the course you are in.
 
 ### Changed
 

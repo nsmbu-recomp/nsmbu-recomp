@@ -29,6 +29,10 @@ from .commands import (
     goto,
     leave,
     log,
+    overlay,
+    overlay_click,
+    overlay_close,
+    overlay_open,
     picture,
     press,
     rstick,
@@ -38,7 +42,7 @@ from .commands import (
     ui,
 )
 from .errors import GameError
-from .formatting import Status, format_actors, format_ui, status_line
+from .formatting import Overlay, Status, format_actors, format_ui, status_line
 from .game import close, open
 from .paths import (
     FULL_SAVE_DIR,
@@ -64,6 +68,7 @@ __all__ = [
     "FULL_SAVE_DIR",
     "GameError",
     "LAUNCH",
+    "Overlay",
     "PACKAGE_DIR",
     "ROOT",
     "SAVE_FILES",
@@ -81,6 +86,10 @@ __all__ = [
     "leave",
     "log",
     "open",
+    "overlay",
+    "overlay_click",
+    "overlay_close",
+    "overlay_open",
     "picture",
     "press",
     "rstick",

@@ -44,6 +44,35 @@ class Calls(unittest.TestCase):
                 }
             if payload["cmd"] == "log":
                 return {"ok": True, "lines": ["a", "b", "c"]}
+            if payload["cmd"] == "overlay":
+                return {
+                    "ok": True,
+                    "overlay": True,
+                    "tab": "cheats",
+                    "items": [
+                        {
+                            "name": "Enable cheats",
+                            "id": "Enable cheats",
+                            "tab": "cheats",
+                            "x0": 0.1,
+                            "y0": 0.2,
+                            "x1": 0.3,
+                            "y1": 0.4,
+                            "checked": 1,
+                        },
+                        {
+                            "name": "Yoshi by player 1",
+                            "id": "Yoshi by player 1",
+                            "tab": "cheats",
+                            "x0": 0.1,
+                            "y0": 0.5,
+                            "x1": 0.3,
+                            "y1": 0.6,
+                        },
+                    ],
+                }
+            if payload["cmd"] == "overlay_click" and payload.get("name") == "Missing":
+                raise nsmbu.GameError("no overlay control named Missing")
             if payload["cmd"] == "quit":
                 return {"ok": True}
             return {"ok": True}
@@ -110,6 +139,45 @@ class Calls(unittest.TestCase):
         text = nsmbu.ui()
         self.assertIn("menu=1 cursor=1", text)
         self.assertIn("*1 World", text)
+
+    def test_overlay_open_tab(self):
+        nsmbu.overlay_open("cheats")
+        self.assertEqual(self.seen[0], {"cmd": "overlay_open", "tab": "cheats"})
+
+    def test_overlay_open_keeps_tab(self):
+        nsmbu.overlay_open()
+        self.assertEqual(self.seen[0], {"cmd": "overlay_open"})
+
+    def test_overlay_close(self):
+        nsmbu.overlay_close()
+        self.assertEqual(self.seen[0], {"cmd": "overlay_close"})
+
+    def test_overlay_click_name(self):
+        nsmbu.overlay_click("Yoshi by player 1")
+        self.assertEqual(self.seen[0], {"cmd": "overlay_click", "name": "Yoshi by player 1"})
+
+    def test_overlay_click_point(self):
+        nsmbu.overlay_click(x=0.25, y=0.75)
+        self.assertEqual(self.seen[0], {"cmd": "overlay_click", "x": 0.25, "y": 0.75})
+
+    def test_overlay_click_needs_target(self):
+        with self.assertRaises(nsmbu.GameError):
+            nsmbu.overlay_click()
+
+    def test_overlay_click_missing(self):
+        with self.assertRaises(nsmbu.GameError):
+            nsmbu.overlay_click("Missing", timeout=0)
+
+    def test_overlay_object(self):
+        found = nsmbu.overlay()
+        self.assertTrue(found.open)
+        self.assertEqual(found.tab, "cheats")
+        self.assertEqual(found.names(), ["Enable cheats", "Yoshi by player 1"])
+        self.assertEqual(found.find("Enable cheats")["checked"], 1)
+        self.assertIsNone(found.find("Noclip"))
+        text = str(found)
+        self.assertIn("overlay=1 tab=cheats items=2", text)
+        self.assertIn("Enable cheats [x]", text)
 
     def test_log_keeps_tail(self):
         self.assertEqual(nsmbu.log(lines=2), "b\nc")

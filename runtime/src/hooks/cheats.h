@@ -21,6 +21,7 @@ void set_super_star(bool on);
 bool noclip();
 void set_noclip(bool on);
 void request_power(int mode);
+void spawn_yoshi();
 int pending_power();
 int power();
 void before_logic(Cpu* cpu);

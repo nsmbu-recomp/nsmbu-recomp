@@ -20,6 +20,7 @@ std::atomic<bool> g_super_star{false};
 std::atomic<bool> g_noclip{false};
 std::atomic<int> g_power_req{-1};
 std::atomic<int> g_power{-1};
+std::atomic<bool> g_yoshi_req{false};
 bool g_super_star_active = false;
 
 const uint32_t kCourse = GD(0x101D1598);
@@ -28,11 +29,14 @@ const uint32_t kTimer = GD(0x101D15F4);
 const uint32_t kField = GD(0x101D1604);
 const uint32_t kActorStatus = GD(0x101C30D0);
 const uint32_t kPlayerMgr = GD(0x101E6994);
+const uint32_t kActorMgr = GD(0x101C30C8);
+const uint32_t kProfileGet = GC(0x02019774);
 const uint32_t kSetPlayerMode = GC(0x02924E98);
 const uint32_t kSetStar = GC(0x0294FD04);
 const uint32_t kEndStar = GC(0x0294FF9C);
 const uint32_t kRemoveCollision = GC(0x020002CC);
 const uint32_t kReviveCollision = GC(0x02000328);
+const uint32_t kCreateLater = GC(0x02009954);
 
 constexpr uint32_t kFieldData = 0x10u;
 constexpr uint32_t kCourseData = 0x124u;
@@ -58,6 +62,16 @@ constexpr uint32_t kStarTimer = 0x277Cu;
 constexpr int kLives = 99;
 constexpr int kStarKeep = 0x3c0;
 constexpr uint32_t kStarSetDefault = 2u;
+constexpr int kYoshiProfile = 442;
+constexpr uint32_t kCreateParamSize = 0x2Cu;
+constexpr uint32_t kParam0 = 0x00u;
+constexpr uint32_t kParam1 = 0x04u;
+constexpr uint32_t kProfile = 0x0Cu;
+constexpr uint32_t kCreatePos = 0x10u;
+constexpr uint32_t kCreateAngle = 0x1Cu;
+constexpr uint32_t kCreateParamEx0 = 0x20u;
+constexpr uint32_t kProfileLoaded = 0x0Cu;
+constexpr float kYoshiSpawnOffset = 1.5f;
 constexpr uint32_t kFireBallLandBase = 0x64u;
 constexpr uint32_t kFireBallSwimBase = 0x84u;
 constexpr uint32_t kFireBallPlayerStride = 8u;
@@ -407,6 +421,40 @@ void noclip_after(Cpu* cpu, bool on, bool course) {
     }
 }
 
+void spawn_yoshi_now(Cpu* cpu, bool course) {
+    if (!course) return;
+    const uint32_t mgr = ld32(kActorMgr);
+    if (!mgr) return;
+    const uint32_t actor = player_actor(0);
+    if (!actor) return;
+    // Profile::get keeps the list address inside the game, so each build reads
+    // its own list. A mapped list address was wrong on a base disc.
+    const uint32_t profile = guest_call(cpu, kProfileGet, {(uint32_t)kYoshiProfile});
+    if (!profile) return;
+    // A course that never draws a Yoshi can have its model archive out of memory.
+    // Creating the actor there reaches animation code with no resource and stops
+    // the game, so wait for a state that has it.
+    if (!ld8(profile + kProfileLoaded)) {
+        LOG("[cheats] Yoshi resources are not loaded yet");
+        return;
+    }
+    const uint32_t param = mem::host_alloc(kCreateParamSize, 4);
+    if (!param) return;
+    for (uint32_t off = 0; off < kCreateParamSize; off += 4) st32(param + off, 0);
+    const bool left = ld32(actor + kDirection) == 1;
+    const float x = fval(ld32(actor + kPos)) + (left ? -kYoshiSpawnOffset : kYoshiSpawnOffset);
+    st32(param + kParam0, 0);
+    st32(param + kParam1, 0);
+    st32(param + kProfile, profile);
+    st32(param + kCreatePos, fbits(x));
+    st32(param + kCreatePos + 4, ld32(actor + kPos + 4));
+    st32(param + kCreatePos + 8, ld32(actor + kPos + 8));
+    st32(param + kCreateAngle, 0);
+    st32(param + kCreateParamEx0, 0);
+    guest_call(cpu, kCreateLater, {mgr, param});
+    LOG("[cheats] spawn Yoshi at %.1f, %.1f, %.1f", x, fval(ld32(param + kCreatePos + 4)), fval(ld32(param + kCreatePos + 8)));
+}
+
 }
 
 bool enabled() { return g_enabled.load(std::memory_order_relaxed); }
@@ -451,6 +499,10 @@ void request_power(int mode) {
     if (mode < 0 || mode > 8) return;
     g_power_req.store(mode, std::memory_order_relaxed);
 }
+void spawn_yoshi() {
+    if (!g_enabled.load(std::memory_order_relaxed)) return;
+    g_yoshi_req.store(true, std::memory_order_relaxed);
+}
 int pending_power() { return g_power_req.load(std::memory_order_relaxed); }
 int power() { return g_power.load(std::memory_order_relaxed); }
 
@@ -471,6 +523,7 @@ void before_logic(Cpu* cpu) {
     if (g_lives.load(std::memory_order_relaxed)) keep_lives();
     keep_time(g_freeze_time.load(std::memory_order_relaxed), course);
     clear_fireball_cooldown(g_rapid_fire.load(std::memory_order_relaxed), course);
+    if (g_yoshi_req.exchange(false, std::memory_order_relaxed)) spawn_yoshi_now(cpu, course);
     give_power(cpu, course);
     for (int i = 0; i < 13; i++) cpu->r[i] = gpr[i];
 }

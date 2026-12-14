@@ -52,6 +52,31 @@ A debug build listens on `127.0.0.1`.
 The log line `[scripting]` names the URL.
 The listener is not built for Windows.
 
+## Settings overlay
+
+A script can open Settings and click a control without the host mouse.
+`nsmbu.overlay()` returns the open state, the tab id, and one row for each control in the last drawn frame.
+Each row has `name`, `id`, the normalized rect, and `checked` when the control is a toggle.
+The rect is relative to the TV window, from 0 to 1.
+`nsmbu.overlay_open(tab)` opens Settings and selects a tab such as `cheats`.
+`nsmbu.overlay_close()` closes Settings.
+`nsmbu.overlay_click(name)` clicks a control by its visible name.
+It resolves the name against the last drawn frame and retries while the overlay draws.
+`nsmbu.overlay_click(x=..., y=...)` clicks a point in the TV window.
+The click holds the left button one frame, then releases it.
+
+```python
+import nsmbu
+
+nsmbu.overlay_open("cheats")
+nsmbu.overlay_click("Yoshi by player 1")
+print(nsmbu.overlay())
+nsmbu.overlay_close()
+```
+
+The overlay must be open before a click.
+A control that is disabled, such as a cheat button while cheats are off, ignores the click.
+
 ## Map exit scripts
 
 Two scripts compare a quit after you enter course `1-2` from the map with a quit after `--open 1-2`.

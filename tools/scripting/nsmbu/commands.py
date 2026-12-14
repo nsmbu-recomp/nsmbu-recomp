@@ -1,9 +1,10 @@
 """One command to the live game, and the calls a script makes most."""
 import os
+import time
 
 from . import paths, sessions, transport
 from .errors import GameError
-from .formatting import Status, format_actors, format_ui
+from .formatting import Overlay, Status, format_actors, format_ui
 
 BUTTONS = {
     "A": 0x8000,
@@ -99,6 +100,44 @@ def goto(place):
 
 def ui():
     return format_ui(exchange({"cmd": "ui"}))
+
+
+def overlay():
+    """Return the settings overlay state and its clickable controls."""
+    return Overlay(exchange({"cmd": "overlay"}))
+
+
+def overlay_open(tab=None):
+    """Open the settings overlay. A tab id such as "cheats" selects that tab."""
+    payload = {"cmd": "overlay_open"}
+    if tab:
+        payload["tab"] = tab
+    exchange(payload)
+
+
+def overlay_close():
+    exchange({"cmd": "overlay_close"})
+
+
+def overlay_click(name=None, x=None, y=None, timeout=5):
+    """Click a control by name, or a point in the TV window given as 0..1.
+
+    A name is resolved against the controls drawn in the last frame, so this
+    retries while the overlay opens or a tab draws.
+    """
+    if name is not None:
+        deadline = time.time() + float(timeout)
+        while True:
+            try:
+                exchange({"cmd": "overlay_click", "name": name})
+                return
+            except GameError as e:
+                if "no overlay control" not in str(e) or time.time() >= deadline:
+                    raise
+            time.sleep(0.1)
+    if x is None or y is None:
+        raise GameError("overlay_click needs a name or x and y")
+    exchange({"cmd": "overlay_click", "x": float(x), "y": float(y)})
 
 
 def actors(limit=None, radius=None):

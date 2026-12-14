@@ -263,6 +263,33 @@ std::string handle_actors(int id, int limit, float radius) {
     return mods::json::dump(v);
 }
 
+std::string handle_overlay(int id) {
+    const std::vector<overlay::Item> items = overlay::items();
+    mods::json::Value v;
+    v.type = mods::json::Value::Object;
+    v.object["id"] = id;
+    v.object["ok"] = true;
+    v.object["overlay"] = overlay::is_open();
+    v.object["tab"] = overlay::settings_tab();
+    mods::json::Value rows;
+    rows.type = mods::json::Value::Array;
+    for (const overlay::Item& item : items) {
+        mods::json::Value row;
+        row.type = mods::json::Value::Object;
+        row.object["name"] = item.name;
+        row.object["id"] = item.id;
+        row.object["tab"] = item.tab;
+        row.object["x0"] = (double)item.x0;
+        row.object["y0"] = (double)item.y0;
+        row.object["x1"] = (double)item.x1;
+        row.object["y1"] = (double)item.y1;
+        if (item.checked >= 0) row.object["checked"] = item.checked;
+        rows.array.push_back(std::move(row));
+    }
+    v.object["items"] = std::move(rows);
+    return mods::json::dump(v);
+}
+
 std::string handle_log(int id, const std::string& tag) {
     std::vector<std::string> lines;
     log_ring_copy(lines);
@@ -425,6 +452,44 @@ void handle_request(const mods::json::Value& req) {
     if (cmd == "ui") {
         std::lock_guard<std::mutex> lk(g_mu);
         g_jobs.push_back(GuestJob{id, GuestOp::Ui, {}});
+        return;
+    }
+    if (cmd == "overlay") {
+        queue_line(handle_overlay(id));
+        return;
+    }
+    if (cmd == "overlay_open") {
+        const std::string tab = req.get("tab").string();
+        overlay::script_open(tab.empty() ? nullptr : tab.c_str());
+        queue_line(response_ok(id));
+        return;
+    }
+    if (cmd == "overlay_close") {
+        overlay::script_close();
+        queue_line(response_ok(id));
+        return;
+    }
+    if (cmd == "overlay_click") {
+        const std::string name = req.get("name").string();
+        if (!name.empty()) {
+            if (!overlay::script_click_item(name.c_str())) {
+                queue_line(response_err(id, "no overlay control named " + name));
+                return;
+            }
+            queue_line(response_ok(id));
+            return;
+        }
+        const auto& xv = req.get("x");
+        const auto& yv = req.get("y");
+        if (xv.type != mods::json::Value::Number || yv.type != mods::json::Value::Number) {
+            queue_line(response_err(id, "overlay_click needs name or x and y"));
+            return;
+        }
+        if (!overlay::script_click_at(float(xv.number), float(yv.number))) {
+            queue_line(response_err(id, "the settings overlay is closed"));
+            return;
+        }
+        queue_line(response_ok(id));
         return;
     }
     if (cmd == "actors") {

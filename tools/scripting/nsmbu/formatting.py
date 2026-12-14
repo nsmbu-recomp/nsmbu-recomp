@@ -48,6 +48,44 @@ class Status:
         return self._line
 
 
+class Overlay:
+    """One settings overlay reply: open state, tab id, and clickable controls."""
+
+    def __init__(self, reply):
+        self.open = bool(reply.get("overlay"))
+        self.tab = reply.get("tab") or ""
+        self.items = list(reply.get("items") or [])
+
+    def names(self):
+        return [item.get("name", "") for item in self.items]
+
+    def find(self, name):
+        for item in self.items:
+            if item.get("name") == name or item.get("id") == name:
+                return item
+        return None
+
+    def __str__(self):
+        lines = [f"overlay={1 if self.open else 0} tab={self.tab or '-'} items={len(self.items)}"]
+        for item in self.items:
+            checked = item.get("checked")
+            mark = "" if checked is None else f" [{'x' if checked else ' '}]"
+            lines.append(
+                "{name}{mark} | {x0:.3f},{y0:.3f} - {x1:.3f},{y1:.3f}".format(
+                    name=item.get("name", ""),
+                    mark=mark,
+                    x0=float(item.get("x0", 0)),
+                    y0=float(item.get("y0", 0)),
+                    x1=float(item.get("x1", 0)),
+                    y1=float(item.get("y1", 0)),
+                )
+            )
+        return "\n".join(lines)
+
+    def __repr__(self):
+        return self.__str__()
+
+
 def format_ui(reply):
     head = f"overlay={1 if reply.get('overlay') else 0} menu={1 if reply.get('menu') else 0}"
     if "cursor" in reply:

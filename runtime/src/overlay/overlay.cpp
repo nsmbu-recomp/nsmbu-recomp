@@ -215,6 +215,132 @@ Ui U;
 bool controller_down(int p) { return U.values[p] > 0.5f; }
 bool controller_pressed(int p) { return U.values[p] > 0.5f && U.prev[p] <= 0.5f; }
 
+// Scripted overlay access. The render thread builds g_items_frame while it
+// draws, then publishes it for the scripting listener. Requests go the other
+// way and are applied here on the render thread.
+struct ScriptRequest {
+    enum Kind { Open, Close, Click } kind;
+    std::string tab;
+    float x = 0, y = 0;
+};
+
+std::mutex g_script_mu;
+std::vector<ScriptRequest> g_script_requests;
+std::mutex g_items_mu;
+std::vector<Item> g_items;
+std::vector<Item> g_items_frame;
+
+struct PendingClick { bool active = false; float x = 0, y = 0; int stage = 0; };
+PendingClick g_click;
+
+void track_item(const char* label, int checked = -1) {
+    if (!label || !*label) return;
+    ImGuiIO& io = ImGui::GetIO();
+    if (io.DisplaySize.x <= 0 || io.DisplaySize.y <= 0) return;
+    if (!ImGui::IsItemVisible()) return;
+    const ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
+    if (b.x <= a.x || b.y <= a.y) return;
+    if (g_items_frame.size() >= 512) return;
+    Item item{};
+    const char* sep = strstr(label, "##");
+    size_t n = sep ? (size_t)(sep - label) : strlen(label);
+    if (n >= sizeof item.name) n = sizeof item.name - 1;
+    memcpy(item.name, label, n);
+    item.name[n] = 0;
+    std::snprintf(item.id, sizeof item.id, "%s", label);
+    std::snprintf(item.tab, sizeof item.tab, "%s", settings_tab());
+    item.x0 = a.x / io.DisplaySize.x;
+    item.y0 = a.y / io.DisplaySize.y;
+    item.x1 = b.x / io.DisplaySize.x;
+    item.y1 = b.y / io.DisplaySize.y;
+    item.checked = checked;
+    g_items_frame.push_back(item);
+}
+
+bool ov_button(const char* label, const ImVec2& size = ImVec2(0, 0)) {
+    const bool pressed = ImGui::Button(label, size);
+    track_item(label);
+    return pressed;
+}
+
+bool ov_checkbox(const char* label, bool* value) {
+    const bool changed = ImGui::Checkbox(label, value);
+    track_item(label, *value ? 1 : 0);
+    return changed;
+}
+
+bool ov_radio(const char* label, bool active) {
+    const bool clicked = ImGui::RadioButton(label, active);
+    track_item(label, active ? 1 : 0);
+    return clicked;
+}
+
+bool ov_selectable(const char* label, bool selected = false) {
+    const bool clicked = ImGui::Selectable(label, selected);
+    track_item(label, selected ? 1 : 0);
+    return clicked;
+}
+
+void apply_script_requests() {
+    std::vector<ScriptRequest> requests;
+    {
+        std::lock_guard<std::mutex> lk(g_script_mu);
+        requests.swap(g_script_requests);
+    }
+    for (const ScriptRequest& r : requests) {
+        if (r.kind == ScriptRequest::Open) {
+            if (!r.tab.empty()) {
+                for (int i = 0; i < kTabs; i++) {
+                    if (r.tab == kTabIds[i]) {
+                        U.select_tab = i;
+                        U.tab = i;
+                        g_tab_pub.store(i, std::memory_order_relaxed);
+                        break;
+                    }
+                }
+            }
+            set_open(true);
+        } else if (r.kind == ScriptRequest::Close) {
+            set_open(false);
+        } else if (r.kind == ScriptRequest::Click && is_open()) {
+            g_click = {true, r.x, r.y, 0};
+        }
+    }
+}
+
+void pump_script_click() {
+    if (!g_click.active) return;
+    Event e{};
+    if (g_click.stage == 0) {
+        e.kind = Event::MousePos;
+        e.x = g_click.x;
+        e.y = g_click.y;
+        push(e);
+        Event b{};
+        b.kind = Event::MouseButton;
+        b.code = 0;
+        b.down = true;
+        push(b);
+        g_click.stage = 1;
+    } else {
+        e.kind = Event::MouseButton;
+        e.code = 0;
+        e.down = false;
+        push(e);
+        g_click.active = false;
+    }
+}
+
+void publish_items() {
+    std::lock_guard<std::mutex> lk(g_items_mu);
+    g_items = g_items_frame;
+}
+
+void clear_items() {
+    std::lock_guard<std::mutex> lk(g_items_mu);
+    g_items.clear();
+}
+
 void post_changed(std::function<void()> fn) {
     hostui::post([fn] {
         fn();
@@ -549,14 +675,14 @@ void warn(const char* fmt, ...) {
 
 bool radio(const char* label, bool active, bool enabled = true) {
     ImGui::BeginDisabled(!enabled);
-    bool clicked = ImGui::RadioButton(label, active) && !active;
+    bool clicked = ov_radio(label, active) && !active;
     ImGui::EndDisabled();
     return clicked;
 }
 bool check(const char* label, bool value, bool* out, bool enabled = true) {
     ImGui::BeginDisabled(!enabled);
     bool v = value;
-    bool changed = ImGui::Checkbox(label, &v);
+    bool changed = ov_checkbox(label, &v);
     ImGui::EndDisabled();
     *out = v;
     return changed;
@@ -575,7 +701,7 @@ void tab_saves() {
     refresh_slots(false);
     note("%s", save_preview::summary(U.game_save).c_str());
     if (hostui::can_open_folder() && !config::save_dir.empty()) {
-        if (ImGui::Button("Open saves folder")) {
+        if (ov_button("Open saves folder")) {
             std::string d = config::save_dir;
             hostui::post([d] { hostui::open_folder(d); });
         }
@@ -626,13 +752,13 @@ void tab_saves() {
                 }
             }
             ImGui::TableNextColumn();
-            if (ImGui::Button("Save")) {
+            if (ov_button("Save")) {
                 ss::request_save(i);
                 U.slots_time = -1;
             }
             ImGui::SameLine();
             ImGui::BeginDisabled(!s.used || !s.compatible);
-            if (ImGui::Button("Load")) {
+            if (ov_button("Load")) {
                 ss::request_load(i);
                 set_open(false);
             }
@@ -643,7 +769,7 @@ void tab_saves() {
     }
 
     static double copiedAt = -10;
-    if (ImGui::Button("Copy save for bug report")) {
+    if (ov_button("Copy save for bug report")) {
         std::string text = ss::bug_report_text();
         hostui::post([text] { hostui::set_clipboard(text); });
         copiedAt = ImGui::GetTime();
@@ -678,7 +804,7 @@ void tab_saves() {
         hostui::post([gp] { screenshot::set_gamepad_too(gp); });
     help("A second file, ..._GamePad.png, while the GamePad picture is on screen (its window or the overlay in the TV picture).");
     if (hostui::can_open_folder()) {
-        if (ImGui::Button("Open screenshots folder")) {
+        if (ov_button("Open screenshots folder")) {
             std::string d = screenshot::dir();
             hostui::post([d] { hostui::open_folder(d); });
         }
@@ -697,7 +823,7 @@ void tab_saves() {
         const crashrec::AutoInfo& a = U.autos[i];
         ImGui::PushID(100 + i);
         ImGui::BeginDisabled(!a.used);
-        if (ImGui::Button("Load")) {
+        if (ov_button("Load")) {
             crashrec::request_load(i);
             set_open(false);
         }
@@ -715,7 +841,7 @@ void tab_graphics() {
     heading("GPU driver (Snapdragon / Adreno)");
     note("Active: %s", gfxvk::drivers::active_name().c_str());
     auto driver_action = [](auto fn) { hostui::post([fn] { try { fn(); } catch (const std::exception& e) { LOG("[vulkan driver] %s", e.what()); } }); };
-    if (ImGui::Button("Install driver ZIP...")) driver_action([] { gfxvk::drivers::request_install(); });
+    if (ov_button("Install driver ZIP...")) driver_action([] { gfxvk::drivers::request_install(); });
     auto selected = gfxvk::drivers::selection();
     if (radio("System driver", selected.empty())) driver_action([] { gfxvk::drivers::select(""); });
     for (const auto& driver : gfxvk::drivers::installed()) {
@@ -724,7 +850,7 @@ void tab_graphics() {
         if (radio((driver.name + " " + driver.version).c_str(), selected == id))
             driver_action([id] { gfxvk::drivers::select(id); });
         ImGui::SameLine();
-        if (ImGui::Button("Remove")) driver_action([id] { gfxvk::drivers::remove(id); });
+        if (ov_button("Remove")) driver_action([id] { gfxvk::drivers::remove(id); });
         ImGui::PopID();
     }
     note("%s", gfxvk::drivers::message().c_str());
@@ -744,7 +870,7 @@ void tab_graphics() {
         if (render::restart_pending()) {
             note("The game uses %s after a restart. This relaunches the app. Progress since your last save is lost.",
                  render::api_name(render::preferred()));
-            if (ImGui::Button("Restart now")) hostui::post([] { render::restart(); });
+            if (ov_button("Restart now")) hostui::post([] { render::restart(); });
         }
     }
     heading("Frame rate (experimental)");
@@ -951,7 +1077,7 @@ void tab_graphics() {
 #ifndef _WIN32
         else if (gfxvk::gpu_restart_pending(saved, gfxvk::active_gpu_identity, gfxvk::active_gpu_kind, haveDiscrete, haveIntegrated)) {
             note("Progress since your last save is lost if you restart now.");
-            if (ImGui::Button("Restart now##gpu")) hostui::post([] { render::restart(); });
+            if (ov_button("Restart now##gpu")) hostui::post([] { render::restart(); });
         }
 #endif
         if (!gfxvk::gpu_fallback.empty()) note("%s", gfxvk::gpu_fallback.c_str());
@@ -986,8 +1112,9 @@ void tab_audio() {
             hostui::set("audioVolume", buf);
         });
     }
+    track_item("Volume");
     ImGui::SameLine();
-    if (ImGui::Button("100%##volume")) {
+    if (ov_button("100%##volume")) {
         audio::set_volume(1.0f);
         hostui::post([] { hostui::set("audioVolume", "1"); });
     }
@@ -1127,7 +1254,7 @@ void package_controls() {
     for (const auto& mod : installed) {
         ImGui::PushID(mod.id.c_str());
         bool on = mod.enabled;
-        bool toggled = ImGui::Checkbox("##package_enabled", &on);
+        bool toggled = ov_checkbox("##package_enabled", &on);
         if (test_enable && mod.id == test_enable) { toggled = on = true; test_enable = nullptr; }
         if (toggled) enable(mod.id, on, error);
         ImGui::SameLine();
@@ -1148,7 +1275,7 @@ void package_controls() {
                 ImGui::PushID(option.id.c_str());
                 if (option.type == "bool") {
                     bool value = option.value.boolean;
-                    if (ImGui::Checkbox(option.name.c_str(), &value)) configure(mod.id, option.id, value, error);
+                    if (ov_checkbox(option.name.c_str(), &value)) configure(mod.id, option.id, value, error);
                 } else if (option.type == "number") {
                     double step = option.step > 0 ? option.step : 1;
                     double span = (option.maximum - option.minimum) / step;
@@ -1164,6 +1291,7 @@ void package_controls() {
                             if (snapped > option.maximum) snapped = option.maximum;
                             configure(mod.id, option.id, snapped, error);
                         }
+                        track_item(option.name.c_str());
                     } else {
                         double value = option.value.number;
                         if (ImGui::SliderScalar(option.name.c_str(), ImGuiDataType_Double, &value,
@@ -1187,7 +1315,7 @@ void package_controls() {
                 } else if (option.type == "enum") {
                     if (ImGui::BeginCombo(option.name.c_str(), option.value.text.c_str())) {
                         for (const auto& choice : option.choices)
-                            if (ImGui::Selectable(choice.c_str(), choice == option.value.text))
+                            if (ov_selectable(choice.c_str(), choice == option.value.text))
                                 configure(mod.id, option.id, choice, error);
                         ImGui::EndCombo();
                     }
@@ -1223,7 +1351,7 @@ void power_button(const char* label, int mode, int current, bool enabled) {
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered, face);
     }
     ImGui::BeginDisabled(!enabled);
-    if (ImGui::Button(label)) cheats::request_power(mode);
+    if (ov_button(label)) cheats::request_power(mode);
     ImGui::EndDisabled();
     if (on) ImGui::PopStyleColor(2);
 }
@@ -1244,17 +1372,17 @@ void tab_cheats() {
     help("Keeps Mario at 99 lives.");
     ImGui::SameLine();
     ImGui::BeginDisabled(!on);
-    if (ImGui::Button("+1")) cheats::add_lives(1);
+    if (ov_button("+1")) cheats::add_lives(1);
     ImGui::SameLine();
-    if (ImGui::Button("+5")) cheats::add_lives(5);
+    if (ov_button("+5")) cheats::add_lives(5);
     ImGui::SameLine();
-    if (ImGui::Button("+10")) cheats::add_lives(10);
+    if (ov_button("+10")) cheats::add_lives(10);
     ImGui::SameLine();
-    if (ImGui::Button("-1")) cheats::add_lives(-1);
+    if (ov_button("-1")) cheats::add_lives(-1);
     ImGui::SameLine();
-    if (ImGui::Button("-5")) cheats::add_lives(-5);
+    if (ov_button("-5")) cheats::add_lives(-5);
     ImGui::SameLine();
-    if (ImGui::Button("-10")) cheats::add_lives(-10);
+    if (ov_button("-10")) cheats::add_lives(-10);
     ImGui::EndDisabled();
     if (check("Infinite time", cheats::infinite_time(), &v, on)) {
         cheats::set_infinite_time(v);
@@ -1263,27 +1391,27 @@ void tab_cheats() {
     help("Stops the course timer at the current value.");
     ImGui::SameLine();
     ImGui::BeginDisabled(!on);
-    if (ImGui::Button("999")) cheats::set_time_seconds(999);
+    if (ov_button("999")) cheats::set_time_seconds(999);
     ImGui::SameLine();
-    if (ImGui::Button("+100")) cheats::add_time_seconds(100);
+    if (ov_button("+100")) cheats::add_time_seconds(100);
     ImGui::SameLine();
-    if (ImGui::Button("-100")) cheats::add_time_seconds(-100);
+    if (ov_button("-100")) cheats::add_time_seconds(-100);
     ImGui::EndDisabled();
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted("Coins");
     ImGui::SameLine();
     ImGui::BeginDisabled(!on);
-    if (ImGui::Button("+1##coins")) cheats::add_coins(1);
+    if (ov_button("+1##coins")) cheats::add_coins(1);
     ImGui::SameLine();
-    if (ImGui::Button("+5##coins")) cheats::add_coins(5);
+    if (ov_button("+5##coins")) cheats::add_coins(5);
     ImGui::SameLine();
-    if (ImGui::Button("+10##coins")) cheats::add_coins(10);
+    if (ov_button("+10##coins")) cheats::add_coins(10);
     ImGui::SameLine();
-    if (ImGui::Button("-1##coins")) cheats::add_coins(-1);
+    if (ov_button("-1##coins")) cheats::add_coins(-1);
     ImGui::SameLine();
-    if (ImGui::Button("-5##coins")) cheats::add_coins(-5);
+    if (ov_button("-5##coins")) cheats::add_coins(-5);
     ImGui::SameLine();
-    if (ImGui::Button("-10##coins")) cheats::add_coins(-10);
+    if (ov_button("-10##coins")) cheats::add_coins(-10);
     ImGui::EndDisabled();
     if (check("Rapid fireballs", cheats::rapid_fire(), &v, on)) {
         cheats::set_rapid_fire(v);
@@ -1300,6 +1428,12 @@ void tab_cheats() {
         hostui::post([v] { hostui::set("noclip", v ? "1" : "0"); });
     }
     help("Turns off gravity and collision. Up and down float. Left and right move.");
+
+    heading("Spawn");
+    ImGui::BeginDisabled(!on);
+    if (ov_button("Yoshi by player 1")) cheats::spawn_yoshi();
+    ImGui::EndDisabled();
+    help("Spawns a rideable Yoshi next to player 1 in a course.");
 
     heading("Power-up");
     note("Click a power-up to give it to Mario in a course.");
@@ -1318,7 +1452,7 @@ void tab_mods() {
     heading("Mod manager");
     auto path = mods::packages::directory();
     if (hostui::can_open_folder() && !path.empty()) {
-        if (ImGui::Button("Open mods folder")) {
+        if (ov_button("Open mods folder")) {
             hostui::post([path] { hostui::open_folder(path); });
         }
     } else if (!path.empty()) {
@@ -1517,7 +1651,7 @@ void bind_slot(const input_map::Mapping& m, int action, int col, int index, int 
     ImGui::PushID(col);
     if (want_focus == index && U.cap_col == col) ImGui::SetKeyboardFocusHere();
     const std::string caption = slot_caption(m, action, col);
-    if (ImGui::Button(caption.c_str(), ImVec2(-1.0f, 0.0f)) && U.cap_action < 0) start_capture(action, col, index);
+    if (ov_button(caption.c_str(), ImVec2(-1.0f, 0.0f)) && U.cap_action < 0) start_capture(action, col, index);
     const bool clear = U.cap_action < 0 && (ImGui::IsItemClicked(ImGuiMouseButton_Right) ||
                                             (ImGui::IsItemFocused() && (ImGui::IsKeyPressed(ImGuiKey_Delete, false) ||
                                                                         ImGui::IsKeyPressed(ImGuiKey_GamepadFaceLeft, false))));
@@ -1590,6 +1724,7 @@ void gyro_section() {
     ImGui::SetNextItemWidth(220);
     if (ImGui::SliderFloat("Sensitivity left/right", &g.tuning.sensitivity_x, lo, hi, "%.2fx", ImGuiSliderFlags_Logarithmic))
         save_gyro(g);
+    track_item("Sensitivity left/right");
     bool inv = g.tuning.invert_x;
 #ifdef __ANDROID__
     flow::next(flow::check("Invert left/right"));
@@ -1603,6 +1738,7 @@ void gyro_section() {
     ImGui::SetNextItemWidth(220);
     if (ImGui::SliderFloat("Sensitivity up/down", &g.tuning.sensitivity_y, lo, hi, "%.2fx", ImGuiSliderFlags_Logarithmic))
         save_gyro(g);
+    track_item("Sensitivity up/down");
     inv = g.tuning.invert_y;
 #ifdef __ANDROID__
     flow::next(flow::check("Invert up/down"));
@@ -1618,6 +1754,7 @@ void gyro_section() {
         ImGui::SetNextItemWidth(220);
         if (ImGui::SliderFloat("Mouse degrees per point", &g.mouse_degrees, 0.01f, 1.0f, "%.3f", ImGuiSliderFlags_Logarithmic))
             save_gyro(g);
+        track_item("Mouse degrees per point");
         help("How far one point of mouse movement turns the GamePad, before the sensitivity above. "
              "The pointer is captured while the game aims.");
     }
@@ -1648,9 +1785,10 @@ void gyro_section() {
             g.dsu_slot = slot - 1;
             save_gyro(g);
         }
+        track_item("Controller slot");
         help("A Cemuhook server such as DS4Windows, BetterJoy, or a phone app. The usual address is 127.0.0.1 port 26760.");
     }
-    if (ImGui::Button("Recalibrate now")) motion::recalibrate();
+    if (ov_button("Recalibrate now")) motion::recalibrate();
     help("If the view drifts while the controller rests, recalibrate and set it down for a second.");
     note("%s", motion::status().c_str());
 }
@@ -1856,13 +1994,13 @@ void tab_controls() {
         ImGui::SameLine();
         ImGui::SetNextItemWidth(360);
         if (ImGui::BeginCombo("##player-controller", current.c_str())) {
-            if (ImGui::Selectable("None", current_id == 0)) input::assign_controller(p, 0);
+            if (ov_selectable("None", current_id == 0)) input::assign_controller(p, 0);
             for (const auto& d : devices) {
                 std::string label = d.name;
                 if (names[d.name] > 1) label += " " + std::to_string(++seen[d.name]);
                 if (d.player >= 0 && d.player != p) label += " (Player " + std::to_string(d.player + 1) + ")";
                 label += "##" + std::to_string(d.id);
-                if (ImGui::Selectable(label.c_str(), d.id == current_id)) input::assign_controller(p, d.id);
+                if (ov_selectable(label.c_str(), d.id == current_id)) input::assign_controller(p, d.id);
             }
             ImGui::EndCombo();
         }
@@ -1912,6 +2050,7 @@ void tab_controls() {
         m.deadzone = std::clamp(dz / 100.0f, 0.0f, 0.9f);
         input_map::set_player(p, m);
     }
+    track_item("Stick dead zone");
     if (ImGui::IsItemFocused() && U.gamepad_navigation.controller_active() && U.cap_action < 0) {
         int dir = 0;
         if (U.values[input_map::kPadDLeft] > 0.5f || U.values[input_map::kPadLSLeft] > 0.5f) dir = -1;
@@ -1951,7 +2090,7 @@ void tab_controls() {
 #ifdef __ANDROID__
     flow::next(flow::button("Copy to other players"), gap);
 #endif
-    if (ImGui::Button("Copy to other players")) input_map::copy_controller(p);
+    if (ov_button("Copy to other players")) input_map::copy_controller(p);
     help("Copies this player's controller buttons, stick dead zone, and up/down invert to the other players once. "
          "The keyboard stays with Player 1. Pick another player to change that controller.");
 #ifdef __ANDROID__
@@ -1959,7 +2098,7 @@ void tab_controls() {
 #else
     ImGui::SameLine(0, 24);
 #endif
-    if (ImGui::Button("Reset to defaults")) U.reset_confirm = true;
+    if (ov_button("Reset to defaults")) U.reset_confirm = true;
     if (U.cap_action < 0 && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId) &&
         ImGui::IsKeyPressed(ImGuiKey_GamepadFaceUp, false))
         U.reset_confirm = true;
@@ -2092,13 +2231,13 @@ void reset_popup() {
     ImGui::SetNextWindowPos(center, ImGuiCond_Always, ImVec2(0.5f, 0.5f));
     if (!ImGui::BeginPopupModal("Reset controls?###reset-controls", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
     ImGui::TextUnformatted("Reset this player's controls to the defaults?");
-    if (ImGui::Button("Keep", ImVec2(140, 0)) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) ||
+    if (ov_button("Keep", ImVec2(140, 0)) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) ||
         ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
         U.reset_confirm = false;
         ImGui::CloseCurrentPopup();
     }
     ImGui::SameLine();
-    if (ImGui::Button("Reset", ImVec2(140, 0))) {
+    if (ov_button("Reset", ImVec2(140, 0))) {
         input_map::set_player(U.control_player, input_map::Mapping::defaults());
         U.reset_confirm = false;
         ImGui::CloseCurrentPopup();
@@ -2130,14 +2269,14 @@ void exit_popup() {
     const bool armed = !U.popup_block;
     U.popup_block = false;
     ImGui::SetKeyboardFocusHere();
-    const bool stay = ImGui::Button("Stay", ImVec2(140, 0));
+    const bool stay = ov_button("Stay", ImVec2(140, 0));
     if (armed && (stay || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) ||
                   ImGui::IsKeyPressed(ImGuiKey_Escape, false))) {
         U.exit_warn = false;
         ImGui::CloseCurrentPopup();
     }
     ImGui::SameLine();
-    if (ImGui::Button("Leave", ImVec2(140, 0))) {
+    if (ov_button("Leave", ImVec2(140, 0))) {
         U.exit_warn = false;
         U.allow_close = true;
         ImGui::CloseCurrentPopup();
@@ -2155,13 +2294,13 @@ void restart_confirm() {
     ImGui::PushTextWrapPos(ImGui::GetFontSize() * 28.0f);
     ImGui::TextWrapped("%s This relaunches the app. Progress since your last save is lost.", U.restart_why.c_str());
     ImGui::PopTextWrapPos();
-    if (ImGui::Button("Restart now", ImVec2(140, 0))) {
+    if (ov_button("Restart now", ImVec2(140, 0))) {
         U.restart_confirm = false;
         ImGui::CloseCurrentPopup();
         hostui::post([] { render::restart(); });
     }
     ImGui::SameLine();
-    if (ImGui::Button("Cancel", ImVec2(140, 0))) {
+    if (ov_button("Cancel", ImVec2(140, 0))) {
         U.restart_confirm = false;
         ImGui::CloseCurrentPopup();
     }
@@ -2169,7 +2308,7 @@ void restart_confirm() {
 }
 
 void restart_button(const char* why) {
-    if (ImGui::Button("Restart now")) ask_restart(why);
+    if (ov_button("Restart now")) ask_restart(why);
 }
 
 bool env_text_has(const char* hay, const char* needle) {
@@ -2347,7 +2486,7 @@ static void open_installer() {
 
 void tab_android() {
     heading("Installer");
-    if (ImGui::Button("Quit to the installer")) open_installer();
+    if (ov_button("Quit to the installer")) open_installer();
     help("Leaves the game and opens the installer.");
     note("The app icon skips the installer once a game is ready.");
     note("A new version of the app opens the installer. The next open of that version starts the game.");
@@ -2701,7 +2840,7 @@ void settings_tab_button(int i) {
     ImGui::PushStyleColor(ImGuiCol_Button, face);
     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, face);
     ImGui::PushStyleColor(ImGuiCol_ButtonActive, face);
-    const bool pressed = ImGui::Button(kTabNames[i]);
+    const bool pressed = ov_button(kTabNames[i]);
     const bool tapped = ImGui::IsItemHovered() && ImGui::IsMouseClicked(ImGuiMouseButton_Left);
     ImGui::PopStyleColor(3);
     ImGui::PopItemFlag();
@@ -2827,6 +2966,56 @@ const char* settings_tab() {
     const int tab = g_tab_pub.load(std::memory_order_relaxed);
     if (tab < 0 || tab >= kTabs) return "";
     return kTabIds[tab];
+}
+std::vector<Item> items() {
+    std::lock_guard<std::mutex> lk(g_items_mu);
+    return g_items;
+}
+void script_open(const char* tab) {
+    ScriptRequest r{};
+    r.kind = ScriptRequest::Open;
+    if (tab) r.tab = tab;
+    std::lock_guard<std::mutex> lk(g_script_mu);
+    g_script_requests.push_back(std::move(r));
+}
+void script_close() {
+    ScriptRequest r{};
+    r.kind = ScriptRequest::Close;
+    std::lock_guard<std::mutex> lk(g_script_mu);
+    g_script_requests.push_back(std::move(r));
+}
+bool script_click_item(const char* name) {
+    if (!name || !*name) return false;
+    float x = 0, y = 0;
+    bool found = false;
+    {
+        std::lock_guard<std::mutex> lk(g_items_mu);
+        for (const Item& item : g_items) {
+            if (strcmp(item.id, name) != 0 && strcmp(item.name, name) != 0) continue;
+            x = (item.x0 + item.x1) * 0.5f;
+            y = (item.y0 + item.y1) * 0.5f;
+            found = true;
+            break;
+        }
+    }
+    if (!found) return false;
+    ScriptRequest r{};
+    r.kind = ScriptRequest::Click;
+    r.x = x;
+    r.y = y;
+    std::lock_guard<std::mutex> lk(g_script_mu);
+    g_script_requests.push_back(std::move(r));
+    return true;
+}
+bool script_click_at(float nx, float ny) {
+    if (!is_open()) return false;
+    ScriptRequest r{};
+    r.kind = ScriptRequest::Click;
+    r.x = std::clamp(nx, 0.0f, 1.0f);
+    r.y = std::clamp(ny, 0.0f, 1.0f);
+    std::lock_guard<std::mutex> lk(g_script_mu);
+    g_script_requests.push_back(std::move(r));
+    return true;
 }
 bool wants_text_input() {
     if (!is_open() || !ImGui::GetCurrentContext()) return false;
@@ -3054,6 +3243,9 @@ ImDrawData* frame(float pw, float ph, void (*renderer_init)()) {
     g_average.sample(t, gx2::flips_presented(), logic_steps, int(render::active()),
                      interp::mode(), interp::fps(), hostui::res_scale());
     read_controller();
+    apply_script_requests();
+    pump_script_click();
+    g_items_frame.clear();
     if (map_menu::take_open()) set_open(true);
 
     const bool open = is_open(), perf = perf_overlay_active(), text = !open && text_entry::active();
@@ -3065,6 +3257,7 @@ ImDrawData* frame(float pw, float ph, void (*renderer_init)()) {
     const std::string toast = open ? std::string() : ss::last_message();
     U.linearized = false;
     if (!open && !perf && !text && toast.empty() && !coll && !menu_tile) {
+        clear_items();
         if (U.init) {
             std::lock_guard<std::mutex> lk(g_mu);
             g_events.clear();
@@ -3157,6 +3350,7 @@ ImDrawData* frame(float pw, float ph, void (*renderer_init)()) {
         }
         ImGui::End();
     }
+    publish_items();
     ImGui::Render();
     return ImGui::GetDrawData();
 }
