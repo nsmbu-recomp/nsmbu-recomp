@@ -9,6 +9,7 @@ These pages are the player steps for each extra the port adds.
 | [Save states](portable-save-states.md) | Save and load a portable state |
 | [Mods](../modding/README.md) | Install a graphics pack |
 | [GamePad screen](gamepad-screen.md) | Choose where the GamePad picture goes |
+| [Cheats](cheats.md) | Turn on extra lives, coins, time, and player cheats |
 | [On-screen controls](on-screen-controls.md) | Use touch controls on Android and iOS |
 | [Screenshots](screenshots.md) | Take a screenshot |
 | [Sound and language](audio.md) | Set the volume and the console language |
