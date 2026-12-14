@@ -49,7 +49,7 @@ The script guide is `.cursor/skills/scripting/SKILL.md`.
 It copies `game/scripting-save/` into that session's save first. The game writes `nsmbu/sessions/` and leaves `game/scripting-save/` alone.
 `nsmbu.close()` quits it.
 A debug build listens on `127.0.0.1`.
-The log line `[agent]` names the URL.
+The log line `[scripting]` names the URL.
 The listener is not built for Windows.
 
 ## Map exit scripts

@@ -132,7 +132,7 @@ else()
   set(NSMBU_STRIP_RELEASE "")
 endif()
 
-file(GLOB RUNTIME_SOURCES CONFIGURE_DEPENDS runtime/src/*.cpp runtime/src/*.c runtime/src/agent/*.cpp runtime/src/audio/*.cpp runtime/src/core/*.cpp
+file(GLOB RUNTIME_SOURCES CONFIGURE_DEPENDS runtime/src/*.cpp runtime/src/*.c runtime/src/scripting/*.cpp runtime/src/audio/*.cpp runtime/src/core/*.cpp
                                             runtime/src/core/*.c runtime/src/crash/*.cpp runtime/src/hle/*.cpp runtime/src/hooks/*.cpp runtime/src/input/*.cpp
                                             runtime/src/mods/*.cpp runtime/src/mods/sdk/*.cpp runtime/src/input/motion/*.cpp runtime/src/overlay/*.cpp
                                             runtime/src/save/*.cpp runtime/src/test/*.cpp runtime/src/text/*.cpp)

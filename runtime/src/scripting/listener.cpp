@@ -1,6 +1,6 @@
-#include "agent/listener.h"
+#include "scripting/listener.h"
 
-#include "agent/agent_ctl.h"
+#include "scripting/scripting_ctl.h"
 #include "core/env.h"
 #include "core/runtime.h"
 #include "mods/mod_json.h"
@@ -23,7 +23,7 @@
 #include <unistd.h>
 #endif
 
-namespace agent_listener {
+namespace scripting_listener {
 #ifndef NDEBUG
 namespace {
 
@@ -38,16 +38,16 @@ constexpr int kPortCount = 32;
 // A named session writes its own URL file so two games do not share one listener.
 std::string url_filename() {
     const char* session = env::SESSION();
-    if (!session || !*session || std::strcmp(session, "default") == 0) return "agent.url";
+    if (!session || !*session || std::strcmp(session, "default") == 0) return "scripting.url";
     const size_t n = std::strlen(session);
-    if (n > 32) return "agent.url";
+    if (n > 32) return "scripting.url";
     for (size_t i = 0; i < n; i++) {
         const char c = session[i];
         const bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
                         c == '.' || c == '_' || c == '-';
-        if (!ok || (i == 0 && (c == '.' || c == '_' || c == '-'))) return "agent.url";
+        if (!ok || (i == 0 && (c == '.' || c == '_' || c == '-'))) return "scripting.url";
     }
-    return std::string("agent-") + session + ".url";
+    return std::string("scripting-") + session + ".url";
 }
 
 std::filesystem::path temp_dir() {
@@ -148,7 +148,7 @@ void serve(int fd) {
             const std::string cmd = msg.get("cmd").string();
             if (cmd.empty()) throw std::runtime_error("missing cmd");
             msg.object["id"] = next_id();
-            out = http_response(200, agent_ctl::exchange(mods::json::dump(msg), timeout_for(cmd)));
+            out = http_response(200, scripting_ctl::exchange(mods::json::dump(msg), timeout_for(cmd)));
         } catch (const std::exception& e) {
             out = http_response(400, std::string("{\"ok\":false,\"error\":\"") + e.what() + "\"}");
         }
@@ -168,7 +168,7 @@ void thread_main() {
 #ifndef _WIN32
     g_listen = ::socket(AF_INET, SOCK_STREAM, 0);
     if (g_listen < 0) {
-        LOG("[agent] socket failed");
+        LOG("[scripting] socket failed");
         return;
     }
     int opt = 1;
@@ -185,7 +185,7 @@ void thread_main() {
         }
     }
     if (!g_port || ::listen(g_listen, 4) < 0) {
-        LOG("[agent] bind failed");
+        LOG("[scripting] bind failed");
         ::close(g_listen);
         g_listen = -1;
         return;
@@ -195,7 +195,7 @@ void thread_main() {
         std::ofstream url((temp_dir() / file).string(), std::ios::trunc);
         url << "http://127.0.0.1:" << g_port << "/cmd\n";
     }
-    LOG("[agent] %s http://127.0.0.1:%d/cmd", url_filename().c_str(), g_port);
+    LOG("[scripting] %s http://127.0.0.1:%d/cmd", url_filename().c_str(), g_port);
     while (!g_stop.load()) {
         fd_set fds;
         FD_ZERO(&fds);
@@ -210,7 +210,7 @@ void thread_main() {
     ::close(g_listen);
     g_listen = -1;
 #else
-    LOG("[agent] the command listener is not implemented on Windows");
+    LOG("[scripting] the command listener is not implemented on Windows");
 #endif
 }
 

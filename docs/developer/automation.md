@@ -21,7 +21,7 @@ Add or extend a case under `tools/cli/src/playtest/cases/` and register it in `c
 Reuse helpers in `tools/cli/src/playtest/helpers.ts` (`reachMap`, `loadPack`, `leaveCourse`, `enterCourse`, `quickSaveHere`, and the other exports) before inventing a new flow.
 Map round-trips use `leaveCourse` / `enterCourse`.
 A direct-open quit uses `Session.leave`.
-The map node name, the node position, and the map player come from agent status.
+The map node name, the node position, and the map player come from scripting status.
 Scene moves stay inside the case through `Session` helpers (`goto`, `leave`, `status`).
 
 `nsmbu test --list` prints the case names and summaries (the live list).

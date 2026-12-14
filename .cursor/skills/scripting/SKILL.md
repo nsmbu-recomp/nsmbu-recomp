@@ -5,7 +5,7 @@ description: "Drive the live NSMBU debug game from a file in tools/scripting/ th
 
 # scripting
 
-Write each live check as a file in `tools/scripting/`, next to `nsmbu.py`. Leave that file when the run finishes. Run an existing file when it already does this check. Name the file for the check.
+Write each live check as a file in `tools/scripting/`, next to the `nsmbu/` package. Leave that file when the run finishes. Run an existing file when it already does this check. Name the file for the check.
 
 Pass `-s NAME` on the command. `--session NAME` is the same flag. The same `-s` on the next script uses that game. Each name is its own process, save, and log.
 
@@ -69,7 +69,7 @@ nsmbu.press("A", frames=20)
 nsmbu.stick(0, 1, frames=20)
 nsmbu.rstick(0, -1)
 nsmbu.screenshot("shot.png")
-nsmbu.log(tag="agent", lines=40)
+nsmbu.log(tag="scripting", lines=40)
 nsmbu.leave()
 nsmbu.goto("1-1")
 nsmbu.ui()
@@ -105,7 +105,7 @@ Plus is pressed once. The stick moves onto Quit. The map prompt starts on Cancel
 Each script calls `nsmbu.session("exitmatch")`. The notes are in `docs/developer/commands.md`.
 
 A call that fails raises `nsmbu.GameError`. An uncaught error exits non-zero.
-Rebuild the debug game after this listener changes. The log line `[agent]` names the URL.
+Rebuild the debug game after this listener changes. The log line `[scripting]` names the URL.
 The listener is local to this machine. It is not built for Windows.
 
 For a delegated live check, launch the **`game-verify`** subagent with the Task tool (`subagent_type` `game-verify`).

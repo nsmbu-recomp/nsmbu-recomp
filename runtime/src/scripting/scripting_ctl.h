@@ -4,7 +4,7 @@
 
 #include "input/input.h"
 
-namespace agent_ctl {
+namespace scripting_ctl {
 
 void init();
 void shutdown();
@@ -14,7 +14,7 @@ void guest_observe();
 void apply_pad(input::PadState& pad);
 bool active();
 
-// One agent command JSON object with numeric "id" and "cmd". Returns the reply line.
+// One scripting command JSON object with numeric "id" and "cmd". Returns the reply line.
 std::string exchange(const std::string& request_json, int timeout_ms);
 
 }

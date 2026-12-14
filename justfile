@@ -1,4 +1,4 @@
-# Common developer commands. A live script imports nsmbu from tools/scripting/nsmbu.py.
+# Common developer commands. A live script imports the nsmbu package in tools/scripting/nsmbu/.
 
 default:
     @just --list

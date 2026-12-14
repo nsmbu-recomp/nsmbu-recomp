@@ -32,7 +32,7 @@
 #include "gfx/vulkan/api.h"
 #endif
 #include "core/runtime.h"
-#include "agent/agent_ctl.h"
+#include "scripting/scripting_ctl.h"
 #include "save/savestate.h"
 #include "mods/sdk/nsmbu.h"
 #include "guest_addr.h"
@@ -1407,10 +1407,10 @@ HLE(gx2, GX2SwapScanBuffers) {
         mods::scene::set_cpu(c);
         mods::packages::frame(steps);
         mods::scene::native_intro_skip_tick(steps);
-        agent_ctl::guest_service();
+        scripting_ctl::guest_service();
         collision_wireframe::capture(c);
     } else {
-        agent_ctl::guest_observe();
+        scripting_ctl::guest_observe();
     }
 
     static const char* captureCounter = env::TEST_CAPTURE_LOAD_COUNTER();

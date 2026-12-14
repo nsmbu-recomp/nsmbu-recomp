@@ -47,7 +47,7 @@
 #include "core/user_error.h"
 #include "crash/crashrec.h"
 #include "crash/crash_context.h"
-#include "agent/agent_ctl.h"
+#include "scripting/scripting_ctl.h"
 #include "input/input.h"
 #include "mods/mods.h"
 #include "mods/packages.h"
@@ -635,7 +635,7 @@ int main(int argc, char** argv) {
     st32(argv_arr, arg0);
 
     render::init();
-    agent_ctl::init();
+    scripting_ctl::init();
     mods::cemu::set_vulkan(render::active()==render::Api::Vulkan);
     if (warm_shaders) {
 

@@ -13,7 +13,7 @@
 #include "audio/audio_out.h"
 #include "gfx/screenshot.h"
 #include "../gfx/vulkan/settings.h"
-#include "agent/agent_ctl.h"
+#include "scripting/scripting_ctl.h"
 #include "test/script_frame.h"
 #include "../overlay/hostui.h"
 #include "../overlay/overlay.h"
@@ -1477,7 +1477,7 @@ PadState read(int player) {
         s.buttons |= k.buttons;
         if (k.lx || k.ly) { s.lx = k.lx; s.ly = k.ly; }
         if (k.rx || k.ry) { s.rx = k.rx; s.ry = k.ry; }
-        agent_ctl::apply_pad(s);
+        scripting_ctl::apply_pad(s);
         s.touch = g_touch;
         s.tx = g_tx;
         s.ty = g_ty;

@@ -309,7 +309,7 @@ The native skip requests the pack, then waits for `CourseTask` or a live course 
 It does not request the pack again while that load is running.
 If the load is accepted and the game sits idle on the map with no course area, it requests the pack again.
 
-The agent `goto` command uses the same transition.
+The scripting `goto` command uses the same transition.
 The native skip uses it for the `--open` pack.
 
 ### Course enter banner digits

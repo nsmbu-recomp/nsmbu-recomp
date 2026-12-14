@@ -36,7 +36,7 @@
 #include "gx2/gx2.h"
 #include "input/input.h"
 #include "mods/mods.h"
-#include "agent/agent_ctl.h"
+#include "scripting/scripting_ctl.h"
 #include "overlay/hostui.h"
 #include "overlay/overlay.h"
 #ifdef NSMBU_SDL_HOST
@@ -3183,7 +3183,7 @@ void run_main_loop() {
         }
     }
     input::update();
-    agent_ctl::service();
+    scripting_ctl::service();
     ::hostui::run_posted();
     test_drc_key();
     test_fullscreen_key();

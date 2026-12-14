@@ -1,4 +1,4 @@
-#include "agent/agent_ctl.h"
+#include "scripting/scripting_ctl.h"
 
 #include <atomic>
 #include <chrono>
@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-#include "agent/listener.h"
+#include "scripting/listener.h"
 
 #ifndef _WIN32
 #include <unistd.h>
@@ -34,7 +34,7 @@
 #include "overlay/overlay.h"
 #include "core/runtime.h"
 
-namespace agent_ctl {
+namespace scripting_ctl {
 namespace {
 
 std::atomic<bool> g_active{false};
@@ -454,13 +454,13 @@ void expire_pad(uint64_t frame) {
 void init() {
 #ifndef NDEBUG
     g_active.store(true);
-    agent_listener::start();
+    scripting_listener::start();
 #endif
 }
 
 void shutdown() {
     if (!g_active.load()) return;
-    agent_listener::stop();
+    scripting_listener::stop();
     g_active.store(false);
 }
 

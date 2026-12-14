@@ -1,0 +1,101 @@
+"""Drive one live NSMBU debug game.
+
+A script next to this package runs with python:
+
+    import nsmbu
+    nsmbu.open("1-1")
+    print(nsmbu.status())
+    nsmbu.close()
+
+Pass -s NAME on the command. --session NAME is the same flag.
+The same -s on the next script uses that game.
+With no -s, nsmbu.session(NAME) in the file selects the game.
+
+This module exports the names below. The code is in:
+errors.py      GameError
+paths.py       the repo, script, save, and temp directories
+sessions.py    the game a script talks to, its URL file, and its save
+transport.py   the loopback HTTP call to the listener
+formatting.py  the objects and text a script prints
+commands.py    one command, and the calls a script makes most
+game.py        open() and close()
+"""
+from . import sessions
+from .commands import (
+    BUTTONS,
+    actors,
+    button_bits,
+    exchange,
+    goto,
+    leave,
+    log,
+    picture,
+    press,
+    rstick,
+    screenshot,
+    status,
+    stick,
+    ui,
+)
+from .errors import GameError
+from .formatting import Status, format_actors, format_ui, status_line
+from .game import close, open
+from .paths import (
+    FULL_SAVE_DIR,
+    LAUNCH,
+    PACKAGE_DIR,
+    ROOT,
+    SAVE_FILES,
+    SCRIPTS_DIR,
+    install_full_save,
+    save_from_launch,
+)
+from .sessions import (
+    cli_session,
+    scripting_url_path,
+    session,
+    session_name,
+    session_save_dir,
+    session_user_dir,
+)
+
+__all__ = [
+    "BUTTONS",
+    "FULL_SAVE_DIR",
+    "GameError",
+    "LAUNCH",
+    "PACKAGE_DIR",
+    "ROOT",
+    "SAVE_FILES",
+    "SCRIPTS_DIR",
+    "Status",
+    "actors",
+    "button_bits",
+    "cli_session",
+    "close",
+    "exchange",
+    "format_actors",
+    "format_ui",
+    "goto",
+    "install_full_save",
+    "leave",
+    "log",
+    "open",
+    "picture",
+    "press",
+    "rstick",
+    "save_from_launch",
+    "screenshot",
+    "scripting_url_path",
+    "session",
+    "session_name",
+    "session_save_dir",
+    "session_user_dir",
+    "status",
+    "status_line",
+    "stick",
+    "ui",
+]
+
+# `-s NAME` on a script command selects that game before the script body runs.
+sessions._install_cli_session()
