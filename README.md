@@ -16,6 +16,7 @@ The release includes the runtime, build tools, and installer.
 - **Up to four players**, each with a controller.
 - **[Save states](docs/features/portable-save-states.md)** — <kbd>Shift</kbd>+<kbd>F1</kbd>–<kbd>F5</kbd> saves, <kbd>F1</kbd>–<kbd>F5</kbd> loads.
 - **[Mods](docs/modding/README.md)** for Cemu graphics packs and shader packs.
+- **[Cheats](docs/features/cheats.md)** — lives, coins, course time, player cheats, and a Yoshi to ride, under Settings → Cheats.
 - **[GamePad screen](docs/features/gamepad-screen.md)** in its own window, over the TV picture, or hidden.
 - **[On-screen controls](docs/features/on-screen-controls.md)** on Android and iOS.
 - **[Screenshots](docs/features/screenshots.md)** of the TV picture — <kbd>F10</kbd> by default.
@@ -32,23 +33,35 @@ Experimental — each has a page under [docs/features](docs/features/):
 
 ### Controls
 
-- **Settings.**
-  Press <kbd>F12</kbd>, or click the right stick (<kbd>R3</kbd>).
-  On macOS, <kbd>Cmd</kbd>+<kbd>,</kbd>.
-- **Full screen.**
-  <kbd>F11</kbd> or <kbd>Alt</kbd>+<kbd>Enter</kbd>.
-  On macOS, <kbd>Cmd</kbd>+<kbd>F</kbd>.
-- **Save states.**
-  <kbd>Shift</kbd>+<kbd>F1</kbd>–<kbd>F5</kbd> saves slots 1–5.
-  <kbd>F1</kbd>–<kbd>F5</kbd> loads those slots.
-- **Screenshot.**
-  <kbd>F10</kbd> saves the TV picture.
-- **Mute.**
-  Press <kbd>M</kbd> to mute or unmute the game.
-  The game keeps that choice.
-- **GamePad screen.**
-  <kbd>Ctrl</kbd>+<kbd>G</kbd> shows or hides it.
-  On macOS, <kbd>Cmd</kbd>+<kbd>G</kbd>.
+These are the defaults.
+Change any of them under **Settings → Controls**, where **Reset to defaults** brings these back.
+
+In the game:
+
+| Action | Keyboard | Gamepad |
+|---|---|---|
+| Move, climb, crouch | <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>, or <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> for the D-pad | Left stick or D-pad |
+| Jump | <kbd>K</kbd> or <kbd>Space</kbd> | <kbd>A</kbd> / Cross (south) |
+| Run | <kbd>Left Shift</kbd> | <kbd>X</kbd> / Square (west), or <kbd>Y</kbd> / Triangle (north) |
+| Back | <kbd>J</kbd> or <kbd>Esc</kbd> | <kbd>B</kbd> / Circle (east) |
+| Spin | <kbd>Q</kbd>, <kbd>E</kbd>, or <kbd>Left Ctrl</kbd> | LB, RB, LT, or RT |
+| Tilt (gyro emulation) | Arrow keys | Right stick |
+| Pause | <kbd>Enter</kbd> | <kbd>+</kbd> (Start) |
+| Bubble, zoom out | — | <kbd>−</kbd> (Select) |
+
+The Back button goes back in menus; in a level it jumps.
+The arrow keys aim the gyro-emulated tilt, so the D-pad on the keyboard is <kbd>1</kbd>–<kbd>4</kbd>.
+
+App shortcuts:
+
+| Action | Keyboard | Gamepad |
+|---|---|---|
+| Settings | <kbd>`</kbd> or <kbd>F12</kbd>; on macOS <kbd>Cmd</kbd>+<kbd>,</kbd> | Home, or click the right stick (<kbd>R3</kbd>) |
+| Full screen | <kbd>F11</kbd> or <kbd>Alt</kbd>+<kbd>Enter</kbd>; on macOS <kbd>Cmd</kbd>+<kbd>F</kbd> | — |
+| Save states | <kbd>Shift</kbd>+<kbd>F1</kbd>–<kbd>F5</kbd> saves; <kbd>F1</kbd>–<kbd>F5</kbd> loads | — |
+| Screenshot | <kbd>F10</kbd> | — |
+| Mute | <kbd>M</kbd> | — |
+| GamePad screen | <kbd>Ctrl</kbd>+<kbd>G</kbd>; on macOS <kbd>Cmd</kbd>+<kbd>G</kbd> | — |
 
 ## Supported versions
 
@@ -63,8 +76,8 @@ Combo packs are title version 0 and have no separate update folder.
 | USA base disc | `00050000-10101d00` | 0 | Supported |
 | Europe | `00050000-10101e00` | 80 (1.3.0) | Supported |
 | Europe base disc | `00050000-10101e00` | 0 | Supported |
-| USA (NSMBU + NSLU) | `00050000-1014b700` | 0 | Partially Supported |
-| Europe (NSMBU + NSLU) | `00050000-1014b800` | 0 | Partially Supported |
+| USA (NSMBU + NSLU) | `00050000-1014b700` | 0 | Supported |
+| Europe (NSMBU + NSLU) | `00050000-1014b800` | 0 | Supported |
 | Japan | `00050000-10101c00` | — | Not supported yet |
 
 ## Install
