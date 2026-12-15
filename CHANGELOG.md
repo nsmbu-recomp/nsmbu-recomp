@@ -8,9 +8,11 @@ Each update opens with a short summary, then New, Changed, and Fixed.
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-15
+
 On Windows and Linux, Settings can send the TV window as HDR.
 Cheats can put a rideable Yoshi next to player 1, Settings lets the game show through, and the Lives buttons change the number in a level.
-Noclip leaves the characters on the title screen.
+Noclip leaves the characters on the title screen, and Map View closes again from L or B.
 On Android, Play starts the game after setup (#134, #135).
 
 ### New
@@ -683,7 +685,8 @@ The download is the program and the installer. The first start builds the game f
 
 - **The TV and the GamePad show their pictures together,** on one refresh of the screen.
 
-[Unreleased]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.13.3...v0.14.0
 [0.13.3]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.13.2...v0.13.3
 [0.13.2]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.13.1...v0.13.2
