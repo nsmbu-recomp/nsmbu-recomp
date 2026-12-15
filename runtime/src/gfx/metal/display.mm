@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "gfx/aspect.h"
+#include "gfx/post_color.h"
 #include "gfx/display.h"
 #include "gfx/display_modes.h"
 #include "gx2/gx2.h"
@@ -576,7 +577,7 @@ fragment float4 present_fs(VOut in [[stage_in]], texture2d<float> tex [[texture(
     return float4(c, 1.0);
 }
 fragment float4 solid_fs(VOut in [[stage_in]], constant float4& color [[buffer(0)]]) { return color; }
-)";
+)" WWHD_POST_COLOR_MSL;
 
 static id<MTLLibrary> g_lib;
 // pipelines by (target format, solid colour, blended)

@@ -9,6 +9,16 @@ Each update opens with a short summary, then New, Changed, and Fixed.
 ## [Unreleased]
 
 Edge smoothing leaves the HUD text sharp.
+Graphics adds Sharpening and Colour.
+
+### New
+
+- **Sharpening and Colour.**
+  **Settings → Graphics** has Sharpening and Colour under edge smoothing.
+  Both start off.
+  100% colour is the original picture.
+  **Vivid** sets colour to 130%.
+  The HUD stays as drawn.
 
 ### Changed
 

@@ -6,6 +6,8 @@
 #include "shaders.h"
 #include "shader_job.h"
 #include "gfx/hud_layout.h"
+#include "gfx/post_color.h"
+#include "gfx/renderer.h"
 #include "core/env.h"
 #include "core/runtime.h"
 #include "Cafe/HW/Latte/ISA/LatteReg.h"
@@ -13,6 +15,7 @@
 #include "gx2/gx2.h"
 
 #include <chrono>
+#include <cstring>
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
@@ -54,11 +57,37 @@ vec3 fxaa(vec2 at) {
 void main() { result=vec4(fxaa(uv), texture(image,uv).a); }
 )glsl";
 
+const char* kPost = R"glsl(#version 450
+layout(set=0,binding=0) uniform sampler2D image;
+layout(push_constant) uniform P { float strength; float saturation; } p;
+layout(location=0) in vec2 uv;
+layout(location=0) out vec4 result;
+#define F3 vec3
+)glsl" WWHD_POST_COLOR_CORE R"glsl(
+#undef F3
+vec3 texel(ivec2 at, ivec2 hi) { return texelFetch(image, clamp(at, ivec2(0), hi), 0).rgb; }
+void main() {
+ ivec2 at=ivec2(gl_FragCoord.xy), hi=textureSize(image,0)-1;
+ vec4 m=texelFetch(image, clamp(at, ivec2(0), hi), 0);
+ vec3 c=m.rgb;
+ if(p.strength>0.0)
+  c=post_sharpen(texel(at+ivec2(-1,-1),hi), texel(at+ivec2(0,-1),hi), texel(at+ivec2(1,-1),hi),
+                texel(at+ivec2(-1,0),hi), c, texel(at+ivec2(1,0),hi),
+                texel(at+ivec2(-1,1),hi), texel(at+ivec2(0,1),hi), texel(at+ivec2(1,1),hi), p.strength);
+ if(p.saturation!=1.0) c=post_vibrance(c, p.saturation);
+ result=vec4(c, m.a);
+}
+)glsl";
+
+enum Kind { kFxaaPass, kPostPass };
+
 struct Resources {
     VkDevice device = VK_NULL_HANDLE;
     VkDescriptorSetLayout descriptors = VK_NULL_HANDLE;
     VkPipelineLayout fxaaLayout = VK_NULL_HANDLE;
+    VkPipelineLayout postLayout = VK_NULL_HANDLE;
     VkSampler linear = VK_NULL_HANDLE;
+    VkSampler nearest = VK_NULL_HANDLE;
     std::unordered_map<uint64_t, VkPipeline> pipelines;
     std::unique_ptr<Surface> side;
 };
@@ -97,29 +126,41 @@ void ensure_layouts() {
         ci.pBindings = &binding;
         vk_check(vkCreateDescriptorSetLayout(R.device, &ci, nullptr, &g.descriptors), "scene filter descriptors");
     }
-    if (!g.fxaaLayout) {
+    auto layout = [](VkPipelineLayout& out, uint32_t pushBytes) {
+        if (out) return;
+        VkPushConstantRange push{VK_SHADER_STAGE_FRAGMENT_BIT, 0, pushBytes};
         VkPipelineLayoutCreateInfo ci{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
         ci.setLayoutCount = 1;
         ci.pSetLayouts = &g.descriptors;
-        vk_check(vkCreatePipelineLayout(R.device, &ci, nullptr, &g.fxaaLayout), "scene filter layout");
-    }
-    if (!g.linear) {
+        if (pushBytes) {
+            ci.pushConstantRangeCount = 1;
+            ci.pPushConstantRanges = &push;
+        }
+        vk_check(vkCreatePipelineLayout(R.device, &ci, nullptr, &out), "scene filter layout");
+    };
+    layout(g.fxaaLayout, 0);
+    layout(g.postLayout, sizeof(float) * 2);
+    auto sampler = [](VkSampler& out, VkFilter filter) {
+        if (out) return;
         VkSamplerCreateInfo ci{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
-        ci.magFilter = ci.minFilter = VK_FILTER_LINEAR;
+        ci.magFilter = ci.minFilter = filter;
         ci.addressModeU = ci.addressModeV = ci.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
-        vk_check(vkCreateSampler(R.device, &ci, nullptr, &g.linear), "scene filter sampler");
-    }
+        vk_check(vkCreateSampler(R.device, &ci, nullptr, &out), "scene filter sampler");
+    };
+    sampler(g.linear, VK_FILTER_LINEAR);
+    sampler(g.nearest, VK_FILTER_NEAREST);
 }
 
-VkPipeline pipeline_for(VkFormat format) {
+VkPipeline pipeline_for(Kind kind, VkFormat format) {
     ensure_layouts();
-    auto found = g.pipelines.find(uint64_t(format));
+    const uint64_t key = (uint64_t(format) << 8) | uint64_t(kind);
+    auto found = g.pipelines.find(key);
     if (found != g.pipelines.end()) return found->second;
     VkShaderModule vs = VK_NULL_HANDLE, fs = VK_NULL_HANDLE;
     VkPipeline result = VK_NULL_HANDLE;
     try {
         vs = module(kVertex, true);
-        fs = module(kFxaa, false);
+        fs = module(kind == kFxaaPass ? kFxaa : kPost, false);
         VkPipelineShaderStageCreateInfo stages[2]{};
         for (int i = 0; i < 2; i++) {
             stages[i].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
@@ -162,7 +203,7 @@ VkPipeline pipeline_for(VkFormat format) {
         ci.pMultisampleState = &ms;
         ci.pColorBlendState = &bs;
         ci.pDynamicState = &ds;
-        ci.layout = g.fxaaLayout;
+        ci.layout = kind == kFxaaPass ? g.fxaaLayout : g.postLayout;
         const auto started = std::chrono::steady_clock::now();
         vk_check(vk::create_graphics_pipelines(R.device, R.pipelineCache, 1, &ci, nullptr, &result), "scene filter pipeline");
         R.pipelineCreateNs += std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - started).count();
@@ -177,7 +218,7 @@ VkPipeline pipeline_for(VkFormat format) {
     }
     vkDestroyShaderModule(R.device, vs, nullptr);
     vkDestroyShaderModule(R.device, fs, nullptr);
-    g.pipelines.emplace(uint64_t(format), result);
+    g.pipelines.emplace(key, result);
     return result;
 }
 
@@ -200,14 +241,19 @@ bool ensure_side(Surface* color) {
     return side->image != VK_NULL_HANDLE;
 }
 
-bool filter_in_place(Surface* color, uint32_t slice) {
+struct PostPush {
+    float strength;
+    float saturation;
+};
+
+bool filter_in_place(Surface* color, uint32_t slice, Kind kind, bool linear, const PostPush* push) {
     if (!color || !color->image || !color->view || color->isDepth || color->fmt.depth || color->fmt.kind != FormatInfo::FLOAT)
         return false;
     if (color->imageType != VK_IMAGE_TYPE_2D || !(color->usage & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT)) return false;
     if (slice >= color->arrayLayers) return false;
-    if (!linear_sampling(color->fmt.pixel)) return false;
+    if (linear && !linear_sampling(color->fmt.pixel)) return false;
     if (!ensure_side(color)) return false;
-    const VkPipeline pipe = pipeline_for(color->fmt.pixel);
+    const VkPipeline pipe = pipeline_for(kind, color->fmt.pixel);
     if (!pipe) return false;
     end_encoder();
     transition_image(color, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_READ_BIT);
@@ -239,6 +285,7 @@ bool filter_in_place(Surface* color, uint32_t slice) {
     VkRect2D scissor{{0, 0}, {color->extent.width, color->extent.height}};
     vkCmdSetViewport(cmd, 0, 1, &viewport);
     vkCmdSetScissor(cmd, 0, 1, &scissor);
+    const VkPipelineLayout layout = kind == kFxaaPass ? g.fxaaLayout : g.postLayout;
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
     VkDescriptorSet set = VK_NULL_HANDLE;
     VkDescriptorSetAllocateInfo allocation{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
@@ -246,7 +293,7 @@ bool filter_in_place(Surface* color, uint32_t slice) {
     allocation.descriptorSetCount = 1;
     allocation.pSetLayouts = &g.descriptors;
     vk_check(vkAllocateDescriptorSets(R.device, &allocation, &set), "scene filter descriptor set");
-    VkDescriptorImageInfo info{g.linear, g.side->view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+    VkDescriptorImageInfo info{linear ? g.linear : g.nearest, g.side->view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
     VkWriteDescriptorSet write{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
     write.dstSet = set;
     write.dstBinding = 0;
@@ -254,7 +301,8 @@ bool filter_in_place(Surface* color, uint32_t slice) {
     write.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
     write.pImageInfo = &info;
     vkUpdateDescriptorSets(R.device, 1, &write, 0, nullptr);
-    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g.fxaaLayout, 0, 1, &set, 0, nullptr);
+    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 0, 1, &set, 0, nullptr);
+    if (push) vkCmdPushConstants(cmd, layout, VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(*push), push);
     vkCmdDraw(cmd, 3, 1, 0, 0);
     end_pass(cmd);
     R.rendering = false;
@@ -264,6 +312,10 @@ bool filter_in_place(Surface* color, uint32_t slice) {
 }
 
 bool fxaa_before_hud() { return fxaa_enabled() && !fxaa_over_hud(); }
+
+bool post_active() {
+    return post_color::sharpen_on(render::sharpen()) || post_color::vibrance_on(render::vibrance());
+}
 
 }  // namespace
 
@@ -286,7 +338,7 @@ void on_layout_root(const uint32_t* regs, uint32_t pane) {
             color->extent.width, color->extent.height);
     }
     if (fxaa_before_hud()) {
-        if (filter_in_place(color, slice)) {
+        if (filter_in_place(color, slice, kFxaaPass, true, nullptr)) {
             R.tvSmoothedFrame = R.frame;
             static int logged = 0;
             if (logged < 2) {
@@ -306,6 +358,29 @@ void on_layout_root(const uint32_t* regs, uint32_t pane) {
             logged++;
             LOG("[gfx] NSMBU_FXAA_HUD=1: FXAA smooths the whole picture");
         }
+    }
+    if (!post_active()) return;
+    PostPush push;
+    const float sharp = render::sharpen();
+    const float vivid = render::vibrance();
+    push.strength = post_color::sharpen_on(sharp) ? sharp : 0.0f;
+    push.saturation = post_color::vibrance_on(vivid) ? vivid : 1.0f;
+    if (!filter_in_place(color, slice, kPostPass, false, &push)) {
+        static int failed = 0;
+        if (failed < 2) {
+            failed++;
+            LOG("[gfx] sharpening and colour not applied: %08X %ux%u", color->addr, color->extent.width, color->extent.height);
+        }
+        return;
+    }
+    static int logged = 0;
+    static float last[2] = {-1.0f, -1.0f};
+    if (logged < 2 || push.strength != last[0] || push.saturation != last[1]) {
+        logged++;
+        last[0] = push.strength;
+        last[1] = push.saturation;
+        LOG("[gfx] sharpening %.0f%%, colour %.0f%%, before the HUD: %08X %ux%u", push.strength * 100.0f, push.saturation * 100.0f,
+            color->addr, color->extent.width, color->extent.height);
     }
 }
 

@@ -40,6 +40,7 @@
 #include "crash/crashrec.h"
 #include "text/game_languages.h"
 #include "../gfx/renderer.h"
+#include "../gfx/post_color.h"
 #ifdef __ANDROID__
 #include "../gfx/vulkan/android_driver.h"
 #include <SDL3/SDL_system.h>
@@ -1010,6 +1011,20 @@ void tab_graphics() {
     ImGui::SameLine(0, 30);
     if (check("Edge smoothing (FXAA)", render::fxaa(), &v, render::feature_available(render::kFeatureFXAA)))
         post_changed([v] { render::set_fxaa(v); });
+    {
+        float sharp = render::sharpen() * 100.0f;
+        ImGui::SetNextItemWidth(260);
+        if (ImGui::SliderFloat("Sharpening", &sharp, 0.0f, 100.0f, "%.0f%%", ImGuiSliderFlags_AlwaysClamp))
+            post_changed([sharp] { render::set_sharpen(sharp / 100.0f); });
+        help("Sharpens the 3D picture before the HUD. 0% leaves that picture as it is.");
+        float colour = render::vibrance() * 100.0f;
+        ImGui::SetNextItemWidth(260);
+        if (ImGui::SliderFloat("Colour", &colour, 0.0f, 200.0f, "%.0f%%", ImGuiSliderFlags_AlwaysClamp))
+            post_changed([colour] { render::set_vibrance(colour / 100.0f); });
+        ImGui::SameLine();
+        if (ImGui::Button("Vivid")) post_changed([] { render::set_vibrance(post_color::kVivid); });
+        help("100% is the original colour. Vivid is 130%. 0% is grey. The HUD stays as drawn.");
+    }
 #if defined(NSMBU_HAS_VULKAN) && defined(NSMBU_HDR_OUTPUT)
     if (render::vulkan()) {
         heading("HDR output");

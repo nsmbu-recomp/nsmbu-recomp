@@ -263,6 +263,10 @@ Leave these in the Wind Waker tree:
 - True 60 fps, cloth, and effect interpolation. Those hooks are Wind Waker actors.
 - The Windows ARM thread sampler. Pull `thread_sampler.cpp` when an ARM Windows machine is the profile target.
 
+Sharpening and vivid colour default off.
+Leave both off for a measurement run.
+They run on the TV scene after FXAA and before the HUD.
+
 Still gated:
 
 - Dynamic resolution (`vendor/ZeldaWWHDRecomp/runtime/src/dynres.h`) lowers the internal scale while the GPU misses the frame rate. The floor is 75% or 50% of the chosen scale. The default is off. Neighbor scales stay allocated, about 35–55 MB at 1x. Add it only for a GPU-bound scene. A CPU-bound 1x replay must stay at the chosen scale.

@@ -16,6 +16,7 @@
 #include <vector>
 #include "core/env.h"
 #include "core/runtime.h"
+#include "gfx/post_color.h"
 #include "core/user_error.h"
 #ifdef _WIN32
 #define strcasecmp _stricmp
@@ -52,6 +53,30 @@ void select_decompiler_api(render::Api api);
 namespace render {
 
 const Backend* g_backend = nullptr;
+
+namespace {
+float env_sharpen() {
+    const char* e = env::SHARPEN();
+    return e ? post_color::clamp_sharpen(std::strtof(e, nullptr)) : 0.0f;
+}
+float env_vibrance() {
+    const char* e = env::VIBRANCE();
+    return e ? post_color::clamp_vibrance(std::strtof(e, nullptr)) : 1.0f;
+}
+std::atomic<float> g_sharpen{env_sharpen()};
+std::atomic<float> g_vibrance{env_vibrance()};
+}
+
+float sharpen() { return g_sharpen.load(std::memory_order_relaxed); }
+void set_sharpen(float v) {
+    const float n = post_color::clamp_sharpen(v);
+    if (g_sharpen.exchange(n, std::memory_order_relaxed) != n) LOG("[gfx] sharpening %.0f%%", n * 100.0f);
+}
+float vibrance() { return g_vibrance.load(std::memory_order_relaxed); }
+void set_vibrance(float v) {
+    const float n = post_color::clamp_vibrance(v);
+    if (g_vibrance.exchange(n, std::memory_order_relaxed) != n) LOG("[gfx] colour %.0f%%", n * 100.0f);
+}
 
 namespace {
 Api g_requested = Api::Metal;

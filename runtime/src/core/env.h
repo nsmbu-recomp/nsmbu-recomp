@@ -125,6 +125,8 @@ struct Row {
     M(ANISO, "NSMBU_ANISO", Flag, Display, "Anisotropic filtering", placed) \
     M(FXAA, "NSMBU_FXAA", Flag, Display, "FXAA", placed) \
     M(FXAA_HUD, "NSMBU_FXAA_HUD", Flag, Display, "Smooth the HUD with FXAA", none) \
+    M(SHARPEN, "NSMBU_SHARPEN", Value, Display, "", placed) \
+    M(VIBRANCE, "NSMBU_VIBRANCE", Value, Display, "", placed) \
     M(UNCAPPED, "NSMBU_UNCAPPED", Flag, Display, "Fast forward", placed) \
     M(COLLISION_VIEWER, "NSMBU_COLLISION_VIEWER", Flag, Display, "Collision viewer", placed) \
     /* Input */ \

@@ -77,6 +77,8 @@ int main() {
         "NSMBU_SCALE_FILTER",
         "NSMBU_ANISO",
         "NSMBU_FXAA",
+        "NSMBU_SHARPEN",
+        "NSMBU_VIBRANCE",
         "NSMBU_UNCAPPED",
         "NSMBU_COLLISION_VIEWER",
         "NSMBU_PRO_CONTROLLER",

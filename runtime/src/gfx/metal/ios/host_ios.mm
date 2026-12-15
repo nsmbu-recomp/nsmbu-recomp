@@ -102,6 +102,8 @@ void load_prefs() {
     if (saved(@"resScale", {env::RES_SCALE})) set_res([pref(@"resScale") floatValue]);
     if (saved(@"aniso", {env::ANISO})) render::set_aniso([pref(@"aniso") boolValue]);
     if (saved(@"fxaa", {env::FXAA})) render::set_fxaa([pref(@"fxaa") boolValue]);
+    if (saved(@"sharpen", {env::SHARPEN})) render::set_sharpen([pref(@"sharpen") floatValue]);
+    if (saved(@"vibrance", {env::VIBRANCE})) render::set_vibrance([pref(@"vibrance") floatValue]);
     if (saved(@"interpFps", {env::INTERP_FPS})) interp::set_fps([pref(@"interpFps") intValue]);
     if (saved(@"fps60", {env::INTERP, env::INTERP_FPS})) interp::set_mode([pref(@"fps60") intValue]);
     if (saved(@"fps60Paced", {env::INTERP_PACED})) interp::set_paced_interpolation_at(60, [pref(@"fps60Paced") boolValue]);
@@ -120,6 +122,8 @@ void save_prefs() {
     if (!env_set({env::RES_SCALE})) set_pref(@"resScale", @(current_res_scale()));
     if (!env_set({env::ANISO})) set_pref(@"aniso", @(render::aniso()));
     if (!env_set({env::FXAA})) set_pref(@"fxaa", @(render::fxaa()));
+    if (!env_set({env::SHARPEN})) set_pref(@"sharpen", @(render::sharpen()));
+    if (!env_set({env::VIBRANCE})) set_pref(@"vibrance", @(render::vibrance()));
     if (!env_set({env::INTERP, env::INTERP_FPS})) set_pref(@"fps60", @(interp::mode()));
     if (!env_set({env::INTERP_FPS})) set_pref(@"interpFps", @(interp::fps()));
     if (!env_set({env::ASPECT})) {

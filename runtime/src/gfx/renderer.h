@@ -131,6 +131,10 @@ inline void set_aniso(bool v) { g_backend->set_aniso(v); }
 
 inline bool fxaa() { return g_backend->fxaa(); }
 inline void set_fxaa(bool v) { g_backend->set_fxaa(v); }
+float sharpen();
+void set_sharpen(float strength);
+float vibrance();
+void set_vibrance(float saturation);
 inline bool feature_available(Feature f) { return g_backend->feature_available(f); }
 inline std::string device() { return g_backend && g_backend->device ? g_backend->device() : std::string(); }
 

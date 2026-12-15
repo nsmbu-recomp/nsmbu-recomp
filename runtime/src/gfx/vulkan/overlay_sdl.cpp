@@ -308,6 +308,11 @@ void graphics_changed() {
     put("resScale", {env::RES_SCALE}, res);
     put("aniso", {env::ANISO}, gfxvk::aniso_enabled() ? "1" : "0");
     put("fxaa", {env::FXAA}, gfxvk::fxaa_enabled() ? "1" : "0");
+    char sharpen[32], vibrance[32];
+    snprintf(sharpen, sizeof sharpen, "%g", render::sharpen());
+    snprintf(vibrance, sizeof vibrance, "%g", render::vibrance());
+    put("sharpen", {env::SHARPEN}, sharpen);
+    put("vibrance", {env::VIBRANCE}, vibrance);
 #ifdef __ANDROID__
 
     put("fps60", {env::INTERP, env::INTERP_FPS}, interp::mode() == 1 || perf_hint::fps60_chosen() ? "1" : "0");
@@ -373,6 +378,8 @@ void load_saved_options() {
     if (saved("resScale", {env::RES_SCALE})) gfxvk::set_res_scale((float)num("resScale"));
     if (saved("aniso", {env::ANISO})) gfxvk::set_aniso(num("aniso") != 0);
     if (saved("fxaa", {env::FXAA})) gfxvk::set_fxaa(num("fxaa") != 0);
+    if (saved("sharpen", {env::SHARPEN})) render::set_sharpen((float)num("sharpen"));
+    if (saved("vibrance", {env::VIBRANCE})) render::set_vibrance((float)num("vibrance"));
 #ifdef NSMBU_HDR_OUTPUT
     if (v.count("hdrEnabled")) hdr::enabled = v["hdrEnabled"] == "1";
     hdr::sdrCurve = 0;
