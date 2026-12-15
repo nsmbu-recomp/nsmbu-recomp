@@ -1356,7 +1356,9 @@ class Issue7(unittest.TestCase):
             with mock.patch.object(setup.subprocess, "Popen", side_effect=popen):
                 with self.assertRaises(OSError):
                     setup.run_shader_warm("nsmbu", "game", "save", "stop", lambda *a: None)
-        self.assertEqual(seen["cmd"][:3], ["nsmbu", "--game", "game"])
+        self.assertEqual(seen["cmd"], ["nsmbu"])
+        self.assertEqual(seen["env"]["NSMBU_GAME_DIR"], "game")
+        self.assertEqual(seen["env"]["NSMBU_SAVE_DIR"], "save")
         self.assertEqual(seen["env"]["NSMBU_SHADER_WARM"], "stop")
         self.assertEqual(seen["env"]["NSMBU_HIDDEN_WINDOWS"], "1")
         self.assertEqual(seen["env"]["NSMBU_NO_AUDIO"], "1")

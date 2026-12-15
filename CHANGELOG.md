@@ -18,6 +18,11 @@ Cheats can put a rideable Yoshi next to player 1, Settings lets the game show th
 
 ### Changed
 
+- **`--save` picks the Mario save file for `--open`.**
+  Use `--save 2` or `--save 3` instead of `1-1:2` on `--open`.
+  `--save` alone is save file 1.
+  Save data still comes from `nsmbu/save` or `NSMBU_SAVE_DIR`.
+
 - **Settings lets the game show through.**
   The settings window is a little transparent.
   Labels stay solid.

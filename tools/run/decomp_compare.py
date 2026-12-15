@@ -17,6 +17,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
+import devdata
 import game_versions as gv
 import tmpdir
 
@@ -297,7 +298,8 @@ def main(argv=None):
                 env.pop("NSMBU_DECOMP", None)
                 env.pop("NSMBU_DECOMP_FUNCS", None)
                 env.pop("NSMBU_DECOMP_EXCLUDE", None)
-            cmd = [exe, "--game", game, "--save", save]
+            devdata.apply_game_save(env, game, save)
+            cmd = [exe]
             if args.open:
                 cmd.extend(["--open", args.open])
             console = open(os.path.join(run, "console.log"), "w")

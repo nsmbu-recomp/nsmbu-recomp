@@ -70,8 +70,7 @@ public class NsmbuActivity extends SDLActivity {
     }
 
     @Override protected String[] getArguments() {
-        if (selection == null || selection.game == null) return new String[0];
-        return new String[] { "--game", selection.game.getAbsolutePath() };
+        return new String[0];
     }
 
     @Override
@@ -83,6 +82,9 @@ public class NsmbuActivity extends SDLActivity {
             new File(files, "save").mkdirs();
             Log.i("nsmbu", "game folder: " + new File(files, "game"));
         }
+        if (selection != null && selection.game != null)
+            SDLActivity.nativeSetenv("NSMBU_GAME_DIR", selection.game.getAbsolutePath());
+        SDLActivity.nativeSetenv("NSMBU_SAVE_DIR", SaveFiles.saveDir(this).getAbsolutePath());
         super.onCreate(savedInstanceState);
         phoneRumble = new PhoneRumble(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);

@@ -76,13 +76,14 @@ def main():
     parser.add_argument("--lldb", action="store_true")
     parser.add_argument("--wine", action="store_true", help="run the Windows build under Wine")
     parser.add_argument("--trace", action="store_true", help="pass --trace to the game (HLE trace)")
-    parser.add_argument("--save", help="save directory passed to the game")
+    parser.add_argument("--save-dir", help="NSMBU_SAVE_DIR for this run (not the in-game save file 1–3)")
     parser.add_argument("run_args", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     if args.wine and (args.gdb or args.lldb):
         sys.exit("--wine cannot be combined with --gdb or --lldb")
     if args.decomp and args.wine:
         sys.exit("--decomp cannot be combined with --wine")
+    save_from_args, args.run_args = devdata.pop_save_dir_arg(args.run_args)
     slot_num, course_pack, args.run_args = slot.take_args(args.run_args)
     use_debug_env = not args.no_debug and not args.no_debug_env
     if args.wine:
@@ -108,8 +109,10 @@ def main():
         sys.exit("missing active dump; run: just extract / just game")
     env = os.environ.copy()
     _, save = devdata.apply_env(env, ROOT)
-    if args.save:
-        save = os.path.abspath(args.save)
+    if args.save_dir:
+        save = os.path.abspath(args.save_dir)
+    elif save_from_args:
+        save = save_from_args
     if slot_num is not None:
         slot.apply_slot(env, slot_num)
     if use_debug_env:
@@ -127,12 +130,13 @@ def main():
         save_arg = wine_win_path(wine, save)
         if "NSMBU_USER_DIR" in env:
             env["NSMBU_USER_DIR"] = wine_win_path(wine, env["NSMBU_USER_DIR"])
-    cmd = [exe, "--game", game_arg]
+    devdata.apply_game_save(env, game_arg, save_arg)
+    cmd = [exe]
     if args.trace:
         cmd.append("--trace")
     if course_pack is not None:
         cmd.extend(["--open", course_pack])
-    cmd.extend(devdata.with_save_arg(args.run_args, save_arg))
+    cmd.extend(args.run_args)
     os.chdir(ROOT)
     if args.gdb:
         gdb = shutil.which("gdb")

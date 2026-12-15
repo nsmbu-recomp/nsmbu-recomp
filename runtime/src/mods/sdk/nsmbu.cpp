@@ -1281,7 +1281,7 @@ bool open_first_save(uint32_t file, std::string& err) {
 bool open_place(const std::string& place, std::string& err) {
     if (place == "title") return open_title(err);
     if (place == "file" || place == "fileselect") return open_file_select(err);
-    if (place == "map" || place == "courseselect") return open_first_save(0, err);
+    if (place == "map" || place == "courseselect") return open_first_save(mods::packages::open_file_value(), err);
     int32_t world = 0;
     int32_t course = 0;
     if (!parse_course_pack(place.c_str(), place.size(), world, course)) {

@@ -44,6 +44,7 @@
 #include "gfx/vulkan/compile_journal.h"
 #endif
 #include "core/game_folder.h"
+#include "core/install_paths.h"
 #include "core/user_error.h"
 #include "crash/crashrec.h"
 #include "crash/crash_context.h"
@@ -413,11 +414,10 @@ static void print_help(const char* argv0) {
     printf("Usage: %s [options]\n"
            "\n"
            "Options:\n"
-           "  --game DIR            Game dump directory\n"
-           "  --save DIR            Save data directory\n"
            "  --trace               Log HLE calls\n"
            "  --renderer API        metal or vulkan (also --renderer=API)\n"
-           "  --open W-C[:F]        Boot into a course pack with the native intro skip (e.g. 1-1 or 1-1:2)\n"
+           "  --open W-C            Boot into a course pack with the native intro skip (e.g. 1-1)\n"
+           "  --save [N]            Save file for --open (1, 2, or 3; default 1). Same as W-C:N on --open.\n"
 #ifdef NSMBU_HAS_METAL
            "  --warm-shaders        Fill the Metal shader cache and exit\n"
 #endif
@@ -456,6 +456,16 @@ static bool valid_open_pack(const char* s, std::string& pack, uint32_t& file) {
     pack.assign(s, end);
     return true;
 }
+
+static bool parse_save_file_num(const char* s, uint32_t& file) {
+    file = 0;
+    if (!s || !*s) return true;
+    if (s[0] < '1' || s[0] > '3' || s[1] != '\0') return false;
+    file = (uint32_t)(s[0] - '1');
+    return true;
+}
+
+static void apply_save_file_option(uint32_t file) { mods::packages::set_open_file(file); }
 
 #if defined(__ANDROID__) || TARGET_OS_IPHONE
 // env.txt in the working folder: NAME=value lines for the NSMBU_* settings a phone has no shell for
@@ -522,11 +532,28 @@ int main(int argc, char** argv) {
             print_help(argv[0]);
             return 0;
         }
-        else if (!strcmp(argv[i], "--game") && i + 1 < argc) config::game_dir = argv[++i];
-        else if (!strcmp(argv[i], "--save") && i + 1 < argc) config::save_dir = argv[++i];
         else if (!strcmp(argv[i], "--trace")) g_trace_hle = true;
         else if (!strcmp(argv[i], "--warm-shaders")) warm_shaders = true;
-        else if (!strcmp(argv[i], "--open") && i + 1 < argc) {
+        else if (!strcmp(argv[i], "--save")) {
+            uint32_t file = 0;
+            if (i + 1 < argc && argv[i + 1][0] != '-') {
+                if (!parse_save_file_num(argv[i + 1], file)) {
+                    fprintf(stderr, "--save expects save file 1, 2, or 3\n");
+                    print_help(argv[0]);
+                    return 1;
+                }
+                ++i;
+            }
+            apply_save_file_option(file);
+        } else if (!strncmp(argv[i], "--save=", 7)) {
+            uint32_t file = 0;
+            if (!parse_save_file_num(argv[i] + 7, file)) {
+                fprintf(stderr, "--save expects save file 1, 2, or 3\n");
+                print_help(argv[0]);
+                return 1;
+            }
+            apply_save_file_option(file);
+        } else if (!strcmp(argv[i], "--open") && i + 1 < argc) {
             std::string pack;
             uint32_t file = 0;
             if (!valid_open_pack(argv[++i], pack, file)) {
@@ -589,6 +616,7 @@ int main(int argc, char** argv) {
         return result;
     }
 #endif
+    install_paths::bootstrap();
     mods::cemu::set_vulkan(render::requested()==render::Api::Vulkan);
     mods::content::set_game_root(config::game_dir);
     mods::packages::initialize();

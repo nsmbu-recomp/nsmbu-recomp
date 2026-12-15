@@ -313,8 +313,10 @@ def run_once(args, variant, env_extra, index, out_dir):
     load_peak = load_before
     started = time.time()
     with open(os.path.join(run_dir, "log"), "w") as log:
-        proc = subprocess.Popen([os.path.abspath(binary), "--game", os.path.abspath(args.game), "--save", "save"],
-                                cwd=run_dir, env=env, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+        env["NSMBU_GAME_DIR"] = os.path.abspath(args.game)
+        env["NSMBU_SAVE_DIR"] = os.path.join(run_dir, "save")
+        proc = subprocess.Popen([os.path.abspath(binary)], cwd=run_dir, env=env, stdout=log, stderr=subprocess.STDOUT,
+                                stdin=subprocess.DEVNULL)
         status = "ok"
         try:
             while proc.poll() is None:

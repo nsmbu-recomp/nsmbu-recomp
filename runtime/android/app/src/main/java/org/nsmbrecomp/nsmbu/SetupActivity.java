@@ -48,6 +48,7 @@ public class SetupActivity extends Activity {
     private volatile boolean checkingFolder;
     private String pickerJob;
     private static final int FOLDER = 10, ARCHIVE = 11, IMAGE = 12, DISC = 13, COMMON = 14, RESTORE = 15, UPDATE = 16, PC_FOLDER = 20;
+    private static final int SHADER_WARM = 100;
     static final String EXTRA_SHOW_SETUP = "org.nsmbrecomp.nsmbu.SHOW_SETUP";
 
     private boolean pcGame() {
@@ -115,10 +116,17 @@ public class SetupActivity extends Activity {
         getSharedPreferences("setup", MODE_PRIVATE).edit().putLong("seen_version", version).commit();
     }
 
+    private void launchShaderWarm() {
+        startActivityForResult(new Intent(this, ShaderWarmActivity.class).addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION), SHADER_WARM);
+    }
+
     private void startGame() {
         rememberVersion();
         if (ShaderWarmLaunch.needed(this)) {
-            startActivity(new Intent(this, ShaderWarmActivity.class));
+            if (!shaderWarmStarted) {
+                shaderWarmStarted = true;
+                launchShaderWarm();
+            }
             return;
         }
         startActivity(new Intent(this, NsmbuActivity.class));
@@ -282,6 +290,10 @@ public class SetupActivity extends Activity {
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == SHADER_WARM) {
+            shaderWarmStarted = false;
+            return;
+        }
         if (request == PC_FOLDER) {
             if (result == RESULT_OK && data != null && data.getData() != null) importPcFolder(data.getData());
             return;
@@ -524,7 +536,7 @@ public class SetupActivity extends Activity {
     private void maybeStartShaderWarm(boolean working) {
         if (shaderWarmStarted || working || launchingGame || isFinishing()) return;
         shaderWarmStarted = true;
-        startActivity(new Intent(this, ShaderWarmActivity.class).addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION));
+        launchShaderWarm();
     }
 
     /** The top of the screen: one plain sentence, a detail line and the bar. */

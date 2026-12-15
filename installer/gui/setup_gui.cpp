@@ -321,7 +321,9 @@ static int launch_game() {
         if (n > 1) MultiByteToWideChar(CP_UTF8, 0, u.c_str(), -1, w.data(), n);
         return w;
     };
-    std::wstring cmd = L"\"" + wide(g_exe) + L"\" --game \"" + wide(g_game_dir) + L"\" --save \"" + wide(save) + L"\"";
+    _putenv_s("NSMBU_GAME_DIR", g_game_dir.c_str());
+    _putenv_s("NSMBU_SAVE_DIR", save.c_str());
+    std::wstring cmd = L"\"" + wide(g_exe) + L"\"";
     STARTUPINFOW si = {sizeof si};
     PROCESS_INFORMATION pi = {};
     std::wstring cwd = wide(g_data_dir);
@@ -341,7 +343,9 @@ static int launch_game() {
     return 0;
 #else
     if (chdir(g_data_dir.c_str()) != 0) return -1;
-    const char* argv[] = {g_exe.c_str(), "--game", g_game_dir.c_str(), "--save", save.c_str(), nullptr};
+    setenv("NSMBU_GAME_DIR", g_game_dir.c_str(), 1);
+    setenv("NSMBU_SAVE_DIR", save.c_str(), 1);
+    const char* argv[] = {g_exe.c_str(), nullptr};
     execv(g_exe.c_str(), (char* const*)argv);
     return -1;
 #endif

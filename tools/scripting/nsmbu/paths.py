@@ -21,12 +21,11 @@ def _temp(*parts):
 
 
 def save_from_launch(launch):
-    for i, arg in enumerate(launch):
-        if arg == "--save" and i + 1 < len(launch):
-            return os.path.abspath(launch[i + 1])
-        if str(arg).startswith("--save="):
-            return os.path.abspath(str(arg).split("=", 1)[1])
-    return None
+    sys.path.insert(0, os.path.join(ROOT, "tools", "lib"))
+    import devdata
+
+    save, _ = devdata.pop_save_arg(list(launch))
+    return save
 
 
 def install_full_save(save_dir, source=None):

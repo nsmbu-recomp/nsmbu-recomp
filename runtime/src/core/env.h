@@ -80,6 +80,8 @@ struct Row {
     /* Session */ \
     M(SESSION, "NSMBU_SESSION", Value, Session, "", none) \
     M(USER_DIR, "NSMBU_USER_DIR", Value, Session, "", none) \
+    M(GAME_DIR, "NSMBU_GAME_DIR", Value, Session, "", none) \
+    M(SAVE_DIR, "NSMBU_SAVE_DIR", Value, Session, "", none) \
     M(LOG_FILE, "NSMBU_LOG_FILE", Value, Session, "", none) \
     M(SETTINGS, "NSMBU_SETTINGS", Value, Session, "", none) \
     M(DISPLAY_SETTINGS, "NSMBU_DISPLAY_SETTINGS", Value, Session, "", none) \

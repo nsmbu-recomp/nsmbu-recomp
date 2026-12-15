@@ -70,7 +70,8 @@ def main():
     path = slot.state_path(slot_num)
     if not os.path.isfile(path):
         sys.exit(f"missing {path}. Save a state in slot {slot_num}.")
-    cmd = [exe, "--game", game, *devdata.with_save_arg(run_args, save)]
+    devdata.apply_game_save(env, game, save)
+    cmd = [exe, *run_args]
     print(f"[profile] log {args.log}", flush=True)
     print(f"[profile] load slot {slot_num} at TV frame {args.load_at}; exit at {args.exit_at}", flush=True)
     os.chdir(ROOT)

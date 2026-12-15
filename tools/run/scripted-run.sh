@@ -48,4 +48,6 @@ if [ -z "$nsmbu_bin" ]; then
     echo "missing $root/build/debug/nsmbu; run: just build" >&2
     exit 2
 fi
-exec "$nsmbu_bin" --game "$root/game" --save "$run/save"
+export NSMBU_GAME_DIR="$root/game"
+export NSMBU_SAVE_DIR="$run/save"
+exec "$nsmbu_bin"

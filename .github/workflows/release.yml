@@ -203,7 +203,7 @@ jobs:
           bash "./tools/Setup in Terminal.command" --yes --no-launch --gen-dir "$GITHUB_WORKSPACE/build/gen-stub" \
             --data-dir "$RUNNER_TEMP/data"
           # fatal dialogs block CI (macOS CFUserNotification); log only
-          NSMBU_HIDDEN_WINDOWS=1 "$RUNNER_TEMP/data/bin/nsmbu" --game "$RUNNER_TEMP/nogame" > run.log 2>&1 || true
+          NSMBU_HIDDEN_WINDOWS=1 NSMBU_GAME_DIR="$RUNNER_TEMP/nogame" "$RUNNER_TEMP/data/bin/nsmbu" > run.log 2>&1 || true
           cat run.log
           grep -q "Game folder not found" run.log
           # the graphical installer: starts setup.py through the launcher and renders its first screen
@@ -418,7 +418,7 @@ jobs:
           file "$RUNNER_TEMP/data/bin/nsmbu" | grep -q "$want"
           file ./nsmbu-launcher | grep -q "$want"
           ldd "$RUNNER_TEMP/data/bin/nsmbu"
-          NSMBU_HIDDEN_WINDOWS=1 "$RUNNER_TEMP/data/bin/nsmbu" --game "$RUNNER_TEMP/nogame" > run.log 2>&1 || true
+          NSMBU_HIDDEN_WINDOWS=1 NSMBU_GAME_DIR="$RUNNER_TEMP/nogame" "$RUNNER_TEMP/data/bin/nsmbu" > run.log 2>&1 || true
           cat run.log
           grep -q "Game folder not found" run.log
           ldd ./nsmbu-launcher
@@ -646,8 +646,8 @@ jobs:
           # no game files: the executable must start and stop with "Game folder not found" (abort() may leave
           # an error-reporting process around, so do not wait forever)
           $env:NSMBU_HIDDEN_WINDOWS = '1'
-          $p = Start-Process -FilePath $exe -ArgumentList '--game', (Join-Path $env:RUNNER_TEMP 'nogame') `
-            -RedirectStandardError run.log -RedirectStandardOutput out.log -NoNewWindow -PassThru
+          $env:NSMBU_GAME_DIR = Join-Path $env:RUNNER_TEMP 'nogame'
+          $p = Start-Process -FilePath $exe -RedirectStandardError run.log -RedirectStandardOutput out.log -NoNewWindow -PassThru
           if (-not $p.WaitForExit(120000)) { $p.Kill() }
           Remove-Item Env:NSMBU_HIDDEN_WINDOWS -ErrorAction SilentlyContinue
           Get-Content run.log, out.log
@@ -706,8 +706,8 @@ jobs:
           if (-not (Test-Path -LiteralPath ('\\?\' + (Join-Path $data "toolchain\$deepest")))) { throw "the deepest compiler file is missing" }
           if (Test-Path (Join-Path $data 'toolchain\unpack.tmp')) { throw "unpack.tmp was left behind" }
           $env:NSMBU_HIDDEN_WINDOWS = '1'
-          $p = Start-Process -FilePath (Join-Path $data 'bin\nsmbu.exe') -ArgumentList '--game', (Join-Path $env:RUNNER_TEMP 'nogame') `
-            -RedirectStandardError deep-run.log -RedirectStandardOutput deep-out.log -NoNewWindow -PassThru
+          $env:NSMBU_GAME_DIR = Join-Path $env:RUNNER_TEMP 'nogame'
+          $p = Start-Process -FilePath (Join-Path $data 'bin\nsmbu.exe') -RedirectStandardError deep-run.log -RedirectStandardOutput deep-out.log -NoNewWindow -PassThru
           if (-not $p.WaitForExit(120000)) { $p.Kill() }
           Remove-Item Env:NSMBU_HIDDEN_WINDOWS -ErrorAction SilentlyContinue
           if (-not (Select-String -Path deep-run.log, deep-out.log -Pattern 'Game folder not found' -Quiet)) { throw "the game built in a deep folder did not start" }

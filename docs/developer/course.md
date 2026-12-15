@@ -100,7 +100,7 @@ Clang needs a GNU `libstdc++` (for example `libstdc++-14-dev` on Ubuntu).
 `tools/build/build.py` adds the matching `-L` path when it finds `libstdc++.so` under `/usr/lib/gcc/`.
 
 The `nsmbu` CLI exports `NSMBU_USER_DIR` to the gitignored `nsmbu/` folder on dev commands.
-`nsmbu launch` starts `build/debug/nsmbu` with `--game` set to `game/` and `--save nsmbu/save`.
+`nsmbu launch` starts `build/debug/nsmbu` with `NSMBU_GAME_DIR` and `NSMBU_SAVE_DIR` set from the active dump and `nsmbu/save`.
 Default debug env vars (`NSMBU_PROFILE`, `NSMBU_VK_STATS`, `NSMBU_SYNC_STATS`) are set when they are not already in the environment.
 `just run` passes `--no-debug-env` and does not set them.
 `NSMBU_CRASH_RECOVERY` is not one of them.
@@ -127,7 +127,7 @@ The load starts at TV frame 200 and waits until the boot threads exist.
 
 `nsmbu run 1-1` does not load a save state.
 It passes `--open 1-1` to the native boot skip.
-The native skip applies save file 1 and enters the pack.
+The native skip applies the chosen save file (default 1; `--save 2` or `1-1:2`) and enters the pack.
 Any `N-M` token with that shape works the same way.
 A `course_res_pack` file works the same way.
 `nsmbu open game/content/Common/course_res_pack/1-27.szs` starts course `1-27`.

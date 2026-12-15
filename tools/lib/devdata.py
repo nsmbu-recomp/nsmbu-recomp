@@ -33,14 +33,29 @@ def apply_env(env, root):
     return user, save
 
 
-def has_save_arg(args):
-    for arg in args:
-        if arg == "--save" or arg.startswith("--save="):
-            return True
-    return False
+def pop_save_dir_arg(args):
+    out = []
+    save = None
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        if arg == "--save-dir" and i + 1 < len(args):
+            save = os.path.abspath(args[i + 1])
+            i += 2
+            continue
+        if arg.startswith("--save-dir="):
+            save = os.path.abspath(arg.split("=", 1)[1])
+            i += 1
+            continue
+        out.append(arg)
+        i += 1
+    return save, out
 
 
-def with_save_arg(args, save):
-    if has_save_arg(args):
-        return list(args)
-    return ["--save", save, *args]
+def pop_save_arg(args):
+    return pop_save_dir_arg(args)
+
+
+def apply_game_save(env, game, save):
+    env["NSMBU_GAME_DIR"] = os.path.abspath(game)
+    env["NSMBU_SAVE_DIR"] = os.path.abspath(save)

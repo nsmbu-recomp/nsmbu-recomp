@@ -155,14 +155,13 @@ A release keeps that program in `data/bin/nsmbu` (`nsmbu.exe` on Windows).
 On macOS the same program is `NSMBU.app/Contents/MacOS/nsmbu`.
 `-h` or `--help` prints this list and exits.
 
-- `--game DIR` sets the folder that holds `code`, `content`, and `meta`.
-  The default folder is `game`.
-- `--save DIR` sets the save folder.
-  The default folder is `nsmbu/save`.
-- `--open W-C` opens that course and skips the intro.
-  `W-C` is one world digit and a course number, such as `1-1`.
-  `:2` or `:3` selects that save file.
-  No suffix still uses save file 1.
+- The game folder (`code`, `content`, `meta`) is `game` under the working folder, or the path in `install.json` after setup.
+  `NSMBU_GAME_DIR` overrides it.
+- Saves go in `nsmbu/save` under the install data folder, or `NSMBU_SAVE_DIR` when set.
+- `--open W-C` opens that course and skips the intro (`1-1`, and so on).
+- `--save` picks the save file for that boot (1, 2, or 3).
+  With no number it uses save file 1.
+  `W-C:2` on `--open` is the same as `--save 2`.
 - `--renderer API` chooses `metal` or `vulkan` for this start.
   `--renderer=vulkan` is the same option.
 - `--trace` writes each host library call to the log.

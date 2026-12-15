@@ -139,9 +139,9 @@ The repo `nsmbu/save` stays unread by the game.
 | `NSMBU_NO_AUDIO` | `1` | Skips opening an audio output device |
 | `NSMBU_RES_SCALE` | `1` unless already set | Internal resolution scale (0.5–4) |
 
-The binary also receives `--game` set to `game/` and `--save` set to that run's save directory.
+`tools/run/launch.py` sets `NSMBU_GAME_DIR` and `NSMBU_SAVE_DIR` on the game process.
 That `game/` folder has no `red-pro2.rpx`, so the process exits before the first frame.
-A hidden boot that must draw uses `build/debug/nsmbu --game game/usa-1.3.0`.
+A hidden boot that must draw uses `NSMBU_GAME_DIR` pointing at `game/usa-1.3.0` (or `just launch` with an active dump).
 
 ### Environment you set
 
@@ -273,7 +273,7 @@ NSMBU_LOG_FILE="$LOG" \
 NSMBU_PRESS='600-620:8000,800-820:8000,1000-1020:8000,1200-1220:8000,1400-1420:8000,1600-1620:8000,1800-1820:8000,2000-2020:8000,2200-2220:8000,2400-2420:8000' \
 NSMBU_EXIT_AT_FRAME=5600 \
 NSMBU_PROFILE=1 NSMBU_VK_STATS=1 NSMBU_NO_AUDIO=1 NSMBU_INTERP_PASS_STATS=1 \
-./build/debug/nsmbu --game "$PWD/game/usa-1.3.0" --save "$PWD/nsmbu/save"
+NSMBU_GAME_DIR="$PWD/game/usa-1.3.0" NSMBU_SAVE_DIR="$PWD/nsmbu/save" ./build/debug/nsmbu
 ```
 
 Done when the log contains `[scene] CourseSelect from save` and later `[prof]` lines are the map.
@@ -289,7 +289,7 @@ The guest thread in the state is not alive yet, and a portable load of `slot1.ns
 ### Title and file select
 
 Same save and hidden-window setup as the world-map boot.
-`--game` is `game/usa-1.3.0`.
+`NSMBU_GAME_DIR` is `game/usa-1.3.0` (or use `just launch`).
 `NSMBU_ASPECT=21:9` makes the TV target 1707×720.
 `NSMBU_DUMP_FRAMES` writes `frame_<n>.png` in the working directory.
 A value can list frames or inclusive ranges, for example `480,760-767`.
@@ -310,7 +310,7 @@ NSMBU_HIDDEN_WINDOWS=1 NSMBU_NO_HOST_INPUT=1 NSMBU_VK_PRESENT_MODE=immediate \
 NSMBU_NO_AUDIO=1 NSMBU_RES_SCALE=1 NSMBU_ASPECT=21:9 \
 NSMBU_PRESS='860-880:8000' \
 NSMBU_DUMP_FRAMES=1000 NSMBU_EXIT_AT_FRAME=1040 \
-./build/debug/nsmbu --game "$PWD/game/usa-1.3.0" --save "$SAVE"
+NSMBU_GAME_DIR="$PWD/game/usa-1.3.0" NSMBU_SAVE_DIR="$SAVE" ./build/debug/nsmbu
 ```
 
 Copy `nsmbu/save` into `$SAVE` first.

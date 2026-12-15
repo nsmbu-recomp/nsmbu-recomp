@@ -64,6 +64,9 @@ public class ShaderWarmActivity extends SDLActivity {
         nativeSetenv("NSMBU_NO_HOST_INPUT", "1");
         nativeSetenv("NSMBU_VK_PRESENT_MODE", "immediate");
         nativeSetenv("NSMBU_LOG_FILE", new File(getCacheDir(), "shader-warm.log").getAbsolutePath());
+        String game = ShaderWarmLaunch.gamePath(this);
+        if (game != null) nativeSetenv("NSMBU_GAME_DIR", game);
+        nativeSetenv("NSMBU_SAVE_DIR", save.getAbsolutePath());
     }
 
     @Override protected String getMainSharedObject() {
@@ -71,10 +74,7 @@ public class ShaderWarmActivity extends SDLActivity {
     }
 
     @Override protected String[] getArguments() {
-        String game = ShaderWarmLaunch.gamePath(this);
-        String savePath = save.getAbsolutePath();
-        if (game == null) return new String[] { "--save", savePath };
-        return new String[] { "--game", game, "--save", savePath };
+        return new String[0];
     }
 
     @Override protected void onCreate(Bundle savedInstanceState) {

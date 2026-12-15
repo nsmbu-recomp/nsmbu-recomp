@@ -5,6 +5,9 @@ import sys
 import time
 
 from . import commands, paths, sessions, transport
+
+sys.path.insert(0, os.path.join(paths.ROOT, "tools", "lib"))
+import devdata
 from .errors import GameError
 from .formatting import Status
 
@@ -37,10 +40,10 @@ def open(*launch):
         os.makedirs(user, exist_ok=True)
         env["NSMBU_USER_DIR"] = user
         env["NSMBU_SESSION"] = name
-    save = paths.save_from_launch(launch) or sessions.session_save_dir()
+    save_override, launch = devdata.pop_save_arg(launch)
+    save = save_override or sessions.session_save_dir()
     paths.install_full_save(save)
-    if paths.save_from_launch(launch) is None:
-        launch = ["--save", save, *launch]
+    env["NSMBU_SAVE_DIR"] = save
     with _open_file(err_path, "w", encoding="utf-8") as err:
         proc = subprocess.Popen(
             [sys.executable, paths.LAUNCH, *launch],

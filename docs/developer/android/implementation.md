@@ -43,7 +43,7 @@ Incomplete stages restart, completed verified outputs are reused, and a failed r
 The foreground service shows progress and pauses for heat and low battery with hysteresis.
 
 Activation pairs the validated `libgame.so` with its extracted game folder.
-`NsmbuActivity` loads that library, passes the folder with `--game`, and keeps a bundled `libmain.so` only for the PC-built route.
+`NsmbuActivity` loads that library, sets `NSMBU_GAME_DIR` and `NSMBU_SAVE_DIR`, and keeps a bundled `libmain.so` only for the PC-built route.
 Without either, it stops with a message to set the game up first.
 
 ## Shader warm

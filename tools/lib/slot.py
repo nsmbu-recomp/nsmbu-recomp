@@ -52,15 +52,12 @@ def take_args(args):
     skip_value = False
     for arg in args:
         if skip_value:
-            rest.append(arg)
             skip_value = False
             continue
-        if arg == "--save":
-            rest.append(arg)
+        if arg == "--save-dir":
             skip_value = True
             continue
-        if arg.startswith("--save="):
-            rest.append(arg)
+        if arg.startswith("--save-dir="):
             continue
         if arg.startswith("-"):
             rest.append(arg)

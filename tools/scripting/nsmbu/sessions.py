@@ -103,7 +103,7 @@ def session_user_dir():
 
 
 def session_save_dir():
-    """Directory passed as `--save`. Named sessions keep it under their user tree."""
+    """Directory passed as NSMBU_SAVE_DIR. Named sessions keep it under their user tree."""
     user = session_user_dir()
     if user:
         return os.path.join(user, "save")

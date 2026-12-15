@@ -1799,8 +1799,8 @@ def mac_app(app_path, exe_src, data_dir, version):
     shutil.copy2(exe_src, os.path.join(macos, "nsmbu"))
     launcher = os.path.join(macos, "launch")
     with open(launcher, "w") as f:
-        f.write('#!/bin/sh\n# written by the NSMBU setup\ncd "%s" || exit 1\nexec "$(dirname "$0")/nsmbu" '
-                '--game game --save nsmbu/save "$@"\n' % data_dir.replace('"', '\\"'))
+        f.write('#!/bin/sh\n# written by the NSMBU setup\ncd "%s" || exit 1\nexec "$(dirname "$0")/nsmbu" "$@"\n'
+                % data_dir.replace('"', '\\"'))
     os.chmod(launcher, 0o755)
     plist = """<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -1866,7 +1866,7 @@ def write_game_icon(data_dir, ico):
 def linux_launchers(data_dir, exe):
     play = os.path.join(data_dir, "play.sh")
     with open(play, "w") as f:
-        f.write('#!/bin/sh\n# written by the NSMBU setup\ncd "%s" || exit 1\nexec "%s" --game game --save nsmbu/save "$@"\n'
+        f.write('#!/bin/sh\n# written by the NSMBU setup\ncd "%s" || exit 1\nexec "%s" "$@"\n'
                 % (data_dir, exe))
     os.chmod(play, 0o755)
     apps = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "applications")
@@ -1884,7 +1884,7 @@ def windows_shortcuts(data_dir, exe):
     icon = write_game_icon(data_dir, ico=True)
     for csidl in (0x02, 0x10):
         try:
-            win_shortcut(os.path.join(win_known_folder(csidl), APP_NAME + ".lnk"), exe, "--game game --save nsmbu/save",
+            win_shortcut(os.path.join(win_known_folder(csidl), APP_NAME + ".lnk"), exe, "",
                          data_dir, icon or "")
         except (OSError, AttributeError, ValueError) as e:
             LOG.write("shortcut not created (folder 0x%x): %s" % (csidl, e))
@@ -1896,12 +1896,13 @@ def launch(state, data_dir):
         subprocess.Popen(["open", state["app"]])
         return
     exe = state["exe"]
-    args = [exe, "--game", state.get("game_dir") or os.path.join(data_dir, "game"),
-            "--save", save_dir(data_dir)]
+    env = os.environ.copy()
+    env["NSMBU_GAME_DIR"] = state.get("game_dir") or os.path.join(data_dir, "game")
+    env["NSMBU_SAVE_DIR"] = save_dir(data_dir)
     if IS_WIN:
-        subprocess.Popen(args, cwd=data_dir, creationflags=0x00000008 | 0x00000200)
+        subprocess.Popen([exe], cwd=data_dir, env=env, creationflags=0x00000008 | 0x00000200)
     else:
-        subprocess.Popen(args, cwd=data_dir, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.Popen([exe], cwd=data_dir, env=env, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 LAUNCHER = {"darwin": "NSMBU.app", "win32": "NSMBU.exe"}.get(sys.platform, "nsmbu-launcher")
 
@@ -2774,8 +2775,10 @@ def run_shader_warm(exe, game_dir, save_dir, stop_file, on_progress, headstart=N
     env["NSMBU_NO_AUDIO"] = "1"
     env["NSMBU_NO_HOST_INPUT"] = "1"
     env["NSMBU_VK_PRESENT_MODE"] = "immediate"
+    env["NSMBU_GAME_DIR"] = game_dir
+    env["NSMBU_SAVE_DIR"] = save_dir
     proc = subprocess.Popen(
-        [exe, "--game", game_dir, "--save", save_dir],
+        [exe],
         cwd=os.path.dirname(exe) or None,
         env=env,
         stdin=subprocess.DEVNULL,

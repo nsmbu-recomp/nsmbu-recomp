@@ -34,19 +34,23 @@ def main():
         sys.exit(f"missing {exe}; run: just build")
     env = os.environ.copy()
     _, save = devdata.apply_env(env, ROOT)
-    child_env = {"NSMBU_USER_DIR": env["NSMBU_USER_DIR"]}
+    devdata.apply_game_save(env, game, save)
+    child_env = {
+        "NSMBU_USER_DIR": env["NSMBU_USER_DIR"],
+        "NSMBU_GAME_DIR": env["NSMBU_GAME_DIR"],
+        "NSMBU_SAVE_DIR": env["NSMBU_SAVE_DIR"],
+    }
     if not args.no_debug_env:
         for key, value in LAUNCH_DEBUG_ENV.items():
             if key not in env:
                 child_env[key] = value
     out = tmpdir.ide_file("vscode_lldb.lldb")
     os.makedirs(os.path.dirname(out), exist_ok=True)
-    run_args = ["--game", game, "--save", save]
     lines = [
         f"target create {sh_quote(exe)}",
         "settings set target.env-vars "
         + " ".join(sh_quote(f"{k}={v}") for k, v in sorted(child_env.items())),
-        "settings set target.run-args " + " ".join(sh_quote(a) for a in run_args),
+        "settings set target.run-args",
         "process launch",
     ]
     with open(out, "w", encoding="utf-8") as handle:
