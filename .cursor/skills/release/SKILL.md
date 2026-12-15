@@ -1,14 +1,13 @@
 ---
 name: release
-description: "Ship or prepare an NSMBU release. Use when preparing a release or publishing a v* tag. Read the checkout and finish the stage that is not done yet. A named test build such as issue-60 uses the test-release skill."
+description: "Ship or prepare an NSMBU release. Use when preparing a release, publishing a v* tag, or releasing a test build, a development build, or a prerelease. Read the checkout and finish the stage that is not done yet."
 ---
 
 # Release
 
 Ship a GitHub Release from `/home/econn/git/nsmbu-recomp`.
+When the request is a test build, a development build, or a prerelease, follow [Prerelease](references/prerelease.md) and stop.
 Read the request and the checkout, then do the first heading whose done condition is still false.
-A named test build uses the `test-release` skill.
-Every other request is a versioned release.
 When you read a GitHub issue, read `issues/<n>/` the way the `issues-triage` skill does.
 Stop before Push when the user asked to prepare or review and the version block is still uncommitted.
 Continue through Tag when the user asked to publish or tag.

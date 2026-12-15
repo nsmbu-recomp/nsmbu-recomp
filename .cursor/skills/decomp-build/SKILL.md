@@ -1,6 +1,7 @@
 ---
 name: decomp-build
 description: "Swap a verified C++ body from vendor/decomp in for its recompiled function. Use when adding the decomp build, when a decompiled body should run in the game, when the user names NSMBU_DECOMP or a decomp function list, or when tools/verify should check a body."
+disable-model-invocation: true
 ---
 
 # Decomp build
