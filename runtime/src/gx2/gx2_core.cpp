@@ -788,6 +788,9 @@ static void execute_op(Op op, const uint32* p, uint32 n) {
     case OP_LAYOUT_ROOT: {
         float kx, ky;
         aspect::layout_root_target(p[0], render::target_aspect_factors(g_regs[mmCB_COLOR0_TILE] & 0xFFFF, g_regs[mmCB_COLOR0_FRAG], kx, ky));
+#ifdef NSMBU_HAS_VULKAN
+        if (render::vulkan()) gfxvk::on_layout_root(g_regs, n ? p[0] : 0);
+#endif
         break;
     }
     case OP_SETUP_CONTEXT:

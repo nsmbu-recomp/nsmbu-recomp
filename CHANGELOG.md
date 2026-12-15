@@ -8,6 +8,14 @@ Each update opens with a short summary, then New, Changed, and Fixed.
 
 ## [Unreleased]
 
+Edge smoothing leaves the HUD text sharp.
+
+### Changed
+
+- **Edge smoothing leaves the HUD sharp.**
+  Edge smoothing still softens the edges of the course and the world.
+  The score, the timer, the lives count, and the labels on the world map stay sharp.
+
 ## [0.15.0] - 2026-12-15
 
 On Windows and Linux, Settings can send the TV window as HDR.

@@ -384,11 +384,11 @@ extern "C" void hook_02ABCAE8(Cpu* c) {
         };
         if (!ld32(pane+kPaneParent)) trace(trace,pane,0);
     }
-    if (original()) { f_02ABCAE8_orig(c); return; }
+    // The first root on the TV picture is where FXAA runs, including 16:9 where aspect correction is off.
     uint32_t parent = ld32(pane + kPaneParent);
-    if (!parent) {
-        gx2::emit(gx2::OP_LAYOUT_ROOT, {pane});
-    } else {
+    if (!parent) gx2::emit(gx2::OP_LAYOUT_ROOT, {pane});
+    if (original()) { f_02ABCAE8_orig(c); return; }
+    if (parent) {
 
         uint32_t child = pane, root = parent;
         for (int i = 0; i < 16 && ld32(root + kPaneParent); i++) { child = root; root = ld32(root + kPaneParent); }

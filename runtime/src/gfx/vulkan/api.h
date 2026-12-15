@@ -30,6 +30,7 @@ uint64_t frame_count();
 void request_tv_dump(const std::string& path, int frames_ahead);
 void request_drc_dump(const std::string& path, int frames_ahead);
 void request_capture();
+void on_layout_root(const uint32_t* regs, uint32_t pane);
 void ss_reset_surfaces();
 void save_renderer_caches();
 int renderer_smoke_test();

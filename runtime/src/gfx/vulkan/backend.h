@@ -124,6 +124,7 @@ struct Renderer {
  bool passTracked=false;
  uint64_t renderPassCount=0;
  uint64_t frame=0,drawCount=0; std::atomic<uint64_t> completed{0};
+ uint64_t tvSmoothedFrame=~0ull;
  struct UploadBlock { Buffer buffer; VkDeviceSize used=0; };
  std::vector<UploadBlock> uploadBlocks;
  uint64_t uploadAllocations=0,uploadBytes=0;

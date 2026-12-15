@@ -7,6 +7,7 @@
 #include "shader_job.h"
 #include "settings.h"
 #include "gfx/hdr.h"
+#include "scene_filter.h"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -399,6 +400,8 @@ std::vector<ComposeQuad> screen_quads(Screen& screen,VkExtent2D target,int& filt
  return quads;
 }
 
+bool present_fxaa(const Screen& screen) { return fxaa_enabled() && !(&screen == &R.tv && tv_scene_smoothed()); }
+
 bool draw_present_screen(Screen& screen,uint32_t imageIndex) {
  auto found=resources.screens.find(&screen);
  if(found==resources.screens.end()||!found->second.drawable) {
@@ -442,14 +445,14 @@ bool draw_present_screen(Screen& screen,uint32_t imageIndex) {
    create_surface_image(&linear,true,VkExtent3D{extent.width,extent.height,1});
   }
   compose(linear.image,linear.view,linear.layout,extent,linear.fmt.pixel,quads,VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-          filter,fxaa_enabled(),overlay,&linear.use,true);
+          filter,present_fxaa(screen),overlay,&linear.use,true);
   ComposeQuad q;q.image=&linear;q.sourceLinear=true;q.box={0,0,float(extent.width),float(extent.height)};
   compose(screen.images.at(imageIndex),found->second.views.at(imageIndex),screen.layouts.at(imageIndex),extent,screen.swapFormat,
           {q},VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,0,false,nullptr,&screen.imageUses.at(imageIndex),false,true);
   return true;
  }
  compose(screen.images.at(imageIndex),found->second.views.at(imageIndex),screen.layouts.at(imageIndex),screen.swapExtent,screen.swapFormat,
-         quads,VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,filter,fxaa_enabled(),overlay,&screen.imageUses.at(imageIndex),screen.hdrOutput);
+         quads,VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,filter,present_fxaa(screen),overlay,&screen.imageUses.at(imageIndex),screen.hdrOutput);
  return true;
 }
 
@@ -561,7 +564,7 @@ std::vector<uint8_t> compose_offscreen(Screen& screen,uint32_t width,uint32_t he
  try {
   int filter=0;auto quads=screen_quads(screen,VkExtent2D{width,height},filter);
   compose(target.image,target.view,target.layout,VkExtent2D{width,height},target.fmt.pixel,quads,
-          VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,filter,fxaa_enabled(),&screen==&R.tv?overlayDraw:nullptr,&target.use);
+          VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,filter,present_fxaa(screen),&screen==&R.tv?overlayDraw:nullptr,&target.use);
   rgba=read_surface_rgba(target,false);
  }catch(...){destroy_surface_image(&target);throw;}
  destroy_surface_image(&target);
@@ -583,7 +586,7 @@ bool record_screenshot(Screen& screen,Buffer& buffer,uint32_t& width,uint32_t& h
  try {
   ComposeQuad q;q.image=screen.scan.get();q.sourceLinear=screen.srgb.load();q.box={0,0,float(width),float(height)};
   compose(target.image,target.view,target.layout,VkExtent2D{width,height},target.fmt.pixel,{q},
-          VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,0,fxaa_enabled(),nullptr,&target.use);
+          VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,0,present_fxaa(screen),nullptr,&target.use);
   buffer=create_readback_buffer(VkDeviceSize(width)*height*4);
   transition_image(&target,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_ACCESS_TRANSFER_READ_BIT);
   auto cmd=command_buffer();

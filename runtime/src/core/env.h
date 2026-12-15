@@ -124,6 +124,7 @@ struct Row {
     M(SCALE_FILTER, "NSMBU_SCALE_FILTER", Value, Display, "", placed) \
     M(ANISO, "NSMBU_ANISO", Flag, Display, "Anisotropic filtering", placed) \
     M(FXAA, "NSMBU_FXAA", Flag, Display, "FXAA", placed) \
+    M(FXAA_HUD, "NSMBU_FXAA_HUD", Flag, Display, "Smooth the HUD with FXAA", none) \
     M(UNCAPPED, "NSMBU_UNCAPPED", Flag, Display, "Fast forward", placed) \
     M(COLLISION_VIEWER, "NSMBU_COLLISION_VIEWER", Flag, Display, "Collision viewer", placed) \
     /* Input */ \
