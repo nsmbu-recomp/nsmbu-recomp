@@ -7,6 +7,9 @@ description: "Ship or prepare an NSMBU release. Use when preparing a release, pu
 
 Ship a GitHub Release from `/home/econn/git/nsmbu-recomp`.
 When the request is a test build, a development build, or a prerelease, follow [Prerelease](references/prerelease.md) and stop.
+For a normal versioned release (`vX.Y.Z`), launch the **`release`** subagent with Task (`subagent_type` `release`).
+Pass the version and `post_issues` only when the user approved issue comments or asked to reply and close issues.
+Otherwise follow this skill in the parent only for prepare or review, or when the subagent is unavailable.
 Read the request and the checkout, then do the first heading whose done condition is still false.
 When you read a GitHub issue, read `issues/<n>/` the way the `issues-triage` skill does.
 Stop before Push when the user asked to prepare or review and the version block is still uncommitted.
@@ -40,6 +43,10 @@ Fast-forward the worktree to its upstream (`git pull --ff-only` on a branch, or 
 When that ref has diverged from its upstream, stop and report that.
 
 `git submodule update --init vendor/decomp vendor/fmt vendor/imgui vendor/xxHash vendor/metal-cpp` in the worktree before a build.
+When `git submodule update` refuses to check out `vendor/decomp` because untracked paths under `include/` or `lib/ffl/` would be overwritten, the worktree likely has an old nested checkout at a different commit than the gitlink.
+In the release worktree only: `rm -rf vendor/decomp`, then run the submodule `update` line again.
+Do not run that removal in the invoking checkout unless the user asks.
+Done when `git -C /home/econn/git/nsmbu-recomp-release submodule status vendor/decomp` matches the gitlink on `HEAD`.
 `game/` dumps are gitignored and stay in the invoking checkout.
 Link each ignored entry under that checkout's `game/` into the worktree `game/` (`active`, version folders, keys, and disc images).
 `game/README.md` stays the tracked file.
@@ -62,7 +69,9 @@ Each issue number in `## [X.Y.Z]` gets `fixed in dev` when that label is missing
 Leave the issue open.
 `gh issue edit <n> --add-label "fixed in dev"`
 When the issue already has the label, leave it.
-When an issue gets the label here and has no fixed-in-dev comment yet, read `.cursor/skills/issues-triage/fixed-in-dev-comment.md`, show the full comment, wait for approval, then post.
+When an issue gets the label here and has no fixed-in-dev comment yet, read the **fixed-in-dev** comment reference in the `issues-triage` skill, show the full comment, wait for approval, then post.
+After `vX.Y.Z` is pushed to `origin`, skip the fixed-on-main comment.
+Wait for `gh release view vX.Y.Z` with `isDraft` false, then use the **Issues** heading.
 Done when each cited `issues/<n>/issue.md` shows the label and any needed fixed-in-dev comment, the block names no issues, or the GitHub Release `vX.Y.Z` already exists and is not a draft.
 The Issues heading takes the label off after that release exists.
 
@@ -149,6 +158,9 @@ The last `click` is Play.
 The setup window closes and the packaged executable under `build/installer` opens on the same display.
 That window shows the title, the file select, or the new-save message.
 The user closes that window once the picture is on screen.
+On Cinnamon Wayland, an X11 region grab of the TV window can be black while `setup.log` and `[display]` in `nsmbu.log` show the game running.
+Treat `Shader precompile finished` in `setup.log` plus game log lines through FileSelect or title as done when the TV window is a native Wayland client.
+For a picture, use the compositor window capture (`org.cinnamon.Screenshot.ScreenshotWindow` on Cinnamon) or let the user confirm the window.
 Done when the window is gone.
 
 ## Push
@@ -175,12 +187,18 @@ Use that only when the user asks for a dry run.
 
 ## Watch
 
-Find the run with `gh run list --workflow=release.yml --limit 3` and wait with `gh run watch <id> --exit-status`.
+Find the run with `gh run list --workflow=release.yml --limit 3` and wait with `gh run watch <id> --exit-status` when every platform job must be green.
+
+Partial publish: `publish` can finish while a platform job failed or was cancelled.
+`release.yml` omits that platform and still creates the release.
+Read [Watch details](references/watch.md) for the macOS zero-step cancel and when the release is done anyway.
+
 On success, report the run URL and `gh release view vX.Y.Z --json url -q .url`.
 Confirm `gh release view vX.Y.Z --json isDraft -q .isDraft` is `false`.
 On failure, report the run URL and the failing step from `gh run view <id> --log-failed`, then stop.
 After a person lands a fix on `origin/main`, return to Tag.
-Done when the tag is on `origin`, the release workflow conclusion is `success`, and the GitHub Release exists and is not a draft.
+Done when the tag is on `origin`, `gh release view vX.Y.Z` reports `isDraft` false, and you have reported the run URL and release URL.
+When the run conclusion is not `success`, report which platform jobs failed or were cancelled and which assets the release lists.
 
 ## Issues
 
@@ -188,6 +206,7 @@ After the GitHub Release `vX.Y.Z` exists and is not a draft, comment on each ope
 Say the fix is in `X.Y.Z`.
 Tell them to reopen the issue if it still happens.
 Show the full comment and wait for approval, as `AGENTS.md` requires, then post with `gh issue comment`.
+When the user tells you to reply, close, or update the cited issues after the release is public, that instruction is approval to post the **Issues** comment and close without showing the draft again.
 Follow the `pr-comments` skill for the note callout.
 Close the issue: `gh issue close <n> --reason completed`.
 When the issue has `fixed in dev`, remove it: `gh issue edit <n> --remove-label "fixed in dev"`.
