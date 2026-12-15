@@ -23,7 +23,8 @@ import java.io.File;
 public class NsmbuActivity extends SDLActivity {
     private AndroidGame.Selection selection;
     private volatile PhoneRumble phoneRumble;
-    private final MemoryPressure memoryPressure = new MemoryPressure(this);
+    /** Created in onCreate. The activity has no context until Android attaches it. */
+    private MemoryPressure memoryPressure;
 
     public static void phoneRumble(int level) {
         if (mSingleton instanceof NsmbuActivity) {
@@ -57,12 +58,15 @@ public class NsmbuActivity extends SDLActivity {
             if (!new File(getApplicationInfo().nativeLibraryDir, "libmain.so").isFile())
                 throw new UnsatisfiedLinkError("The game is not set up yet. Open the app from its icon to set it up.");
             super.loadLibraries();
-            return;
+        } else {
+            System.loadLibrary("SDL3");
+            System.load(selection.library.getAbsolutePath());
+            Log.i("nsmbu", "Loaded on-device game " + selection.library.getAbsolutePath());
+            if (selection.game != null) Log.i("nsmbu", "Selected game assets " + selection.game.getAbsolutePath());
         }
-        System.loadLibrary("SDL3");
-        System.load(selection.library.getAbsolutePath());
-        Log.i("nsmbu", "Loaded on-device game " + selection.library.getAbsolutePath());
-        if (selection.game != null) Log.i("nsmbu", "Selected game assets " + selection.game.getAbsolutePath());
+        if (selection != null && selection.game != null)
+            SDLActivity.nativeSetenv("NSMBU_GAME_DIR", selection.game.getAbsolutePath());
+        SDLActivity.nativeSetenv("NSMBU_SAVE_DIR", SaveFiles.saveDir(this).getAbsolutePath());
     }
 
     @Override protected String getMainSharedObject() {
@@ -82,10 +86,8 @@ public class NsmbuActivity extends SDLActivity {
             new File(files, "save").mkdirs();
             Log.i("nsmbu", "game folder: " + new File(files, "game"));
         }
-        if (selection != null && selection.game != null)
-            SDLActivity.nativeSetenv("NSMBU_GAME_DIR", selection.game.getAbsolutePath());
-        SDLActivity.nativeSetenv("NSMBU_SAVE_DIR", SaveFiles.saveDir(this).getAbsolutePath());
         super.onCreate(savedInstanceState);
+        memoryPressure = new MemoryPressure(this);
         phoneRumble = new PhoneRumble(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (!mBrokenLibraries) {
@@ -133,24 +135,24 @@ public class NsmbuActivity extends SDLActivity {
     @Override protected void onResume() {
         super.onResume();
         if (phoneRumble != null) phoneRumble.setActive(true);
-        memoryPressure.start();
+        if (memoryPressure != null) memoryPressure.start();
         applyFullScreen();
     }
 
     @Override protected void onPause() {
-        memoryPressure.stop();
+        if (memoryPressure != null) memoryPressure.stop();
         if (phoneRumble != null) phoneRumble.setActive(false);
         super.onPause();
     }
 
     @Override protected void onDestroy() {
-        memoryPressure.stop();
+        if (memoryPressure != null) memoryPressure.stop();
         if (phoneRumble != null) phoneRumble.setActive(false);
         super.onDestroy();
     }
 
     @Override public void onTrimMemory(int level) {
-        memoryPressure.onTrimMemory(level);
+        if (memoryPressure != null) memoryPressure.onTrimMemory(level);
         super.onTrimMemory(level);
     }
 

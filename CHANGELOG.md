@@ -11,6 +11,7 @@ Each update opens with a short summary, then New, Changed, and Fixed.
 On Windows and Linux, Settings can send the TV window as HDR.
 Cheats can put a rideable Yoshi next to player 1, Settings lets the game show through, and the Lives buttons change the number in a level.
 Noclip leaves the characters on the title screen.
+On Android, Play starts the game after setup (#134, #135).
 
 ### New
 
@@ -46,6 +47,12 @@ Noclip leaves the characters on the title screen.
   After opening it, that button could stop working on keyboard or a Pro-style pad.
   The zoom could drift on its own, keep the scroll sound going, and leave you stuck even with Posts on screen.
   Press L or B again to leave the zoom, or A when the game shows **Hide Posts**.
+
+- **Play starts the game on Android (#134, #135).**
+  After setup, **Play** closed the app.
+  The app icon did the same.
+  The game screen asked for the app before Android had finished opening it.
+  **Play** and the icon now open the game.
 
 - **Lives buttons change the number in a level.**
   The number on screen reads the course's own life count.
