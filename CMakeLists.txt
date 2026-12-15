@@ -137,7 +137,7 @@ file(GLOB RUNTIME_SOURCES CONFIGURE_DEPENDS runtime/src/*.cpp runtime/src/*.c ru
                                             runtime/src/mods/*.cpp runtime/src/mods/sdk/*.cpp runtime/src/input/motion/*.cpp runtime/src/overlay/*.cpp
                                             runtime/src/save/*.cpp runtime/src/test/*.cpp runtime/src/text/*.cpp)
 list(FILTER RUNTIME_SOURCES EXCLUDE REGEX "nsmbu_guest_stubs\\.c$")
-list(APPEND RUNTIME_SOURCES runtime/src/platform/perf_hint.cpp runtime/src/platform/touch_pad.cpp runtime/src/platform/memory_trim.cpp runtime/src/gfx/render_prof.cpp runtime/src/gfx/screenshot.cpp)
+list(APPEND RUNTIME_SOURCES runtime/src/platform/perf_hint.cpp runtime/src/platform/core_choice.cpp runtime/src/platform/touch_pad.cpp runtime/src/platform/memory_trim.cpp runtime/src/gfx/render_prof.cpp runtime/src/gfx/screenshot.cpp)
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 set(NSMBU_GUEST_STUBS ${CMAKE_BINARY_DIR}/generated/nsmbu_guest_stubs.c)
 file(GLOB_RECURSE NSMBU_GUEST_STUB_INPUTS CONFIGURE_DEPENDS
@@ -366,6 +366,10 @@ add_executable(log_queue_test runtime/test/log_queue_test.cpp)
 target_include_directories(log_queue_test PRIVATE runtime/src)
 target_compile_options(log_queue_test PRIVATE -UNDEBUG)
 target_link_libraries(log_queue_test PRIVATE Threads::Threads)
+
+add_executable(core_choice_test runtime/test/core_choice_test.cpp)
+target_include_directories(core_choice_test PRIVATE runtime/src)
+target_compile_options(core_choice_test PRIVATE -UNDEBUG)
 
 add_executable(compile_journal_test runtime/test/compile_journal_test.cpp runtime/src/gfx/vulkan/compile_journal.cpp)
 target_include_directories(compile_journal_test PRIVATE runtime/src ${CEMU_DIR} ${CEMU_DIR}/Cafe ${FMT_INCLUDE})
@@ -668,6 +672,7 @@ add_test(NAME touch_controls COMMAND touch_controls_test)
 add_test(NAME interp_pacing COMMAND interp_pacing_test)
 add_test(NAME ax_resample COMMAND ax_resample_test)
 add_test(NAME log_queue COMMAND log_queue_test)
+add_test(NAME core_choice COMMAND core_choice_test)
 add_test(NAME compile_journal COMMAND compile_journal_test)
 add_test(NAME memory_trim COMMAND memory_trim_test)
 add_test(NAME gpu_start_guard COMMAND gpu_start_guard_test)

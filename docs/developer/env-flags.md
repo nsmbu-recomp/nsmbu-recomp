@@ -44,6 +44,7 @@ Windows, aspect, and graphics overrides. Many mirror Settings → Graphics or Di
 | `NSMBU_ANISO` | Anisotropic filtering | Forces anisotropic filtering on for this start (overrides the saved Graphics choice). *(Settings has this control. Debug does not list it)* |
 | `NSMBU_FXAA` | FXAA | Forces FXAA on for this start (overrides the saved Graphics choice). *(Settings has this control. Debug does not list it)* |
 | `NSMBU_FXAA_HUD` | Smooth the HUD with FXAA | Smooths the whole picture, including the HUD, instead of smoothing the 3D scene before the HUD. |
+| `NSMBU_AVOID_FASTEST_CORES` | Keep off the fastest cores | Keeps the game off the fastest cores for this start (overrides the saved Graphics choice). *(Settings has this control. Debug does not list it)* |
 | `NSMBU_UNCAPPED` | Fast forward | Fast forward: one guest logic step per picture with no frame cap (see [Frame rate](framerate.md#interpolation-variables)). *(Settings has this control. Debug does not list it)* |
 | `NSMBU_COLLISION_VIEWER` | Collision viewer | Draws course collision and actor hitboxes over the picture. Prefer Settings → Debug → Collision Viewer. *(Settings has this control. Debug does not list it)* |
 

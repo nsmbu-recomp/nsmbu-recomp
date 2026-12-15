@@ -68,6 +68,7 @@ int main() {
         "NSMBU_RENDERER_RUNTIME",
         "NSMBU_RUN_IN_BACKGROUND",
         "NSMBU_HEAT_GUARD",
+        "NSMBU_AVOID_FASTEST_CORES",
         "NSMBU_FULLSCREEN",
         "NSMBU_DRC_MODE",
         "NSMBU_DRC_PIP",

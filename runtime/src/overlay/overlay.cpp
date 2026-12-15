@@ -46,6 +46,7 @@
 #include <SDL3/SDL_system.h>
 #include <jni.h>
 #include "../platform/heat_guard.h"
+#include "../platform/core_choice.h"
 #include "../platform/phone_rumble.h"
 #include "../platform/touch_buttons.h"
 #endif
@@ -993,6 +994,19 @@ void tab_graphics() {
                         "cools down. Relaxed and Off keep the higher rate longer, but the device may slow down or get\n"
                         "warm. Off never pauses the in-between frames for heat."
                       : "Set by NSMBU_HEAT_GUARD for this start.");
+    }
+    {
+        bool available = false, on = false;
+        const std::string state = core_choice::device_status(available);
+        if (check("Keep off the fastest cores", core_choice::chosen(), &on,
+                  (available || core_choice::chosen()) && !core_choice::env_override()))
+            post_changed([on] { core_choice::choose(on); });
+        help(core_choice::env_override()
+                 ? "Set by NSMBU_AVOID_FASTEST_CORES for this start."
+                 : "Off by default. The game runs on the fastest cores.\n"
+                   "On: it runs on the next cores and leaves the fastest ones free. That can use less power.\n"
+                   "On a device where those cores are too slow, you see fewer frames.");
+        note("%s", state.c_str());
     }
 #endif
     heading("Internal resolution");

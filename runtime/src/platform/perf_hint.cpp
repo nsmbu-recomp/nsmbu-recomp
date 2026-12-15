@@ -22,6 +22,7 @@
 
 #include "hooks/interp.h"
 #include "heat_guard.h"
+#include "core_choice.h"
 
 namespace perf_hint {
 namespace {
@@ -201,6 +202,7 @@ void add_current_thread() {
             LOG("[perf] thread %d on the %d fastest cores: %s", gettid(), n, ok ? "yes" : "refused");
         }
     }
+    core_choice::frame_thread(true);
     if (!enabled()) return;
     std::lock_guard<std::mutex> lk(g_mu);
     g_tids.push_back((int32_t)gettid());

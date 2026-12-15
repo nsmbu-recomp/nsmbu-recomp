@@ -10,8 +10,14 @@ Each update opens with a short summary, then New, Changed, and Fixed.
 
 Edge smoothing leaves the HUD text sharp.
 Graphics adds Sharpening and Colour.
+On Android, Graphics can keep the game off the fastest cores.
 
 ### New
+
+- **Keep off the fastest cores.**
+  **Settings → Graphics** on Android has this control under Heat guard.
+  It starts off.
+  When it is on, the game runs on the next cores and leaves the fastest ones free.
 
 - **Sharpening and Colour.**
   **Settings → Graphics** has Sharpening and Colour under edge smoothing.

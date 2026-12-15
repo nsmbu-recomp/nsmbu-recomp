@@ -88,6 +88,17 @@ The limits are:
 The setting is saved as `heatGuard`.
 `NSMBU_HEAT_GUARD` (`normal`, `relaxed`, `off`) overrides it for one start and is not saved.
 
+## Fastest cores
+
+`runtime/src/platform/core_choice.h` holds the core rules.
+`runtime/src/platform/core_choice.cpp` reads `/sys/devices/system/cpu` and moves threads while the setting is on.
+The game thread and the render thread move to the next cores.
+Other threads stay off the fastest cores.
+The setting is saved as `avoidFastestCores` and defaults off.
+`NSMBU_AVOID_FASTEST_CORES` (`0` or `1`) overrides it for one start and is not saved.
+A core whose speed cannot be read is skipped.
+The control does nothing when every core is equally fast, or when fewer than two cores remain that are fast enough.
+
 ## Touch controls
 
 `TouchControls.java` draws the controls and drives an SDL virtual gamepad through `runtime/src/platform/touch_pad.cpp`.

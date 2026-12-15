@@ -24,6 +24,7 @@ DESCRIPTIONS: dict[str, str] = {
     "NSMBU_ANISO": "Forces anisotropic filtering on for this start (overrides the saved Graphics choice).",
     "NSMBU_FXAA": "Forces FXAA on for this start (overrides the saved Graphics choice).",
     "NSMBU_FXAA_HUD": "Smooths the whole picture, including the HUD, instead of smoothing the 3D scene before the HUD.",
+    "NSMBU_AVOID_FASTEST_CORES": "Keeps the game off the fastest cores for this start (overrides the saved Graphics choice).",
     "NSMBU_UNCAPPED": "Fast forward: one guest logic step per picture with no frame cap (see [Frame rate](framerate.md#interpolation-variables)).",
     "NSMBU_COLLISION_VIEWER": "Draws course collision and actor hitboxes over the picture. Prefer Settings → Debug → Collision Viewer.",
     "NSMBU_NO_HOST_INPUT": "Ignores keyboard, mouse, and gamepad from the host (scripted runs and shader warm).",

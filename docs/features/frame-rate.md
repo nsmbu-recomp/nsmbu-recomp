@@ -36,3 +36,19 @@ When Android reports that the device is close to overheating, in-between frames 
 Relaxed and Off keep the higher rate longer, but a hot device may still slow down and stutter.
 
 `NSMBU_HEAT_GUARD` sets Normal, Relaxed, or Off for one start.
+
+## Android fastest cores
+
+**Settings → Graphics → Keep off the fastest cores** is on Android.
+It starts off.
+The game then runs on the fastest cores.
+
+Turn it on to leave those cores free.
+The game runs on the next cores.
+That can use less power.
+On a device where those cores are too slow, you see fewer frames.
+
+`NSMBU_AVOID_FASTEST_CORES` sets the choice for one start.
+`1` turns it on.
+`0` turns it off.
+A set value is not saved.

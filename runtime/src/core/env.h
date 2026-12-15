@@ -127,6 +127,7 @@ struct Row {
     M(FXAA_HUD, "NSMBU_FXAA_HUD", Flag, Display, "Smooth the HUD with FXAA", none) \
     M(SHARPEN, "NSMBU_SHARPEN", Value, Display, "", placed) \
     M(VIBRANCE, "NSMBU_VIBRANCE", Value, Display, "", placed) \
+    M(AVOID_FASTEST_CORES, "NSMBU_AVOID_FASTEST_CORES", Flag, Display, "Keep off the fastest cores", placed) \
     M(UNCAPPED, "NSMBU_UNCAPPED", Flag, Display, "Fast forward", placed) \
     M(COLLISION_VIEWER, "NSMBU_COLLISION_VIEWER", Flag, Display, "Collision viewer", placed) \
     /* Input */ \

@@ -15,6 +15,7 @@
 #include "platform/perf_hint.h"
 #ifdef __ANDROID__
 #include "platform/heat_guard.h"
+#include "platform/core_choice.h"
 #endif
 #include "core/runtime.h"
 #include <SDL3/SDL.h>
@@ -317,6 +318,7 @@ void graphics_changed() {
 
     put("fps60", {env::INTERP, env::INTERP_FPS}, interp::mode() == 1 || perf_hint::fps60_chosen() ? "1" : "0");
     put("heatGuard", {env::HEAT_GUARD}, heat_guard::name(heat_guard::to_setting(heat_guard::choice.load())));
+    put("avoidFastestCores", {env::AVOID_FASTEST_CORES}, core_choice::chosen() ? "1" : "0");
 #else
     put("fps60", {env::INTERP, env::INTERP_FPS}, std::to_string(interp::mode()));
 #endif
@@ -411,6 +413,7 @@ void load_saved_options() {
     }
 #ifdef __ANDROID__
     if (saved("heatGuard", {env::HEAT_GUARD})) heat_guard::choice = heat_guard::parse(v["heatGuard"].c_str());
+    if (saved("avoidFastestCores", {env::AVOID_FASTEST_CORES})) core_choice::choose(v["avoidFastestCores"] == "1");
 #endif
     if (saved("scaleFilter", {env::SCALE_FILTER})) gfxvk::set_scale_filter((int)num("scaleFilter"));
     if (saved("aspect", {env::ASPECT})) aspect::apply_choice(v["aspect"].c_str());
