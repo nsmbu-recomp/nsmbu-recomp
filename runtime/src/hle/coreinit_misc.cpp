@@ -302,6 +302,7 @@ HLE(coreinit, exit) {
 }
 HLE(coreinit, _Exit) {
     LOG("[game] _Exit(%d)", (int)arg(c, 0));
+    log_flush();
     std::_Exit((int)arg(c, 0));
 }
 HLE(coreinit, __PPCExit) {

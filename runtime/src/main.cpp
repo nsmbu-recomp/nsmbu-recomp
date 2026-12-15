@@ -180,6 +180,7 @@ static void crash_handler(int sig, siginfo_t* si, void* uctx) {
     crash_context::note(fd, crash_out);
     crashrec::crash_note(fd, crash_out);
     if (fd >= 0) {
+        log_crash_flush();
         crash_log_only(fd, "\n--- last log lines ---\n", 24);
         log_ring_write(fd, crash_log_only);
         close(fd);
@@ -273,6 +274,7 @@ static LONG WINAPI crash_handler(EXCEPTION_POINTERS* ex) {
     crash_addr::host_backtrace(fd,win_crash_out,ex->ContextRecord);
     crash_context::note(fd,win_crash_out);
     crashrec::crash_note(fd,win_crash_out);
+    log_crash_flush();
     if(fd>=0){win_crash_log_only(fd,"\n--- last log lines ---\n",24); log_ring_write(fd,win_crash_log_only); _close(fd); fprintf(stderr,"[crash] wrote %s\n",path);}
     if(g_ppc_trace) { FILE* f=fopen("trace_dump.txt","w"); if(f){trace_dump(f,3000);fclose(f);} }
     input::stop_rumble_now();

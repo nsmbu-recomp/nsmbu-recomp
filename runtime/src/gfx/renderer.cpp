@@ -193,11 +193,13 @@ void init() {
                 for (;;) SDL_Delay(1000);
             }
             fflush(stderr);
+            log_flush();
             _Exit(1);
         }
 #endif
         if (!hidden || !*hidden || !strcmp(hidden, "0")) user_error::show_fatal(text);
         fflush(stderr);
+        log_flush();
         _Exit(1);
 #else
         fatal("%s renderer could not start: %s", api_name(b->api), g_reason.c_str());

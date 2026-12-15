@@ -27,6 +27,7 @@ Paths, profiling, and thread policy for this process.
 
 | Variable | Debug label | Effect |
 | --- | --- | --- |
+| `NSMBU_LOG_SYNC` | Write the log on the caller | Writes each log line on the caller instead of the log writer thread. |
 | `NSMBU_NO_QOS` | No quality of service | Skips host quality-of-service boosts for game threads. |
 | `NSMBU_NO_SCHED` | No thread scheduler | Turns off the custom thread scheduler and uses platform defaults. |
 

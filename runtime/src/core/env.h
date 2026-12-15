@@ -83,6 +83,7 @@ struct Row {
     M(GAME_DIR, "NSMBU_GAME_DIR", Value, Session, "", none) \
     M(SAVE_DIR, "NSMBU_SAVE_DIR", Value, Session, "", none) \
     M(LOG_FILE, "NSMBU_LOG_FILE", Value, Session, "", none) \
+    M(LOG_SYNC, "NSMBU_LOG_SYNC", Flag, Session, "Write the log on the caller", none) \
     M(SETTINGS, "NSMBU_SETTINGS", Value, Session, "", none) \
     M(DISPLAY_SETTINGS, "NSMBU_DISPLAY_SETTINGS", Value, Session, "", none) \
     M(MOD_MANAGER_DIR, "NSMBU_MOD_MANAGER_DIR", Value, Session, "", none) \

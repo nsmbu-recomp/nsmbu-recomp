@@ -3342,6 +3342,7 @@ static void quit_game() {
   screenshot::finish();
   gx2::checkpoint_vulkan_caches();
   save_shader_capture();
+  log_flush();
   std::_Exit(0);
 }
 static bool close_request(const SDL_Event& event) {
@@ -3471,6 +3472,7 @@ void run_main_loop() {
       // The game thread is still running. Returning from main destroys the GX2
       // queue and the heap while those threads still use them, so the process
       // hangs or aborts. The caches are already saved.
+      log_flush();
       std::_Exit(0);
 #endif
     }

@@ -543,6 +543,7 @@ void service() {
             SDL_PushEvent(&ev);
         });
 #else
+        log_flush();
         std::_Exit(0);
 #endif
     }

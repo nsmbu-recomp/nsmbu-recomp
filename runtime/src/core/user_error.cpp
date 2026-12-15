@@ -505,6 +505,7 @@ void show_fatal(const std::string& message, IssueKind kind) {
     LOG("FATAL: %s", message.c_str());
     show_fatal(message, kind);
     fflush(stderr);
+    log_flush();
     std::_Exit(1);
 }
 
