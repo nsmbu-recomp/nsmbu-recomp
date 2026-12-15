@@ -457,14 +457,16 @@ target_include_directories(post_color_test PRIVATE runtime/src)
 target_compile_options(post_color_test PRIVATE -UNDEBUG)
 add_test(NAME post_color COMMAND post_color_test)
 
+# Zig instruments undefined behavior at -O0. This test maps a guest page, and that
+# runtime is not linked. The same check in the Wind Waker tree turns it off.
 add_executable(ppc_f32_exact_test runtime/test/ppc_f32_exact_test.c)
 target_include_directories(ppc_f32_exact_test PRIVATE runtime/include)
-target_compile_options(ppc_f32_exact_test PRIVATE -O0 -ffp-contract=off -fno-strict-aliasing -fwrapv)
+target_compile_options(ppc_f32_exact_test PRIVATE -O0 -ffp-contract=off -fno-strict-aliasing -fwrapv -fno-sanitize=undefined)
 add_test(NAME ppc_f32_exact COMMAND ppc_f32_exact_test)
 
 add_executable(ppc_f32_exact_o2 runtime/test/ppc_f32_exact_test.c)
 target_include_directories(ppc_f32_exact_o2 PRIVATE runtime/include)
-target_compile_options(ppc_f32_exact_o2 PRIVATE -O2 -ffp-contract=off -fno-strict-aliasing -fwrapv)
+target_compile_options(ppc_f32_exact_o2 PRIVATE -O2 -ffp-contract=off -fno-strict-aliasing -fwrapv -fno-sanitize=undefined)
 add_test(NAME ppc_f32_exact_all COMMAND ppc_f32_exact_o2 --exhaustive)
 
 add_executable(write_watch_test runtime/test/write_watch_test.cpp runtime/src/core/write_watch.cpp)
