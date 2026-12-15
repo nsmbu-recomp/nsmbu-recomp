@@ -16,7 +16,7 @@ When a gap below is open, the comment names it and adds the **needs more info** 
 2. Write what you see, and what you expected.
 3. Write the steps, and include the exact error text.
 4. For a level, name the world and the course.
-5. Name the release (for example v0.13.1), the game dump, the platform, the CPU, the GPU, and the RAM.
+5. Name the release (for example v1.2.3), the game dump, the platform, the CPU, the GPU, and the RAM.
 6. Drag one log file into the form. The tables below name the file and the folder.
 7. Leave save states out of the issue. `slotN.bin` contains the game code and data.
 
@@ -38,7 +38,7 @@ The Action checks this list on each new issue.
 | Android, and there is no file from **Share log** | **Share log** in the setup app. That share includes `nsmbu.log` and the setup job logs. Copy `crash-<date>-<time>.log` from the logs folder |
 | Game version is **Not sure** | The dump name when you know it: USA 1.3.0, Europe 1.3.0, a base disc, or NSMBU + NSLU |
 | A required field is empty or **Not sure** | That field: what happens, the steps, the place, the version, the platform, or the hardware |
-| The version is not a release number and not a commit id | The release, such as v0.13.1, or the commit from `git rev-parse --short HEAD` |
+| The version is not a release number and not a commit id | The release, such as v1.2.3, or the commit from `git rev-parse --short HEAD` |
 | The version is more than two releases behind the latest | A new try on the latest release, and a new log from that run |
 | A save state (`slotN.bin`, `slot1.bin`, and the other slot files) | Remove it. Write the world and the course instead |
 
@@ -61,9 +61,7 @@ Keys never appear in these logs.
 
 ## Extra logs
 
-The next release adds these boxes. v0.13.1 does not have them.
-
-After you install that release, open Settings, then the Debug tab, then **Logs**.
+Open Settings, then the Debug tab, then **Logs**.
 Each box is off until you turn it on.
 The box adds many lines to `nsmbu.log`.
 The game runs slower, and the file grows quickly.

@@ -44,7 +44,8 @@ Noclip leaves the characters on the title screen.
 - **Map View closes again from L or B.**
   On the world map, the Map View line asks for L.
   After opening it, that button could stop working on keyboard or a Pro-style pad.
-  Press the same L or B to leave the zoom.
+  The zoom could drift on its own, keep the scroll sound going, and leave you stuck even with Posts on screen.
+  Press L or B again to leave the zoom, or A when the game shows **Hide Posts**.
 
 - **Lives buttons change the number in a level.**
   The number on screen reads the course's own life count.

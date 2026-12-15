@@ -187,7 +187,7 @@ def version_status(value: str, releases: list[tuple[int, int, int]]) -> str | No
     if COMMIT.search(value):
         return None
     return (
-        "Write the version as a release such as v0.13.1, or as the commit from "
+        "Write the version as a release such as v1.2.3, or as the commit from "
         "`git rev-parse --short HEAD`."
     )
 
@@ -274,8 +274,7 @@ def extra_log_note(story: str) -> str:
         return ""
     names = ", ".join(f"**{name}**" for name in boxes)
     return (
-        f"The next release adds log boxes under Settings, Debug, Logs. v0.13.1 does not have them. "
-        f"After you install that release, turn on {names}. "
+        f"Turn on {names} under Settings, then Debug, then Logs. "
         "Play until the problem happens, then turn the box off. "
         "Attach the new `nsmbu.log` from that run. "
         "These logs slow the game and the file grows quickly. "
@@ -401,9 +400,9 @@ SAMPLE_ZIP = "[Download.zip](https://github.com/user-attachments/files/14/Downlo
 CHANGELOG = """
 ## [Unreleased]
 
-## [0.13.1] - 2026-12-09
+## [1.2.3] - 2026-12-09
 
-## [0.13.0] - 2026-12-07
+## [1.2.2] - 2026-12-07
 
 ## [0.12.0] - 2026-11-29
 
@@ -414,7 +413,7 @@ IN_GAME = {
     "What happens": "Mario falls through the floor after the first ? block.",
     "Steps to reproduce": "1. Enter 1-1.\n2. Hit the first ? block.",
     "Where you were": "World 1-1, after the first ? block.",
-    "Version": "v0.13.1",
+    "Version": "v1.2.3",
     "Game version": "USA 1.3.0",
     "Platform": "Windows",
     "Hardware": "i5-8350U, Intel UHD, 16 GB",
@@ -446,7 +445,7 @@ def self_test() -> int:
     setup_fields = {
         "What happens": "Setup stops.",
         "Steps to reproduce": "1. Pick the dump.\n2. Start setup.",
-        "Version": "v0.13.0",
+        "Version": "v1.2.2",
         "Game version": "Europe 1.3.0",
         "Platform": "Windows",
         "Hardware": "Ryzen 5 5600, RTX 3060, 16 GB",
@@ -529,7 +528,7 @@ def self_test() -> int:
     expect(
         "vague version",
         _issue("Latest", _form(bad_ver), ["bug", "in-game"]),
-        "v0.13.1",
+        "v1.2.3",
         True,
     )
     commit = dict(IN_GAME)

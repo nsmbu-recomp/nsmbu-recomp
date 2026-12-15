@@ -18,7 +18,7 @@ It can fail a change in host code or a Python tool.
 - Python unittest: `python3 -m unittest`
 
 The `ctest` recipe and the Python files are under Tier A in [verification.md](verification.md).
-The loop is done when the command exits and no game process is running.
+The loop is done when the command exits, the test log shows the pass or the failure, and no game process is running.
 
 ## 2. One guest function
 
@@ -36,6 +36,7 @@ Log the bound matrix from host code before you add the address.
 This loop can fail a behavior that should match another run.
 Read [automation.md](../../../docs/developer/automation.md) for `NSMBU_PRESS`, `NSMBU_STICK`, and `NSMBU_REPLAY_INPUT`.
 Run `python3 tools/scripting/headless_boot.py` twice, with `NSMBU_EXIT_AT_FRAME` set, and compare the logs the game writes.
+Read each `frame_<n>.png` the run writes.
 The run stays hidden.
 There is no `nsmbu scenario` command.
 
@@ -52,6 +53,7 @@ Do one action.
 Then call `nsmbu.status()`.
 Then call `nsmbu.screenshot()`.
 Read `scene`, `course`, and `map` before you read the screenshot.
+Read the log lines this change should write.
 
 A camera-scroll change uses `tools/replay/ground_shift.py`.
 The loop is done when that script prints the yellow-block deltas.

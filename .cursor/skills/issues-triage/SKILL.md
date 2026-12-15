@@ -130,7 +130,6 @@ A write step is done when `issue.md` shows the new label or comment.
    The log does not show the cause when that box is off.
    The box is on when the log contains `[log] <Box> on` for that box name: Performance, Graphics, Input, Audio, or Stalls.
    A comment that already tells them to turn on that box ends this step.
-   The boxes are in v0.13.2 and later. When their log is older, ask them to install the latest release.
    Ask them to open Settings, then the Debug tab, then Logs, turn that box on, play until the problem happens, turn the box off, and attach the new `nsmbu.log`.
    Use the log path in the form and in `docs/reporting.md`. On Android, name **Share log**.
    These logs slow the game and the file grows quickly.
