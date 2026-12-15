@@ -58,5 +58,5 @@ Read the log lines this change should write.
 A camera-scroll change uses `tools/replay/ground_shift.py`.
 The loop is done when that script prints the yellow-block deltas.
 The first screen of 1-1 keeps the camera fixed. This script is the check that can fail the change.
-After the script prints `class: sample`, add the changelog note for that picture. Follow the changelog skill.
-Until that print, [high-fps-jitter.md](../../../docs/research/high-fps-jitter.md) stays the task.
+After the script prints `class: sample`, add the changelog note for that picture.
+Follow the changelog skill.

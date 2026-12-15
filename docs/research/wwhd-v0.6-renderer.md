@@ -1,12 +1,10 @@
 # Port Wind Waker v0.6 renderer changes
 
 Reviewed `vendor/ZeldaWWHDRecomp` from `ee0e94d7` (tag v0.5.3) through `0ba6a4bc` (tag v0.6.2, 2026-12-10).
-The parent gitlink is still `19621fe2`.
-The eleven commits after that gitlink do not change the renderer.
+The submodule is at that tag.
 The v0.5.2 ports in [performance.md](../developer/performance.md) stay as they are.
 Do the work in the order below.
 Keep a change only when its check at the end of this file passes.
-This plan does not move the gitlink.
 
 Numbers from Wind Waker are that game's scenes, on the machines named in `vendor/ZeldaWWHDRecomp/docs/performance.md`.
 

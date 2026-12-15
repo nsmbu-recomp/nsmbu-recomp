@@ -8,4 +8,4 @@ The hash, the layouts, and the register values were measured from a run of the g
 
 Setup reads this file with `tools/shader/shaderprep.py vbuild` and `--max 0`. That compiles the recorded states only. A room the entrance did not draw, a world from 11 through 18, and a Luigi U pack that exists only under `RDashRes` can still compile on first use.
 
-Replace the file with [Refresh the shader course list](../../docs/developer/shader-tour.md). The measurement notes are in [Shader compile before the first course](../../docs/research/shader-precompile.md).
+Replace the file with [Refresh the shader course list](../../docs/developer/shader-tour.md).

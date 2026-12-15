@@ -78,8 +78,7 @@ An upload while the shared sample box is already installed is left as it is.
 The individual course-layer draw functions are not hooked.
 The model pose is baked while that camera is still installed.
 `hook_029C4FE4` restores the logic view box before `procDraw_`.
-The port does not call `publish_tile_matrix` after that restore.
-How the old capture kept the shader object is in [High frame rate camera jitter](../research/high-fps-jitter.md).
+The port calls `publish_tile_matrix` while the shared sample box is still installed.
 The port waits for the render thread to copy that picture before it writes those uniforms again.
 Pipes and enemies already follow that matrix because their uniform block stays in memory.
 The tile matrix does not.

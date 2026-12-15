@@ -224,9 +224,11 @@ Shorter hitches in the same run were shader work. Boot swaps of 97 ms and 67 ms 
 
 ## Ports from the Wind Waker tree
 
-The ports below come from `vendor/ZeldaWWHDRecomp` at `ee0e94d7` (tag v0.5.3). v0.5.3 is a Windows setup rename. Those renderer changes are from v0.5.2.
-The v0.6.2 renderer review (`0ba6a4bc`) is in [Wind Waker v0.6 renderer ports](../research/wwhd-v0.6-renderer.md).
-Host changes outside that renderer list are in [Host changes worth taking from Wind Waker](../research/wwhd-host.md).
+The ports below come from `vendor/ZeldaWWHDRecomp` at `ee0e94d7` (tag v0.5.3).
+v0.5.3 is a Windows setup rename.
+Those renderer changes are from v0.5.2.
+The v0.6.2 renderer work still open is in [Wind Waker v0.6 renderer ports](../research/wwhd-v0.6-renderer.md).
+Host changes still open are in [Host changes worth taking from Wind Waker](../research/wwhd-host.md).
 Numbers cited from Wind Waker are that game's scenes, on the machines named in `vendor/ZeldaWWHDRecomp/docs/performance.md`.
 Repeat a change on 1-1 and the world map before you keep it.
 
@@ -244,6 +246,12 @@ These are already in this port:
 - Hint-stat counters in the write watch update only after a report asks for them.
 - On Mac, a pixel shader that writes depth has a second compiled form without that write, used when the pass has no depth buffer.
 - `skip_to`, `slot_step_start`, `wait_after_drop`, and `keep_window` live in `interp_pacing.h` and `runtime/test/interp_pacing_test.cpp` covers them. The course loop still uses `HoldShed`. One logic pass longer than a 60 fps step pauses every in-between frame until eight cheaper passes. Wind Waker instead skips only the in-between frames the deficit needs, which took a machine at about 45 fps from about 23 logic steps/s to about 30. That gain existed because Wind Waker was still drawing the extra frame. `HoldShed` already drops those frames.
+- The 4-tap audio resample is `runtime/src/hle/ax_resample.h`.
+- The shader crash journal is `runtime/src/gfx/vulkan/compile_journal.h`.
+- Memory trim is `runtime/src/platform/memory_trim.h`.
+  Android `onTrimMemory` calls `MemoryPressure`.
+- The chosen-GPU retry is `runtime/src/gfx/vulkan/gpu_start_guard.h`.
+- Wayland NVIDIA explicit sync is `runtime/src/platform/wayland_policy.h`.
 
 Leave these in the Wind Waker tree:
 

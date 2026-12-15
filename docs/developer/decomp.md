@@ -67,3 +67,5 @@ The procedure is the `decomp-build` skill (`.cursor/skills/decomp-build/SKILL.md
 One worker takes one function.
 One worker owns a shared header.
 Leave a header that another worker owns.
+
+Recompiler changes that are not in the port yet are in [Recompiler changes worth taking from Wind Waker](../research/wwhd-recomp.md).

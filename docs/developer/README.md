@@ -1,7 +1,7 @@
 # Developer docs
 
 Player steps are in [features](../features/README.md).
-Plans are in [research](../research/README.md).
+Plans that are not in the port yet are in [research](../research/README.md).
 Install steps are in the [Install](../../README.md#install) section of the README.
 
 ## Build and check
@@ -34,4 +34,4 @@ Install steps are in the [Install](../../README.md#install) section of the READM
 | Question | Page |
 | --- | --- |
 | How this port differs from Cemu | [how-it-works.md](how-it-works.md) |
-| Planned changes and Wind Waker ports | [research](../research/README.md) |
+| Planned changes that are not in the port yet | [research](../research/README.md) |

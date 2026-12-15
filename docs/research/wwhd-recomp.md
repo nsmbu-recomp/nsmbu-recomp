@@ -1,7 +1,7 @@
 # Recompiler changes worth taking from Wind Waker
 
 Compared `recomp/` here with `vendor/ZeldaWWHDRecomp/tools/recomp` at `0ba6a4bc` (tag v0.6.2).
-The parent gitlink is still `19621fe2`.
+The submodule is at that tag.
 
 Most of that tree is already here, or it exists for the Wind Waker randomizer and the decomp build.
 Two changes still affect generated code.

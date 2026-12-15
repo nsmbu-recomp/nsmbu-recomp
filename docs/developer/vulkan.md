@@ -8,6 +8,8 @@ The build does not need Cemu's emulator runtime.
 
 [Build](#build) and [Check the renderer](#check-the-renderer) are the setup steps.
 The sections after that are the renderer reference: scope, CPU paths, draw batching, and the diagnostics.
+An OpenGL backend is unstarted.
+The plan is [An OpenGL graphics backend](../research/opengl-backend.md).
 
 ## One app, two renderers (macOS)
 

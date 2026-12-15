@@ -91,8 +91,9 @@ Cemu emulates that command processor: it parses the packets, rebuilds GPU regist
    - renders into Metal textures, including texture-array targets for shadow cascades.
 3. Shaders (Latte microcode) are translated to Metal Shading Language with Cemu's decompiler.
    Every translated shader and pipeline is recorded in `~/Library/Caches/nsmbu/shaders.bin`. Later launches replay that file at startup, compiling in the background and on first use.
-   Vulkan setup compiles the recorded course shaders before play. The program bytes stay on the player's computer.
-   [Shader compile before the first course](../research/shader-precompile.md) describes the Vulkan course compile.
+   Vulkan setup compiles the recorded course shaders before play.
+   The program bytes stay on the player's computer.
+   The course list and the refresh steps are in [courses.nsht](../../tools/shadercache/README.md).
 4. Presentation models the display: 60 Hz vsync (the game's native rate), and an sRGB TV buffer.
    The TV and GamePad screens are separate windows.
 
