@@ -10,6 +10,7 @@ Each update opens with a short summary, then New, Changed, and Fixed.
 
 On Windows and Linux, Settings can send the TV window as HDR.
 Cheats can put a rideable Yoshi next to player 1, Settings lets the game show through, and the Lives buttons change the number in a level.
+Noclip leaves the characters on the title screen.
 
 ### New
 
@@ -34,6 +35,16 @@ Cheats can put a rideable Yoshi next to player 1, Settings lets the game show th
   A confirm window or a drop-down list stays darker so you can read it.
 
 ### Fixed
+
+- **Noclip leaves the title characters on screen.**
+  With Noclip on, the title screen showed the hill and the tree.
+  Mario, Luigi, and the Toads never ran in.
+  Noclip now waits until a course, so that intro plays.
+
+- **Map View closes again from L or B.**
+  On the world map, the Map View line asks for L.
+  After opening it, that button could stop working on keyboard or a Pro-style pad.
+  Press the same L or B to leave the zoom.
 
 - **Lives buttons change the number in a level.**
   The number on screen reads the course's own life count.

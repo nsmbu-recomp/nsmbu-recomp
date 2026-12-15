@@ -24,6 +24,7 @@ std::atomic<bool> g_yoshi_req{false};
 bool g_super_star_active = false;
 
 const uint32_t kCourse = GD(0x101D1598);
+const uint32_t kCourseInfo = GD(0x101D18EC);
 const uint32_t kCourseTask = GD(0x101D15F0);
 const uint32_t kTimer = GD(0x101D15F4);
 const uint32_t kField = GD(0x101D1604);
@@ -38,6 +39,8 @@ const uint32_t kRemoveCollision = GC(0x020002CC);
 const uint32_t kReviveCollision = GC(0x02000328);
 const uint32_t kCreateLater = GC(0x02009954);
 
+constexpr uint32_t kCourseNo = 0x11u;
+constexpr uint8_t kTitleCourse = 0x26;
 constexpr uint32_t kFieldData = 0x10u;
 constexpr uint32_t kCourseData = 0x124u;
 constexpr uint32_t kPlayerSlots = 0x14u;
@@ -85,6 +88,14 @@ uint32_t course_timer() {
     const uint32_t inst = ld32(kTimer);
     if (!inst || !wwatch::readable(inst + kTimerTime, 4)) return 0;
     return inst;
+}
+
+// CourseInfo::isTitle. The title demo stands in the player slots.
+// Noclip clears their motion, so they never run onto the hill.
+bool title_course() {
+    const uint32_t info = ld32(kCourseInfo);
+    if (!info || !wwatch::readable(info + kCourseNo, 1)) return false;
+    return ld8(info + kCourseNo) == kTitleCourse;
 }
 
 uint32_t player_actor(int player) {
@@ -513,7 +524,7 @@ void before_logic(Cpu* cpu) {
     const bool course = ld32(kCourse) != 0;
     const bool cheats_on = g_enabled.load(std::memory_order_relaxed);
     const bool star_on = cheats_on && g_super_star.load(std::memory_order_relaxed);
-    const bool fly = cheats_on && g_noclip.load(std::memory_order_relaxed);
+    const bool fly = cheats_on && g_noclip.load(std::memory_order_relaxed) && course && !title_course();
     manage_super_star(cpu, star_on, course);
     noclip_before(cpu, fly, course);
     if (!cheats_on) {
@@ -532,7 +543,7 @@ void after_logic(Cpu* cpu) {
     if (!cpu) return;
     uint32_t gpr[13];
     for (int i = 0; i < 13; i++) gpr[i] = cpu->r[i];
-    const bool course = ld32(kCourse) != 0;
+    const bool course = ld32(kCourse) != 0 && !title_course();
     const bool fly = g_enabled.load(std::memory_order_relaxed) && g_noclip.load(std::memory_order_relaxed);
     noclip_after(cpu, fly, course);
     for (int i = 0; i < 13; i++) cpu->r[i] = gpr[i];

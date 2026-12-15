@@ -37,6 +37,7 @@ static const uint32_t kMainGame = GD(0x101E7D7C);
 static const uint32_t kSaveMgr = GD(0x101E7DA4);
 static const uint32_t kAglRenderer = GD(0x101E8A2C);
 static const uint32_t kCourseSelectTask = GD(0x101CC96C);
+static const uint32_t kMapScreen = GD(0x101D2E40);
 static const uint32_t kMapClearState = GD(0x101FD3C8);
 static const uint32_t kActorMgr = GD(0x101C30C8);
 static const uint32_t kMapPlayerProfile = 854u;
@@ -572,7 +573,32 @@ static void hold_open_player_on_course_node() {
     g_map_unlock_sent = true;
 }
 
+// The Map View prompt asks for L. The exit path reads a different button latch than
+// enter uses, so keyboard and Pro mappings can leave you stuck in the zoom.
+static void release_map_view_on_shoulder() {
+    if (interp::course_play_active()) return;
+    if (!ld32(kCourseSelectTask)) return;
+    uint32_t screen = ld32(kMapScreen);
+    if (!in_mem2(screen) || screen + 0x2bebu >= mem::kMem2End) return;
+    if (ld8(screen + 0x2beau) == 0) return;
+
+    static bool had_l = false;
+    static bool had_b = false;
+    const input::PadState pad = input::read(0);
+    const bool l = (pad.buttons & input::kL) != 0;
+    const bool b = (pad.buttons & input::kB) != 0;
+    const bool edge = (l && !had_l) || (b && !had_b);
+    had_l = l;
+    had_b = b;
+    if (!edge) return;
+
+    st8(screen + 0x2beau, 0);
+    st8(screen + 0x2e0cu, 0);
+    st8(screen + 0x2e16u, 1);
+}
+
 extern "C" void nsmbu_align_map_camera(Cpu*) {
+    release_map_view_on_shoulder();
     hold_open_player_on_course_node();
 }
 
