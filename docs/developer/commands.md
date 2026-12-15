@@ -22,9 +22,9 @@ just record door 1-1
 `python3 tools/run/launch.py --decomp` is the same command.
 `nsmbu.open()` starts a muted debug game in the background.
 
-Headless automation uses `just scripted NAME` (hidden from `just`; see [Scripted boot](#scripted-boot)).
+Headless exit-at-frame boots use `tools/scripting/headless_boot.py` (see [Headless boot](#headless-boot)).
 
-The same scripts, without `just`:
+The same scripts:
 
 ```bash
 python3 tools/build/build.py
@@ -141,11 +141,12 @@ A path that contains a directory writes that path.
 Other words go to `tools/run/launch.py`, as in `just record door 1-1 -- --trace`.
 `just replay NAME` plays the file.
 
-## Scripted boot
+## Headless boot
 
-`python3 tools/scripting/scripted_run.py NAME` runs one hidden boot (or `just scripted NAME` after setting the frame env).
-Set `NSMBU_EXIT_AT_FRAME` or the runner refuses.
+`python3 tools/scripting/headless_boot.py NAME` runs one hidden boot.
+Set `NSMBU_EXIT_AT_FRAME` or the script refuses.
 `NSMBU_PRESS` and `NSMBU_STICK` are the pad timeline.
+Custom checks belong in their own file under `tools/scripting/` and import `nsmbu` (live checks use `nsmbu.open()` and `-s NAME`; see the scripting skill).
 Course pad logs live in `tools/replay/`.
 `just replay` plays one of those files.
 

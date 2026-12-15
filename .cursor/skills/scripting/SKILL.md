@@ -34,9 +34,10 @@ After `nsmbu.close()`, the next `nsmbu.open()` starts a new process and copies t
 
 A launch that waits on the game process sets `NSMBU_EXIT_AT_FRAME` before it starts, or runs under `timeout`.
 `tools/run/launch.py` and the just recipes that call it wait on that process.
-Headless exit-at-frame boots use `nsmbu.scripted_boot(name)` or `python3 tools/scripting/scripted_run.py NAME` (`just scripted NAME` after setting the frame env).
+Every check is a file in `tools/scripting/` that imports `nsmbu`.
+Headless exit-at-frame boots use `python3 tools/scripting/headless_boot.py NAME` or call `nsmbu.scripted_boot(name)` from your own script.
+Set `NSMBU_EXIT_AT_FRAME` first.
 That path copies `nsmbu/save` into a temp run dir and does not start the scripting listener.
-It exits unless `NSMBU_EXIT_AT_FRAME` is set.
 
 The save is `nsmbu/sessions/NAME/`. Each `nsmbu.open()` that starts the game copies `game/scripting-save/` (`common/rp_savedata.dat` and `user/rp_personal_savedata.dat`) into that directory before launch. `game/scripting-save/` is gitignored and the game does not write it. The TV window title ends with `[NAME]`.
 

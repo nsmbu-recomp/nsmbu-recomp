@@ -292,6 +292,29 @@ class ScriptedBoot(unittest.TestCase):
             self.assertEqual(seen["env"]["NSMBU_NO_HOST_INPUT"], "1")
             self.assertTrue(os.path.isfile(os.path.join(tmp, "run", "save", "marker")))
 
+    def test_forwards_launch_args(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            save = os.path.join(tmp, "save")
+            user = os.path.join(tmp, "user")
+            os.makedirs(save)
+            os.makedirs(user)
+            exe = os.path.join(tmp, "nsmbu")
+            with open(exe, "w", encoding="utf-8") as f:
+                f.write("")
+            seen = {}
+
+            def fake_call(cmd, cwd=None, env=None):
+                seen["cmd"] = cmd
+                return 0
+
+            with mock.patch.dict(os.environ, {"NSMBU_EXIT_AT_FRAME": "1"}, clear=False):
+                with mock.patch("nsmbu.headless.devdata.paths", return_value=(user, save)):
+                    with mock.patch("nsmbu.headless.launch.nsmbu_exe", return_value=exe):
+                        with mock.patch("nsmbu.headless.subprocess.call", side_effect=fake_call):
+                            with mock.patch("nsmbu.headless.paths._temp", return_value=os.path.join(tmp, "run")):
+                                nsmbu.scripted_boot("x", "--", "1-1")
+            self.assertEqual(seen["cmd"], [exe, "1-1"])
+
 
 class FullSave(unittest.TestCase):
     def test_source_dir(self):

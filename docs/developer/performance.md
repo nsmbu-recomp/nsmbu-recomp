@@ -58,7 +58,7 @@ Game sampler (built in):
 - The command prints the sample file and the reports.
 
 World-map profiles use the debug boot in [automation.md](automation.md).
-`nsmbu scripted` changes present mode and resolution, so it is the wrong boot for a settings-matched map profile.
+`headless_boot.py` changes present mode and resolution, so it is the wrong boot for a settings-matched map profile.
 
 `nsmbu perf` runs the fixed 1-1 scene under `perf record`.
 It writes `nsmbu.data`, `game.log`, `report.txt`, and `report_flat.txt` in one directory.
@@ -141,7 +141,7 @@ NSMBU_SHADER_CACHE=$WIDE \
 NSMBU_MTL_WIDE_SHADER_KEYS=1 NSMBU_HEADSTART=0 NSMBU_SYNC_SHADERS=1 \
 NSMBU_STATE_LOAD_AT=700:1 NSMBU_EXIT_AT_FRAME=1100 NSMBU_DUMP_FRAMES=1000 \
 NSMBU_RENDERER_RUNTIME=metal \
-  nsmbu scripted shader-key-wide-11
+  python3 tools/scripting/headless_boot.py shader-key-wide-11
 ```
 
 `$WIDE` is the wide-key cache file.

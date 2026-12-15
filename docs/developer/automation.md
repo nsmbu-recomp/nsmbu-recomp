@@ -1,13 +1,13 @@
 # Automation runs
 
 The TypeScript `nsmbu` CLI is gone.
-A scripted boot is `python3 tools/scripting/scripted_run.py` (or `just scripted`) with `NSMBU_EXIT_AT_FRAME` set.
+A headless exit-at-frame boot is `python3 tools/scripting/headless_boot.py` with `NSMBU_EXIT_AT_FRAME` set.
 A live look uses the `scripting` skill (`docs/developer/commands.md`). Write the check as a file in `tools/scripting/` and leave it there.
 The sections below still name the old `nsmbu test` runner.
 Use them for the environment variables and the pass conditions, not as commands to run.
 
 Issue and release game regressions used to belong in playtests.
-Use `just scripted` or `python3 tools/scripting/scripted_run.py` when you need exit-at-frame dumps or a fixed `NSMBU_PRESS` timeline.
+Use `python3 tools/scripting/headless_boot.py` when you need exit-at-frame dumps or a fixed `NSMBU_PRESS` timeline.
 A recorded course pad log is a playtest (`replay-1-1`, `replay-2-1`).
 `replay-bug-1` checks the intro-skip quit lands on `W201`.
 
@@ -107,7 +107,7 @@ It refuses to start while `nsmbu open` or any other `nsmbu` process is up.
 
 ## Scripted boots
 
-Headless boots use `just scripted <name>` from the repo root (or `python3 tools/scripting/scripted_run.py <name>`).
+Headless boots use `python3 tools/scripting/headless_boot.py <name>` from the repo root.
 The runner copies `nsmbu/save` into that run's save directory, then starts `build/debug/nsmbu` (or another build dir if present) with that save.
 Frame dumps land in the run directory as `frame_<n>.png`.
 The repo `nsmbu/save` stays unread by the game.
@@ -118,7 +118,7 @@ The repo `nsmbu/save` stays unread by the game.
    Set `NSMBU_DUMP_FRAMES` to the frames you will look at.
    Set `NSMBU_PRESS` and `NSMBU_STICK` when the boot must press buttons.
    `NSMBU_RES_SCALE` defaults to 1.
-2. Run `just scripted <name>` from the repo root.
+2. Run `python3 tools/scripting/headless_boot.py <name>` from the repo root.
    The run is done when the process exits and each dumped `frame_<n>.png` is in the run directory.
 3. Read one dumped frame.
    Continue only when that frame is the scene you mean.
@@ -201,7 +201,7 @@ NSMBU_PRESS='1800-1820:8000,2600-2620:8000,3400-3420:8000,4200-4220:8000,5000-50
 NSMBU_STICK='5400-6000:1:0' \
 NSMBU_DUMP_FRAMES=7000 \
 NSMBU_EXIT_AT_FRAME=7100 \
-just scripted w11
+python3 tools/scripting/headless_boot.py w11
 ```
 
 Frame 7000 is the course.
@@ -257,7 +257,7 @@ Course replay benchmarks stay in [performance.md](performance.md).
 ### World map
 
 Launch `build/debug/nsmbu` yourself when the run must use `nsmbu/settings.ini` (165 fps interpolation, resolution scale, present mode).
-`nsmbu scripted` forces an immediate present, resolution scale 1, hidden windows, and a copy of the save.
+`headless_boot.py` (via `nsmbu.scripted_boot`) forces an immediate present, resolution scale 1, hidden windows, and a copy of the save into a temp run directory.
 
 `NSMBU_USER_DIR` must be the repo `nsmbu/` directory.
 A `portable.txt` beside the binary wins over that variable.

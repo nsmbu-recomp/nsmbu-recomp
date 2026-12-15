@@ -98,7 +98,8 @@ The active dump is the `game/active` file described in `game/README.md`.
 ### Playtests
 
 The TypeScript playtest runner is gone.
-Scripted checks use `just scripted` or `python3 tools/scripting/scripted_run.py`.
+Headless env-timeline checks use `python3 tools/scripting/headless_boot.py`.
+Live checks use a file in `tools/scripting/` with `-s NAME`.
 A live look uses the `scripting` skill. Write the check as a file in `tools/scripting/` and leave it there.
 A command that starts the game follows Stop in that skill.
 
@@ -264,7 +265,7 @@ The procedure is the `decomp-build` skill (`.cursor/skills/decomp-build/SKILL.md
 
 - `verify` mentions unit tests generically but not `ctest`, Python discovers, or `--renderer-smoke`
 - Playtests never run in CI; agents without `game/usa-1.3.0` cannot fully verify game changes
-- Three short-check paths overlap: `scenes`, live look, `nsmbu scripted` — skill says lasting checks → playtest, nothing enforces it
+- Three short-check paths overlap: `scenes`, live look, `headless_boot.py` — skill says lasting checks → playtest, nothing enforces it
 - `pre_push` ≠ `verify` ≠ `pre-release` — different command subsets
 - Android verify is install-shaped, not gameplay automation
 - CLI TypeScript has no first-class “run before finish” step in `verify`.

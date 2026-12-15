@@ -33,7 +33,7 @@ The build is in the tree.
    `just decomp` starts that binary and waits on it.
    Follow Stop in the scripting skill.
    A debug build listens for scripts that import `nsmbu`.
-   `nsmbu.scripted_boot` and `just scripted` still pick `build/debug/nsmbu` first.
+   `nsmbu.scripted_boot` and `headless_boot.py` still pick `build/debug/nsmbu` first.
    Done when that binary exists.
 
 4. Check with two hidden boots from `.cursor/skills/debug/agent-debug.md` loop 3.

@@ -35,7 +35,7 @@ Log the bound matrix from host code before you add the address.
 
 This loop can fail a behavior that should match another run.
 Read [automation.md](../../../docs/developer/automation.md) for `NSMBU_PRESS`, `NSMBU_STICK`, and `NSMBU_REPLAY_INPUT`.
-Run `just scripted` twice, with `NSMBU_EXIT_AT_FRAME` set, and compare the logs the game writes.
+Run `python3 tools/scripting/headless_boot.py` twice, with `NSMBU_EXIT_AT_FRAME` set, and compare the logs the game writes.
 The run stays hidden.
 There is no `nsmbu scenario` command.
 

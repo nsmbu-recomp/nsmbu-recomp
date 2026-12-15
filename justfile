@@ -69,6 +69,3 @@ android *args:
 decomp *args:
     python3 tools/run/launch.py --decomp {{ args }}
 
-[private]
-scripted name *args:
-    python3 tools/scripting/scripted_run.py {{ name }} {{ args }}

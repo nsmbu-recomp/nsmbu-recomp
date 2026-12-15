@@ -26,8 +26,11 @@ def _find_binary():
     return None
 
 
-def scripted_boot(name="survey"):
+def scripted_boot(name="survey", *launch):
     """Run one headless boot. Requires NSMBU_EXIT_AT_FRAME in the environment."""
+    launch = [str(arg) for arg in launch]
+    if launch and launch[0] == "--":
+        launch = launch[1:]
     if not os.environ.get("NSMBU_EXIT_AT_FRAME"):
         print("Set NSMBU_EXIT_AT_FRAME", file=sys.stderr)
         return 2
@@ -71,4 +74,4 @@ def scripted_boot(name="survey"):
     env["NSMBU_GAME_DIR"] = os.path.join(paths.ROOT, "game")
     env["NSMBU_SAVE_DIR"] = run_save
 
-    return subprocess.call([exe], cwd=run_dir, env=env)
+    return subprocess.call([exe, *launch], cwd=run_dir, env=env)
