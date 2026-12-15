@@ -22,13 +22,14 @@ One writer thread writes the file and the console.
 The queue is `vendor/ZeldaWWHDRecomp/runtime/src/log_queue.h`.
 The test is `runtime/tools/log_queue_test.cpp`.
 
-NSMBU `log_msg` in `runtime/src/core/core.cpp` still holds `g_log_mutex`.
-It calls `vfprintf` on the caller.
-The crash ring (`kLogRing`, 200 lines) already exists.
-Performance lines already stay off unless **Settings → Debug → Logs → Performance** is on (`log_detail::kPerformance`).
-`[prof]` in `runtime/src/gfx/render_prof.cpp` still prints a block of lines on that thread when `NSMBU_PROFILE` is 1.
-
-Port the queue.
+Ported.
+`log_msg` formats the line, stores it in the 200-line crash ring, and queues it.
+One writer thread writes stderr, logcat, and the log sink in order.
+`NSMBU_LOG_SYNC=1` keeps the write on the caller.
+`log_flush` runs before exit and from `fatal`.
+A crash handler copies queued lines with `try_take` and no wait, then the ring.
+`runtime/test/log_queue_test.cpp` checks order, a slow writer, flush, and a crash take.
+That test passed.
 
 1. Format the line, store it in the crash ring, and queue it.
 2. A writer thread writes stderr and the log sink in order.
@@ -77,8 +78,13 @@ The step is done when a 2x dump of 1-1 shows crisp counters.
 The 1x dump matches the build from before the change.
 `build/debug/nsmbu --renderer-smoke` passes.
 
-Stop this item when the ramp does not match.
-Write the shader address and the alpha rule in this file.
+Stopped.
+The USA 1.3.0 font shaders are the three 528-byte pixel programs in `content/CAFE/font_BuildinShader.gsh`.
+Their program hashes are `0xd9f064ae2001b85f`, `0x0f817a1828ed0c25`, and `0x9bc55a95da908f7a`.
+None of the 18,814 pixel shaders in that dump contains the constant 0.54.
+The glyph programs compare the texture sample with the hardware constant 0.5 (`SETGT_DX10 0.5, sample`) and add 0.5 to that sample.
+That is not the two-ramp split.
+The uniform was not added.
 
 ## Smooth the scene before the HUD
 
@@ -109,6 +115,26 @@ The step is done when FXAA on, at 1x and at 2x, leaves HUD text sharp.
 3D edges stay smoothed.
 A dump with FXAA off matches the build from before the change.
 `--renderer-smoke` passes.
+
+Ported on the Vulkan path.
+`OP_LAYOUT_ROOT` in `runtime/src/gx2/gx2_core.cpp` calls `gfxvk::on_layout_root`.
+The first colour target whose guest size matches `hud_layout::tv_picture` is the mark.
+FXAA copies that image aside and draws the present FXAA function back into it.
+HUD draws after that mark stay unsmoothed.
+`NSMBU_FXAA_HUD=1` emits no mark and the window composite still smooths the whole picture.
+With FXAA off, the mark is not emitted.
+A frame that was already smoothed is not smoothed again at present time.
+The Metal present path is unchanged.
+A Mac run is still required before that picture counts as checked.
+The first TV root on a live 1-1 frame is pane `4C606D24`, colour `F5C7B800`, guest 1280x720.
+16:9 used to skip that root, because aspect correction is off.
+`hook_02ABCAE8` now emits the root on 16:9 as well.
+A 1x dump and a 2x dump with FXAA on keep the white pixels of the score and the world-map labels.
+The tree edges in those dumps are smoother than the same frames with FXAA off.
+The world-map dump with FXAA off matches the picture from before this change.
+The 1-1 dump with FXAA off does not.
+After the same state load, the player sits a few pixels lower than in the previous build.
+`--renderer-smoke` passed.
 
 ## Add CAS and vivid colour after that mark
 
@@ -145,6 +171,21 @@ Put the same shader text in the Metal present path (`runtime/src/gfx/metal/displ
 Linux builds omit Metal sources.
 A Mac run is still required before you treat the Metal picture as checked.
 
+Ported.
+The pass is `runtime/src/gfx/vulkan/scene_filter.cpp`, on the same TV mark, after FXAA and before the HUD.
+Strength 0 and saturation 100% skip the pass.
+Both controls default off.
+**Settings → Graphics** saves Sharpening and Colour next to edge smoothing.
+**Vivid** sets colour to 130%.
+`NSMBU_SHARPEN` and `NSMBU_VIBRANCE` override the save at start.
+`runtime/test/post_color_test.cpp` matches `post_color::sharpen` and `post_color::vibrance`.
+That test passed.
+The Metal present shader in `runtime/src/gfx/metal/display.mm` contains the same core.
+This Linux build does not compile that file.
+Leave both controls off for the measurement runs in [performance.md](../developer/performance.md).
+The picture dumps kept both controls at the default, so this pass did not run.
+This machine did not run the Release timing set.
+
 ## Android core choice, after a phone profile
 
 Wind Waker #810 adds **Settings → Graphics → Keep off the fastest cores**.
@@ -171,6 +212,10 @@ The step is done when `core_choice_test` passes on this machine.
 One phone run logs the core masks.
 If that phone drops below 60 fps, leave the setting off and record the run here.
 
+Stopped.
+No phone is attached, and this machine has no phone profile of the frame threads.
+The setting was not added.
+
 ## Dynamic resolution stays gated
 
 `dynres.h` stays the gated item in [performance.md](../developer/performance.md).
@@ -186,12 +231,28 @@ A 1x replay that is CPU-bound stays at the chosen scale.
 
 ## These stay in the Wind Waker tree
 
-- Toon clouds (`01ef84ee`, `runtime/src/gfx/vulkan/clouds.cpp`, `runtime/src/gfx/metal_clouds.mm`). The host shader evaluates each puff once per pixel and skips empty rays. NSMBU has no `clouds.cpp`. Course clouds are guest shaders. Issue #69 is 8-bit banding on the 720p target, and that fix is already on main.
-- The light buffer in `area_sample.h`, `draw.cpp`, and `surfaces.cpp` (console-grid taps, shadow blur, hybrid shadows). NSMBU has no host light buffer.
-- Faster-rendering holds (`8ce72c2c` #721, `49fd4b97` #720, cheapib B1). The decomp build replays unchanged draws and holds one submission slot. NSMBU has no hold slot. The ring stays at four slots. An eight-slot ring was already measured and rejected.
-- True 60, 90, and 120 logic. Those hooks are Wind Waker actors. A present cap of 90 already fits the custom cap, 60 to 1000, in `runtime/src/hooks/interp_pacing.h`.
-- The decomp performance report (`d9d08d77`). NSMBU `[prof]` already names the draw phases.
-- The CPU `GX2CopySurface` depth bit (`2c1f16ea`). NSMBU `cpu_copy_format` always passes depth as false. The float-colour crash in that commit does not apply here. A depth surface still uses the colour tile order. Treat that as a separate picture bug.
+- Toon clouds (`01ef84ee`, `runtime/src/gfx/vulkan/clouds.cpp`, `runtime/src/gfx/metal_clouds.mm`).
+  The host shader evaluates each puff once per pixel and skips empty rays.
+  NSMBU has no `clouds.cpp`.
+  Course clouds are guest shaders.
+  Issue #69 is 8-bit banding on the 720p target, and that fix is already on main.
+- The light buffer in `area_sample.h`, `draw.cpp`, and `surfaces.cpp` (console-grid taps, shadow blur, hybrid shadows).
+  NSMBU has no host light buffer.
+- Faster-rendering holds (`8ce72c2c` #721, `49fd4b97` #720, cheapib B1).
+  The decomp build replays unchanged draws and holds one submission slot.
+  NSMBU has no hold slot.
+  The ring stays at four slots.
+  An eight-slot ring was already measured and rejected.
+- True 60, 90, and 120 logic.
+  Those hooks are Wind Waker actors.
+  A present cap of 90 already fits the custom cap, 60 to 1000, in `runtime/src/hooks/interp_pacing.h`.
+- The decomp performance report (`d9d08d77`).
+  NSMBU `[prof]` already names the draw phases.
+- The CPU `GX2CopySurface` depth bit (`2c1f16ea`).
+  NSMBU `cpu_copy_format` always passes depth as false.
+  The float-colour crash in that commit does not apply here.
+  A depth surface still uses the colour tile order.
+  Treat that as a separate picture bug.
 
 ## Check each kept change
 
