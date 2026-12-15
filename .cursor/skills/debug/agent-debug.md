@@ -4,6 +4,7 @@ Pick the smallest loop that can fail the change.
 A loop is small when it can fail this change and it skips every larger check.
 The steps are the `debug` skill (`.cursor/skills/debug/SKILL.md`).
 This page is the inventory of the four loops, in order.
+A command that starts the game follows Stop in the scripting skill.
 
 A change to the Android app, an APK, or a bug that shows on Android uses the verify-android skill.
 That check is the device result on the Odin 3.
@@ -34,7 +35,7 @@ Log the bound matrix from host code before you add the address.
 
 This loop can fail a behavior that should match another run.
 Read [automation.md](../../../docs/developer/automation.md) for `NSMBU_PRESS`, `NSMBU_STICK`, and `NSMBU_REPLAY_INPUT`.
-Run `tools/run/scripted-run.sh` twice, with `NSMBU_EXIT_AT_FRAME` set, and compare the logs it writes.
+Run `just scripted` twice, with `NSMBU_EXIT_AT_FRAME` set, and compare the logs the game writes.
 The run stays hidden.
 There is no `nsmbu scenario` command.
 

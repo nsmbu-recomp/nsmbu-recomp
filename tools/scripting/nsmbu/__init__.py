@@ -19,6 +19,7 @@ transport.py   the loopback HTTP call to the listener
 formatting.py  the objects and text a script prints
 commands.py    one command, and the calls a script makes most
 game.py        open() and close()
+headless.py    scripted_boot() for exit-at-frame runs
 """
 from . import sessions
 from .commands import (
@@ -44,6 +45,7 @@ from .commands import (
 from .errors import GameError
 from .formatting import Overlay, Status, format_actors, format_ui, status_line
 from .game import close, open
+from .headless import scripted_boot
 from .paths import (
     FULL_SAVE_DIR,
     LAUNCH,
@@ -95,6 +97,7 @@ __all__ = [
     "rstick",
     "save_from_launch",
     "screenshot",
+    "scripted_boot",
     "scripting_url_path",
     "session",
     "session_name",

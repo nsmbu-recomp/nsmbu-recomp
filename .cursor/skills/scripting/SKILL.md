@@ -1,6 +1,6 @@
 ---
 name: scripting
-description: "Drive the live NSMBU debug game from a file in tools/scripting/ that imports nsmbu. Pass -s NAME so the next script uses that same game. Leave the file for the next run. Use when you open the game, press a button, move a stick, read status, take a screenshot, or close the game."
+description: "Drive the live NSMBU debug game from a file in tools/scripting/ that imports nsmbu. Pass -s NAME so the next script uses that same game. Leave the file for the next run. Use when you start the game, press a button, move a stick, read status, take a screenshot, or close the game."
 ---
 
 # scripting
@@ -25,7 +25,18 @@ print(nsmbu.status())
 
 `-s NAME` is the game for that run, including when the file calls `nsmbu.session`. Importing `nsmbu` removes that flag from the arguments. With no `-s`, `nsmbu.session(NAME)` in the file selects the game.
 
-Leave the game open between scripts. Call `nsmbu.close()` in the last script, or run `close.py` with the same `-s`. After `nsmbu.close()`, the next `nsmbu.open()` starts a new process and copies the save again.
+## Stop
+
+The game process stays up until you stop it.
+Leave the game open between scripts on the same `-s`.
+The last script calls `nsmbu.close()`, or you run `close.py` with that `-s`.
+After `nsmbu.close()`, the next `nsmbu.open()` starts a new process and copies the save again.
+
+A launch that waits on the game process sets `NSMBU_EXIT_AT_FRAME` before it starts, or runs under `timeout`.
+`tools/run/launch.py` and the just recipes that call it wait on that process.
+Headless exit-at-frame boots use `nsmbu.scripted_boot(name)` or `python3 tools/scripting/scripted_run.py NAME` (`just scripted NAME` after setting the frame env).
+That path copies `nsmbu/save` into a temp run dir and does not start the scripting listener.
+It exits unless `NSMBU_EXIT_AT_FRAME` is set.
 
 The save is `nsmbu/sessions/NAME/`. Each `nsmbu.open()` that starts the game copies `game/scripting-save/` (`common/rp_savedata.dat` and `user/rp_personal_savedata.dat`) into that directory before launch. `game/scripting-save/` is gitignored and the game does not write it. The TV window title ends with `[NAME]`.
 

@@ -1,13 +1,13 @@
 # Automation runs
 
 The TypeScript `nsmbu` CLI is gone.
-A scripted boot is `tools/run/scripted-run.sh` with `NSMBU_EXIT_AT_FRAME` set.
+A scripted boot is `python3 tools/scripting/scripted_run.py` (or `just scripted`) with `NSMBU_EXIT_AT_FRAME` set.
 A live look uses the `scripting` skill (`docs/developer/commands.md`). Write the check as a file in `tools/scripting/` and leave it there.
 The sections below still name the old `nsmbu test` runner.
 Use them for the environment variables and the pass conditions, not as commands to run.
 
 Issue and release game regressions used to belong in playtests.
-Use `tools/run/scripted-run.sh` when you need exit-at-frame dumps or a fixed `NSMBU_PRESS` timeline.
+Use `just scripted` or `python3 tools/scripting/scripted_run.py` when you need exit-at-frame dumps or a fixed `NSMBU_PRESS` timeline.
 A recorded course pad log is a playtest (`replay-1-1`, `replay-2-1`).
 `replay-bug-1` checks the intro-skip quit lands on `W201`.
 
@@ -107,8 +107,8 @@ It refuses to start while `nsmbu open` or any other `nsmbu` process is up.
 
 ## Scripted boots
 
-Headless boots use `nsmbu scripted <name>` from the repo root (wraps `tools/run/scripted-run.sh`).
-The script copies `nsmbu/save` into that run's save directory, then starts `build/debug/nsmbu` (or another build dir if present) with that save.
+Headless boots use `just scripted <name>` from the repo root (or `python3 tools/scripting/scripted_run.py <name>`).
+The runner copies `nsmbu/save` into that run's save directory, then starts `build/debug/nsmbu` (or another build dir if present) with that save.
 Frame dumps land in the run directory as `frame_<n>.png`.
 The repo `nsmbu/save` stays unread by the game.
 
@@ -118,7 +118,7 @@ The repo `nsmbu/save` stays unread by the game.
    Set `NSMBU_DUMP_FRAMES` to the frames you will look at.
    Set `NSMBU_PRESS` and `NSMBU_STICK` when the boot must press buttons.
    `NSMBU_RES_SCALE` defaults to 1.
-2. Run `nsmbu scripted <name>` from the repo root.
+2. Run `just scripted <name>` from the repo root.
    The run is done when the process exits and each dumped `frame_<n>.png` is in the run directory.
 3. Read one dumped frame.
    Continue only when that frame is the scene you mean.
@@ -128,7 +128,7 @@ The repo `nsmbu/save` stays unread by the game.
 
 ### Environment the script sets
 
-`tools/run/scripted-run.sh` always exports these values:
+`scripted_boot()` always sets these values:
 
 | Variable | Value | Role |
 | --- | --- | --- |
@@ -201,7 +201,7 @@ NSMBU_PRESS='1800-1820:8000,2600-2620:8000,3400-3420:8000,4200-4220:8000,5000-50
 NSMBU_STICK='5400-6000:1:0' \
 NSMBU_DUMP_FRAMES=7000 \
 NSMBU_EXIT_AT_FRAME=7100 \
-tools/run/scripted-run.sh w11
+just scripted w11
 ```
 
 Frame 7000 is the course.
@@ -329,7 +329,7 @@ A menu check should enter `FileSelect` directly instead of waiting out this titl
 
 ## Related test aids
 
-These are separate from `scripted-run.sh` and appear in benches and device checks:
+These are separate from scripted headless boots and appear in benches and device checks:
 
 - `NSMBU_RECORD_INPUT` — path of a text log of pad changes, keyed by guest logic step
 - `NSMBU_RECORD_COURSE` — course named in the log's `course=` header

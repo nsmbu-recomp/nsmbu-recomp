@@ -2,6 +2,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 import nsmbu
 
@@ -247,6 +248,49 @@ class Session(unittest.TestCase):
         finally:
             nsmbu.commands.exchange = original
         self.assertTrue(seen["path"].endswith("game-shot-course.png"))
+
+
+class ScriptedBoot(unittest.TestCase):
+    def test_needs_exit_frame(self):
+        env = os.environ.copy()
+        env.pop("NSMBU_EXIT_AT_FRAME", None)
+        with mock.patch.dict(os.environ, env, clear=True):
+            self.assertEqual(nsmbu.scripted_boot("x"), 2)
+
+    def test_needs_save(self):
+        with mock.patch.dict(os.environ, {"NSMBU_EXIT_AT_FRAME": "1"}, clear=False):
+            with mock.patch("nsmbu.headless.devdata.paths", return_value=("/no/user", "/no/save")):
+                self.assertEqual(nsmbu.scripted_boot("x"), 2)
+
+    def test_runs_with_env(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            save = os.path.join(tmp, "save")
+            user = os.path.join(tmp, "user")
+            os.makedirs(save)
+            os.makedirs(user)
+            with open(os.path.join(save, "marker"), "w", encoding="utf-8") as f:
+                f.write("ok")
+            exe = os.path.join(tmp, "nsmbu")
+            with open(exe, "w", encoding="utf-8") as f:
+                f.write("")
+            seen = {}
+
+            def fake_call(cmd, cwd=None, env=None):
+                seen["cmd"] = cmd
+                seen["cwd"] = cwd
+                seen["env"] = env
+                return 0
+
+            with mock.patch.dict(os.environ, {"NSMBU_EXIT_AT_FRAME": "100"}, clear=False):
+                with mock.patch("nsmbu.headless.devdata.paths", return_value=(user, save)):
+                    with mock.patch("nsmbu.headless.launch.nsmbu_exe", return_value=exe):
+                        with mock.patch("nsmbu.headless.subprocess.call", side_effect=fake_call):
+                            with mock.patch("nsmbu.headless.paths._temp", return_value=os.path.join(tmp, "run")):
+                                self.assertEqual(nsmbu.scripted_boot("survey"), 0)
+            self.assertEqual(seen["cmd"], [exe])
+            self.assertEqual(seen["env"]["NSMBU_HIDDEN_WINDOWS"], "1")
+            self.assertEqual(seen["env"]["NSMBU_NO_HOST_INPUT"], "1")
+            self.assertTrue(os.path.isfile(os.path.join(tmp, "run", "save", "marker")))
 
 
 class FullSave(unittest.TestCase):

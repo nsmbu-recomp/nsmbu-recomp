@@ -30,8 +30,10 @@ The build is in the tree.
 3. Build `build/decomp-debug`.
    `python3 tools/build/build.py --dir build/decomp-debug -- -DNSMBU_DECOMP=ON -DGEN_DIR=$PWD/build/gen-decomp`
    The binary is `build/decomp-debug/nsmbu`.
-   `just decomp` starts that binary. A debug build listens for scripts that import `nsmbu`.
-   `tools/run/scripted-run.sh` still picks `build/debug/nsmbu` first.
+   `just decomp` starts that binary and waits on it.
+   Follow Stop in the scripting skill.
+   A debug build listens for scripts that import `nsmbu`.
+   `nsmbu.scripted_boot` and `just scripted` still pick `build/debug/nsmbu` first.
    Done when that binary exists.
 
 4. Check with two hidden boots from `.cursor/skills/debug/agent-debug.md` loop 3.

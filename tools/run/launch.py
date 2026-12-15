@@ -89,7 +89,10 @@ def main():
     if args.wine:
         exe = nsmbu_windows_exe(prefer_release=args.no_debug)
         if not os.path.isfile(exe):
-            sys.exit(f"missing {exe}; run: just wine")
+            sys.exit(
+                f"missing {exe}; run: python3 tools/build/build_windows.py"
+                " then python3 tools/run/launch.py --wine"
+            )
     elif args.decomp:
         exe = os.path.join(ROOT, "build", "decomp-debug", "nsmbu")
         if not os.path.isfile(exe):

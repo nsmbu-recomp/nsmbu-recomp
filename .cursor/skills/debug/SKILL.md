@@ -16,6 +16,7 @@ Walk that list from the top and stop at the first loop that can fail this change
    Done when one loop is named.
 
 3. Run that loop as the inventory describes.
+   A command that starts the game follows Stop in the scripting skill before it starts.
    Done when the result can fail this change.
    If it cannot, go back to step 2.
    Take the next loop.
@@ -23,7 +24,7 @@ Walk that list from the top and stop at the first loop that can fail this change
 4. If a live game is open, close that session from the repo root.
 
    ```bash
-   python tools/scripting/close.py NAME
+   python tools/scripting/close.py -s NAME
    ```
 
    Done when that game is closed.

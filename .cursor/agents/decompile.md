@@ -84,7 +84,7 @@ Cancel `Write the body` and `Check the body` unless the parent asked for the bod
    Say that the decomp build keeps the recompiled function.
    When `drop.txt` does not name this source, follow the `decomp-build` skill for the two boots.
    Set `NSMBU_DECOMP_FUNCS` to this address.
-   `tools/run/scripted-run.sh` starts `build/debug/nsmbu`.
+   `just scripted` starts `build/debug/nsmbu`.
    Start `build/decomp-debug/nsmbu` for the decomp boot.
    Done when the harness line ends in `ok`.
    For a source that `drop.txt` does not name, the two traces also match.

@@ -6,22 +6,23 @@ A live check is a file in `tools/scripting/` that imports `nsmbu`. Leave the fil
 
 ## Build and launch
 
-`just` runs the common commands. `just` with no arguments lists them.
+`just` runs the common commands.
+`just` with no arguments lists them by group (build, run, game, check, dev).
 
 ```bash
-just build
+just run
 just launch
+just launch -- --open 1-1
 just replay tools/replay/1-1.replay
 just replay tools/replay/1-1.replay --uncapped
 just record door 1-1
-just decomp
-just mcp --open 1-1
 ```
 
 `just decomp` starts `build/decomp-debug/nsmbu`.
 `python3 tools/run/launch.py --decomp` is the same command.
-`just mcp` sets `NSMBU_NO_AUDIO=1` and starts the debug game in the foreground.
-`nsmbu.open()` starts that same game in the background.
+`nsmbu.open()` starts a muted debug game in the background.
+
+Headless automation uses `just scripted NAME` (hidden from `just`; see [Scripted boot](#scripted-boot)).
 
 The same scripts, without `just`:
 
@@ -127,7 +128,6 @@ Other words go to `tools/run/launch.py`, as in `just replay 1-1 -- --trace`.
 A file with no `course=` line needs a course token such as `1-1`.
 
 `tools/replay/ground_shift.py` captures the 1-1 camera unlock at 120 fps.
-`just ground-shift` runs that script.
 It plays `tools/replay/1-1.replay` and prints the yellow-block deltas from that unlock.
 The steady camera step is in [Frame rate](framerate.md#measured-ground-step).
 
@@ -143,15 +143,15 @@ Other words go to `tools/run/launch.py`, as in `just record door 1-1 -- --trace`
 
 ## Scripted boot
 
-`tools/run/scripted-run.sh` runs one hidden boot.
-Set `NSMBU_EXIT_AT_FRAME` or the script refuses.
+`python3 tools/scripting/scripted_run.py NAME` runs one hidden boot (or `just scripted NAME` after setting the frame env).
+Set `NSMBU_EXIT_AT_FRAME` or the runner refuses.
 `NSMBU_PRESS` and `NSMBU_STICK` are the pad timeline.
 Course pad logs live in `tools/replay/`.
 `just replay` plays one of those files.
 
 ## Decomp compare
 
-`just decomp-compare` starts the recompiled game and the decomp build together.
+`python3 tools/run/decomp_compare.py` starts the recompiled game and the decomp build together.
 Both boots are hidden.
 The tool logs each status difference while both boots run.
 Set `NSMBU_EXIT_AT_FRAME` or pass `--exit-frame`.

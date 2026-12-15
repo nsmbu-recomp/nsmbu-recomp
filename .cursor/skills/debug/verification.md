@@ -98,8 +98,9 @@ The active dump is the `game/active` file described in `game/README.md`.
 ### Playtests
 
 The TypeScript playtest runner is gone.
-Scripted checks use `tools/run/scripted-run.sh`.
+Scripted checks use `just scripted` or `python3 tools/scripting/scripted_run.py`.
 A live look uses the `scripting` skill. Write the check as a file in `tools/scripting/` and leave it there.
+A command that starts the game follows Stop in that skill.
 
 Registered cases (run `--list` for summaries):
 
@@ -136,13 +137,13 @@ Checks that must keep passing belong in a `PlayCase`, not a one-off boot.
 
 Write the check as a file in `tools/scripting/` and leave it there. The file calls `nsmbu.open()`, then `nsmbu.status()`, `nsmbu.press()`, `nsmbu.stick()`, `nsmbu.screenshot()`, and `nsmbu.close()`.
 One debug game.
-Close it with `python tools/scripting/close.py NAME` before a scripted boot.
+Close it with `python tools/scripting/close.py -s NAME` before a scripted boot.
 A camera-scroll change uses `tools/replay/ground_shift.py`.
 `python3 -m unittest tools/replay/test_ground_shift.py` checks the yellow-block classifier and does not start the game.
 
 ### Scripted boots
 
-`tools/run/scripted-run.sh` reads `NSMBU_EXIT_AT_FRAME`, `NSMBU_DUMP_FRAMES`, `NSMBU_PRESS`, and related vars.
+The game reads `NSMBU_EXIT_AT_FRAME`, `NSMBU_DUMP_FRAMES`, `NSMBU_PRESS`, and related vars during a scripted headless boot.
 Frame PNGs land in the run directory.
 Flicker checks: `python3 tools/frames/flicker.py`.
 

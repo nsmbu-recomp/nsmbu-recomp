@@ -59,8 +59,11 @@ Look in `tools/scripting/` for a file that already does this check. Run that fil
 Pass `-s NAME` on every command. When the parent omits a session name, use the file name. `-s NAME` is the game for that run, including when the file calls `nsmbu.session`.
 
 ```bash
-python tools/scripting/<check>.py -s NAME
+timeout 300 python tools/scripting/<check>.py -s NAME
 ```
+
+Raise that limit when the waits in the script are longer.
+The game stays up until step 4 closes it.
 
 Rules:
 
