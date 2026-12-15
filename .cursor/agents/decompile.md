@@ -99,11 +99,8 @@ Cancel `Write the body` and `Check the body` unless the parent asked for the bod
    A declaration-only run skips step 5 and starts here.
    Use `Declare <symbol>.` when you wrote only the declaration.
    Use `Decompile <symbol>.` when you wrote the body.
-   `vendor/decomp/include` is its own git repo.
-   Commit the header there when this run changed it.
-   Then commit in `vendor/decomp`.
-   Stage this function's source.
-   Stage the `include` gitlink when the header commit is new.
+   Commit in `vendor/decomp` when this run changed a header or a source file.
+   Stage headers under `vendor/decomp/include` and sources under `vendor/decomp/src` together.
    Then commit in this repo.
    Stage only `vendor/decomp`.
    Each of those commits uses the message above.

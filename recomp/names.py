@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Class and function names for guest addresses.
 
-The names come from the [nsmbu/headers](https://github.com/nsmbu/headers) project (USA v1.3.0):
-`python3 recomp/names.py` walks a `references/headers` checkout and writes the extracted
+The names come from the headers under `vendor/decomp/include` (USA v1.3.0):
+`python3 recomp/names.py` walks that tree (or another checkout you pass) and writes the extracted
 `{address: name}` table to `recomp/headers_names.txt` (gitignored; not shipped in release packages).
 `recomp.py` and `stubgen.py` read that file when present; if it is missing, they use an empty table.
 
@@ -27,7 +27,7 @@ import subprocess
 import sys
 
 here = os.path.dirname(os.path.abspath(__file__))
-headers_dir = os.path.normpath(os.path.join(here, "..", "references", "headers"))
+headers_dir = os.path.normpath(os.path.join(here, "..", "vendor", "decomp", "include"))
 DATA_FILE = os.path.join(here, "headers_names.txt")
 
 ADDRESS = re.compile(r"Address:\s*(0x[0-9A-Fa-f]{8})\b")
@@ -139,7 +139,7 @@ def source_commit(root_dir):
 
 
 def extract(argv_paths):
-    """Walk one or more references/headers checkouts and write headers_names.txt."""
+    """Walk one or more header trees and write headers_names.txt."""
     if not argv_paths:
         argv_paths = [headers_dir]
     parser = Parser()
@@ -148,7 +148,7 @@ def extract(argv_paths):
             sys.exit("no headers checkout: %s" % d)
         parser.load_tree(d)
     lines = ["# Function and global addresses with their class and symbol names.",
-             "# Source: https://github.com/nsmbu/headers (USA v1.3.0), extracted by recomp/names.py."]
+             "# Source: vendor/decomp/include (USA v1.3.0), extracted by recomp/names.py."]
     commit = source_commit(argv_paths[0])
     if commit:
         lines[1] += " Checkout: %s." % commit

@@ -32,24 +32,49 @@ function(nsmbu_decomp_prepare)
     endif()
   endif()
   set(third "${third}/nsmbu-recomp")
-  file(MAKE_DIRECTORY "${third}/nw")
-  set(sead_root "${CMAKE_SOURCE_DIR}/vendor/decomp/lib/sead")
+  set(decomp_lib "${CMAKE_SOURCE_DIR}/vendor/decomp/lib")
+  set(sead_root "${decomp_lib}/sead")
   if(NOT EXISTS "${sead_root}/engine/library/include/heap/seadDisposer.h")
     set(sead_root "${third}/sead")
-    nsmbu_decomp_fetch("${sead_root}" "https://github.com/aboood40091/sead.git"
+    nsmbu_decomp_fetch("${sead_root}" "https://github.com/nsmbu/sead.git"
       "${sead_root}/engine/library/include/heap/seadDisposer.h")
   endif()
-  set(ffl_root "${CMAKE_SOURCE_DIR}/vendor/decomp/lib/ffl")
+  set(ffl_root "${decomp_lib}/ffl")
   if(NOT EXISTS "${ffl_root}/include/nn/ffl.h")
     set(ffl_root "${third}/nw/FFL")
-    nsmbu_decomp_fetch("${ffl_root}" "https://github.com/aboood40091/FFL.git"
+    nsmbu_decomp_fetch("${ffl_root}" "https://github.com/nsmbu/FFL.git"
       "${ffl_root}/include/nn/ffl.h")
   endif()
-  nsmbu_decomp_fetch("${third}/nw/Lyt" "https://github.com/nw4f/Lyt.git" "${third}/nw/Lyt/include/nw/lyt/lyt_Types.h")
-  nsmbu_decomp_fetch("${third}/nw/G3d" "https://github.com/nw4f/G3d.git" "${third}/nw/G3d/include/nw/g3d/res/g3d_ResFile.h")
-  nsmbu_decomp_fetch("${third}/nw/Snd" "https://github.com/nw4f/Snd.git" "${third}/nw/Snd/include/nw/snd/snd_SoundHandle.h")
-  nsmbu_decomp_fetch("${third}/nw/Sys" "https://github.com/nw4f/Sys.git" "${third}/nw/Sys/include/nw/ut/ut_Memory.h")
-  nsmbu_decomp_fetch("${third}/nw/Eft" "https://github.com/nw4f/Eft.git" "${third}/nw/Eft/include/nw/eft/eft_EmitterSet.h")
+  set(lyt_root "${decomp_lib}/Lyt")
+  if(NOT EXISTS "${lyt_root}/include/nw/lyt/lyt_Types.h")
+    set(lyt_root "${third}/nw/Lyt")
+    nsmbu_decomp_fetch("${lyt_root}" "https://github.com/nsmbu/Lyt.git"
+      "${lyt_root}/include/nw/lyt/lyt_Types.h")
+  endif()
+  set(g3d_root "${decomp_lib}/G3d")
+  if(NOT EXISTS "${g3d_root}/include/nw/g3d/res/g3d_ResFile.h")
+    set(g3d_root "${third}/nw/G3d")
+    nsmbu_decomp_fetch("${g3d_root}" "https://github.com/nsmbu/G3d.git"
+      "${g3d_root}/include/nw/g3d/res/g3d_ResFile.h")
+  endif()
+  set(snd_root "${decomp_lib}/Snd")
+  if(NOT EXISTS "${snd_root}/include/nw/snd/snd_SoundHandle.h")
+    set(snd_root "${third}/nw/Snd")
+    nsmbu_decomp_fetch("${snd_root}" "https://github.com/nsmbu/Snd.git"
+      "${snd_root}/include/nw/snd/snd_SoundHandle.h")
+  endif()
+  set(sys_root "${decomp_lib}/Sys")
+  if(NOT EXISTS "${sys_root}/include/nw/ut/ut_Memory.h")
+    set(sys_root "${third}/nw/Sys")
+    nsmbu_decomp_fetch("${sys_root}" "https://github.com/nsmbu/Sys.git"
+      "${sys_root}/include/nw/ut/ut_Memory.h")
+  endif()
+  set(eft_root "${decomp_lib}/Eft")
+  if(NOT EXISTS "${eft_root}/include/nw/eft/eft_EmitterSet.h")
+    set(eft_root "${third}/nw/Eft")
+    nsmbu_decomp_fetch("${eft_root}" "https://github.com/nsmbu/Eft.git"
+      "${eft_root}/include/nw/eft/eft_EmitterSet.h")
+  endif()
   set(drop_args)
   if(EXISTS "${CMAKE_SOURCE_DIR}/tools/decomp_build/drop.txt")
     set(drop_args --drop "${CMAKE_SOURCE_DIR}/tools/decomp_build/drop.txt")
@@ -80,6 +105,11 @@ function(nsmbu_decomp_prepare)
   set(NSMBU_DECOMP_THIRD "${third}" PARENT_SCOPE)
   set(NSMBU_DECOMP_SEAD "${sead_root}" PARENT_SCOPE)
   set(NSMBU_DECOMP_FFL "${ffl_root}" PARENT_SCOPE)
+  set(NSMBU_DECOMP_LYT "${lyt_root}" PARENT_SCOPE)
+  set(NSMBU_DECOMP_G3D "${g3d_root}" PARENT_SCOPE)
+  set(NSMBU_DECOMP_SND "${snd_root}" PARENT_SCOPE)
+  set(NSMBU_DECOMP_SYS "${sys_root}" PARENT_SCOPE)
+  set(NSMBU_DECOMP_EFT "${eft_root}" PARENT_SCOPE)
 endfunction()
 
 function(nsmbu_decomp_link target)
@@ -87,7 +117,6 @@ function(nsmbu_decomp_link target)
   target_sources(${target} PRIVATE ${wraps} "${NSMBU_DECOMP_OUT}/slots.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/decomp/decomp.cpp"
     "${CMAKE_SOURCE_DIR}/runtime/src/decomp/sdk_bridge.cpp")
-  set(third "${NSMBU_DECOMP_THIRD}")
   set(sead "${NSMBU_DECOMP_SEAD}")
   set(ffl "${NSMBU_DECOMP_FFL}")
   target_include_directories(${target} PRIVATE
@@ -96,11 +125,11 @@ function(nsmbu_decomp_link target)
     "${sead}/engine/library/include"
     "${sead}/packages/agl/include"
     "${sead}/packages/nw_ptcl/library/include"
-    "${third}/nw/Lyt/include"
-    "${third}/nw/G3d/include"
-    "${third}/nw/Snd/include"
-    "${third}/nw/Sys/include"
-    "${third}/nw/Eft/include"
+    "${NSMBU_DECOMP_LYT}/include"
+    "${NSMBU_DECOMP_G3D}/include"
+    "${NSMBU_DECOMP_SND}/include"
+    "${NSMBU_DECOMP_SYS}/include"
+    "${NSMBU_DECOMP_EFT}/include"
     "${ffl}/include")
   set_source_files_properties(${wraps} PROPERTIES
     COMPILE_OPTIONS "-w;-Wno-register;-fdelayed-template-parsing;-include;${CMAKE_SOURCE_DIR}/tools/decomp_build/host_prefix.h;-ffp-contract=off;-fno-fast-math;-fno-strict-aliasing;-fwrapv")

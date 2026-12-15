@@ -7,7 +7,7 @@ You are the parent.
 The **`decompile`** subagent writes the function, checks a body when asked, and commits.
 Launch it only through the Task tool with `subagent_type` `decompile`.
 One subagent runs at a time.
-That subagent commits `vendor/decomp/include`, `vendor/decomp`, and the gitlink in this repo.
+That subagent commits `vendor/decomp` (headers and source) and the gitlink in this repo.
 
 1. Turn the request into a queue of functions.
    Each entry is an address, a symbol, or both.
