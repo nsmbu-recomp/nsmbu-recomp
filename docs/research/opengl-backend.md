@@ -191,7 +191,7 @@ Android stays on Vulkan 1.1.
 [vulkan.md](../developer/vulkan.md) rejects geometry shaders, transform feedback, and multisampled guest surfaces.
 The translator returns an error when `VGT_GS_MODE` is set.
 The OpenGL backend returns the same error.
-HDR stays the Vulkan plan in [hdr.md](hdr.md).
+HDR output is the Vulkan setting in [HDR output](../features/hdr.md).
 The OpenGL swapchain stays 8-bit sRGB.
 
 ## Build it in this order

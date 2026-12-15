@@ -6,7 +6,10 @@
 #include "shaders.h"
 #include "shader_job.h"
 #include "settings.h"
+#include "gfx/hdr.h"
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <cmath>
 #include <chrono>
 #include <cstdio>
@@ -31,7 +34,7 @@ const char* fragmentSource = R"glsl(#version 450
 layout(set=0,binding=0) uniform sampler2D image;
 layout(location=0) in vec2 uv;
 layout(location=0) out vec4 result;
-layout(push_constant) uniform Params { int aa; int conv; float sharp; float foot; float alpha; } params;
+layout(push_constant) uniform Params { int aa; int conv; float sharp; float foot; float alpha; float hdrWhite; float hdrPeak; float hdrExposure; float hdrHighlights; int pq; int hdrSdrCurve; } params;
 float luma(vec3 c) { return dot(c,vec3(0.299,0.587,0.114)); }
 vec3 fxaa(vec2 at) {
  vec2 rcp=1.0/vec2(textureSize(image,0));
@@ -67,8 +70,31 @@ void main() {
   c=0.25*(texture(image,at+vec2(-d.x,-d.y)).rgb+texture(image,at+vec2(d.x,-d.y)).rgb+
           texture(image,at+vec2(-d.x,d.y)).rgb+texture(image,at+vec2(d.x,d.y)).rgb);
  }else c=texture(image,at).rgb;
- if(params.conv==1)c=toLinear(clamp(c,0.0,1.0));
+ if(params.conv==1) {
+  if(params.hdrWhite>0.0 && params.hdrSdrCurve!=2)
+   c=pow(max(c,vec3(0.0)),vec3(params.hdrSdrCurve==1?2.4:2.2));
+  else c=toLinear(clamp(c,0.0,1.0));
+ }
  else if(params.conv==2)c=toSrgb(clamp(c,0.0,1.0));
+ else if(params.hdrWhite>0.0 && params.hdrSdrCurve!=2) {
+  c=pow(max(toSrgb(max(c,vec3(0.0))),vec3(0.0)),vec3(params.hdrSdrCurve==1?2.4:2.2));
+ }
+ if(params.hdrWhite>0.0) {
+  c=max(c,vec3(0.0))*exp2(params.hdrExposure);
+  float m=max(c.r,max(c.g,c.b));
+  if(m>0.0) {
+   float t=clamp((m-0.5)*2.0,0.0,1.0);
+   float n=m*params.hdrWhite+(params.hdrPeak-params.hdrWhite)*params.hdrHighlights*t*t*(3.0-2.0*t);
+   float knee=min(params.hdrWhite,params.hdrPeak*0.75);
+   if(n>knee)n=knee+(params.hdrPeak-knee)*(1.0-exp(-(n-knee)/(params.hdrPeak-knee)));
+   c*=n/(m*80.0);
+  }
+ }
+ if(params.pq!=0) {
+  const mat3 bt2020=mat3(0.6274040,0.0690970,0.0163916,0.3292820,0.9195400,0.0880132,0.0433136,0.0113612,0.8955950);
+  vec3 y=pow(clamp(bt2020*c*(80.0/10000.0),0.0,1.0),vec3(0.1593017578125));
+  c=pow((0.8359375+18.8515625*y)/(1.0+18.6875*y),vec3(78.84375));
+ }
  result=vec4(c,params.alpha);
 }
 )glsl";
@@ -80,8 +106,14 @@ layout(push_constant) uniform Params { vec4 color; } params;
 void main() { result=params.color; }
 )glsl";
 struct PresentRect { float x,y,width,height,scale; };
-struct PresentParams { int32_t aa,conv; float sharp,foot; float alpha=1,pad[3]{}; };
-static_assert(sizeof(PresentParams)==32);
+struct PresentParams {
+ int32_t aa,conv; float sharp,foot; float alpha=1;
+ float hdrWhite=0,hdrPeak=0,hdrExposure=0,hdrHighlights=0;
+ int32_t pq=0,hdrSdrCurve=0,pad=0;
+};
+static_assert(sizeof(PresentParams)==48);
+static_assert(alignof(PresentParams)==4);
+static_assert(offsetof(PresentParams,hdrSdrCurve)==40);
 PresentRect present_rect(VkExtent3D source,VkExtent2D target,int filter) {
  float scale=std::min(float(target.width)/source.width,float(target.height)/source.height);
  if(filter==2&&scale>=1)scale=std::floor(scale+1e-3f);
@@ -93,7 +125,7 @@ PresentParams present_params(bool aa,int filter,float scale,bool sourceLinear,bo
   filter==0||scale<=1?1:filter==1?scale:1e4f,scale<1?1/scale:1};
 }
 enum Kind : uint32_t { kImage, kImageBlend, kSolid, kImagePlain };
-struct ScreenResources { bool drawable=false,captureTransfer=false; std::vector<VkImageView> views; };
+struct ScreenResources { bool drawable=false,captureTransfer=false; std::vector<VkImageView> views; Surface hdrTarget; };
 struct PresentCapture {
  std::string path;
  uint64_t frame=0;
@@ -196,6 +228,7 @@ VkPipeline pipeline(VkFormat format,Kind kind=kImage) {
 }
 void reset_present_screen(Screen& screen) {
  auto found=resources.screens.find(&screen);if(found==resources.screens.end())return;
+ if(found->second.hdrTarget.image)destroy_surface_image(&found->second.hdrTarget);
  retire_image_views(found->second.views.data(),found->second.views.size());
  for(auto view:found->second.views)vkDestroyImageView(resources.device,view,nullptr);
  resources.screens.erase(found);
@@ -216,6 +249,7 @@ void reset_present_resources() {
  if(present_capture().buffer.buffer) { defer_buffer(present_capture().buffer);present_capture().buffer={}; }
 
  for(auto& [screen,state]:resources.screens){
+  if(state.hdrTarget.image)destroy_surface_image(&state.hdrTarget);
   retire_image_views(state.views.data(),state.views.size());
   for(auto view:state.views)vkDestroyImageView(resources.device,view,nullptr);
  }
@@ -240,7 +274,8 @@ bool sampleable(const Surface& source) {
 }
 
 void compose(VkImage image,VkImageView view,VkImageLayout& layout,VkExtent2D extent,VkFormat format,
-             const std::vector<ComposeQuad>& quads,VkImageLayout finalLayout,int filter,bool fxaa,ImDrawData* overlay=nullptr,ResourceUse* use=nullptr) {
+             const std::vector<ComposeQuad>& quads,VkImageLayout finalLayout,int filter,bool fxaa,ImDrawData* overlay=nullptr,ResourceUse* use=nullptr,
+             bool hdrOutput=false,bool pqEncode=false) {
  end_encoder();
  if(overlay)overlay_prepare(overlay);
  for(auto& q:quads)
@@ -272,14 +307,17 @@ void compose(VkImage image,VkImageView view,VkImageLayout& layout,VkExtent2D ext
  VkRenderingInfo rendering{VK_STRUCTURE_TYPE_RENDERING_INFO};rendering.renderArea.extent=extent;rendering.layerCount=1;rendering.colorAttachmentCount=1;rendering.pColorAttachments=&attachment;
  begin_pass(cmd,rendering,one_color(format));R.rendering=true;R.passTracked=false;
  VkRect2D scissor{{0,0},extent};vkCmdSetScissor(cmd,0,1,&scissor);
- const bool targetLinear=srgb_format(format);
+ const bool targetLinear=srgb_format(format)||hdrOutput||pqEncode;
+ const float whiteScale=hdrOutput?std::min(hdr::menuWhite.load(),hdr::parameters().peak)/80.0f:1.0f;
  for(size_t qi=0; qi<quads.size(); ++qi) {
   auto& q=quads[qi];
   if(q.box.w<=0||q.box.h<=0||skip[qi])continue;
   VkViewport viewport{q.box.x,q.box.y,q.box.w,q.box.h,0,1};vkCmdSetViewport(cmd,0,1,&viewport);
   if(q.solid) {
    vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,pipeline(format,kSolid));
-   PresentParams params{};memcpy(&params,q.color,16);
+   PresentParams params{};float color[4];memcpy(color,q.color,16);
+   if(hdrOutput)for(int i=0;i<3;++i)color[i]*=whiteScale;
+   memcpy(&params,color,16);
    vkCmdPushConstants(cmd,resources.layout,VK_SHADER_STAGE_FRAGMENT_BIT,0,sizeof(params),&params);vkCmdDraw(cmd,3,1,0,0);
    continue;
   }
@@ -289,7 +327,13 @@ void compose(VkImage image,VkImageView view,VkImageLayout& layout,VkExtent2D ext
   const bool sourceLinear=q.sourceLinear||srgb_format(q.image->fmt.pixel);
   const bool linear=linear_filtering(q.image->fmt.pixel);
   auto params=present_params(fxaa&&linear,filter,scale,sourceLinear,targetLinear);params.alpha=q.alpha;
-  const bool plain=!blend && present_trim::shader() && present_trim::plain_params(params.aa, params.sharp, params.foot);
+  if(hdrOutput) {
+   const auto h=hdr::parameters();params.hdrWhite=h.paper;params.hdrPeak=h.peak;
+   params.hdrExposure=h.exposure;params.hdrHighlights=h.highlights;params.hdrSdrCurve=hdr::sdrCurve.load();
+  }
+  params.pq=pqEncode?1:0;
+  const bool plain=!blend && present_trim::shader() && present_trim::plain_params(params.aa, params.sharp, params.foot)
+      && params.hdrWhite<=0 && params.pq==0;
   vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,pipeline(format,blend?kImageBlend:plain?kImagePlain:kImage));
   VkDescriptorSet set;VkDescriptorSetAllocateInfo allocation{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};allocation.descriptorPool=R.descriptorPool;allocation.descriptorSetCount=1;allocation.pSetLayouts=&resources.descriptors;
   vk_check(vkAllocateDescriptorSets(R.device,&allocation,&set),"presentation descriptor set");
@@ -297,7 +341,7 @@ void compose(VkImage image,VkImageView view,VkImageLayout& layout,VkExtent2D ext
   vkUpdateDescriptorSets(R.device,1,&write,0,nullptr);vkCmdBindDescriptorSets(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,resources.layout,0,1,&set,0,nullptr);
   vkCmdPushConstants(cmd,resources.layout,VK_SHADER_STAGE_FRAGMENT_BIT,0,sizeof(params),&params);vkCmdDraw(cmd,3,1,0,0);
  }
- if(overlay)overlay_draw(overlay,cmd,format,extent,targetLinear);
+ if(overlay)overlay_draw(overlay,cmd,format,extent,targetLinear,whiteScale);
  end_pass(cmd);
  barrier.oldLayout=VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;barrier.newLayout=finalLayout;barrier.srcAccessMask=VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;barrier.dstAccessMask=0;
  vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,0,0,nullptr,0,nullptr,1,&barrier);layout=finalLayout;
@@ -358,6 +402,8 @@ std::vector<ComposeQuad> screen_quads(Screen& screen,VkExtent2D target,int& filt
 bool draw_present_screen(Screen& screen,uint32_t imageIndex) {
  auto found=resources.screens.find(&screen);
  if(found==resources.screens.end()||!found->second.drawable) {
+  if(screen.hdrOutput){hdr::fall_back_to_sdr();screen.resize=true;}
+  screen.hdrCompositionReady=false;
   if(&screen==&R.tv) {
    set_graphics_feature_available(GraphicsFeature::FXAA,false);
    set_graphics_feature_available(GraphicsFeature::ScaleFilter,false);
@@ -381,9 +427,130 @@ bool draw_present_screen(Screen& screen,uint32_t imageIndex) {
  }
  if(fxaa_enabled()&&!linear)throw std::runtime_error("FXAA requires linear scan-buffer filtering");
  int filter=0;auto quads=screen_quads(screen,screen.swapExtent,filter);
+ screen.hdrScanBounded=std::all_of(quads.begin(),quads.end(),[](const ComposeQuad& q) {
+  return q.solid || !q.image || q.box.w<=0 || q.box.h<=0 || bounded_color_format(q.image->fmt.pixel);
+ });
+ screen.hdrCompositionReady=true;
+ auto* overlay=&screen==&R.tv?overlayDraw:nullptr;
+ if(screen.hdrPq) {
+  auto& linear=found->second.hdrTarget;
+  const auto extent=screen.swapExtent;
+  if(linear.image&&(linear.width!=extent.width||linear.height!=extent.height))destroy_surface_image(&linear);
+  if(!linear.image) {
+   linear.width=linear.pitch=extent.width;linear.height=extent.height;linear.slices=linear.mips=1;linear.dim=1;
+   linear.format=0x820;linear.fmt=format_info(0x820,false);
+   create_surface_image(&linear,true,VkExtent3D{extent.width,extent.height,1});
+  }
+  compose(linear.image,linear.view,linear.layout,extent,linear.fmt.pixel,quads,VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+          filter,fxaa_enabled(),overlay,&linear.use,true);
+  ComposeQuad q;q.image=&linear;q.sourceLinear=true;q.box={0,0,float(extent.width),float(extent.height)};
+  compose(screen.images.at(imageIndex),found->second.views.at(imageIndex),screen.layouts.at(imageIndex),extent,screen.swapFormat,
+          {q},VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,0,false,nullptr,&screen.imageUses.at(imageIndex),false,true);
+  return true;
+ }
  compose(screen.images.at(imageIndex),found->second.views.at(imageIndex),screen.layouts.at(imageIndex),screen.swapExtent,screen.swapFormat,
-         quads,VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,filter,fxaa_enabled(),&screen==&R.tv?overlayDraw:nullptr,&screen.imageUses.at(imageIndex));
+         quads,VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,filter,fxaa_enabled(),overlay,&screen.imageUses.at(imageIndex),screen.hdrOutput);
  return true;
+}
+
+void test_hdr_presentation() {
+ Surface source,target,pqTarget,linearTarget,sdrTarget;Buffer readback;
+ const int savedCurve=hdr::sdrCurve.load();
+ auto init=[](Surface& s,uint32_t f) {
+  s.width=s.height=s.pitch=4;s.slices=s.mips=1;s.dim=1;s.format=f;s.fmt=format_info(f,false);
+  create_surface_image(&s,true,VkExtent3D{4,4,1});
+ };
+ try {
+  init(source,0x823);init(target,0x823);init(pqTarget,0x823);init(linearTarget,0x820);init(sdrTarget,0x41a);
+  readback=create_readback_buffer(4*4*16);
+  const auto hp=hdr::parameters();
+  for(auto c:{std::array<float,3>{0,0,0},{.05f,.05f,.05f},{.5f,.5f,.5f},{1,1,1},{.05f,.4f,1}}) {
+   std::array<uint8_t,64> baseline{};
+   for(int curve=0;curve<3;++curve) {
+    hdr::sdrCurve=curve;
+    transition_image(&source,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_ACCESS_TRANSFER_WRITE_BIT);
+    VkClearColorValue value{{c[0],c[1],c[2],1}};VkImageSubresourceRange range{VK_IMAGE_ASPECT_COLOR_BIT,0,1,0,1};
+    vkCmdClearColorImage(command_buffer(),source.image,source.layout,&value,1,&range);
+    mark_gpu_written(&source);
+    ComposeQuad q;q.image=&source;q.sourceLinear=false;q.box={0,0,4,4};
+    compose(sdrTarget.image,sdrTarget.view,sdrTarget.layout,{4,4},sdrTarget.fmt.pixel,{q},VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,0,false,nullptr,&sdrTarget.use);
+    transition_image(&sdrTarget,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_ACCESS_TRANSFER_READ_BIT);
+    transition_buffer(readback,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_ACCESS_TRANSFER_WRITE_BIT);
+    VkBufferImageCopy copy{};copy.imageSubresource={VK_IMAGE_ASPECT_COLOR_BIT,0,0,1};copy.imageExtent={4,4,1};
+    vkCmdCopyImageToBuffer(command_buffer(),sdrTarget.image,sdrTarget.layout,readback.buffer,1,&copy);
+    transition_buffer(readback,VK_PIPELINE_STAGE_HOST_BIT,VK_ACCESS_HOST_READ_BIT);flush();
+    const auto* pixels=static_cast<const uint8_t*>(readback.mapped);
+    for(size_t i=0;i<baseline.size();++i) {
+     if(curve==0)baseline[i]=pixels[i];
+     else if(pixels[i]!=baseline[i])throw std::runtime_error("HDR curve changed SDR sRGB output bytes");
+     if(i%4<3 && std::abs(int(pixels[i])-int(std::lround(c[i%4]*255)))>1)
+      throw std::runtime_error("SDR sRGB presentation did not preserve encoded input");
+    }
+   }
+  }
+  for(bool sourceLinear:{false,true})for(int curve=0;curve<3;++curve)for(bool pq:{false,true})
+  for(auto c:{std::array<float,3>{0,0,0},{0.05f,0.05f,0.05f},{0.5f,0.5f,0.5f},{1,1,1},{0.05f,0.4f,1},{1.2f,0.4f,0.05f}}) {
+   if(sourceLinear && c[0]>1)continue;
+   hdr::sdrCurve=curve;
+   transition_image(&source,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_ACCESS_TRANSFER_WRITE_BIT);
+   const auto sampled=sourceLinear?hdr::decode(c,hdr::SdrCurve::Srgb):c;
+   VkClearColorValue value{{sampled[0],sampled[1],sampled[2],1}};VkImageSubresourceRange range{VK_IMAGE_ASPECT_COLOR_BIT,0,1,0,1};
+   vkCmdClearColorImage(command_buffer(),source.image,source.layout,&value,1,&range);
+   mark_gpu_written(&source);
+   ComposeQuad q;q.image=&source;q.sourceLinear=sourceLinear;q.box={0,0,4,4};
+   auto& mapped=pq?linearTarget:target;
+   compose(mapped.image,mapped.view,mapped.layout,{4,4},mapped.fmt.pixel,{q},VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,0,false,nullptr,&mapped.use,true);
+   Surface* output=&mapped;
+   if(pq) {
+    ComposeQuad encoded;encoded.image=&mapped;encoded.sourceLinear=true;encoded.box={0,0,4,4};
+    compose(pqTarget.image,pqTarget.view,pqTarget.layout,{4,4},pqTarget.fmt.pixel,{encoded},VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,0,false,nullptr,&pqTarget.use,false,true);
+    output=&pqTarget;
+   }
+   transition_image(output,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_ACCESS_TRANSFER_READ_BIT);
+   transition_buffer(readback,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_ACCESS_TRANSFER_WRITE_BIT);
+   VkBufferImageCopy copy{};copy.imageSubresource={VK_IMAGE_ASPECT_COLOR_BIT,0,0,1};copy.imageExtent={4,4,1};
+   vkCmdCopyImageToBuffer(command_buffer(),output->image,output->layout,readback.buffer,1,&copy);
+   transition_buffer(readback,VK_PIPELINE_STAGE_HOST_BIT,VK_ACCESS_HOST_READ_BIT);flush();
+   auto expected=hdr::map(hdr::decode(c,static_cast<hdr::SdrCurve>(curve)),hp);
+   if(pq)expected=hdr::encode_pq(expected);
+   auto* pixels=static_cast<const float*>(readback.mapped);
+   const auto metadata=hdr::metadata(hp,hdr::menuWhite.load(),bounded_color_format(source.fmt.pixel));
+   for(int i=0;i<16;++i)for(int k=0;k<3;++k) {
+    if(!std::isfinite(pixels[i*4+k]) || std::abs(pixels[i*4+k]-expected[k])>(pq?0.0002f:0.00002f))
+     throw std::runtime_error("HDR shader readback differs from calibrated scRGB mapping");
+    if(!pq && pixels[i*4+k]*80>metadata.maxCll+0.01f)
+     throw std::runtime_error("HDR float scan exceeds advertised Max CLL");
+   }
+  }
+  for(auto c:{std::array<float,3>{0,0,0},{1,1,1},{12.5f,12.5f,12.5f},{200,200,200},{0.05f,0.4f,1}}) {
+   transition_image(&source,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_ACCESS_TRANSFER_WRITE_BIT);
+   VkClearColorValue value{{c[0],c[1],c[2],1}};VkImageSubresourceRange range{VK_IMAGE_ASPECT_COLOR_BIT,0,1,0,1};
+   vkCmdClearColorImage(command_buffer(),source.image,source.layout,&value,1,&range);
+   mark_gpu_written(&source);
+   ComposeQuad q;q.image=&source;q.sourceLinear=true;q.box={0,0,4,4};
+   compose(target.image,target.view,target.layout,{4,4},target.fmt.pixel,{q},VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,0,false,nullptr,&target.use,false,true);
+   transition_image(&target,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_ACCESS_TRANSFER_READ_BIT);
+   transition_buffer(readback,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_ACCESS_TRANSFER_WRITE_BIT);
+   VkBufferImageCopy copy{};copy.imageSubresource={VK_IMAGE_ASPECT_COLOR_BIT,0,0,1};copy.imageExtent={4,4,1};
+   vkCmdCopyImageToBuffer(command_buffer(),target.image,target.layout,readback.buffer,1,&copy);
+   transition_buffer(readback,VK_PIPELINE_STAGE_HOST_BIT,VK_ACCESS_HOST_READ_BIT);flush();
+   auto expected=hdr::encode_pq(c);auto* pixels=static_cast<const float*>(readback.mapped);
+   for(int i=0;i<16;++i)for(int k=0;k<3;++k)
+    if(!std::isfinite(pixels[i*4+k]) || std::abs(pixels[i*4+k]-expected[k])>0.002f)
+     throw std::runtime_error("HDR10 shader readback differs from the PQ encoding");
+  }
+  fprintf(stderr,"[renderer smoke] HDR three SDR curves: black/near-black/grey/white/hue through scRGB and two-pass HDR10 PQ readback passed\n");
+ } catch(...) {
+  hdr::sdrCurve=savedCurve;
+  if(pqTarget.image)destroy_surface_image(&pqTarget);
+  if(linearTarget.image)destroy_surface_image(&linearTarget);
+  if(sdrTarget.image)destroy_surface_image(&sdrTarget);
+  if(readback.buffer)defer_buffer(readback);
+  if(source.image)destroy_surface_image(&source);if(target.image)destroy_surface_image(&target);throw;
+ }
+ hdr::sdrCurve=savedCurve;
+ defer_buffer(readback);destroy_surface_image(&source);destroy_surface_image(&target);
+ destroy_surface_image(&pqTarget);destroy_surface_image(&linearTarget);destroy_surface_image(&sdrTarget);
 }
 
 std::vector<uint8_t> compose_offscreen(Screen& screen,uint32_t width,uint32_t height,bool srgb) {

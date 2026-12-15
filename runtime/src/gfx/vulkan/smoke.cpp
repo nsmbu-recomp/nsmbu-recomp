@@ -2,6 +2,7 @@
 #include "bc_reference.h"
 
 #include "backend.h"
+#include "present.h"
 #include "pass.h"
 #include "buffer_cache.h"
 #include "gfx/render_prof.h"
@@ -846,6 +847,7 @@ int renderer_smoke_test() {
   }
 
   command_buffer();flush();require(R.garbageBuffers.empty()&&R.garbageImages.empty()&&R.garbageCacheRegions.empty(),"deferred Vulkan resources were not reclaimed");
+  test_hdr_presentation();
   save_pipeline_cache();
   LOG("[renderer smoke] PASS: actual device upload/clear/blit/depth/triangle/present");return 0;
  }catch(const std::exception& e){LOG("[renderer smoke] FAIL: %s",e.what());try {command_buffer();flush();}catch(...){}return 1;}

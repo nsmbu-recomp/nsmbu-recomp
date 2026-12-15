@@ -123,10 +123,6 @@ These stay on the lists that already name them:
 - Record worker, texture budget, and dynamic resolution. Gated in that same page.
 - `glob.escape` on the decomp hook search. `tools/decomp_build/gen.py` already escapes the hooks directory. Wind Waker #997 was the same class of bug for an install folder whose name contains brackets.
 
-## Planned
-
-- HDR output. Follow [hdr.md](hdr.md). The control stays off until the player turns it on.
-
 ## Leave these
 
 - Save compression. NSMBU writes LZ4 blocks. Wind Waker v3 frames are 64 KiB zstd. The crash-recovery hitch in [performance.md](../developer/performance.md) is the frozen copy of guest RAM, about 750 MB in 750 to 820 ms. The later disk write does not freeze the picture. A new frame format does not shorten that copy.

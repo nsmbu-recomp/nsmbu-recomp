@@ -61,6 +61,9 @@ struct Screen {
  std::atomic<bool> visible{true},srgb{false},resize{false};
  int presentMode=-1,presentWanted=-1;
  bool presentShared=false;
+ bool hdrOutput=false,hdrPq=false,hdrScanBounded=true,hdrCompositionReady=false;
+ std::atomic<bool> hdrMetadataStale{true};
+ std::array<float,4> hdrMetadataSent{};
  std::atomic<int> width{1280},height{720};
 };
 struct GpuScopeMetadata {
@@ -86,6 +89,7 @@ struct Renderer {
  bool imageView2DOn3DImage=true;
  bool samplerMipLodBias=true,separateStencilMaskRef=true,constantAlphaColorBlendFactors=true,vertexAttributeAccessBeyondStride=true,samplerMirrorClampToEdge=false;
  VkPhysicalDeviceProperties properties{}; VkQueue queue=VK_NULL_HANDLE; uint32_t queueFamily=0;
+ PFN_vkSetHdrMetadataEXT setHdrMetadata=nullptr;
  bool gpuTimestampsEnabled=false,gpuPassTimestampsEnabled=false;
  uint32_t gpuTimestampValidBits=0;
  struct GpuTimestampStats {

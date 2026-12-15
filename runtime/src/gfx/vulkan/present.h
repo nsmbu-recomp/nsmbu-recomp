@@ -32,6 +32,7 @@ void reset_present_screen(Screen& screen);
 void prepare_present_screen(Screen& screen, bool colorAttachmentSupported, bool captureTransferSupported = false);
 
 bool draw_present_screen(Screen& screen, uint32_t imageIndex);
+void test_hdr_presentation();
 
 bool present_capture_requested();
 void record_present_capture(Screen& screen, uint32_t imageIndex);
@@ -42,7 +43,7 @@ void write_rgba_png(const std::string& path, uint32_t width, uint32_t height,
 void set_overlay_draw(ImDrawData* draw);
 void overlay_renderer_init();
 void overlay_prepare(ImDrawData* draw);
-void overlay_draw(ImDrawData* draw,VkCommandBuffer cmd,VkFormat format,VkExtent2D extent,bool linear);
+void overlay_draw(ImDrawData* draw,VkCommandBuffer cmd,VkFormat format,VkExtent2D extent,bool linear,float whiteScale=1);
 void reset_overlay_resources();
 
 void reset_present_resources();

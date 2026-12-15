@@ -8,9 +8,14 @@ Each update opens with a short summary, then New, Changed, and Fixed.
 
 ## [Unreleased]
 
+On Windows and Linux, Settings can send the TV window as HDR.
 Cheats can put a rideable Yoshi next to player 1, Settings lets the game show through, and the Lives buttons change the number in a level.
 
 ### New
+
+- **HDR output.**
+  On Windows and Linux, **Settings → Graphics → HDR output** can send the TV window as HDR.
+  The control stays off until you turn it on.
 
 - **Spawn a Yoshi next to player 1.**
   **Settings → Cheats** has a Spawn section with a **Yoshi by player 1** button.

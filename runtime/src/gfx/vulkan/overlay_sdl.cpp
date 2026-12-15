@@ -10,6 +10,7 @@
 #include "input/input.h"
 #include "hooks/interp.h"
 #include "overlay/hostui.h"
+#include "gfx/hdr.h"
 #include "platform/host.h"
 #include "platform/perf_hint.h"
 #ifdef __ANDROID__
@@ -372,6 +373,21 @@ void load_saved_options() {
     if (saved("resScale", {env::RES_SCALE})) gfxvk::set_res_scale((float)num("resScale"));
     if (saved("aniso", {env::ANISO})) gfxvk::set_aniso(num("aniso") != 0);
     if (saved("fxaa", {env::FXAA})) gfxvk::set_fxaa(num("fxaa") != 0);
+#ifdef NSMBU_HDR_OUTPUT
+    if (v.count("hdrEnabled")) hdr::enabled = v["hdrEnabled"] == "1";
+    hdr::sdrCurve = 0;
+    hdr::format = 0;
+    if (v.count("hdrSdrCurve")) hdr::sdrCurve = hdr::setting(v["hdrSdrCurve"]);
+    if (v.count("hdrFormat")) hdr::format = hdr::setting(v["hdrFormat"]);
+    if (v.count("hdrPaperWhite")) hdr::set(hdr::paperWhite, (float)num("hdrPaperWhite"), 80, 500);
+    const bool hasPeak = v.count("hdrPeak");
+    if (hasPeak) hdr::set(hdr::peak, (float)num("hdrPeak"), 200, 4000);
+    const bool hasPeakMode = v.count("hdrPeakAuto");
+    hdr::peakAuto = hdr::automatic_peak_setting(hasPeakMode, hasPeakMode ? v["hdrPeakAuto"] : "", hasPeak);
+    if (v.count("hdrExposure")) hdr::set(hdr::exposure, (float)num("hdrExposure"), -3, 3);
+    if (v.count("hdrHighlights")) hdr::set(hdr::highlights, (float)num("hdrHighlights"), 0, 1);
+    if (v.count("hdrMenuWhite")) hdr::set(hdr::menuWhite, (float)num("hdrMenuWhite"), 80, 500);
+#endif
     if (saved("fpsCustom", {env::INTERP_FPS}) && num("fpsCustom") != 0 && v.count("interpFps"))
         interp::set_custom_fps((int)num("interpFps"));
     else if (saved("interpFps", {env::INTERP_FPS})) interp::set_fps((int)num("interpFps"));

@@ -7,6 +7,7 @@
 #include "shader_job.h"
 #include "imgui.h"
 #include <chrono>
+#include <cstddef>
 #include <cstring>
 #include <stdexcept>
 #include <unordered_map>
@@ -18,7 +19,7 @@ const char* kVertex = R"glsl(#version 450
 layout(location=0) in vec2 pos;
 layout(location=1) in vec2 uv;
 layout(location=2) in vec4 col;
-layout(push_constant) uniform Params { vec2 scale; vec2 translate; int linear; } p;
+layout(push_constant) uniform Params { vec2 scale; vec2 translate; int linear; float whiteScale; } p;
 layout(location=0) out vec4 color;
 layout(location=1) out vec2 tc;
 void main() {
@@ -34,10 +35,13 @@ layout(set=0,binding=0) uniform sampler2D image;
 layout(location=0) in vec4 color;
 layout(location=1) in vec2 tc;
 layout(location=0) out vec4 result;
-void main() { result=color*texture(image,tc); }
+layout(push_constant) uniform Params { vec2 scale; vec2 translate; int linear; float whiteScale; } p;
+void main() { result=color*texture(image,tc); result.rgb*=p.whiteScale; }
 )glsl";
 
-struct Params { float scale[2], translate[2]; int32_t linear, pad[3]; };
+struct Params { float scale[2], translate[2]; int32_t linear; float whiteScale; int32_t pad[2]; };
+static_assert(sizeof(Params)==32);
+static_assert(offsetof(Params, whiteScale)==20);
 
 struct Texture {
     ResourceUse use;
@@ -80,7 +84,7 @@ void ensure_resources() {
         vk_check(vkCreateDescriptorSetLayout(R.device, &ci, nullptr, &res.descriptors), "overlay descriptors");
     }
     if (!res.layout) {
-        VkPushConstantRange push{VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(Params)};
+        VkPushConstantRange push{VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(Params)};
         VkPipelineLayoutCreateInfo ci{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
         ci.setLayoutCount = 1;
         ci.pSetLayouts = &res.descriptors;
@@ -266,7 +270,7 @@ void overlay_prepare(ImDrawData* d) {
         if (tex->Status != ImTextureStatus_OK) update_texture(cmd, tex);
 }
 
-void overlay_draw(ImDrawData* d, VkCommandBuffer cmd, VkFormat format, VkExtent2D extent, bool linear) {
+void overlay_draw(ImDrawData* d, VkCommandBuffer cmd, VkFormat format, VkExtent2D extent, bool linear, float whiteScale) {
     if (!d || d->TotalVtxCount <= 0 || d->DisplaySize.x <= 0 || d->DisplaySize.y <= 0) return;
 
     const float sx = extent.width / d->DisplaySize.x, sy = extent.height / d->DisplaySize.y;
@@ -291,7 +295,8 @@ void overlay_draw(ImDrawData* d, VkCommandBuffer cmd, VkFormat format, VkExtent2
     p.translate[0] = -1.0f - d->DisplayPos.x * p.scale[0];
     p.translate[1] = -1.0f - d->DisplayPos.y * p.scale[1];
     p.linear = linear ? 1 : 0;
-    vkCmdPushConstants(cmd, res.layout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof p, &p);
+    p.whiteScale = whiteScale;
+    vkCmdPushConstants(cmd, res.layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof p, &p);
     std::unordered_map<Texture*, VkDescriptorSet> sets;
     VkDescriptorSet bound = VK_NULL_HANDLE;
     int vtx_base = 0, idx_base = 0;

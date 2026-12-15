@@ -30,6 +30,10 @@
 #include "gfx/background_shaders.h"
 #include "crash/report_header.h"
 #include "present.h"
+#include "gfx/hdr.h"
+#ifdef _WIN32
+#include "platform/windows_hdr.h"
+#endif
 #include "gfx/display.h"
 #include "gfx/frame_dump.h"
 #include "gfx/display_modes.h"
@@ -970,6 +974,92 @@ static int present_mode_without_second_vsync(unsigned offered) {
   if (offered & (1u << kPresentImmediate)) return kPresentImmediate;
   return kPresentFifo;
 }
+static const char* swap_format_name(VkFormat format) {
+  switch (format) {
+  case VK_FORMAT_B8G8R8A8_SRGB: return "B8G8R8A8_SRGB";
+  case VK_FORMAT_B8G8R8A8_UNORM: return "B8G8R8A8_UNORM";
+  case VK_FORMAT_R8G8B8A8_SRGB: return "R8G8B8A8_SRGB";
+  case VK_FORMAT_R8G8B8A8_UNORM: return "R8G8B8A8_UNORM";
+  case VK_FORMAT_R16G16B16A16_SFLOAT: return "R16G16B16A16_SFLOAT";
+  case VK_FORMAT_A2B10G10R10_UNORM_PACK32: return "A2B10G10R10_UNORM_PACK32";
+  case VK_FORMAT_A2R10G10B10_UNORM_PACK32: return "A2R10G10B10_UNORM_PACK32";
+  default: return "other";
+  }
+}
+#if defined(NSMBU_SDL_HOST) && defined(NSMBU_HDR_OUTPUT)
+static std::atomic<bool> sdlDisplayHdrEnabled{false};
+static std::mutex hdrDisplayLogMutex;
+static std::string hdrDisplayLog;
+static void set_hdr_display_log(std::string line) {
+  std::lock_guard<std::mutex> guard(hdrDisplayLogMutex);
+  hdrDisplayLog = std::move(line);
+}
+static std::string hdr_display_log() {
+  std::lock_guard<std::mutex> guard(hdrDisplayLogMutex);
+  return hdrDisplayLog;
+}
+#ifdef _WIN32
+static windows_hdr::Display windowsDisplay;
+static std::atomic<int> windowsDisplayState{int(hdr::DisplayState::Unknown)};
+#endif
+static bool update_hdr_properties(SDL_Window* window, bool force = true) {
+  const auto properties = SDL_GetWindowProperties(window);
+  const bool sdlEnabled = SDL_GetBooleanProperty(properties, SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN, false);
+  const float sdlHeadroom = SDL_GetFloatProperty(properties, SDL_PROP_WINDOW_HDR_HEADROOM_FLOAT, 0.0f);
+  const float sdlWhite = SDL_GetFloatProperty(properties, SDL_PROP_WINDOW_SDR_WHITE_LEVEL_FLOAT, 0.0f);
+  const SDL_DisplayID displayId = SDL_GetDisplayForWindow(window);
+  int displayIndex = -1;
+  if (int count = 0; SDL_DisplayID* displays = SDL_GetDisplays(&count)) {
+    for (int i = 0; i < count; ++i) if (displays[i] == displayId) displayIndex = i;
+    SDL_free(displays);
+  }
+  const char* sdlName = displayId ? SDL_GetDisplayName(displayId) : nullptr;
+  const bool sdlChanged = sdlDisplayHdrEnabled.exchange(sdlEnabled) != sdlEnabled;
+  char line[640];
+#ifdef _WIN32
+  void* hwnd = SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
+  const bool dxgiChanged = hwnd && windows_hdr::refresh(hwnd, force, windowsDisplay);
+  if (!hwnd) windowsDisplay = windows_hdr::Display{};
+  const auto& d = windowsDisplay;
+  const auto state = hdr::dxgi_display_state(d.found, d.colorSpace);
+  windowsDisplayState = int(state);
+  const auto decision = hdr::windows_display(state, sdlEnabled, sdlHeadroom, d.maxLuminance, d.sdrWhite);
+  hdr::headroom = decision.headroom;
+  snprintf(line, sizeof line,
+           "display %d \"%s\" (%s, %s, adapter %s); DXGI colour space %s%s; MaxLuminance %.0f nits, "
+           "full frame %.0f, min %.4f, %u bits; SDR white %s; headroom %.2f (SDL %.2f, SDL HDR flag %s, SDL SDR white x%.2f); "
+           "display HDR %s",
+           displayIndex, sdlName ? sdlName : "?", d.monitor.empty() ? "?" : d.monitor.c_str(),
+           d.device.empty() ? "?" : d.device.c_str(), d.adapter.empty() ? "?" : d.adapter.c_str(),
+           d.found ? windows_hdr::color_space_name(d.colorSpace) : "unavailable",
+           d.found ? "" : " (no DXGI output for this monitor; using SDL's flag)", d.maxLuminance, d.maxFullFrameLuminance,
+           d.minLuminance, d.bitsPerColor, d.sdrWhite > 0 ? (std::to_string(int(d.sdrWhite + 0.5f)) + " nits").c_str() : "unknown",
+           decision.headroom, sdlHeadroom, sdlEnabled ? "on" : "off", sdlWhite,
+           state == hdr::DisplayState::On ? "on (Windows HDR)" : state == hdr::DisplayState::Off
+               ? "off (Windows HDR off for this display)" : decision.enabled ? "on (SDL)" : "off (SDL)");
+  const bool changed = dxgiChanged || sdlChanged;
+#else
+  (void)force;
+  hdr::headroom = sdlHeadroom;
+  snprintf(line, sizeof line, "display %d \"%s\"; SDL HDR flag %s, headroom %.2f, SDR white x%.2f",
+           displayIndex, sdlName ? sdlName : "?", sdlEnabled ? "on" : "off", sdlHeadroom, sdlWhite);
+  const bool changed = sdlChanged;
+#endif
+  const bool lineChanged = hdr_display_log() != line;
+  set_hdr_display_log(line);
+  if (lineChanged) LOG("[HDR] %s", line);
+  return changed;
+}
+static bool display_hdr_enabled() {
+  const bool sdl = sdlDisplayHdrEnabled.load();
+#ifdef _WIN32
+  const auto state = static_cast<hdr::DisplayState>(windowsDisplayState.load());
+  return state == hdr::DisplayState::On || (state == hdr::DisplayState::Unknown && sdl);
+#else
+  return sdl || hdr::formatSupported.load();
+#endif
+}
+#endif
 static void make_swapchain(Screen &s) {
   vk_check(vkDeviceWaitIdle(R.device), "resize device idle");
   VkSurfaceCapabilitiesKHR caps;
@@ -989,6 +1079,35 @@ static void make_swapchain(Screen &s) {
     fs[0].format = VK_FORMAT_B8G8R8A8_SRGB;
   VkSurfaceFormatKHR format{};
   bool found = false;
+  bool wantHdr = false, wantPq = false;
+#ifdef NSMBU_HDR_OUTPUT
+  auto hdrCandidate = [&](const VkSurfaceFormatKHR& f, bool pq) {
+    if (pq ? f.colorSpace != VK_COLOR_SPACE_HDR10_ST2084_EXT ||
+                 (f.format != VK_FORMAT_A2B10G10R10_UNORM_PACK32 && f.format != VK_FORMAT_A2R10G10B10_UNORM_PACK32 &&
+                  f.format != VK_FORMAT_R16G16B16A16_SFLOAT)
+           : f.format != VK_FORMAT_R16G16B16A16_SFLOAT || f.colorSpace != VK_COLOR_SPACE_EXTENDED_SRGB_LINEAR_EXT)
+      return false;
+    VkFormatProperties props;
+    vkGetPhysicalDeviceFormatProperties(R.physicalDevice, f.format, &props);
+    return (caps.supportedUsageFlags & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT) &&
+           (props.optimalTilingFeatures & VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT) &&
+           (props.optimalTilingFeatures & VK_FORMAT_FEATURE_BLIT_DST_BIT);
+  };
+  if (&s == &R.tv) {
+    bool scrgb = false, pq = false;
+    for (const auto& f : fs) { scrgb |= hdrCandidate(f, false); pq |= hdrCandidate(f, true); }
+    hdr::scrgbSupported = scrgb;
+    hdr::pqSupported = pq;
+    hdr::formatSupported = scrgb || pq;
+#if defined(NSMBU_SDL_HOST)
+    hdr::displayEnabled = display_hdr_enabled();
+#endif
+    wantHdr = hdr::resolve_output();
+    const int preference = hdr::format.load();
+    wantPq = wantHdr && hdr::choose_format(static_cast<hdr::Format>(preference), scrgb, pq) == hdr::Output::Pq;
+    hdr::activeFormatPreference = preference;
+  }
+#endif
 #ifdef NSMBU_SDL_HOST
   const VkFormat preferred = VK_FORMAT_B8G8R8A8_SRGB;
 #else
@@ -996,6 +1115,16 @@ static void make_swapchain(Screen &s) {
   const VkFormat preferred = s.srgb ? VK_FORMAT_B8G8R8A8_SRGB : VK_FORMAT_B8G8R8A8_UNORM;
 #endif
   for (auto f : fs) {
+#ifdef NSMBU_HDR_OUTPUT
+    if (wantHdr) {
+      if (hdrCandidate(f, wantPq) && (!found || format.format == VK_FORMAT_R16G16B16A16_SFLOAT)) {
+        format = f;
+        found = true;
+      }
+      continue;
+    }
+    if (f.colorSpace != VK_COLOR_SPACE_SRGB_NONLINEAR_KHR) continue;
+#endif
     VkFormatProperties props;
     vkGetPhysicalDeviceFormatProperties(R.physicalDevice, f.format, &props);
     if (!(props.optimalTilingFeatures & VK_FORMAT_FEATURE_BLIT_DST_BIT))
@@ -1114,12 +1243,31 @@ static void make_swapchain(Screen &s) {
     vkDestroySwapchainKHR(R.device, s.swapchain, nullptr);
   s.swapchain = sc;
   s.swapFormat = format.format;
+  s.hdrOutput = wantHdr;
+  s.hdrPq = wantPq;
+  s.hdrMetadataStale = true;
+  s.hdrCompositionReady = false;
+  if (&s == &R.tv) hdr::pqOutput = wantPq;
   s.swapExtent = extent;
   vkGetSwapchainImagesKHR(R.device, sc, &n, nullptr);
   s.images.resize(n);
   vkGetSwapchainImagesKHR(R.device, sc, &n, s.images.data());
-  LOG("[vulkan] %s swapchain %u images, present mode %s", &s == &R.tv ? "TV" : "GamePad", n,
-      present_mode_name(s.presentMode));
+  LOG("[vulkan] %s swapchain %u images, present mode %s, format %s", &s == &R.tv ? "TV" : "GamePad", n,
+      present_mode_name(s.presentMode), swap_format_name(format.format));
+#ifdef NSMBU_HDR_OUTPUT
+  if (&s == &R.tv) {
+#if defined(NSMBU_SDL_HOST)
+    const std::string display = hdr_display_log();
+#else
+    const std::string display;
+#endif
+    LOG("[HDR] output %s; scRGB format %s; HDR10 PQ format %s; display HDR %s; HDR choice %s%s%s",
+        wantPq ? "HDR10 PQ" : wantHdr ? "scRGB FP16" : "SDR", hdr::scrgbSupported.load() ? "supported" : "unavailable",
+        hdr::pqSupported.load() ? "supported" : "unavailable", hdr::displayEnabled.load() ? "enabled" : "disabled",
+        hdr::selectable(hdr::kWindowsHost, hdr::displayEnabled.load(), hdr::formatSupported.load()) ? "available" : "unavailable",
+        display.empty() ? "" : "; ", display.c_str());
+  }
+#endif
   s.layouts.assign(n, VK_IMAGE_LAYOUT_UNDEFINED);
   s.imageUses.assign(n, {});
   prepare_present_screen(s,shaderPresentation,captureTransfer);
@@ -1282,6 +1430,32 @@ static bool first_picture_failure(Screen& s, VkResult result, const char* op) {
   return false;
 }
 
+static void send_hdr_metadata(Screen& s, VkSwapchainKHR swapchain) {
+#ifdef NSMBU_HDR_OUTPUT
+  if (!R.setHdrMetadata || !s.hdrOutput || !s.hdrCompositionReady) return;
+  const auto m = hdr::metadata(hdr::parameters(), hdr::menuWhite.load(), s.hdrScanBounded);
+  const std::array<float, 4> values{m.maxCll, m.maxFall, m.maxMastering, m.minMastering};
+  const bool newSwapchain = s.hdrMetadataStale.exchange(false);
+  if (!newSwapchain && values == s.hdrMetadataSent) return;
+  s.hdrMetadataSent = values;
+  VkHdrMetadataEXT md{VK_STRUCTURE_TYPE_HDR_METADATA_EXT};
+  md.displayPrimaryRed = {0.640f, 0.330f};
+  md.displayPrimaryGreen = {0.300f, 0.600f};
+  md.displayPrimaryBlue = {0.150f, 0.060f};
+  md.whitePoint = {0.3127f, 0.3290f};
+  md.maxLuminance = m.maxMastering;
+  md.minLuminance = m.minMastering;
+  md.maxContentLightLevel = m.maxCll;
+  md.maxFrameAverageLightLevel = m.maxFall;
+  R.setHdrMetadata(R.device, 1, &swapchain, &md);
+  if (newSwapchain)
+    LOG("[HDR] metadata: max CLL %.0f, max FALL %.0f, mastering %.0f-%.0f cd/m^2",
+        m.maxCll, m.maxFall, m.minMastering, m.maxMastering);
+#else
+  (void)s;
+  (void)swapchain;
+#endif
+}
 static void present(Screen &s) {
   if (firstPicture.fallingBack) return;
 #ifdef __ANDROID__
@@ -1294,7 +1468,13 @@ static void present(Screen &s) {
 #endif
   const int setting = effective_present_mode();
   const bool share = &s == &R.drc && setting == kPresentFifo && drc_vsync_shared();
-  if (s.window && s.swapchain && (s.presentWanted != setting || s.presentShared != share))
+#ifdef NSMBU_HDR_OUTPUT
+  const bool hdrChanged = &s == &R.tv && s.swapchain &&
+      (s.hdrOutput != hdr::enabled.load() || hdr::activeFormatPreference.load() != hdr::format.load());
+#else
+  const bool hdrChanged = false;
+#endif
+  if (s.window && s.swapchain && (s.presentWanted != setting || s.presentShared != share || hdrChanged))
     make_swapchain(s);
   if (!s.window || !s.visible || s.width <= 0 || s.height <= 0 || !s.scan ||
       !s.scan->image)
@@ -1465,6 +1645,7 @@ static void present(Screen &s) {
   pi.swapchainCount = 1;
   pi.pSwapchains = &s.swapchain;
   pi.pImageIndices = &index;
+  send_hdr_metadata(s, s.swapchain);
   VkResult pr = timed_call(timing.present, [&] {
     return vkQueuePresentKHR(R.queue, &pi);
   }, rprof::kWaitPresent);
@@ -2339,6 +2520,10 @@ static void init_device(std::vector<const char *> extensions,
     validation.pNext = &debug;
     ci.pNext = &validation;
   }
+#ifdef NSMBU_HDR_OUTPUT
+  if (has_extension(ies, VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME))
+    extensions.push_back(VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME);
+#endif
   VkApplicationInfo ai{VK_STRUCTURE_TYPE_APPLICATION_INFO};
   ai.pApplicationName = "NSMBU Vulkan";
   ai.apiVersion = VK_API_VERSION_1_3;
@@ -2522,6 +2707,12 @@ static void init_device(std::vector<const char *> extensions,
   }
   if (has_extension(des, "VK_KHR_portability_subset"))
     de.push_back("VK_KHR_portability_subset");
+#ifdef NSMBU_HDR_OUTPUT
+  const bool hdrMetadata = has_extension(des, VK_EXT_HDR_METADATA_EXTENSION_NAME);
+  if (hdrMetadata) de.push_back(VK_EXT_HDR_METADATA_EXTENSION_NAME);
+#else
+  const bool hdrMetadata = false;
+#endif
   R.portabilitySubset =
       has_extension(des, VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME);
   VkPhysicalDevicePortabilitySubsetFeaturesKHR portability{
@@ -2629,6 +2820,10 @@ static void init_device(std::vector<const char *> extensions,
   di.ppEnabledExtensionNames = de.data();
   vk_check(vkCreateDevice(R.physicalDevice, &di, nullptr, &R.device),
            "create Vulkan device");
+#ifdef NSMBU_HDR_OUTPUT
+  R.setHdrMetadata = hdrMetadata ? reinterpret_cast<PFN_vkSetHdrMetadataEXT>(vkGetDeviceProcAddr(R.device, "vkSetHdrMetadataEXT")) : nullptr;
+  LOG("[HDR] metadata (VK_EXT_hdr_metadata) %s", R.setHdrMetadata ? "available" : "unavailable");
+#endif
   open_compile_journal();
   load_device_functions(R.device, R.dynamicRenderingKHR, R.renderPasses);
   if (R.renderPasses) init_pass_caches();
@@ -2756,8 +2951,31 @@ void init() {
   if (hidden_windows())
     SDL_SetHint(SDL_HINT_MAC_BACKGROUND_APP, "1");
   use_user_libdecor_plugin();
+#if defined(NSMBU_HDR_OUTPUT) && !defined(_WIN32)
+  auto gamescope_session = [] {
+    auto has = [](const char* name) {
+      const char* value = std::getenv(name);
+      return value && std::strstr(value, "gamescope");
+    };
+    const char* gamescope = std::getenv("GAMESCOPE_WAYLAND_DISPLAY");
+    return (gamescope && *gamescope) || has("XDG_CURRENT_DESKTOP") || has("WAYLAND_DISPLAY");
+  };
+  const bool waylandForHdr = hdr::wayland_for_hdr(std::getenv("SDL_VIDEO_DRIVER") != nullptr,
+                                                  std::getenv("WAYLAND_DISPLAY") != nullptr, gamescope_session());
+  if (waylandForHdr) {
+    std::string saved;
+    if (::hostui::get("hdrEnabled", saved) && std::atoi(saved.c_str()) != 0)
+      SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "wayland,x11");
+  }
+#endif
   if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD | SDL_INIT_AUDIO))
     throw std::runtime_error(SDL_GetError());
+#if defined(NSMBU_HDR_OUTPUT) && !defined(_WIN32)
+  {
+    const char* driver = SDL_GetCurrentVideoDriver();
+    hdr::waylandAfterRestart = waylandForHdr && driver && !std::strcmp(driver, "x11");
+  }
+#endif
 #if defined(__linux__) && !defined(__ANDROID__)
   {
     const char* driver = SDL_GetCurrentVideoDriver();
@@ -2800,6 +3018,9 @@ void init() {
   R.tv.window = SDL_CreateWindow(initialTitle, windowW, windowH, windowFlags);
   if (!R.tv.window)
     throw std::runtime_error(SDL_GetError());
+#ifdef NSMBU_HDR_OUTPUT
+  update_hdr_properties(R.tv.window);
+#endif
 #ifdef __ANDROID__
 
 #else
@@ -2842,6 +3063,9 @@ void init() {
   input::init();
   install_graphics_menu(R.tv.window);
   ::hostui::load_saved_options();
+#ifdef NSMBU_HDR_OUTPUT
+  update_hdr_properties(R.tv.window);
+#endif
 }
 #endif
 void save_renderer_caches() {
@@ -3138,6 +3362,18 @@ void run_main_loop() {
   for (;;) {
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
+#ifdef NSMBU_HDR_OUTPUT
+      const bool tvWindowEvent = event.type >= SDL_EVENT_WINDOW_FIRST && event.type <= SDL_EVENT_WINDOW_LAST &&
+                                 R.tv.window && event.window.windowID == SDL_GetWindowID(R.tv.window);
+      if ((tvWindowEvent && (event.type == SDL_EVENT_WINDOW_HDR_STATE_CHANGED ||
+                             event.type == SDL_EVENT_WINDOW_DISPLAY_CHANGED ||
+                             event.type == SDL_EVENT_WINDOW_FOCUS_GAINED)) ||
+          (event.type >= SDL_EVENT_DISPLAY_FIRST && event.type <= SDL_EVENT_DISPLAY_LAST)) {
+        update_hdr_properties(R.tv.window);
+        const bool enabled = display_hdr_enabled();
+        if (hdr::displayEnabled.exchange(enabled) != enabled) R.tv.resize = true;
+      }
+#endif
       if (event.type == SDL_EVENT_QUIT) quit_game();
       if (close_request(event)) continue;
       if (fullscreen_key(event)) continue;
@@ -3196,6 +3432,12 @@ void run_main_loop() {
     if (now - polled >= std::chrono::milliseconds(500) || polled == now) {
       polled = now;
       display_rate::poll(R.tv.window);
+#if defined(NSMBU_HDR_OUTPUT) && defined(_WIN32)
+      if (update_hdr_properties(R.tv.window, false)) {
+        const bool enabled = display_hdr_enabled();
+        if (hdr::displayEnabled.exchange(enabled) != enabled) R.tv.resize = true;
+      }
+#endif
     }
     if (elapsed >= 0.5 && !input::text_prompt_active()) {
       if (exitFrame && frame_count() >= exitFrame) {

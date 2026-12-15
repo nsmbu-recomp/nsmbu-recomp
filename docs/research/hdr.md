@@ -7,6 +7,9 @@ Copy that host map into this port.
 Leave the gitlink where it is.
 The control stays off until the player turns it on.
 
+This setting is in the port.
+The player steps are on [HDR output](../features/hdr.md).
+
 [Issue 129](https://github.com/nsmbu-recomp/nsmbu-recomp/issues/129) asks for HDR.
 This plan does not post on that issue.
 

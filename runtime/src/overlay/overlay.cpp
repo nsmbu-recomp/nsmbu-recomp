@@ -34,6 +34,7 @@
 #include "controller_shortcuts.h"
 #include "text_entry.h"
 #include "gfx/aspect.h"
+#include "gfx/hdr.h"
 #include "gfx/display_modes.h"
 #include "gfx/res_presets.h"
 #include "crash/crashrec.h"
@@ -1009,6 +1010,97 @@ void tab_graphics() {
     ImGui::SameLine(0, 30);
     if (check("Edge smoothing (FXAA)", render::fxaa(), &v, render::feature_available(render::kFeatureFXAA)))
         post_changed([v] { render::set_fxaa(v); });
+#if defined(NSMBU_HAS_VULKAN) && defined(NSMBU_HDR_OUTPUT)
+    if (render::vulkan()) {
+        heading("HDR output");
+        note("HDR expands the game's SDR picture; it cannot recover clipped lighting. Highlight expansion controls the HDR effect. For an SDR comparison, use Gamma 2.2, exposure 0 and highlight expansion 0. SDR screenshots remain SDR.");
+        const bool restart = hdr::waylandAfterRestart.load();
+        const bool chosen = hdr::enabled.load() || (restart && hdr::fellBackToSdr.load());
+        if (radio("SDR", !chosen))
+            post_changed([] { hdr::enabled = false; hdr::fellBackToSdr = false; hostui::set("hdrEnabled", "0"); });
+        ImGui::SameLine();
+        const bool display = hdr::displayEnabled.load(), formatOk = hdr::formatSupported.load();
+        if (radio("HDR", chosen, restart || hdr::selectable(hdr::kWindowsHost, display, formatOk)))
+            post_changed([] { hdr::enabled = true; hdr::fellBackToSdr = false; hostui::set("hdrEnabled", "1"); });
+        if (restart)
+            note("The game is running through XWayland, which has no HDR. Choose HDR and restart the game to use Wayland.");
+        else {
+            if (hdr::fellBackToSdr.load()) note("HDR is unavailable on this display. Using SDR output.");
+#ifdef _WIN32
+            switch (hdr::availability_note(display, formatOk)) {
+            case hdr::Note::NoFormat:
+                note("Your GPU driver offers neither scRGB nor HDR10 output for this window, so HDR can't be chosen.");
+                break;
+            case hdr::Note::DisplayOff:
+                warn("Windows reports HDR off for the display this window is on. You can still choose HDR, but it "
+                     "will look like SDR until \"Use HDR\" is turned on for this display in Settings > System > Display.");
+                break;
+            case hdr::Note::None: break;
+            }
+#else
+            if (!display) note("Enable HDR in your compositor for the display containing this window.");
+            else if (!formatOk) note("This Vulkan surface supports neither scRGB nor HDR10 PQ output.");
+#endif
+        }
+        if (hdr::enabled.load() && hdr::format.load() != 0 &&
+            ((hdr::format.load() == 1 && hdr::pqOutput.load()) || (hdr::format.load() == 2 && !hdr::pqOutput.load())))
+            note(hdr::pqOutput.load() ? "scRGB is unavailable on this surface. Using HDR10 (PQ)."
+                                      : "HDR10 (PQ) is unavailable on this surface. Using scRGB.");
+        ImGui::BeginDisabled(!hdr::enabled.load());
+        ImGui::TextUnformatted("SDR curve");
+        int curve = hdr::sdrCurve.load();
+        static const char* const curves[] = {"Gamma 2.2", "Gamma 2.4", "sRGB"};
+        for (int i = 0; i < 3; i++) {
+            if (i) ImGui::SameLine();
+            if (radio(curves[i], curve == i))
+                post_changed([i] { hdr::sdrCurve = i; hostui::set("hdrSdrCurve", std::to_string(i)); });
+        }
+        help("How the game's picture is turned into HDR. Gamma 2.2 matches most monitors in SDR; try 2.4 for a darker, TV-like look; sRGB is the old setting.");
+        ImGui::TextUnformatted("HDR format");
+        int format = hdr::format.load();
+        static const char* const formats[] = {"Auto", "scRGB", "HDR10"};
+        for (int i = 0; i < 3; i++) {
+            if (i) ImGui::SameLine();
+            if (radio(formats[i], format == i))
+                post_changed([i] { hdr::format = i; hostui::set("hdrFormat", std::to_string(i)); });
+        }
+        help("Which HDR signal is sent to the display. Auto uses scRGB when the surface offers it, and HDR10 otherwise.");
+        auto slider = [](const char* label, const char* key, std::atomic<float>& setting, float lo, float hi, const char* fmt) {
+            float value = setting.load();
+            ImGui::SetNextItemWidth(260);
+            if (ImGui::SliderFloat(label, &value, lo, hi, fmt, ImGuiSliderFlags_AlwaysClamp)) {
+                auto* dst = &setting;
+                post_changed([dst, value, lo, hi, key] { hdr::set(*dst, value, lo, hi); hostui::set(key, std::to_string(value)); });
+            }
+        };
+        slider("Paper white", "hdrPaperWhite", hdr::paperWhite, 80, 500, "%.0f nits");
+        help("Brightness of normal whites, including the HUD. 80 nits is the scRGB reference white. See docs/features/hdr.md.");
+        bool autoPeak = hdr::peakAuto.load();
+        if (check("Automatic peak brightness", autoPeak, &v))
+            post_changed([v] { hdr::peakAuto = v; hostui::set("hdrPeakAuto", v ? "1" : "0"); });
+        help("Uses the peak reported by your display. Turn it off to set Peak brightness yourself. Your manual value is kept.");
+        if (autoPeak) {
+            ImGui::Text("Peak brightness: %.0f nits", hdr::parameters().peak);
+            if (!hdr::valid_automatic_peak(hdr::paperWhite.load(), hdr::headroom.load()))
+#ifdef _WIN32
+                note("The display reports no peak brightness above the Windows SDR content brightness. Auto uses "
+                     "1025 nits; disable Auto to set Peak manually.");
+#else
+                note("HDR headroom is unavailable. Auto uses 1025 nits; disable Auto to set Peak manually.");
+#endif
+        } else {
+            slider("Peak brightness", "hdrPeak", hdr::peak, 200, 4000, "%.0f nits");
+            help("The brightest the game can go. Only used with Automatic peak brightness off.");
+        }
+        slider("Exposure", "hdrExposure", hdr::exposure, -3, 3, "%+.2f EV");
+        help("Makes the whole picture brighter or darker. Keep it at 0 to match SDR.");
+        slider("Highlight expansion", "hdrHighlights", hdr::highlights, 0, 1, "%.2f");
+        help("This controls the HDR effect. At 0, HDR aims to match SDR. Higher values brighten highlights beyond normal white.");
+        slider("Settings menu brightness", "hdrMenuWhite", hdr::menuWhite, 80, 500, "%.0f nits");
+        help("Brightness of this settings menu only. It does not change the game's picture.");
+        ImGui::EndDisabled();
+    }
+#endif
     heading("Presentation (Vulkan)");
 #ifdef NSMBU_HAS_VULKAN
     {

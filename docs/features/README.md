@@ -22,5 +22,6 @@ These pages are the player steps for each extra the port adds.
 | [Higher frame rates](frame-rate.md) | Pick a frame rate above 60 |
 | [Wider or taller picture](aspect-ratio.md) | Change the picture shape |
 | [Internal resolution and image filters](internal-resolution.md) | Set the internal resolution and the filters |
+| [HDR output](hdr.md) | Send the TV window as HDR on Windows and Linux |
 
 Install steps are in the [Install](../../README.md#install) section of the README.
