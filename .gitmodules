@@ -19,3 +19,6 @@
 [submodule "vendor/metal-cpp"]
 	path = vendor/metal-cpp
 	url = https://github.com/apple/metal-cpp.git
+[submodule "vendor/ci-assets"]
+	path = vendor/ci-assets
+	url = https://github.com/nsmbu-recomp/ci-assets.git
