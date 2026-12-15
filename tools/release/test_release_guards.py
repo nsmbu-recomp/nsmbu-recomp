@@ -51,17 +51,16 @@ class ReleaseGuards(unittest.TestCase):
         self.assertIn("hashFiles('installer/toolchains.json')", windows)
         toolchain = windows.split("Pinned llvm-mingw toolchain", 1)[1].split("- name:", 1)[0]
         build = windows.split("with llvm-mingw against placeholder guest code", 1)[1].split("- name:", 1)[0]
-        self.assertIn("0x8664: 'x86_64'", toolchain)
-        self.assertIn("0xAA64: 'aarch64'", toolchain)
+        self.assertIn("python tools/release/ccache_arch.py", toolchain)
         self.assertNotIn("!= arm64", build)
         self.assertIn('-DCMAKE_C_COMPILER_LAUNCHER="$CCACHE"', build)
         self.assertIn('-DCMAKE_CXX_COMPILER_LAUNCHER="$CCACHE"', build)
         self.assertEqual(build.count("COMPILER_LAUNCHER"), 2)
 
     def test_ccache_zip_matches_the_cmake_pe_machine(self):
-        windows = job("windows")
-        toolchain = windows.split("CMake launches ccache", 1)[1].split("- name:", 1)[0]
-        source = toolchain.split('python -c "\n', 1)[1].split('\n"', 1)[0]
+        script = ROOT / "tools/release/ccache_arch.py"
+        self.assertIn("ccache_arch.py", WORKFLOW)
+        source = script.read_text()
         for machine, arch in ((0x8664, "x86_64"), (0xAA64, "aarch64")):
             with tempfile.TemporaryDirectory() as directory:
                 cmake = Path(directory) / "cmake"

@@ -543,25 +543,7 @@ jobs:
           # CMake launches ccache. The exe has to be the same machine type as cmake:
           # an x64 cmake cannot start the aarch64 ccache zip (c96ba18f).
           T="$(cygpath -m "$RUNNER_TEMP")"
-          ccache_arch=$(python -c "
-import os, shutil, struct, sys
-path = shutil.which('cmake')
-if not path:
-    sys.exit('cmake is not on PATH')
-if path.lower().endswith('.cmd'):
-    exe = path[:-4] + '.exe'
-    if os.path.isfile(exe):
-        path = exe
-data = open(path, 'rb').read()
-if data[:2] != b'MZ':
-    sys.exit('cmake is not a PE binary: ' + path)
-pe = struct.unpack_from('<I', data, 0x3C)[0]
-machine = struct.unpack_from('<H', data, pe + 4)[0]
-names = {0x8664: 'x86_64', 0xAA64: 'aarch64'}
-if machine not in names:
-    sys.exit('cmake PE machine %#x (%s) is not x86_64 or arm64' % (machine, path))
-print(names[machine])
-" | tr -d '\r')
+          ccache_arch=$(python tools/release/ccache_arch.py | tr -d '\r')
           echo "ccache arch $ccache_arch"
           curl -fsSL -o "$T/ccache.zip" "https://github.com/ccache/ccache/releases/download/v4.14.3/ccache-4.14.3-windows-${ccache_arch}.zip"
           python -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$T/ccache.zip" "$T/ccache-pkg"
