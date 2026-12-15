@@ -1,6 +1,7 @@
 [submodule "decomp"]
 	path = vendor/decomp
 	url = https://github.com/nsmbu-recomp/decomp.git
+	branch = master
 [submodule "vendor/Nintendo-File-Formats"]
 	path = vendor/Nintendo-File-Formats
 	url = https://github.com/nsmbu-recomp/Nintendo-File-Formats.git

@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 User-invoked only.
 Updates `vendor/decomp` from upstream forks listed in `tools/decomp/sources.toml`.
-The parent repo keeps a single `vendor/decomp` submodule gitlink.
+The parent repo keeps a single `vendor/decomp` submodule gitlink on branch **master** (see `.gitmodules`).
 
 Useful upstream for this port is usually **not** a blind `game` sync.
 `--preset port` pulls `include/` and every `lib/*` tree from the **nsmbu** Clang forks, plus Abood **ninTexUtils**.
@@ -20,7 +20,12 @@ Add `game` only when you intentionally want `src/` and `include/` from `nsmbu/de
 
 ```bash
 git submodule update --init vendor/decomp
+git -C vendor/decomp checkout master
+git -C vendor/decomp pull --ff-only
 ```
+
+After a fresh clone, `submodule update` leaves a detached HEAD at the parent gitlink.
+`checkout master` tracks `origin/master` for commits in `vendor/decomp`.
 
 2. Preview the default port pull.
 
