@@ -26,7 +26,7 @@ python3 tools/decomp/inventory.py
 ```
 
 Prints `src` `.cpp` count, `tools/decomp_build/drop.txt` size, hook slot count, and the line from `gen.py`.
-Same counts as [A fuller decomp build](../../docs/research/full-decomp-build.md).
+Same counts as [A fuller decomp build](../../docs/plans/full-decomp-build.md).
 
 ## Analysis (WWHD-adapted)
 
@@ -60,7 +60,7 @@ Differential checks live under `tools/verify/`.
 See [tools/verify/README.md](../verify/README.md) and the `decomp-build` skill.
 
 Wind Waker `autoglue.py` is not wired here yet.
-The plan is in [full-decomp-build.md](../../docs/research/full-decomp-build.md).
+The plan is in [decomp-autoglue.md](../../docs/plans/decomp-autoglue.md) and [full-decomp-build.md](../../docs/plans/full-decomp-build.md).
 Reference implementation: `vendor/ZeldaWWHDRecomp/decomp/tools/verify/autoglue.py`.
 
 ## Tests

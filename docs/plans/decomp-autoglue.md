@@ -1,0 +1,164 @@
+# Adding verify and decomp glue
+
+This page is the plan to port Wind Waker–style **autoglue** so more of `vendor/decomp` can compile in the verify harness and, later, in the decomp build.
+It is not implemented yet.
+Current behavior is in [Decompile one function](../developer/decomp.md), [tools/verify/README.md](../../tools/verify/README.md), and the broader roadmap in [A fuller decomp build](full-decomp-build.md).
+
+## What glue is
+
+Decompiled game C++ is written for readability: methods, file-scope `static` tables, string literals, class-typed locals, and calls to helpers in other translation units.
+The host build is not the original Green Hills link.
+It is a **hybrid**: some bodies run as C++ on the host stack; everything else stays in the recompiled RPX and is reached **by address**.
+
+**Glue** is a source-to-source step that rewrites one opt-in file into something the host compiler can link for a **single verification unit**, without changing the readable text in git.
+The rewrite output lives under `build/` (verify tree or `gen-decomp` filt dir).
+The repo copy stays the authority for humans and diffs.
+
+Wind Waker HD implements this as `autoglue.py` in [ZeldaWWHDDecomp/wwhd](https://github.com/ZeldaWWHDDecomp/wwhd) and in this tree’s vendor copy at `vendor/ZeldaWWHDRecomp/decomp/tools/verify/autoglue.py`.
+NSMBU does not run that step today.
+
+## What glue changes in a file
+
+The WWHD tool documents the contract.
+A file opts in with a trailing comment block (`/* WWHD glue` … `*/`) and function markers (`/* 022A400C */` before each glued function).
+Before compile, autoglue:
+
+| Transform | Why |
+| --- | --- |
+| Insert harness entry after `{` | Registers the function under test and sets up nested-call recording (`WWHD_GLUE_FUNC`, `VERIFY`) |
+| Map `static` data via glue `data` lines | Guest objects live at RPX addresses; initialisers are checked against `image.bin` |
+| Map string literals via glue `str` lines | Host spelling can differ; runtime uses guest bytes at the address |
+| Turn some class-typed locals into guest stack slots | Host objects would not match guest layout |
+| Resolve includes of generated asset headers | Model data tables become guest views |
+
+Calls **inside** the unit stay C++ names.
+Calls **outside** the unit go through the guest ABI (`gabi::call` in WWHD).
+That inside/outside split is what lets a `.cpp` on `drop.txt` compile without linking the whole game.
+
+NSMBU’s `tools/decomp_build/gen.py` already rewrites at the **wrapper** layer: trampolines for declaration-only addresses, guest endian loads, and fn-pointer helpers.
+It does **not** rewrite bodies for statics, strings, or unresolved callees inside a function.
+That gap is why 102 of 135 `src` files remain on `tools/decomp_build/drop.txt` after the inventory in [full-decomp-build.md](full-decomp-build.md).
+
+## NSMBU today vs the target
+
+| Piece | Today | With glue |
+| --- | --- | --- |
+| Verify candidate | `mkunit.py` wraps signatures; compiles listed `src` files raw | Glued copy under `build/verify/...` is compiled instead |
+| Callees in body | C++ name must resolve or link fails | Address call via `decomp::call` / harness `vm_call` |
+| File-scope statics | Host `static` (often wrong or non-compiling) | Guest view at address from glue block |
+| Decomp build | `#include` raw `vendor/decomp` in `wrap_*.cpp` | Include glued output from build dir (WWHD `gen.py` pattern) |
+| Plain recompile | `build/gen-verify` | Unchanged; still the oracle for verify |
+
+The verify harness already mocks callees (`vm_call`, `decomp::call` in `tools/verify/include/decomp_guest.h`).
+Glue’s job is to **emit** those address calls and guest data views from decomp-style source, the way WWHD emits `gabi::call`.
+
+## Design choices for NSMBU
+
+### 1. Marker name and glue block
+
+Use `/* NSMBU glue` as the primary marker so NSMBU-owned sources are obvious.
+The parser can also accept `/* WWHD glue` when reading ported snippets from the vendor tree.
+Function markers should stay `// Address: 0xXXXXXXXX` lines we already use for slots and verify; autoglue can treat the next function body as glued when the file opts in, without a second address comment style.
+
+### 2. Harness macros instead of `gabi.h`
+
+WWHD inserts `WWHD_GLUE_FUNC` and `VERIFY(addr, fn)`.
+NSMBU should add thin macros in `tools/verify/include/` (or generated per unit) that:
+
+- Bind `Cpu*` the way `cand_*` entry points already do in `mkunit.py`.
+- Record nested calls through `vm_note_call` / `decomp::call` with the correct guest address.
+- Register the function in the verify table without duplicating `mkunit`’s signature parsing.
+
+A first slice can keep **mkunit-generated wrappers** for the function under test and limit autoglue to **statics, strings, and unresolved calls inside the body**.
+
+### 3. Image and BSS
+
+WWHD `autoglue.py` reads `build/verify/image.bin` and BSS ranges from the RPX.
+NSMBU already builds `image.bin` in `verify.py` via `mkimage.py`.
+Reuse that format; wire `bss_ranges()` to `tools/rpx/rpx.py` and `game/active` the way `xref.py` does.
+
+### 4. Unit specs
+
+`tools/verify/units/*.txt` already list `src` paths.
+`specfile.py` expands `include` lines.
+After glue exists, `verify.py` should:
+
+1. Expand the unit spec.
+2. For each opted-in source, run `autoglue.py` → `build/verify/<unit>/glue/<basename>.cpp`.
+3. Compile glued files instead of raw `vendor/decomp` paths.
+
+`drop.txt` files are verified **before** they leave the list; decomp `gen.py` should consume the same glued artifacts only after verify passes.
+
+### 5. Port hooks
+
+Addresses in `recomp/hooks.txt` must not become C++ calls that bypass the port hook.
+`mkunit.py` already errors on `hook_ADDR` in plain gen.
+Glue must emit an **address call** at those sites, same rule as WWHD.
+
+### 6. What we will not copy first
+
+- Wind Waker `ld -r` partial linking and guest stack-frame rebuild ([full-decomp-build.md](full-decomp-build.md) defers until one function needs them).
+- Thousands of WWHD unit files and mutation/cascade tooling; port glue first, raise input count later.
+- Linking a second host copy of `vendor/decomp/lib` beside the guest image (library glue follows the same unit rule, not a parallel runtime).
+
+## Implementation phases
+
+### Phase A — Minimal autoglue (verify only)
+
+**Goal:** One `drop.txt` file compiles in verify and scores `ok` on one address.
+
+1. Port or rewrite a **subset** of `autoglue.py` into `tools/verify/autoglue.py` (paths, `NSMBU glue`, RPX from `game/active`).
+2. Support glue lines: `str`, `data`, and `data … guard` at minimum; defer assets includes until a file needs them.
+3. Rewrite unresolved `sub_XXXXXXXX` / missing symbols to `decomp::call` or `vm_call` inside glued bodies only.
+4. Teach `verify.py` to run autoglue on opted-in sources before `cc`/`c++`.
+5. Document the glue block format in [tools/verify/README.md](../../tools/verify/README.md).
+
+**Pick the first file** with a simple compile failure (missing static view, not the frame loop).
+`seadGameFrameworkCafeFrameLoop.cpp` stays out until guest fn-pointer trampolines are designed.
+
+### Phase B — Decomp build consumer
+
+**Goal:** The same glued translation unit can feed `tools/decomp_build/gen.py` instead of raw `#include`.
+
+1. Share glue output path or reglue in `nsmbu_decomp_prepare`.
+2. Remove a source from `drop.txt` only after Phase A `ok` **and** decomp-build boots for that address (`decomp-build` skill).
+3. Align `host_prefix.h` / `decomp_guest.h` between verify and decomp wrappers so one glued file compiles in both contexts.
+
+### Phase C — Parity with WWHD bar
+
+**Goal:** Confidence comparable to WWHD for shipped slots.
+
+1. Raise `-n` and second seed; add coverage and mutation tools only where they pay off on NSMBU units.
+2. Expand unit specs under `tools/verify/units/` for multi-file glue (helpers in the same unit stay C++ calls).
+3. Library units under `vendor/decomp/lib` use the same glue path after game `src` slices are stable.
+
+## Success criteria
+
+| Gate | Command or check |
+| --- | --- |
+| Glue compiles | Verify unit link succeeds with glued sources |
+| Behavioral match | `python3 tools/verify/verify.py …` ends with `ok` (100 inputs, seed 1) |
+| Inventory | `python3 tools/decomp/inventory.py` shows one fewer `drop.txt` entry when a whole file graduates |
+| In-game | `NSMBU_DECOMP_FUNCS` boot matches normal trace on shared input (`decomp-build` skill) |
+
+## References
+
+| Resource | Location |
+| --- | --- |
+| WWHD autoglue source | `vendor/ZeldaWWHDRecomp/decomp/tools/verify/autoglue.py` |
+| WWHD verify README | Upstream wwhd `tools/verify/README.md` |
+| NSMBU verify | `tools/verify/verify.py`, `mkunit.py`, `decomp_guest.h` |
+| NSMBU decomp gen | `tools/decomp_build/gen.py`, `cmake/Decomp.cmake` |
+| Broader layers | [full-decomp-build.md](full-decomp-build.md) |
+| Analysis helpers | `tools/decomp/decomp_index.py`, `xref.py`; skill `decomp-tools` |
+
+## Open questions
+
+1. **Constructor / destructor wrappers:** WWHD emits `Class__ct` for GHS `new` when `self` is null.
+   NSMBU decomp already uses `new (heap)` patterns; glue rules must match what `mkunit` and `gen.py` expect.
+2. **Shift-JIS assert strings:** WWHD `same_text` compares UTF-8 host literals to image bytes.
+   NSMBU Japanese debug strings need the same comparison when glue registers `str` lines.
+3. **MUSTTAIL / recomp bodies:** Lifted code from `lift_from_gen.py` is a different shape from hand decomp; glue is for `vendor/decomp` style first.
+4. **Concurrency:** Verify uses `flock`; glued outputs must be per-unit under `build/verify/` to avoid clashes.
+
+When Phase A lands, update [full-decomp-build.md](full-decomp-build.md) first-slice steps and mark this page’s phase checkboxes in the changelog or developer decomp doc as appropriate.

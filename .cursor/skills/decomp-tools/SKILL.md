@@ -18,7 +18,7 @@ python3 tools/decomp/inventory.py
 ```
 
 Read `hook slots`, `drop.txt entries`, and `would compile`.
-Cross-check [docs/research/full-decomp-build.md](../../docs/research/full-decomp-build.md).
+Cross-check [docs/plans/full-decomp-build.md](../../docs/plans/full-decomp-build.md).
 
 ## Upstream sync
 
@@ -94,4 +94,5 @@ python3 tools/decomp/test_decomp_tools.py
 
 Heavy verify pieces (autoglue, mutate, 10k inputs) live in `vendor/ZeldaWWHDRecomp/decomp/tools/verify/`.
 NSMBU ports analysis scripts only until glue is integrated.
+Glue design: [docs/plans/decomp-autoglue.md](../../docs/plans/decomp-autoglue.md).
 Do not copy thousands of WWHD unit files wholesale.

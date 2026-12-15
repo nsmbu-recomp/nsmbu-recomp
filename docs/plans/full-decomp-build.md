@@ -73,6 +73,7 @@ The decomp repo splits the work the same way we should:
 The rewrite adds the function entry, a guest view of static data, and the string literals the body needs.
 The readable source stays in the repo.
 The Wind Waker port's `vendor/ZeldaWWHDRecomp/tools/decomp_build/gen.py` imports that glue and does not `#include` the raw sources the way `tools/decomp_build/gen.py` does here.
+NSMBU glue design and rollout phases are in [Adding verify and decomp glue](decomp-autoglue.md).
 
 A unit spec names which sources compile together.
 The harness compiles that unit as its own program, runs the new body and the recompiled body on the same inputs, and compares the return value, the memory writes, and the calls.

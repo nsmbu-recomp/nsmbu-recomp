@@ -52,7 +52,7 @@ python3 tools/verify/mkunit.py --unit course_select_node --gen build/gen-verify 
 
 Wind Waker compiles dropped sources through `autoglue.py` (guest statics, strings, nested calls).
 NSMBU still `#include`s raw `vendor/decomp` in `tools/decomp_build/gen.py` for sources not on `drop.txt`.
-See [full-decomp-build.md](../../docs/research/full-decomp-build.md).
+See [decomp-autoglue.md](../../docs/plans/decomp-autoglue.md) and [full-decomp-build.md](../../docs/plans/full-decomp-build.md).
 Reference: `vendor/ZeldaWWHDRecomp/decomp/tools/verify/autoglue.py`.
 
 ## Skills

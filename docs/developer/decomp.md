@@ -64,7 +64,8 @@ The procedure is the `decomp-build` skill (`.cursor/skills/decomp-build/SKILL.md
 `NSMBU_DECOMP_FUNCS` is a comma-separated address list, and only those functions stay on.
 `NSMBU_DECOMP_EXCLUDE` is a comma-separated address list, and those functions stay off.
 
-The plan to compile more of `vendor/decomp` than this build does today is [A fuller decomp build](../research/full-decomp-build.md).
+The plan to compile more of `vendor/decomp` than this build does today is [A fuller decomp build](../plans/full-decomp-build.md).
+Autoglue (guest statics, strings, and address calls inside bodies) is described in [Adding verify and decomp glue](../plans/decomp-autoglue.md).
 
 ## Parallel workers
 
@@ -72,4 +73,4 @@ One worker takes one function.
 One worker owns a shared header.
 Leave a header that another worker owns.
 
-Recompiler changes that are not in the port yet are in [Recompiler changes worth taking from Wind Waker](../research/wwhd-recomp.md).
+Recompiler changes that are not in the port yet are in [Recompiler changes worth taking from Wind Waker](../plans/wwhd-recomp.md).
