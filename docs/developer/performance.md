@@ -227,8 +227,9 @@ Shorter hitches in the same run were shader work. Boot swaps of 97 ms and 67 ms 
 The ports below come from `vendor/ZeldaWWHDRecomp` at `ee0e94d7` (tag v0.5.3).
 v0.5.3 is a Windows setup rename.
 Those renderer changes are from v0.5.2.
-The v0.6.2 renderer work still open is in [Wind Waker v0.6 renderer ports](../plans/wwhd-v0.6-renderer.md).
-Host changes still open are in [Host changes worth taking from Wind Waker](../plans/wwhd-host.md).
+The v0.6.2 renderer changes this port uses are already in this page.
+The Wind Waker host changes this port uses are already in this page.
+Save compression, calendar `OSGetTime`, the GameCube adapter, menu pointer, Steam overlay focus, Deck gyro, guest-audio mixing, mod stages, the editor, clouds, cheapib, drawoff, true 60, 90, and 120 logic, the DSP overload patch, and the AX step-clock wait stay in that tree.
 Numbers cited from Wind Waker are that game's scenes, on the machines named in `vendor/ZeldaWWHDRecomp/docs/performance.md`.
 Repeat a change on 1-1 and the world map before you keep it.
 
@@ -262,6 +263,20 @@ Leave these in the Wind Waker tree:
 - A submission pool of eight. The measurement kept four, in `runtime/src/gfx/vulkan/backend.h`. Eight slots added memory and did not raise the frame rate.
 - True 60 fps, cloth, and effect interpolation. Those hooks are Wind Waker actors.
 - The Windows ARM thread sampler. Pull `thread_sampler.cpp` when an ARM Windows machine is the profile target.
+- Toon clouds (`runtime/src/gfx/vulkan/clouds.cpp`).
+  Course clouds are guest shaders.
+  Issue #69 is already fixed on main.
+- The host light buffer.
+  NSMBU has no host light buffer.
+- Faster-rendering holds.
+  NSMBU has no hold slot.
+  The ring stays at four slots.
+- The decomp performance report.
+  NSMBU `[prof]` already names the draw phases.
+- The CPU `GX2CopySurface` depth bit.
+  A depth surface still uses the colour tile order.
+- The two-ramp font sharpen.
+  USA 1.3.0 glyph shaders compare the sample with 0.5.
 
 Sharpening and vivid colour default off.
 Leave both off for a measurement run.
@@ -270,6 +285,8 @@ They run on the TV scene after FXAA and before the HUD.
 Still gated:
 
 - Dynamic resolution (`vendor/ZeldaWWHDRecomp/runtime/src/dynres.h`) lowers the internal scale while the GPU misses the frame rate. The floor is 75% or 50% of the chosen scale. The default is off. Neighbor scales stay allocated, about 35–55 MB at 1x. Add it only for a GPU-bound scene. A CPU-bound 1x replay must stay at the chosen scale.
+  Include the Wind Waker #728 view rule in that port.
+  Issue #109 is one candidate scene.
 - Recording Vulkan on a second thread (`record_worker.h`) moves `vkCmd*` calls off the render thread. The header defaults off. On a Xiaomi 14 the typical frame was about 0.6 ms faster and the slowest 1% of frames were about 3 ms slower. Port it only after a phone profile shows the render thread inside Vulkan recording. `NSMBU_VK_RECORD_WORKER=1` is the override to measure.
 - The texture budget (`texture_budget.h`) releases images the GPU has not sampled recently. The goal is GPU memory on a phone. It is not a frame-time cut. A desktop 1-1 run should not release a texture the next frame samples.
 
