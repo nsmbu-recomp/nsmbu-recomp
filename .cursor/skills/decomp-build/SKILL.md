@@ -17,6 +17,9 @@ The build is in the tree.
 `cmake/Decomp.cmake` compiles the wrappers.
 `recomp/recomp.py --decomp-hooks` writes `build/gen-decomp`.
 
+Inventory and RPX analysis: `python3 tools/decomp/inventory.py` and the `decomp-tools` skill.
+Verify details: [tools/verify/README.md](../../tools/verify/README.md).
+
 ## Run
 
 1. Refresh the list.

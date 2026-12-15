@@ -1,0 +1,97 @@
+---
+name: decomp-tools
+description: Inventory vendor/decomp, sync upstream libs, or analyze asserts and RPX xrefs. Use when planning drop.txt work, matching symbols, or refreshing vendored trees.
+---
+
+# Decomp tools
+
+Commands under `tools/decomp/` and `tools/verify/`.
+Upstream sync is user-invoked as `/decomp-sync` (`decomp-sync` skill).
+Build and proof are `decomp-build` and the `decompile` agent.
+
+## Inventory
+
+See how much of `vendor/decomp` the decomp build would link today.
+
+```bash
+python3 tools/decomp/inventory.py
+```
+
+Read `hook slots`, `drop.txt entries`, and `would compile`.
+Cross-check [docs/research/full-decomp-build.md](../../docs/research/full-decomp-build.md).
+
+## Upstream sync
+
+```bash
+git submodule update --init vendor/decomp
+python3 tools/decomp/sync_upstream.py --dry-run --preset port
+python3 tools/decomp/sync_upstream.py --preset port
+python3 tools/decomp/test_sync_upstream.py
+```
+
+Commit in `vendor/decomp`, then bump the parent gitlink.
+Full preset table: `decomp-sync` skill.
+
+## Assert and string index
+
+Map assert conditions and literals to owning functions in decomp sources.
+
+```bash
+python3 tools/decomp/decomp_index.py vendor/decomp
+```
+
+Use when comparing behavior to disassembly or when naming helpers near asserts.
+
+## RPX cross references
+
+List strings and float constants referenced from each RPX function.
+
+```bash
+python3 tools/decomp/xref.py
+python3 tools/decomp/xref.py game/usa-1.3.0/code/red-pro2.rpx
+```
+
+Requires `game/active` or an explicit RPX path.
+
+## Call-graph name spread
+
+Given existing `// Address` bodies, suggest more addresses that share callee patterns.
+
+```bash
+python3 tools/decomp/callgraph.py vendor/decomp
+```
+
+Output is conservative; confirm each address with `ppcdis` and verify.
+
+## Lift from plain recompile
+
+Sketch decomp-style C from `build/gen-verify`.
+
+```bash
+python3 tools/decomp/lift_from_gen.py 024D37A0
+```
+
+## Verify harness
+
+Before claiming a body matches the game:
+
+```bash
+flock /tmp/nsmbu-verify.lock python3 tools/verify/verify.py \
+  --src vendor/decomp/src/FILE.cpp -only ADDR -n 100 -seed 1
+```
+
+Unit files: `tools/verify/units/*.txt`.
+Details: [tools/verify/README.md](../../tools/verify/README.md).
+
+## Automated checks
+
+```bash
+python3 tools/decomp/test_sync_upstream.py
+python3 tools/decomp/test_decomp_tools.py
+```
+
+## Wind Waker reference
+
+Heavy verify pieces (autoglue, mutate, 10k inputs) live in `vendor/ZeldaWWHDRecomp/decomp/tools/verify/`.
+NSMBU ports analysis scripts only until glue is integrated.
+Do not copy thousands of WWHD unit files wholesale.

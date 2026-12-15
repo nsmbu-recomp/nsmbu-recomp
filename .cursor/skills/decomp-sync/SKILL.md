@@ -84,7 +84,14 @@ Syncing `lib.Eft` also refreshes `lib/sead/packages/nw_ptcl/library/addins/Eft`.
 ## After a large import
 
 When `src/` or many headers changed, spot-check symbols you rely on in `vendor/decomp`.
+
+```bash
+python3 tools/decomp/inventory.py
+python3 tools/decomp/decomp_index.py vendor/decomp
+```
+
 Run the `decomp-build` skill on any body you touched or that moved under `tools/decomp_build/drop.txt`.
+More analysis commands: `decomp-tools` skill and [tools/decomp/README.md](../../tools/decomp/README.md).
 
 ## Nested submodules (recovery)
 

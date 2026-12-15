@@ -2,6 +2,7 @@
 
 The decompile agent is the only writer of `vendor/decomp`.
 Pull upstream headers and vendored libraries with the user-invoked `decomp-sync` skill (`/decomp-sync`, `tools/decomp/sync_upstream.py`).
+Inventory, xref, and verify commands are in the model-invoked `decomp-tools` skill (`.cursor/skills/decomp-tools/SKILL.md`) and [tools/decomp/README.md](../../tools/decomp/README.md).
 One run writes one function.
 The parent follows [`.cursor/skills/decompile/SKILL.md`](../../.cursor/skills/decompile/SKILL.md) and launches one **`decompile`** subagent through Task (`subagent_type` `decompile`).
 The subagent writes the function.

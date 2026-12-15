@@ -15,6 +15,8 @@ Your final message is the declaration.
 When you also write the body, put that body under the declaration.
 
 Read the listing to write the function.
+`python3 tools/rpx/ppcdis.py` is the disassembler.
+`decomp-tools` skill covers inventory, assert index, and RPX xrefs when you need context.
 Prove a written body with `tools/verify/verify.py`.
 When `tools/decomp_build/drop.txt` does not name that source, prove it with the decomp build as well.
 The `decomp-build` skill is the boot procedure.

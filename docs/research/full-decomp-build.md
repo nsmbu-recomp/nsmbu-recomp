@@ -65,7 +65,8 @@ The decomp repo splits the work the same way we should:
 | Path in wwhd | Role | NSMBU today |
 | --- | --- | --- |
 | `wwhd_src/` | Decompiled game code, headers, and the libraries that shipped in the RPX | `vendor/decomp/src`, `vendor/decomp/include`, `vendor/decomp/lib` |
-| `tools/verify/` | Differential harness: `verify.py`, `autoglue.py`, unit specs under `units/` | `tools/verify/verify.py` in this repo, 100 generated inputs, no glue, no unit specs |
+| `tools/verify/` | Differential harness: `verify.py`, `autoglue.py`, unit specs under `units/` | `tools/verify/verify.py`, unit specs, `specfile.py`; 100 generated inputs; autoglue not wired yet |
+| `tools/decomp/` | Sync, inventory, assert index, RPX xref | `sync_upstream.py`, `inventory.py`, `decomp_index.py`, `xref.py`, `callgraph.py` (see `tools/decomp/README.md`) |
 | `docs/` | Matching notes, not the build | `docs/developer/decomp.md` for the current build, this page for the plan |
 
 `autoglue.py` rewrites a unit into compilable glue in the build directory.
