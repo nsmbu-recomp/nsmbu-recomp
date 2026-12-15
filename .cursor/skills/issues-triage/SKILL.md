@@ -31,6 +31,9 @@ python3 tools/issues/cache_issue.py <n>
 ```
 
 The script replaces `issue.md` and downloads each attachment from the body, a comment, or a linked gist into that same folder.
+The script writes `issue.md` before it downloads attachments.
+When the command exits with HTTP 400 on an attachment URL, read `issues/<n>/issue.md` and retry once.
+A failed download does not invalidate `issue.md` when the GitHub issue state and comments are already up to date after your `gh` writes.
 When two attachments share a name, the later file name starts with the attachment id.
 Run it when `issue.md` is missing, and again after each `gh` write to that issue. Then read `issue.md`.
 The heading is the number and the title. `State` is open or closed. `Labels` is the comma-separated label list.

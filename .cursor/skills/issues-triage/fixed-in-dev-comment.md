@@ -27,7 +27,7 @@ Customize every section, delete lines that do not apply.
 
 ```md
 > [!NOTE]
-> 🤖 **<model> responding on behalf of the user**
+> **<model> responding on behalf of the user**
 
 This should be fixed on **main** (not in a release yet).
 
@@ -44,4 +44,6 @@ Refresh `issues/<n>/` the way the issues-triage skill does, then confirm the com
 
 ## Published release
 
-When the fix ships in `vX.Y.Z`, follow the **Issues** heading in the `release` skill: different comment (names the release), close as completed, remove `fixed in dev`.
+When the fix ships in `vX.Y.Z`, follow the **Issues** heading in the `release` skill.
+Use a different comment that names the release, close as completed, and remove `fixed in dev`.
+Do not post the fixed-on-main comment.
