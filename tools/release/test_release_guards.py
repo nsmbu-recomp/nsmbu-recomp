@@ -1,9 +1,15 @@
+import os
 import re
+import struct
+import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = (ROOT / ".github/workflows/release.yml").read_text()
+LINUX_PUSH = (ROOT / ".github/workflows/linux.yml").read_text()
 HOOK = (ROOT / ".githooks/pre_push.py").read_text()
 
 
@@ -21,15 +27,65 @@ class ReleaseGuards(unittest.TestCase):
         setup = android.split("gradle/actions/setup-gradle@v4", 1)[1][:500]
         self.assertIn("validate-wrappers: false", setup)
 
-    def test_windows_arm64_build_does_not_launch_ccache(self):
+    def test_linux_apt_cache_keeps_smoke_packages_off_the_compile(self):
+        linux = job("linux")
+        self.assertIn("Cache apt packages", linux)
+        self.assertIn("release-linux-apt-${{ matrix.arch }}-", linux)
+        install = linux.split("- name: Install dependencies", 1)[1].split("- name:", 1)[0]
+        packages = install.split("sudo apt-get install", 1)[1]
+        smoke = linux.split("- name: Renderer smoke test", 1)[1].split("- uses:", 1)[0]
+        self.assertIn('Acquire::http::Timeout "15"', install)
+        self.assertIn("archive.ubuntu.com", install)
+        self.assertIn('"$ARCH" == x86_64', install)
+        self.assertNotIn("mesa-vulkan-drivers", packages)
+        self.assertNotIn("xvfb", packages)
+        self.assertIn("mesa-vulkan-drivers", smoke)
+        self.assertIn("xvfb", smoke)
+        push = LINUX_PUSH.split("- name: Install dependencies", 1)[1].split("- name:", 1)[0]
+        self.assertIn('Acquire::http::Timeout "15"', push)
+        self.assertIn("archive.ubuntu.com", push)
+
+    def test_windows_caches_llvm_mingw_and_launches_ccache(self):
         windows = job("windows")
+        self.assertIn("Cache the llvm-mingw toolchain", windows)
+        self.assertIn("hashFiles('installer/toolchains.json')", windows)
+        toolchain = windows.split("Pinned llvm-mingw toolchain", 1)[1].split("- name:", 1)[0]
         build = windows.split("with llvm-mingw against placeholder guest code", 1)[1].split("- name:", 1)[0]
-        start = build.index('if [[ "${{ matrix.arch }}" != arm64 ]]; then')
-        end = build.index("\n          fi\n", start)
-        guarded = build[start:end]
-        outside = build[:start] + build[end:]
-        self.assertIn('COMPILER_LAUNCHER="$CCACHE"', guarded)
-        self.assertNotIn("COMPILER_LAUNCHER", outside)
+        self.assertIn("0x8664: 'x86_64'", toolchain)
+        self.assertIn("0xAA64: 'aarch64'", toolchain)
+        self.assertNotIn("!= arm64", build)
+        self.assertIn('-DCMAKE_C_COMPILER_LAUNCHER="$CCACHE"', build)
+        self.assertIn('-DCMAKE_CXX_COMPILER_LAUNCHER="$CCACHE"', build)
+        self.assertEqual(build.count("COMPILER_LAUNCHER"), 2)
+
+    def test_ccache_zip_matches_the_cmake_pe_machine(self):
+        windows = job("windows")
+        toolchain = windows.split("CMake launches ccache", 1)[1].split("- name:", 1)[0]
+        source = toolchain.split('python -c "\n', 1)[1].split('\n"', 1)[0]
+        for machine, arch in ((0x8664, "x86_64"), (0xAA64, "aarch64")):
+            with tempfile.TemporaryDirectory() as directory:
+                cmake = Path(directory) / "cmake"
+                dos = bytearray(64)
+                dos[0:2] = b"MZ"
+                dos[0x3C:0x40] = struct.pack("<I", 64)
+                cmake.write_bytes(bytes(dos) + b"PE\0\0" + struct.pack("<H", machine))
+                cmake.chmod(0o755)
+                env = os.environ.copy()
+                env["PATH"] = directory + os.pathsep + env.get("PATH", "")
+                got = subprocess.check_output([sys.executable, "-c", source], env=env, text=True)
+            self.assertEqual(got.strip(), arch)
+        with tempfile.TemporaryDirectory() as directory:
+            cmake = Path(directory) / "cmake"
+            dos = bytearray(64)
+            dos[0:2] = b"MZ"
+            dos[0x3C:0x40] = struct.pack("<I", 64)
+            cmake.write_bytes(bytes(dos) + b"PE\0\0" + struct.pack("<H", 0x14C))
+            cmake.chmod(0o755)
+            env = os.environ.copy()
+            env["PATH"] = directory + os.pathsep + env.get("PATH", "")
+            failed = subprocess.run([sys.executable, "-c", source], env=env, capture_output=True, text=True)
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertIn("not x86_64 or arm64", failed.stderr)
 
     def test_linux_release_compiles_with_zig(self):
         linux = job("linux")

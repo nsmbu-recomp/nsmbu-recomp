@@ -260,19 +260,37 @@ jobs:
       - name: Vendored libraries
         run: git submodule update --init vendor/fmt vendor/imgui vendor/xxHash vendor/metal-cpp
 
+      # azure.archive.ubuntu.com sent 25 MB at 63 kB/s (7 minutes) on the v0.8.1 x86-64 run.
+      - name: Cache apt packages
+        uses: actions/cache@v6
+        with:
+          path: .apt
+          key: release-linux-apt-${{ matrix.arch }}-${{ hashFiles('.github/workflows/release.yml') }}
+          restore-keys: |
+            release-linux-apt-${{ matrix.arch }}-
+
       - name: Install dependencies
         run: |
+          # A stalled mirror fails over in seconds. x86-64 leaves the Azure mirror;
+          # arm64 stays on ports.ubuntu.com.
+          echo 'Acquire::http::Timeout "15";' | sudo tee /etc/apt/apt.conf.d/99nsmbu-timeout >/dev/null
+          if [[ "$ARCH" == x86_64 ]]; then
+            sudo find /etc/apt -type f \( -name 'sources.list' -o -name '*.list' -o -name '*.sources' \) \
+              -exec sed -i 's|azure\.archive\.ubuntu\.com|archive.ubuntu.com|g' {} +
+          fi
+          mkdir -p .apt/partial
           sudo apt-get update
           # libraries the prebuilt SDL3 was linked against (SDL3 docs/README-linux.md, Ubuntu 22.04+ set),
           # so the shipped SDL3 keeps every backend (X11, Wayland, PipeWire/PulseAudio/ALSA, input, IME);
-          # libvulkan1 is only linked against (players use their own Vulkan loader)
-          sudo apt-get install -y build-essential cmake ninja-build ccache pkg-config xz-utils libvulkan1 \
+          # libvulkan1 is only linked against (players use their own Vulkan loader).
+          # mesa-vulkan-drivers and xvfb are installed in the smoke step, which does not block the package.
+          sudo apt-get install -y -o Dir::Cache::archives="$PWD/.apt" -o APT::Keep-Downloaded-Packages=true \
+            build-essential cmake ninja-build ccache pkg-config xz-utils libvulkan1 \
             libasound2-dev libpulse-dev libaudio-dev libfribidi-dev libjack-dev libsndio-dev \
             libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev \
             libxtst-dev libxkbcommon-dev libdrm-dev libgbm-dev libgl1-mesa-dev libgles2-mesa-dev \
             libegl1-mesa-dev libdbus-1-dev libibus-1.0-dev libudev-dev libthai-dev libusb-1.0-0-dev \
-            libpipewire-0.3-dev libwayland-dev libdecor-0-dev liburing-dev wayland-protocols \
-            mesa-vulkan-drivers xvfb
+            libpipewire-0.3-dev libwayland-dev libdecor-0-dev liburing-dev wayland-protocols
 
       - name: Cache the zig compiler and ccache
         uses: actions/cache@v6
@@ -425,9 +443,12 @@ jobs:
           SDL_VIDEO_DRIVER=offscreen ./nsmbu-launcher --self-test --data-dir "$RUNNER_TEMP/data"
 
       - name: Renderer smoke test of the installed executable (lavapipe)
-        # the 22.04 runner's Mesa is old; a failure here is reported but does not block the release
+        # the 22.04 runner's Mesa is old; a failure here is reported but does not block the release.
+        # These two packages used to sit in Install dependencies, in front of the compile.
         continue-on-error: true
         run: |
+          sudo apt-get install -y -o Dir::Cache::archives="$PWD/.apt" -o APT::Keep-Downloaded-Packages=true \
+            mesa-vulkan-drivers xvfb
           xvfb-run -a -s "-screen 0 1920x1080x24" "$RUNNER_TEMP/data/bin/nsmbu" --renderer-smoke 2>&1 | tee smoke.log
           grep -q "PASS" smoke.log
 
@@ -490,25 +511,58 @@ jobs:
           restore-keys: |
             release-windows-${{ matrix.arch }}-${{ matrix.toolchain }}-
 
+      # The zip is about 190 MB. Unpacking it took 25s on x86-64 and 59s on ARM64.
+      # A hit keeps the compiler at a stable path and skips that download.
+      - name: Cache the llvm-mingw toolchain
+        uses: actions/cache@v6
+        with:
+          path: llvm-mingw
+          key: release-llvm-mingw-${{ matrix.toolchain }}-${{ hashFiles('installer/toolchains.json') }}
+
       - name: Pinned llvm-mingw toolchain (installer/toolchains.json)
         run: |
           read -r URL SUM DIR < <(python -c "
           import json, os; t=json.load(open('installer/toolchains.json'))['toolchains'][os.environ['TOOLCHAIN']]
           print(t['url'], t['sha256'], t['dir'])" | tr -d '\r')  # Windows Python ends lines with CR LF
-          T="$(cygpath -m "$RUNNER_TEMP")"
-          curl -fsSL -o "$T/llvm-mingw.zip" "$URL"
-          echo "$SUM  $T/llvm-mingw.zip" | sha256sum -c -
-          # Python's zipfile, not unzip: the Windows runner image no longer ships unzip.
-          python -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$T/llvm-mingw.zip" "$T"
-          echo "LLVM_MINGW=$T/$DIR" >> "$GITHUB_ENV"
-          echo "$T/$DIR/bin" >> "$GITHUB_PATH"
-          "$T/$DIR/bin/$TRIPLE-clang.exe" --version
+          ROOT="$(cygpath -m "$GITHUB_WORKSPACE/llvm-mingw")"
+          mkdir -p "$ROOT"
+          echo "LLVM_MINGW=$ROOT/$DIR" >> "$GITHUB_ENV"
+          echo "$ROOT/$DIR/bin" >> "$GITHUB_PATH"
+          if [[ -f "$ROOT/$DIR/bin/$TRIPLE-clang.exe" ]]; then
+            echo "llvm-mingw restored from cache ($DIR)"
+          else
+            T="$(cygpath -m "$RUNNER_TEMP")"
+            curl -fsSL -o "$T/llvm-mingw.zip" "$URL"
+            echo "$SUM  $T/llvm-mingw.zip" | sha256sum -c -
+            # Python's zipfile, not unzip: the Windows runner image no longer ships unzip.
+            python -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$T/llvm-mingw.zip" "$ROOT"
+          fi
+          "$ROOT/$DIR/bin/$TRIPLE-clang.exe" --version
           pip install ninja
           ninja --version
-          case "${{ matrix.arch }}" in
-            arm64) ccache_arch=aarch64 ;;
-            *) ccache_arch=x86_64 ;;
-          esac
+          # CMake launches ccache. The exe has to be the same machine type as cmake:
+          # an x64 cmake cannot start the aarch64 ccache zip (c96ba18f).
+          T="$(cygpath -m "$RUNNER_TEMP")"
+          ccache_arch=$(python -c "
+import os, shutil, struct, sys
+path = shutil.which('cmake')
+if not path:
+    sys.exit('cmake is not on PATH')
+if path.lower().endswith('.cmd'):
+    exe = path[:-4] + '.exe'
+    if os.path.isfile(exe):
+        path = exe
+data = open(path, 'rb').read()
+if data[:2] != b'MZ':
+    sys.exit('cmake is not a PE binary: ' + path)
+pe = struct.unpack_from('<I', data, 0x3C)[0]
+machine = struct.unpack_from('<H', data, pe + 4)[0]
+names = {0x8664: 'x86_64', 0xAA64: 'aarch64'}
+if machine not in names:
+    sys.exit('cmake PE machine %#x (%s) is not x86_64 or arm64' % (machine, path))
+print(names[machine])
+" | tr -d '\r')
+          echo "ccache arch $ccache_arch"
           curl -fsSL -o "$T/ccache.zip" "https://github.com/ccache/ccache/releases/download/v4.14.3/ccache-4.14.3-windows-${ccache_arch}.zip"
           python -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$T/ccache.zip" "$T/ccache-pkg"
           cp "$T/ccache-pkg"/ccache-*/ccache.exe "$T/ccache.exe"
@@ -537,21 +591,17 @@ jobs:
       - name: Build runtime (Release, Vulkan + SDL3) with llvm-mingw against placeholder guest code
         run: |
           python recomp/stubgen.py build/gen-stub
-          launcher=()
-          if [[ "${{ matrix.arch }}" != arm64 ]]; then
-            "$CCACHE" -z
-            launcher=(-DCMAKE_C_COMPILER_LAUNCHER="$CCACHE" -DCMAKE_CXX_COMPILER_LAUNCHER="$CCACHE")
-          fi
+          "$CCACHE" -z
           cmake -S . -B build/rel -G Ninja -DCMAKE_BUILD_TYPE=Release -DNSMBU_VERSION="$VERSION" -DGEN_DIR="$(cygpath -m "$PWD/build/gen-stub")" \
             -DCMAKE_C_COMPILER="$LLVM_MINGW/bin/$TRIPLE-clang.exe" \
             -DCMAKE_CXX_COMPILER="$LLVM_MINGW/bin/$TRIPLE-clang++.exe" \
             -DCMAKE_RC_COMPILER="$LLVM_MINGW/bin/$TRIPLE-windres.exe" \
-            "${launcher[@]}" \
+            -DCMAKE_C_COMPILER_LAUNCHER="$CCACHE" -DCMAKE_CXX_COMPILER_LAUNCHER="$CCACHE" \
             -DCMAKE_EXE_LINKER_FLAGS=-static -DNSMBU_BUNDLED_DEPS=ON -DNSMBU_SETUP_GUI=ON \
             -DCMAKE_PREFIX_PATH="$SDL3_PREFIX" \
             -DVulkan_INCLUDE_DIR="$VULKAN_DIR/include" -DVulkan_LIBRARY="$VULKAN_DIR/libvulkan-1.a"
           ninja -C build/rel -d keeprsp
-          if [[ "${{ matrix.arch }}" != arm64 ]]; then "$CCACHE" -s; fi
+          "$CCACHE" -s
 
       - name: Unit tests
         run: |

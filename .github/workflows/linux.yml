@@ -45,6 +45,10 @@ jobs:
 
       - name: Install dependencies
         run: |
+          # A stalled mirror fails over in seconds. This job is x86-64; leave the Azure mirror.
+          echo 'Acquire::http::Timeout "15";' | sudo tee /etc/apt/apt.conf.d/99nsmbu-timeout >/dev/null
+          sudo find /etc/apt -type f \( -name 'sources.list' -o -name '*.list' -o -name '*.sources' \) \
+            -exec sed -i 's|azure\.archive\.ubuntu\.com|archive.ubuntu.com|g' {} +
           mkdir -p .apt/partial
           sudo apt-get update
           sudo apt-get install -y -o Dir::Cache::archives="$PWD/.apt" -o APT::Keep-Downloaded-Packages=true \

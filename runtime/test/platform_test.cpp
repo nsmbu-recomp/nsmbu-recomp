@@ -10,6 +10,12 @@ int main(){
  auto root=std::filesystem::temp_directory_path()/("nsmbu-platform-test-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
  std::filesystem::create_directories(root/"sub");
  auto path=(root/"sub"/"sparse.bin").string();FILE* f=fopen(path.c_str(),"w+b");assert(f);
+#ifdef _WIN32
+ // Without this, the write below allocates a real 4 GiB file. Windows ctest then spends
+ // tens of seconds creating it and deleting it. The logical size stays offset+1.
+ { HANDLE h=(HANDLE)_get_osfhandle(_fileno(f)); DWORD n=0;
+   assert(DeviceIoControl(h,FSCTL_SET_SPARSE,nullptr,0,nullptr,0,&n,nullptr)); }
+#endif
  uint64_t offset=(1ull<<32)+123;assert(host::file_seek(f,offset,SEEK_SET)==0);assert(fputc(42,f)==42);assert(host::file_tell(f)==(int64_t)offset+1);assert(host::file_seek(f,offset,SEEK_SET)==0);assert(fgetc(f)==42);fclose(f);
  DIR* d=opendir((root/"sub").string().c_str());assert(d);bool found=false;while(auto* e=readdir(d))found|=strcmp(e->d_name,"sparse.bin")==0;assert(found);assert(!readdir(d));closedir(d);
  auto to=(root/"replaced.bin").string();f=fopen(to.c_str(),"wb");assert(f);fclose(f);assert(host::replace_file(path,to));assert(std::filesystem::file_size(to)==offset+1);
