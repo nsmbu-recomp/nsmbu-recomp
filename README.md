@@ -106,16 +106,6 @@ Give it one of these:
 
 The installer asks you to pick that file or folder.
 
-### Keys
-
-Skip this step if you chose a Cemu archive or an extracted folder.
-
-A disc image needs its disc key and the Wii U common key.
-Type or paste each key, or point at a key file.
-You can also add a matching 1.3.0 update.
-A key file can be 16 raw bytes, one line of 32 hex digits, or a Cemu `keys.txt`.
-A `.key` file with the same name as the image, or a `common.key` beside it, is picked up automatically. New Super Luigi U is optional: put it in a `dlc/` folder next to the disc image, or choose that folder. A matching 1.3.0 update can sit in an `update/` folder the same way.
-
 ### Wait for the build
 
 The installer prepares the game on your computer.
@@ -185,6 +175,3 @@ Build from source, CLI commands, and developer docs are in [CONTRIBUTING.md](CON
 This repository was forked from the [Wind Waker HD recompilation](https://github.com/ZeldaWWHDRecomp/ZeldaWWHDRecomp).
 The Collision Viewer is based on the collision viewer from [Tsuru](https://github.com/Zenith-Team/Tsuru).
 The headers and the decompilation are from [aboood40091/NSMBU-Headers](https://github.com/aboood40091/NSMBU-Headers).
-
-> [!NOTE]
-> This project is made with the help of AI agents.
