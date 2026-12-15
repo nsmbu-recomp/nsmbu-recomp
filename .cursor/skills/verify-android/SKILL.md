@@ -22,6 +22,10 @@ A host test, a source edit, or an APK that is not on the device is not that resu
    `just android --install-only` installs an existing APK and launches it.
    Done when `adb install` succeeds and `org.nsmbrecomp.nsmbu` shows an update time after the change.
 
+   An APK install updates the launcher and Java code, it does not replace the compiled game under the app `files` tree until **Rebuild the game** finishes in setup.
+   For a Play or icon crash, logcat and whether Play opens native code are enough to verify a Java-only fix.
+   In-game **Settings -> Version** can stay on an older library until rebuild, use `adb shell dumpsys package org.nsmbrecomp.nsmbu` `versionName` / `versionCode` for the APK you installed.
+
 4. On the Odin 3, do the action that showed the failure.
    Read the screen and `adb logcat` for that action.
    Done when the Odin 3 shows the corrected result.
