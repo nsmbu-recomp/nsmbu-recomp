@@ -3,6 +3,7 @@
 #include "hooks/interp.h"
 #include "hooks/mii_draw.h"
 #include "mods/packages.h"
+#include "mods/pad_inject.h"
 #include "mods/sdk/nsmbu.h"
 #include "guest_addr.h"
 #include "gfx/display_modes.h"
@@ -574,25 +575,27 @@ static void hold_open_player_on_course_node() {
     g_map_unlock_sent = true;
 }
 
-// The Map View prompt asks for L. The exit path reads a different button latch than
-// enter uses, so keyboard and Pro mappings can leave you stuck in the zoom.
-// This hook runs after guest logic; a held L from enter must not be treated as exit.
+// Map View lives on the course-select manager, not the pointer at 0x101D2E40.
+// Enter (0x0259BA30) sets byte 0x2bea. Leave (0x0259C24C) clears it, but calling
+// that leave from this hook dumps the game to the title. Retail B already leaves
+// the zoom, and a second L does not: the L case only succeeds in states 6 and 7.
+// This hook runs after guest logic, so the exit is a B press on the following
+// frames. The L that opened the view is not an exit.
+// Pan copies bits 20-21 (0xC00) of the hold words into 0x2de4/0x2de8. A stuck
+// 0x800 there makes the view scroll and play the scroll sound with no input.
 static constexpr float kMapViewPanDeadzone = 0.35f;
-static constexpr uint32_t kMapPanMask = 0x00030000u;
+static constexpr uint32_t kMapUiOff = 0xB3Cu;
+static constexpr uint32_t kMapPanMask = 0x00000C00u;
 
-static bool map_zoom_active(uint32_t screen) {
-    if (ld8(screen + 0x2beau) != 0) return true;
-    if (ld8(screen + 0x2e0du) != 0) return true;
-    if (ld8(screen + 0x1274u) != 0) return true;
-    if (ld8(screen + 0x2e20u) != 0) return true;
-    if (ld8(screen + 0x2e0cu) != 0 && ld8(screen + 0x2e16u) == 0) return true;
-    return false;
+static uint32_t map_ui() {
+    uint32_t mgr = ld32(kCourseSelectMgr);
+    if (!in_mem2(mgr) || mgr + kMapUiOff + 0x2E21u >= mem::kMem2End) return 0;
+    return mgr + kMapUiOff;
 }
 
 static void clear_map_view_pan(uint32_t screen) {
     st32(screen + 0x2de4u, 0);
     st32(screen + 0x2de8u, 0);
-    if (screen + 0x2dfcu < mem::kMem2End) st32(screen + 0x2df8u, 0);
     if (screen + 0x14a8u < mem::kMem2End)
         st32(screen + 0x14a4u, ld32(screen + 0x14a4u) & ~kMapPanMask);
     if (screen + 0x163cu < mem::kMem2End)
@@ -607,58 +610,65 @@ static void clamp_map_view_pan(uint32_t screen, const input::PadState& pad) {
     clear_map_view_pan(screen);
 }
 
-static void force_leave_map_view(Cpu* c, uint32_t screen) {
-    if (ld8(screen + 0x2beau) != 0) guest_call(c, GC(0x0259C24C), {screen});
-    else guest_call(c, GC(0x0259B520), {screen});
-    st8(screen + 0x2beau, 0);
-    st8(screen + 0x2e0cu, 0);
-    st8(screen + 0x2e0du, 0);
-    st8(screen + 0x2e16u, 1);
-    st8(screen + 0x1274u, 0);
-    st8(screen + 0x1275u, 0);
-    st8(screen + 0x2e1du, 0);
-    clear_map_view_pan(screen);
+static void log_map_view(const char* what, uint32_t screen, const input::PadState& pad) {
+    LOG("[mapview] %s ui=%08X glob=%08X bea=%u e0c=%u e0d=%u e16=%u e1d=%u 1274=%u state=%u "
+        "hold=%08X/%08X pan=%08X/%08X stick=%.2f,%.2f btn=%04X",
+        what, screen, ld32(kMapScreen), ld8(screen + 0x2beau), ld8(screen + 0x2e0cu),
+        ld8(screen + 0x2e0du), ld8(screen + 0x2e16u), ld8(screen + 0x2e1du), ld8(screen + 0x1274u),
+        ld32(screen + 0x12d4u), ld32(screen + 0x14a4u), ld32(screen + 0x1638u), ld32(screen + 0x2de4u),
+        ld32(screen + 0x2de8u), pad.lx, pad.ly, pad.buttons);
 }
 
-static void release_map_view_on_shoulder(Cpu* c) {
-    if (interp::course_play_active()) return;
-    if (!ld32(kCourseSelectTask)) return;
-    uint32_t screen = ld32(kMapScreen);
-    if (!in_mem2(screen) || screen + 0x2bebu >= mem::kMem2End) return;
+static char g_map_view_back;
+
+static void request_map_view_back() {
+    mods::pad_inject::press(&g_map_view_back, input::kB, 20, interp::logic_steps());
+}
+
+static void cancel_map_view_back() {
+    mods::pad_inject::drop(&g_map_view_back);
+}
+
+static void release_map_view_on_shoulder(Cpu*) {
+    static bool had_l = false;
+    static bool was_in_zoom = false;
+    if (interp::course_play_active() || !ld32(kCourseSelectTask)) {
+        had_l = false;
+        was_in_zoom = false;
+        cancel_map_view_back();
+        return;
+    }
+    uint32_t screen = map_ui();
+    if (!screen) {
+        was_in_zoom = false;
+        cancel_map_view_back();
+        return;
+    }
 
     const input::PadState pad = input::read(0);
     const bool l = (pad.buttons & input::kL) != 0;
-    const bool b = (pad.buttons & input::kB) != 0;
-    const bool a = (pad.buttons & input::kA) != 0;
-    const bool in_zoom = map_zoom_active(screen);
+    const bool in_zoom = ld8(screen + 0x2beau) != 0;
 
-    static bool had_l = false;
-    static bool had_b = false;
-    static bool had_a = false;
-    static bool was_in_zoom = false;
     if (!in_zoom) {
         had_l = l;
-        had_b = b;
-        had_a = a;
+        if (was_in_zoom) cancel_map_view_back();
         was_in_zoom = false;
         return;
     }
     if (!was_in_zoom) {
         had_l = l;
-        had_b = b;
-        had_a = a;
         was_in_zoom = true;
+        log_map_view("open", screen, pad);
     }
 
     clamp_map_view_pan(screen, pad);
 
-    const bool edge = (l && !had_l) || (b && !had_b) || (a && !had_a);
+    const bool edge = l && !had_l;
     had_l = l;
-    had_b = b;
-    had_a = a;
     if (!edge) return;
 
-    force_leave_map_view(c, screen);
+    log_map_view("leave", screen, pad);
+    request_map_view_back();
 }
 
 extern "C" void nsmbu_align_map_camera(Cpu* c) {
