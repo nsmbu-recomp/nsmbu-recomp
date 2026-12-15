@@ -81,9 +81,33 @@ static inline uint64_t f64_as_u64(double d) { uint64_t u; memcpy(&u, &d, 8); ret
 static inline float u32_as_f32(uint32_t u) { float f; memcpy(&f, &u, 4); return f; }
 static inline uint32_t f32_as_u32(float f) { uint32_t u; memcpy(&u, &f, 4); return u; }
 
-static inline double ldf32(uint32_t ea) { return (double)u32_as_f32(ld32(ea)); }
+/* lfs / stfs move single-format bits (PowerPC Book I v2.01 4.6.2 and 4.6.3).
+ * A NaN keeps its sign and payload and stays signalling. A value that is already a single takes the
+ * host conversion, which is exact for every non-NaN word. The slow store path truncates (it does not
+ * round) and denormalizes. Paired-single loads and stores stay on the host cast. */
+static __attribute__((noinline, cold)) uint32_t ppc_stfs_bits_slow(uint64_t b) {
+    uint32_t e = (uint32_t)(b >> 52) & 0x7FF;
+    if (e > 896 || (b & 0x7FFFFFFFFFFFFFFFull) == 0)
+        return (uint32_t)((b >> 32) & 0xC0000000u) | (uint32_t)((b >> 29) & 0x3FFFFFFFu);
+    uint32_t sign = (uint32_t)(b >> 32) & 0x80000000u;
+    if (e < 874) return sign;
+    uint64_t frac = 0x0010000000000000ull | (b & 0x000FFFFFFFFFFFFFull); /* 1.FRS12:63, 53 bits */
+    return sign | (uint32_t)(frac >> (897 - e + 29));                   /* shift 897-e: exp -> -126 */
+}
+static inline uint32_t ppc_stfs_bits(double d) {
+    float f = (float)d;
+    if (__builtin_expect((double)f == d, 1)) return f32_as_u32(f);
+    return ppc_stfs_bits_slow(f64_as_u64(d));
+}
+static inline double ppc_lfs_value(uint32_t w) {
+    if (__builtin_expect((w & 0x7FFFFFFFu) > 0x7F800000u, 0)) /* NaN: FRT0:1 = WORD0:1, FRT2:4 = 111 */
+        return u64_as_f64(((uint64_t)(w & 0xC0000000u) << 32) | 0x3800000000000000ull |
+                          ((uint64_t)(w & 0x3FFFFFFFu) << 29));
+    return (double)u32_as_f32(w);
+}
+static inline double ldf32(uint32_t ea) { return ppc_lfs_value(ld32(ea)); }
 static inline double ldf64(uint32_t ea) { return u64_as_f64(ld64(ea)); }
-static inline void stf32(uint32_t ea, double d) { st32(ea, f32_as_u32((float)d)); }
+static inline void stf32(uint32_t ea, double d) { st32(ea, ppc_stfs_bits(d)); }
 static inline void stf64(uint32_t ea, double d) { st64(ea, f64_as_u64(d)); }
 
 static inline uint32_t rotl32(uint32_t v, uint32_t sh) { sh &= 31; return sh ? (v << sh) | (v >> (32 - sh)) : v; }

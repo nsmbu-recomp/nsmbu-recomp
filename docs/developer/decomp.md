@@ -73,4 +73,5 @@ One worker takes one function.
 One worker owns a shared header.
 Leave a header that another worker owns.
 
-Recompiler changes that are not in the port yet are in [Recompiler changes worth taking from Wind Waker](../plans/wwhd-recomp.md).
+The Wind Waker recompiler passes this port uses are in the tree.
+Randomizer helpers, preserve-registers, and mod-hook flags stay in that tree.

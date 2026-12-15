@@ -11,4 +11,3 @@ Current behavior stays in [developer](../developer/README.md) and [features](../
 | [opengl-backend.md](opengl-backend.md) | What an OpenGL backend would share with Vulkan |
 | [wwhd-host.md](wwhd-host.md) | Which host changes are still open |
 | [wwhd-v0.6-renderer.md](wwhd-v0.6-renderer.md) | Which v0.6 renderer changes to port |
-| [wwhd-recomp.md](wwhd-recomp.md) | Which recompiler changes to port |

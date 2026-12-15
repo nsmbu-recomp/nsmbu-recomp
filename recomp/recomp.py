@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Statically recompile a Wii U RPX into C.
 
-usage: recomp.py game/code/red-pro2.rpx OUTDIR [--insns-per-file N] [--build NAME] [--jobs N] [--decomp-hooks FILE]
+usage: recomp.py game/code/red-pro2.rpx OUTDIR [--insns-per-file N] [--build NAME] [--jobs N] [--decomp-hooks FILE] [--ppc-nan-propagation]
 
 --jobs N (default: the CPU count) translates in that many processes. 0 and NSMBU_RECOMP_JOBS select
 the same count. 1 stays on one process. Windows, and NSMBU_RECOMP_SPAWN=1, start fresh workers;
@@ -19,8 +19,11 @@ Code-quality passes (each on by default; the variable set to 0 when generating t
   NSMBU_RECOMP_SINGLE       round25 left out for multiplier operands known to be single precision (ppc2c.py)
   NSMBU_RECOMP_SINGLE_IP    ... with entry states and return summaries across functions (singleflow.py)
   NSMBU_RECOMP_GQR          paired-single loads/stores through GQRs the game never writes skip the GQR check
+  NSMBU_RECOMP_RAWSTORE     an stfs of a register still holding an lfs value stores the loaded word (rawstore.py)
 NSMBU_RECOMP_PLAIN=1 turns them all off: the output is then the same as without these passes (the
 plain c->r[N] form).
+--ppc-nan-propagation (or NSMBU_RECOMP_PPC_NAN=1) is a verification switch, off for the game build.
+Float instructions then return the NaN operand the PowerPC would (ppc_nan.h, copied next to funcs.h).
 Checking builds (set to 1): NSMBU_RECOMP_CR_CHECK (a dropped CR bit that is read aborts),
 NSMBU_RECOMP_LEAF_POISON (scratch registers get garbage at returns, and locals that were not
 reloaded after a call), NSMBU_RECOMP_SINGLE_CHECK (an operand left unrounded that round25 would
@@ -61,6 +64,7 @@ import ppc2c
 import singleflow
 import crlive
 import leaflocal
+import rawstore
 import names
 
 class _Output(io.StringIO):
@@ -75,12 +79,12 @@ class _Output(io.StringIO):
         if exc[0] is None:
             text = self.getvalue()
             try:
-                with open(self.path, encoding="utf-8") as old:
+                with open(self.path, encoding="utf-8", newline="") as old:
                     same = old.read() == text
             except (OSError, UnicodeDecodeError):
                 same = False
             if not same:
-                with open(self.path, "w", encoding="utf-8") as f:
+                with open(self.path, "w", encoding="utf-8", newline="\n") as f:
                     f.write(text)
         return super().__exit__(*exc)
 
@@ -89,6 +93,7 @@ CR_CHECK = os.environ.get("NSMBU_RECOMP_CR_CHECK", "0") == "1"
 LEAF = ppc2c.pass_on("NSMBU_RECOMP_LEAF")
 NONLEAF = ppc2c.pass_on("NSMBU_RECOMP_NONLEAF")
 GQR_STATIC = ppc2c.pass_on("NSMBU_RECOMP_GQR")
+RAWSTORE = ppc2c.pass_on("NSMBU_RECOMP_RAWSTORE")
 _SAVED_SET_RE = re.compile(r"c->r\[(1[4-9]|2\d|3[01])\]\s*(=(?!=)|\|=)|c->f\[(1[4-9]|2\d|3[01])\]\.ps[01]\s*=(?!=)"
                            r"|psq_load\(c, (1[4-9]|2\d|3[01]),")
 _TAIL_RE = re.compile(r"MUSTTAIL return f_([0-9A-F]{8})\(c\)")
@@ -225,12 +230,15 @@ def _clobber_job(bounds):
 def _emit_job(job):
     index, starts, path = job
     rc = _RC
+    ppc2c.NAN_PROPAGATION = rc.nan_propagation
     ppc2c.single_stats[:] = [0, 0]
     leaflocal.reset_stats()
     rc.unhandled = collections.Counter()
     rc.cr_stats = [0, 0]
     rc.leaf_count = 0
     rc.nonleaf_count = 0
+    rc.raw_stores = 0
+    rc.single_stores = 0
     rc.used_imports = set()
     parts = []
     for start in starts:
@@ -250,6 +258,8 @@ def _emit_job(job):
         "used": rc.used_imports,
         "single": (ppc2c.single_stats[0], ppc2c.single_stats[1]),
         "reloads": (leaflocal.reloads_written, leaflocal.reloads_left_out, leaflocal.reload_calls),
+        "raw": rc.raw_stores,
+        "single_stores": rc.single_stores,
     }
 
 def unknown_build_message(path):
@@ -308,6 +318,9 @@ class Recompiler:
         self.decomp, self.decomp_kept = set(), []
         if decomp_hooks:
             self._decomp_hooks(decomp_hooks)
+        self.raw_stores = 0
+        self.single_stores = 0
+        self.nan_propagation = False
 
     def _decomp_hooks(self, path):
         """Listed functions call hook_ADDR. The game body is f_ADDR_orig. See --decomp-hooks."""
@@ -333,6 +346,16 @@ class Recompiler:
             self.canon_of[addr] = canon
             self.decomp.add(addr)
         self.hooks |= self.decomp
+
+    def _check_names(self):
+        """Two different addresses of this build must never get the same generated name."""
+        seen = {}
+        for a in sorted(self.entries | self.hooks | self.sites):
+            n = self.sym(a)
+            if n in seen and seen[n] != a:
+                raise SystemExit("%s build: %08X and %08X would both be named %08X" % (
+                    self.build.name, seen[n], a, n))
+            seen[n] = a
 
     def _check_hooks(self, hook_entries):
         """A hook is written against the canonical code, so check that it can mean the same thing in
@@ -681,6 +704,11 @@ class Recompiler:
             self.cr_stats[1] += sum(1 for i, f in enumerate(fields) if f is not None and (live_after[i] >> (4 * f)) & 0xF == 0)
         elif CRLIVE and CR_CHECK:
             body = [(a, w, crlive.rewrite(s, None, 0, True, a)) for a, w, s in body]
+        raws = set()
+        if RAWSTORE:
+            body, raws = rawstore.transform(body, self.labels, self.sites)
+            self.raw_stores += sum(1 for _, _, s in body if "st32(ea, fw" in s)
+            self.single_stores += sum(1 for _, _, s in body if "st32(ea, f32_as_u32((float)" in s)
         canon = self.sym(start)
         fname = "f_%08X_orig" % canon if hooked else "f_%08X" % canon
         out = []
@@ -699,6 +727,8 @@ class Recompiler:
             if icases:
                 out.append("    if (c->pc != 0x%08Xu) { switch (c->pc) { %s default: break; } }" % (
                     start, " ".join(icases)))
+        if raws:
+            out.append("    uint32_t %s;" % ", ".join("fw%d" % n for n in sorted(raws)))
         tail_wb = ""
         stmts = [s for _, _, s in body]
         if LEAF and not plain and leaflocal.eligible(stmts):
@@ -747,6 +777,8 @@ class Recompiler:
                 on_progress(done, total, detail)
 
         self.jobs = max(1, jobs)
+        self._check_names()
+        self.nan_propagation = ppc2c.NAN_PROPAGATION
         os.makedirs(outdir, exist_ok=True)
         _log("recomp: %s, %d functions, %d hooks, %d sites, %d workers" % (
             self.build.name, len(self.sorted_entries), len(self.hooks), len(self.sites), self.jobs))
@@ -806,6 +838,8 @@ class Recompiler:
         self.cr_stats = [0, 0]
         self.leaf_count = 0
         self.nonleaf_count = 0
+        self.raw_stores = 0
+        self.single_stores = 0
         self.used_imports = set()
         single = [0, 0]
         reloads = [0, 0, 0]
@@ -821,6 +855,8 @@ class Recompiler:
             reloads[0] += st["reloads"][0]
             reloads[1] += st["reloads"][1]
             reloads[2] += st["reloads"][2]
+            self.raw_stores += st["raw"]
+            self.single_stores += st["single_stores"]
         ppc2c.single_stats[:] = single
         leaflocal.reloads_written, leaflocal.reloads_left_out, leaflocal.reload_calls = reloads
         written = set("code_%03d.c" % i for i in range(len(files)))
@@ -856,9 +892,15 @@ class Recompiler:
             label = self.names.get(canon)
             return " /* %s */" % label if label else ""
 
+        if ppc2c.NAN_PROPAGATION:
+            nan_src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ppc_nan.h")
+            with _Output(os.path.join(outdir, "ppc_nan.h")) as nf:
+                nf.write(open(nan_src, encoding="utf-8").read())
         with _Output(os.path.join(outdir, "funcs.h")) as f:
             gqr = "#define PPC_GQR_STATIC_FLOAT 0x%02X\n" % self.static_float_gqrs() if GQR_STATIC else ""
-            f.write('#pragma once\n%s%s#include "ppc.h"\n\n' % ("#define PPC_CR_CHECK 1\n" if CR_CHECK else "", gqr))
+            nan = '#include "ppc_nan.h"\n' if ppc2c.NAN_PROPAGATION else ""
+            f.write('#pragma once\n%s%s#include "ppc.h"\n%s\n' % (
+                "#define PPC_CR_CHECK 1\n" if CR_CHECK else "", gqr, nan))
             for e in self.sorted_entries:
                 canon = self.sym(e)
                 f.write("void f_%08X(Cpu* __restrict c);%s\n" % (canon, comment(canon)))
@@ -967,6 +1009,10 @@ class Recompiler:
                 "on" if ppc2c.pass_on("NSMBU_RECOMP_NONLEAF_LIVE") else "off"))
             f.write("functions that change callee-saved registers (save/restore helpers): %d\n" % len(self.saved_clobbers))
             f.write("single-precision multiplier operands: %d rounded (round25), %d known single\n" % tuple(ppc2c.single_stats))
+            if ppc2c.NAN_PROPAGATION:
+                f.write("PowerPC NaN propagation: on (verification build, ppc_nan.h)\n")
+            f.write("raw lfs->stfs copies (rawstore.py): %d, stores of single results: %d\n" % (
+                self.raw_stores, self.single_stores))
             f.write("unhandled instruction kinds:\n")
             for k, v in self.unhandled.most_common():
                 f.write("  %6d  %s\n" % (v, k))
@@ -984,7 +1030,11 @@ if __name__ == "__main__":
     ap.add_argument("--build", help="which build the rpx is, when it should not be identified by "
                                     "its SHA-256 (%s)" % ", ".join(b.name for b in game_builds.all_builds()))
     ap.add_argument("--decomp-hooks", help="function list for the decomp build (tools/decomp_build/gen.py)")
+    ap.add_argument("--ppc-nan-propagation", action="store_true",
+                    default=os.environ.get("NSMBU_RECOMP_PPC_NAN") == "1",
+                    help="verification builds: float instructions return the NaN operand the PowerPC would (ppc_nan.h)")
     a = ap.parse_args()
+    ppc2c.NAN_PROPAGATION = a.ppc_nan_propagation
     build = None
     if a.build:
         build = game_builds.by_name(a.build)
