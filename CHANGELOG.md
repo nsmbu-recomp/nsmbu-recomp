@@ -11,6 +11,7 @@ Each update opens with a short summary, then New, Changed, and Fixed.
 Edge smoothing leaves the HUD text sharp.
 Graphics adds Sharpening and Colour.
 On Android, Graphics can keep the game off the fastest cores.
+On Android, compiling shaders opens the game (#135).
 
 ### New
 
@@ -31,6 +32,13 @@ On Android, Graphics can keep the game off the fastest cores.
 - **Edge smoothing leaves the HUD sharp.**
   Edge smoothing still softens the edges of the course and the world.
   The score, the timer, the lives count, and the labels on the world map stay sharp.
+
+### Fixed
+
+- **Compiling shaders opens the game (#135).**
+  On Android, that screen closed and then opened again.
+  The compile had finished, and the app did not save it.
+  The app now saves the compile and opens the game.
 
 ## [0.15.0] - 2026-12-15
 

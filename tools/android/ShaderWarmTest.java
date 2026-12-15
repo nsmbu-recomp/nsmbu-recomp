@@ -25,5 +25,13 @@ public final class ShaderWarmTest {
         if (!"ready".equals(ShaderWarm.statusFor(false, 9))) throw new AssertionError("ready status");
         if (!"empty".equals(ShaderWarm.statusFor(false, 0))) throw new AssertionError("empty status");
         if (!"empty".equals(ShaderWarm.statusFor(false, -1))) throw new AssertionError("missing count");
+        if (!ShaderWarm.finished("15 15 Shaders compiled\n")) throw new AssertionError("compiled");
+        if (!ShaderWarm.finished("0 0 No shaders to compile\n")) throw new AssertionError("empty run");
+        if (!ShaderWarm.finished("4 10 Some shaders are still not compiled\n")) throw new AssertionError("stall");
+        if (!ShaderWarm.finished("4 10 Stopped after the time limit\n")) throw new AssertionError("time limit");
+        if (!ShaderWarm.finished("1 0 one\n4 10 Stopped\n")) throw new AssertionError("last finished line");
+        if (ShaderWarm.finished(null)) throw new AssertionError("null finished");
+        if (ShaderWarm.finished("15 0 Counting shaders\n")) throw new AssertionError("counting");
+        if (ShaderWarm.finished("15 15 15 of 15 shaders\n")) throw new AssertionError("in progress");
     }
 }

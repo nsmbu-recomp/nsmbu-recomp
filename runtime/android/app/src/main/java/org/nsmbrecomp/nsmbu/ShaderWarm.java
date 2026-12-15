@@ -26,6 +26,20 @@ public final class ShaderWarm {
         return "empty";
     }
 
+    /**
+     * True when the progress line is a finished warm.
+     * These details match decide_shader_warm in shader_warm.h.
+     * "Counting shaders" and "N of M shaders" are still in progress.
+     */
+    public static boolean finished(String body) {
+        String detail = detail(body);
+        return detail.equals("Shaders compiled")
+            || detail.equals("Stopped")
+            || detail.equals("Stopped after the time limit")
+            || detail.equals("Some shaders are still not compiled")
+            || detail.equals("No shaders to compile");
+    }
+
     /** Compiled count from a "done total detail" progress file, or -1 when the file has no count. */
     public static long compiled(String body) {
         return field(body, 0);
@@ -34,6 +48,19 @@ public final class ShaderWarm {
     /** Shader count from a "done total detail" progress file, or -1 when the file has no total. */
     public static long total(String body) {
         return field(body, 1);
+    }
+
+    private static String detail(String body) {
+        if (body == null) return "";
+        String line = body.trim();
+        if (line.isEmpty()) return "";
+        int split = line.lastIndexOf('\n');
+        if (split >= 0) line = line.substring(split + 1).trim();
+        int first = line.indexOf(' ');
+        if (first < 0) return "";
+        int second = line.indexOf(' ', first + 1);
+        if (second < 0) return "";
+        return line.substring(second + 1).trim();
     }
 
     private static long field(String body, int index) {

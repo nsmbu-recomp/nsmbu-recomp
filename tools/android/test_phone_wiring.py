@@ -91,6 +91,18 @@ class PhoneWiring(unittest.TestCase):
         self.assertIn("launchShaderWarm", setup)
         self.assertIn("startActivityForResult", setup)
         self.assertIn("SHADER_WARM", setup)
+        self.assertIn("ShaderWarm.finished", activity)
+        self.assertIn("warmCompleted", activity)
+        self.assertIn("onNativeMainReturned", activity)
+        warm_logic = text("runtime/src/gfx/shader_warm.h")
+        warm_java = text(JAVA / "ShaderWarm.java")
+        for detail in ("Shaders compiled", "Stopped after the time limit",
+                       "Some shaders are still not compiled", "No shaders to compile"):
+            self.assertIn('"%s"' % detail, warm_logic)
+            self.assertIn('"%s"' % detail, warm_java)
+        sdl_main = text("runtime/android/app/src/main/java/org/libsdl/app/SDLActivity.java").split("class SDLMain", 1)[1]
+        self.assertLess(sdl_main.find("onNativeMainReturned()"), sdl_main.find("nativeCleanupMainThread()"))
+        self.assertLess(sdl_main.find("mSDLMainFinished = true"), sdl_main.find("nativeCleanupMainThread()"))
         renderer = text("runtime/src/gfx/renderer.cpp")
         self.assertIn('.progress', renderer)
         backend = text("runtime/src/gfx/vulkan/backend.cpp")

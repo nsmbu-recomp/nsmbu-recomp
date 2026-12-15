@@ -522,6 +522,10 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
         }
     }
 
+    /** The native main() returned. Runs before SDL cleanup, which can exit the process. */
+    protected void onNativeMainReturned() {
+    }
+
     @Override
     protected void onDestroy() {
         Log.v(TAG, "onDestroy()");
@@ -1785,12 +1789,17 @@ class SDLMain implements Runnable {
 
         SDLActivity.nativeInitMainThread();
         SDLActivity.mSingleton.main();
+        // Cleanup can recreate this activity and System.exit before onDestroy.
+        // Save any result, then set the flag, then clean up.
+        if (SDLActivity.mSingleton != null)
+            SDLActivity.mSingleton.onNativeMainReturned();
+        if (SDLActivity.mSingleton != null && !SDLActivity.mSingleton.isFinishing())
+            SDLActivity.mSDLMainFinished = true;
         SDLActivity.nativeCleanupMainThread();
 
         if (SDLActivity.mSingleton != null && !SDLActivity.mSingleton.isFinishing()) {
 
             SDLActivity.mSDLThread = null;
-            SDLActivity.mSDLMainFinished = true;
             SDLActivity.mSingleton.finish();
         }
 

@@ -42,6 +42,7 @@ struct ShaderWarmDecision {
 // The scene's shader count is fixed once `seen` stops growing. `release` then
 // starts those compiles, and later progress uses that total. A stop, a stall,
 // an empty run, or the time limit ends the step.
+// ShaderWarm.finished in the Android app matches these detail strings.
 inline ShaderWarmDecision decide_shader_warm(const ShaderWarmView& v) {
     ShaderWarmDecision d;
     const uint64_t seen = v.seen;

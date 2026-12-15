@@ -31,7 +31,8 @@ import org.libsdl.app.SDLActivity;
 public class ShaderWarmActivity extends SDLActivity {
     private AndroidGame.Selection selection;
     private boolean warming;
-    private boolean skipped;
+    private volatile boolean skipped;
+    private volatile boolean handedOff;
     private File stop;
     private File progress;
     private File save;
@@ -245,28 +246,56 @@ public class ShaderWarmActivity extends SDLActivity {
         super.onPause();
     }
 
-    @Override protected void onDestroy() {
-        handler.removeCallbacksAndMessages(null);
-        if (warming && !mBrokenLibraries) {
-            // A system destroy before the run ends must not count as a finished warm.
-            if (skipped || mSDLMainFinished) record();
-            startGame();
-        }
-        super.onDestroy();
-        android.os.Process.killProcess(android.os.Process.myPid());
+    @Override protected void onNativeMainReturned() {
+        // SDL cleanup then restarts this activity and calls System.exit, so onDestroy does not run.
+        handOff();
     }
 
-    private void record() {
+    @Override protected void onDestroy() {
+        handler.removeCallbacksAndMessages(null);
+        handOff();
+        super.onDestroy();
+        if (warming && !mBrokenLibraries)
+            android.os.Process.killProcess(android.os.Process.myPid());
+    }
+
+    /** Save a finished warm and open the game. A destroy before the run ends does not save. */
+    private void handOff() {
+        synchronized (this) {
+            if (handedOff || !warming || mBrokenLibraries) return;
+            if (!skipped && !mSDLMainFinished && !warmCompleted()) return;
+            if (!record()) return;
+            handedOff = true;
+        }
+        startGame();
+    }
+
+    private boolean warmCompleted() {
+        if (progress == null) return false;
+        try {
+            return ShaderWarm.finished(new String(Files.readAllBytes(progress.toPath()), StandardCharsets.UTF_8));
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private boolean record() {
         long compiled = -1;
         try {
             compiled = ShaderWarm.compiled(new String(Files.readAllBytes(progress.toPath()), StandardCharsets.UTF_8));
         } catch (Exception ignored) { }
+        String status = ShaderWarm.statusFor(skipped, compiled);
         try {
             SetupStore.write(ShaderWarmLaunch.marker(this), new JSONObject().put("schema", 1)
                 .put("identity", ShaderWarmLaunch.identity(this))
-                .put("status", ShaderWarm.statusFor(skipped, compiled))
+                .put("status", status)
                 .put("compiled", Math.max(compiled, 0)));
-        } catch (Exception ignored) { }
+            Log.i("nsmbu", "shader warm recorded " + status);
+            return true;
+        } catch (Exception failure) {
+            Log.e("nsmbu", "shader warm record failed", failure);
+            return false;
+        }
     }
 
     private void startGame() {
