@@ -148,6 +148,12 @@ def release_gates(tree):
         cwd=tree,
         check=True,
     )
+    print("pre-push: android setup unit tests", file=sys.stderr)
+    subprocess.run(
+        [sys.executable, "-m", "unittest", "discover", "-s", ".", "-p", "test_*.py", "-v"],
+        cwd=os.path.join(tree, "tools", "android"),
+        check=True,
+    )
     print("pre-push: zig release compile", file=sys.stderr)
     subprocess.run(
         [sys.executable, os.path.join(tree, "tools", "release", "zig_gate.py")],

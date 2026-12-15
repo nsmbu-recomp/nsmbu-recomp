@@ -220,6 +220,7 @@ def scan_appimage_file(path, allow_android_test_fixtures):
         return scan(root, allow_android_test_fixtures=allow_android_test_fixtures)
 
 def scan(path, allow_android_test_fixtures=False):
+    path = os.fspath(path)
     if os.path.isfile(path) and path.endswith(".AppImage"):
         return scan_appimage_file(path, allow_android_test_fixtures)
     problems, count, python = [], 0, set()

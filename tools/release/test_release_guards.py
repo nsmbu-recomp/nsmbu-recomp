@@ -94,6 +94,10 @@ class ReleaseGuards(unittest.TestCase):
     def test_pre_push_runs_the_release_gates(self):
         self.assertIn("test_release_guards.py", HOOK)
         self.assertIn("zig_gate.py", HOOK)
+        android = HOOK.find("android setup unit tests")
+        zig = HOOK.find("zig_gate.py")
+        self.assertGreater(android, -1)
+        self.assertLess(android, zig)
 
 
 if __name__ == "__main__":
