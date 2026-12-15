@@ -1,6 +1,7 @@
 # Decompile one function
 
 The decompile agent is the only writer of `vendor/decomp`.
+Pull upstream headers and vendored libraries with the user-invoked `decomp-sync` skill (`/decomp-sync`, `tools/decomp/sync_upstream.py`).
 One run writes one function.
 The parent follows [`.cursor/skills/decompile/SKILL.md`](../../.cursor/skills/decompile/SKILL.md) and launches one **`decompile`** subagent through Task (`subagent_type` `decompile`).
 The subagent writes the function.
@@ -61,6 +62,8 @@ The procedure is the `decomp-build` skill (`.cursor/skills/decomp-build/SKILL.md
 `NSMBU_DECOMP=none` runs the recompiled body for every listed function.
 `NSMBU_DECOMP_FUNCS` is a comma-separated address list, and only those functions stay on.
 `NSMBU_DECOMP_EXCLUDE` is a comma-separated address list, and those functions stay off.
+
+The plan to compile more of `vendor/decomp` than this build does today is [A fuller decomp build](../research/full-decomp-build.md).
 
 ## Parallel workers
 

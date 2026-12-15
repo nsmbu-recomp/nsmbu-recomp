@@ -22,10 +22,10 @@ Use `vendor/decomp/src` for the body of a function, the member order, and the la
 Use `references/Cemu` for HLE behaviour, not for names.
 
 `vendor/decomp` and `vendor/Nintendo-File-Formats` are submodules of this repository.
-Everything under `vendor/decomp/lib/` is a submodule of `vendor/decomp`.
-`vendor/decomp/include` is ordinary source in that repository.
+`vendor/decomp/include` and everything under `vendor/decomp/lib/` are ordinary source inside that submodule.
 `vendor/fmt`, `vendor/imgui`, `vendor/xxHash`, and `vendor/metal-cpp` are submodules.
-Run `git submodule update --init --recursive vendor/decomp` before a decomp build.
+Run `git submodule update --init vendor/decomp` before a decomp build.
+Pull upstream decomp or library changes with the `decomp-sync` skill (`tools/decomp/sync_upstream.py`).
 Run `git submodule update --init vendor/fmt vendor/imgui vendor/xxHash vendor/metal-cpp` before a build.
 The other trees here are gitignored local checkouts.
 The trees below are not name sources.

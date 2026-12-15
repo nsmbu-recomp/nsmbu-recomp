@@ -39,7 +39,7 @@ When `<branch>` is already checked out in another worktree, add it detached at `
 Fast-forward the worktree to its upstream (`git pull --ff-only` on a branch, or `git checkout --detach origin/<branch>` when detached).
 When that ref has diverged from its upstream, stop and report that.
 
-`git submodule update --init --recursive` in the worktree before a build.
+`git submodule update --init vendor/decomp vendor/fmt vendor/imgui vendor/xxHash vendor/metal-cpp` in the worktree before a build.
 `game/` dumps are gitignored and stay in the invoking checkout.
 Link each ignored entry under that checkout's `game/` into the worktree `game/` (`active`, version folders, keys, and disc images).
 `game/README.md` stays the tracked file.

@@ -1,0 +1,66 @@
+# Upstream sources for vendor/decomp vendored trees.
+# Used by tools/decomp/sync_upstream.py and .cursor/skills/decomp-sync/SKILL.md.
+
+[game]
+description = "REDPRO2 game sources and headers"
+paths = ["src", "include"]
+upstream = { repo = "https://github.com/aboood40091/red-pro2.git", branch = "master" }
+fork = { repo = "https://github.com/nsmbu/decomp.git", branch = "master" }
+
+[headers]
+description = "Reverse-engineered NSMBU headers (inlined under include/)"
+paths = ["."]
+root = "include"
+fork = { repo = "https://github.com/nsmbu/headers.git", branch = "main" }
+abood = { repo = "https://github.com/aboood40091/NSMBU-Headers.git", branch = "master" }
+
+[lib.sead]
+description = "sead engine, agl, nw_ptcl"
+paths = ["."]
+root = "lib/sead"
+upstream = { repo = "https://github.com/aboood40091/sead.git", branch = "master" }
+fork = { repo = "https://github.com/nsmbu/sead.git", branch = "main" }
+
+[lib.ffl]
+description = "Wii U Face Library (FFL)"
+paths = ["."]
+root = "lib/ffl"
+upstream = { repo = "https://github.com/aboood40091/ffl.git", branch = "master" }
+fork = { repo = "https://github.com/nsmbu/FFL.git", branch = "master" }
+
+[lib_nintex]
+description = "ninTexUtils under lib/ffl/tools"
+paths = ["."]
+root = "lib/ffl/tools/ninTexUtils"
+upstream = { repo = "https://github.com/aboood40091/ninTexUtils.git", branch = "python" }
+
+[lib.G3d]
+root = "lib/G3d"
+paths = ["."]
+fork = { repo = "https://github.com/nsmbu/G3d.git", branch = "nsmbu" }
+upstream = { repo = "https://github.com/nw4f/G3d.git", branch = "master", optional = true }
+
+[lib.Lyt]
+root = "lib/Lyt"
+paths = ["."]
+fork = { repo = "https://github.com/nsmbu/Lyt.git", branch = "nsmbu" }
+upstream = { repo = "https://github.com/nw4f/Lyt.git", branch = "master", optional = true }
+
+[lib.Snd]
+root = "lib/Snd"
+paths = ["."]
+fork = { repo = "https://github.com/nsmbu/Snd.git", branch = "nsmbu" }
+upstream = { repo = "https://github.com/nw4f/Snd.git", branch = "master", optional = true }
+
+[lib.Sys]
+root = "lib/Sys"
+paths = ["."]
+fork = { repo = "https://github.com/nsmbu/Sys.git", branch = "nsmbu" }
+upstream = { repo = "https://github.com/nw4f/Sys.git", branch = "master", optional = true }
+
+[lib.Eft]
+root = "lib/Eft"
+paths = ["."]
+fork = { repo = "https://github.com/nsmbu/Eft.git", branch = "nsmbu" }
+upstream = { repo = "https://github.com/nw4f/Eft.git", branch = "master", optional = true }
+copy_into = ["lib/sead/packages/nw_ptcl/library/addins/Eft"]
