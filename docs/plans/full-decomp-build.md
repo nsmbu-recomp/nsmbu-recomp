@@ -65,7 +65,7 @@ The decomp repo splits the work the same way we should:
 | Path in wwhd | Role | NSMBU today |
 | --- | --- | --- |
 | `wwhd_src/` | Decompiled game code, headers, and the libraries that shipped in the RPX | `vendor/decomp/src`, `vendor/decomp/include`, `vendor/decomp/lib` |
-| `tools/verify/` | Differential harness: `verify.py`, `autoglue.py`, unit specs under `units/` | `tools/verify/verify.py`, unit specs, `specfile.py`; 100 generated inputs; autoglue not wired yet |
+| `tools/verify/` | Differential harness: `verify.py`, `autoglue.py`, unit specs under `units/` | `tools/verify/verify.py`, `autoglue.py` (Phase A), unit specs, `specfile.py`; 100 generated inputs |
 | `tools/decomp/` | Sync, inventory, assert index, RPX xref | `sync_upstream.py`, `inventory.py`, `decomp_index.py`, `xref.py`, `callgraph.py` (see `tools/decomp/README.md`) |
 | `docs/` | Matching notes, not the build | `docs/developer/decomp.md` for the current build, this page for the plan |
 
@@ -158,20 +158,22 @@ Library units are larger, and a bad sead slot faults earlier than a bad course-s
 
 ## First slice
 
-1. Read `tools/verify/README.md` and `tools/verify/autoglue.py` in [ZeldaWWHDDecomp/wwhd](https://github.com/ZeldaWWHDDecomp/wwhd) before writing NSMBU glue.
-   The port's consumer is `vendor/ZeldaWWHDRecomp/tools/decomp_build/gen.py`.
-2. Add a small inventory command under `tools/decomp_build/` that prints the three ratios from `gen.py` output and from `drop.txt`.
-   The decomp page in developer docs should quote that command once the command exists.
-3. Glue the smallest `.cpp` in `drop.txt` whose failure is a host compile error.
+Phase A of [decomp-autoglue.md](decomp-autoglue.md) is in tree: `tools/verify/autoglue.py`, wired from `verify.py`.
+`CourseInfo.cpp` is the first opted-in proof (`sub_*` call rewrite, harness `ok`).
+
+Remaining first-slice work:
+
+1. Glue the smallest `.cpp` in `drop.txt` whose failure is a host compile error (statics / unresolved calls, not the frame loop).
    Leave the readable file in `vendor/decomp`.
    Write the glue under the build directory.
    Take that path off `drop.txt` only when the wrapper compiles.
-4. Run `python3 tools/verify/verify.py --src SOURCE -only ADDR -n 100 -seed 1` on one address in that file.
+2. Run `python3 tools/verify/verify.py --src SOURCE -only ADDR -n 100 -seed 1` on one address in that file.
    The line ends in `ok`, or the path goes back on `drop.txt`.
    That 100-input run is the gate for the slice.
    The wwhd bar (two seeds, 10,000 inputs, coverage, mutation) is the bar to grow into, not the gate for this slice.
-5. Boot once with `NSMBU_DECOMP_FUNCS` set to that address, on the same `NSMBU_TEST_ORIGIN` input as a normal build, and stop at the first step where the traces differ.
+3. Boot once with `NSMBU_DECOMP_FUNCS` set to that address, on the same `NSMBU_TEST_ORIGIN` input as a normal build, and stop at the first step where the traces differ.
    The `decomp-build` skill already describes that pair of boots.
+4. Inventory ratios stay on `python3 tools/decomp/inventory.py`.
 
 Repeat the slice.
 When `drop.txt` no longer names a file, that file's verified bodies are slots on the next decomp configure.

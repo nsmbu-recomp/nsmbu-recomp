@@ -95,7 +95,7 @@ python3 tools/decomp/test_decomp_tools.py
 
 ## Wind Waker reference
 
-Heavy verify pieces (autoglue, mutate, 10k inputs) live in `vendor/ZeldaWWHDRecomp/decomp/tools/verify/`.
-NSMBU ports analysis scripts only until glue is integrated.
-Glue design: `docs/plans/decomp-autoglue.md`.
-Leave the WWHD unit files in that tree.
+Phase A autoglue is `tools/verify/autoglue.py` (wired from `verify.py`).
+Self-test: `python3 tools/verify/test_autoglue.py`.
+Later phases and design: `docs/plans/decomp-autoglue.md`.
+Heavy WWHD pieces (mutate, 10k inputs) stay in `vendor/ZeldaWWHDRecomp/decomp/tools/verify/`.

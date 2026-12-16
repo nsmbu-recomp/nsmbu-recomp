@@ -1,7 +1,8 @@
 # Adding verify and decomp glue
 
 This page is the plan to port Wind Waker–style **autoglue** so more of `vendor/decomp` can compile in the verify harness and, later, in the decomp build.
-It is not implemented yet.
+Phase A is landed in `tools/verify/autoglue.py` (verify only).
+Phases B and C are still open.
 Current behavior is in [Decompile one function](../developer/decomp.md), [tools/verify/README.md](../../tools/verify/README.md), and the broader roadmap in [A fuller decomp build](full-decomp-build.md).
 
 ## What glue is
@@ -103,17 +104,22 @@ Glue must emit an **address call** at those sites, same rule as WWHD.
 
 ## Implementation phases
 
-### Phase A — Minimal autoglue (verify only)
+### Phase A — Minimal autoglue (verify only) — done
 
-**Goal:** One `drop.txt` file compiles in verify and scores `ok` on one address.
+**Goal:** Opted-in sources glue under `build/verify/.../glue/` and score `ok` on at least one address.
 
-1. Port or rewrite a **subset** of `autoglue.py` into `tools/verify/autoglue.py` (paths, `NSMBU glue`, RPX from `game/active`).
-2. Support glue lines: `str`, `data`, and `data … guard` at minimum; defer assets includes until a file needs them.
-3. Rewrite unresolved `sub_XXXXXXXX` / missing symbols to `decomp::call` or `vm_call` inside glued bodies only.
-4. Teach `verify.py` to run autoglue on opted-in sources before `cc`/`c++`.
-5. Document the glue block format in [tools/verify/README.md](../../tools/verify/README.md).
+1. [x] Rewrite a **subset** of WWHD `autoglue.py` into `tools/verify/autoglue.py` (paths, `NSMBU glue`, RPX from `game/active`).
+2. [x] Support glue lines: `str`, `data`, and `data … guard`; defer assets includes until a file needs them.
+3. [x] Rewrite `sub_XXXXXXXX(...)` call sites to `decomp::call` inside glued bodies only (definitions stay).
+4. [x] `verify.py` runs autoglue on opted-in sources before `cc`/`c++`.
+5. [x] Document the glue block format in [tools/verify/README.md](../../tools/verify/README.md).
 
-**Pick the first file** with a simple compile failure (missing static view, not the frame loop).
+**First proof:** `vendor/decomp/src/game_info/CourseInfo.cpp` opts in with an empty glue block.
+Readable `sub_024D3918` / `sub_024D3930` (and related) call sites become `decomp::call`.
+`verify.py` scores `024D3928` / `024D3940` / `024D3888` `100/100 ok` (seed 1).
+Self-test: `python3 tools/verify/test_autoglue.py`.
+
+**Next Phase A follow-up:** pick the smallest `drop.txt` file whose failure is a host static (not the frame loop), add `data`/`str` lines, score one address, then leave `drop.txt` only after a decomp-build boot.
 `seadGameFrameworkCafeFrameLoop.cpp` stays out until guest fn-pointer trampolines are designed.
 
 ### Phase B — Decomp build consumer

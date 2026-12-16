@@ -229,4 +229,19 @@ struct GuestFn {
 template <class R, class... A>
 GuestFn<R, A...> make_fn(uint32_t addr) { return GuestFn<R, A...>{addr}; }
 
+/* Guest views for autoglue (tools/verify/autoglue.py). Identity-mapped image.bin. */
+template <class T>
+inline T& object_at(uint32_t addr) {
+    return *reinterpret_cast<T*>(static_cast<uintptr_t>(addr));
+}
+
+template <class T>
+inline T& local_static(uint32_t addr, uint32_t /*guard*/) {
+    return object_at<T>(addr);
+}
+
+inline const char* guest_cstr(uint32_t addr) {
+    return reinterpret_cast<const char*>(static_cast<uintptr_t>(addr));
+}
+
 }

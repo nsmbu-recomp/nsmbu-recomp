@@ -39,22 +39,41 @@ python3 tools/verify/mkunit.py --unit course_select_node --gen build/gen-verify 
 
 `verify.py` runs `mkunit.py` internally before linking the harness binary.
 
+## Glue (Phase A)
+
+Sources that end with a `/* NSMBU glue` (or `/* WWHD glue`) block are rewritten by `autoglue.py` into `build/verify/<unit>/glue/` before compile.
+The readable file in `vendor/decomp` stays the authority.
+`mkunit.py` still wraps the function under test from `// Address:` comments.
+
+| Glue line | Effect |
+| --- | --- |
+| `str ADDR ["text"]` | Matching string literals become `decomp::guest_cstr(ADDR)` |
+| `data NAME ADDR` | `static` `NAME` becomes `decomp::object_at` at that guest address |
+| `data NAME ADDR guard GUARD` | Function-local static via `decomp::local_static` |
+
+Call sites `sub_XXXXXXXX(...)` in an opted-in file become `decomp::call<Ret>(0xXXXXXXXX, ...)`.
+Definitions stay as C++.
+Same-file C++ calls break the harness call log; the rewrite keeps the nested guest call.
+
+```bash
+python3 tools/verify/test_autoglue.py
+python3 tools/verify/autoglue.py vendor/decomp/src/game_info/CourseInfo.cpp | less
+```
+
+Design and later phases: [decomp-autoglue.md](../../docs/plans/decomp-autoglue.md).
+Reference: `vendor/ZeldaWWHDRecomp/decomp/tools/verify/autoglue.py`.
+
 ## Scripts
 
 | Script | Role |
 | --- | --- |
-| `verify.py` | End-to-end check (mkunit, compile, run) |
+| `verify.py` | End-to-end check (mkunit, glue, compile, run) |
+| `autoglue.py` | Rewrite opted-in sources for the harness |
+| `test_autoglue.py` | Self-test for call and data rewrites |
 | `mkunit.py` | Build `orig.c`, `cand.cpp`, and `table.cpp` for one unit |
 | `mkimage.py` | Guest memory image from the RPX for static data checks |
 | `funcdb.py` | Index `build/gen-verify` by address |
 | `specfile.py` | Expand `include` lines in unit specs |
-
-## Glue (planned)
-
-Wind Waker compiles dropped sources through `autoglue.py` (guest statics, strings, nested calls).
-NSMBU still `#include`s raw `vendor/decomp` in `tools/decomp_build/gen.py` for sources not on `drop.txt`.
-See [decomp-autoglue.md](../../docs/plans/decomp-autoglue.md) and [full-decomp-build.md](../../docs/plans/full-decomp-build.md).
-Reference: `vendor/ZeldaWWHDRecomp/decomp/tools/verify/autoglue.py`.
 
 ## Skills
 

@@ -92,6 +92,23 @@ def main():
     srcs = open(os.path.join(out, "sources.txt")).read().split()
     objs = []
 
+    def glue(src):
+        """Opt-in NSMBU/WWHD glue blocks compile through autoglue.py into out/glue/."""
+        path = src if os.path.isabs(src) else os.path.join(ROOT, src)
+        text = open(path, encoding="utf-8", errors="replace").read()
+        import autoglue
+
+        if not autoglue.has_glue(text):
+            return src
+        try:
+            res = autoglue.transform(text, src)
+        except autoglue.GlueError as e:
+            sys.exit("autoglue: %s" % e)
+        glued = os.path.join(out, "glue", os.path.basename(src))
+        os.makedirs(os.path.dirname(glued), exist_ok=True)
+        open(glued, "w", encoding="utf-8").write(res)
+        return glued
+
     def cc(src, lang, obj, guest=False):
         if lang == "c":
             line = ["cc", "-std=c11", "-O2", "-w"] + FP + INC + ["-c", src, "-o", obj]
@@ -108,6 +125,7 @@ def main():
     cc(os.path.join(out, "cand.cpp"), "c++", os.path.join(out, "cand.o"), guest=True)
     cc(os.path.join(out, "table.cpp"), "c++", os.path.join(out, "table.o"))
     for src in srcs:
+        src = glue(src)
         cc(src, "c++", os.path.join(out, os.path.basename(src) + ".o"), guest=True)
     binary = os.path.join(out, "verify")
     sh(["c++", "-o", binary] + objs)
