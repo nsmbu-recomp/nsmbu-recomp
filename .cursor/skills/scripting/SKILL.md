@@ -18,6 +18,10 @@ That folder maps player language to the strings this API accepts.
 | A screen or `status()` field | `docs/game/scenes.md` |
 | A form (Flying Squirrel, Fire Mario) | `docs/game/power-ups.md` |
 | A Settings tab or a pause button | `docs/game/menus.md` |
+| A save file, slot, or player | `docs/game/players-and-saves.md` |
+| `press`, `stick`, or pause navigation | `docs/game/controllers-and-input.md` |
+| Map quit, Map View, `map_lock` | `docs/game/map-play.md` |
+| An existing regression script | `docs/game/script-checks.md` |
 | `open`, `goto`, and `--open` | `docs/game/scripting.md` |
 
 Pass `-s NAME` on the command. `--session NAME` is the same flag. The same `-s` on the next script uses that game. Each name is its own process, save, and log.

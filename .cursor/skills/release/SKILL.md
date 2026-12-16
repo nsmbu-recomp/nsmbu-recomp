@@ -1,6 +1,6 @@
 ---
 name: release
-description: "Ship or prepare an NSMBU release. Use when preparing a release, publishing a v* tag, or releasing a test build, a development build, or a prerelease. Read the checkout and finish the stage that is not done yet."
+description: "Ship or prepare an NSMBU release, or run the packaged installer through shader precompile to a visible game window. Use for v* tags, test or prerelease builds, and full graphical setup checks. Read the checkout and finish the stage that is not done yet."
 ---
 
 # Release
@@ -45,7 +45,7 @@ When that ref has diverged from its upstream, stop and report that.
 `git submodule update --init vendor/decomp vendor/fmt vendor/imgui vendor/xxHash vendor/metal-cpp` in the worktree before a build.
 When `git submodule update` refuses to check out `vendor/decomp` because untracked paths under `include/` or `lib/ffl/` would be overwritten, the worktree likely has an old nested checkout at a different commit than the gitlink.
 In the release worktree only: `rm -rf vendor/decomp`, then run the submodule `update` line again.
-Do not run that removal in the invoking checkout unless the user asks.
+Run that removal only in the release worktree unless the user asks to clean the invoking checkout too.
 Done when `git -C /home/econn/git/nsmbu-recomp-release submodule status vendor/decomp` matches the gitlink on `HEAD`.
 `game/` dumps are gitignored and stay in the invoking checkout.
 Link each ignored entry under that checkout's `game/` into the worktree `game/` (`active`, version folders, keys, and disc images).
@@ -78,6 +78,8 @@ The Issues heading takes the label off after that release exists.
 ## Checks
 
 Run this installer test in the release worktree.
+The default path is **Window** and **Game** with `--automate`.
+Use **Manual check** when the user asks for a full installer or visible launch outside a versioned release, or when you are not driving `--automate`.
 Done when the test below is done, or when `HEAD` there already contains `## [X.Y.Z]` and `git status` is clean.
 A failure from any other checkout, or from a binary that does not match `game/`, is a checkout mistake.
 Use the release worktree and rerun.
@@ -162,6 +164,28 @@ On Cinnamon Wayland, an X11 region grab of the TV window can be black while `set
 Treat `Shader precompile finished` in `setup.log` plus game log lines through FileSelect or title as done when the TV window is a native Wayland client.
 For a picture, use the compositor window capture (`org.cinnamon.Screenshot.ScreenshotWindow` on Cinnamon) or let the user confirm the window.
 Done when the window is gone.
+
+### Manual check
+
+The check is the packaged setup window on the display, through shader precompile, then the game window on that same display.
+A package build that never opens the window, a terminal setup, or a hidden boot does not finish this path.
+The setup process and the game stay up until you quit them.
+Start each one in the background or under `timeout`.
+
+Complete **Package** first, then follow **Which run** and the save rules above.
+
+Start `build/installer/nsmbu-launcher --setup` on the display in front of the machine.
+The setup window stays on that display through shader precompile.
+On a new package, continue from Welcome and choose the extracted folder: `game/` plus the name in `game/active`.
+When the menu says this release is already prepared, choose Update or Repair so shader precompile runs again.
+Done when the setup window shows the shader count and `build/installer/data/setup.log` contains `Shader precompile finished`.
+Stop when there is no display. Report that, and leave the hidden path unused.
+
+On the done screen or the menu, choose Play.
+The game window stays on the same display.
+The process is the packaged executable under `build/installer`.
+Done when that window shows the title, the file select, or the new-save message, using the same Wayland and log fallback rules as **Game** above.
+Quit the game and the setup window after that picture is on screen.
 
 ## Push
 
