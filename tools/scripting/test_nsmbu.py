@@ -121,6 +121,15 @@ class Calls(unittest.TestCase):
             {"cmd": "goto", "place": "8-43", "area": 3, "entrance": 7},
         )
 
+    def test_open_entrance_flags(self):
+        from nsmbu import game
+
+        self.assertEqual(game._entrance_flags(None, None), [])
+        self.assertEqual(game._entrance_flags(3, 11), ["--area", "3", "--entrance", "11"])
+        self.assertEqual(game._entrance_flags(None, 11), ["--entrance", "11"])
+        with self.assertRaises(nsmbu.GameError):
+            game._entrance_flags(3, None)
+
     def test_teleport(self):
         nsmbu.teleport(100, 200, 300)
         self.assertEqual(

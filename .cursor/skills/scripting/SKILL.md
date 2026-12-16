@@ -47,6 +47,7 @@ python tools/scripting/close.py -s play
 import nsmbu
 
 nsmbu.open()
+nsmbu.open("8-43", area=3, entrance=11)  # course file + NextGoto
 nsmbu.press("A")
 print(nsmbu.status())
 ```

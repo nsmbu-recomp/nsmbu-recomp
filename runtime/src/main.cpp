@@ -469,15 +469,42 @@ static void apply_save_file_option(uint32_t file) { mods::packages::set_open_fil
 extern "C" void nsmbu_set_story_entrance(uint8_t file, uint8_t goto_no);
 
 // --area is the 1-based courseN.bin number; --entrance is the NextGoto id.
-static int g_open_area = 0;       // 0 = unset (course1)
+// Both only apply with --open. Entrance is required; area defaults to 1.
+static int g_open_area = 0;       // 0 = unset → course1 when entrance is set
 static int g_open_entrance = -1;  // -1 = unset
+static bool g_open_pack_set = false;
 
-static void apply_story_entrance_options() {
-    if (g_open_entrance < 0) return;
+static bool parse_area_num(const char* s, int& area) {
+    if (!s || !*s) return false;
+    char* end = nullptr;
+    long value = strtol(s, &end, 10);
+    if (end == s || *end || value < 1 || value > 4) return false;
+    area = static_cast<int>(value);
+    return true;
+}
+
+static bool parse_entrance_num(const char* s, int& entrance) {
+    if (!s || !*s) return false;
+    char* end = nullptr;
+    long value = strtol(s, &end, 10);
+    if (end == s || *end || value < 0 || value > 255) return false;
+    entrance = static_cast<int>(value);
+    return true;
+}
+
+static bool apply_story_entrance_options(std::string& err) {
+    if (g_open_area > 0 && g_open_entrance < 0) {
+        err = "--area requires --entrance";
+        return false;
+    }
+    if (g_open_entrance < 0) return true;
+    if (!g_open_pack_set) {
+        err = "--area / --entrance require --open";
+        return false;
+    }
     int area = g_open_area > 0 ? g_open_area : 1;
-    if (area < 1 || area > 4) return;
-    if (g_open_entrance > 255) return;
     nsmbu_set_story_entrance(static_cast<uint8_t>(area - 1), static_cast<uint8_t>(g_open_entrance));
+    return true;
 }
 
 #if defined(__ANDROID__) || TARGET_OS_IPHONE
@@ -574,6 +601,7 @@ int main(int argc, char** argv) {
                 return 1;
             }
             mods::packages::set_open_pack(std::move(pack));
+            g_open_pack_set = true;
         }
         else if (!strncmp(argv[i], "--open=", 7)) {
             std::string pack;
@@ -583,48 +611,44 @@ int main(int argc, char** argv) {
                 return 1;
             }
             mods::packages::set_open_pack(std::move(pack));
+            g_open_pack_set = true;
         } else if (!strcmp(argv[i], "--area") && i + 1 < argc) {
-            char* end = nullptr;
-            long area = strtol(argv[++i], &end, 10);
-            if (end == argv[i] || *end || area < 1 || area > 4) {
+            if (!parse_area_num(argv[++i], g_open_area)) {
                 fprintf(stderr, "--area expects 1, 2, 3, or 4 (courseN.bin)\n");
                 print_help(argv[0]);
                 return 1;
             }
-            g_open_area = static_cast<int>(area);
         } else if (!strncmp(argv[i], "--area=", 7)) {
-            char* end = nullptr;
-            long area = strtol(argv[i] + 7, &end, 10);
-            if (end == argv[i] + 7 || *end || area < 1 || area > 4) {
+            if (!parse_area_num(argv[i] + 7, g_open_area)) {
                 fprintf(stderr, "--area expects 1, 2, 3, or 4 (courseN.bin)\n");
                 print_help(argv[0]);
                 return 1;
             }
-            g_open_area = static_cast<int>(area);
         } else if (!strcmp(argv[i], "--entrance") && i + 1 < argc) {
-            char* end = nullptr;
-            long entrance = strtol(argv[++i], &end, 10);
-            if (end == argv[i] || *end || entrance < 0 || entrance > 255) {
+            if (!parse_entrance_num(argv[++i], g_open_entrance)) {
                 fprintf(stderr, "--entrance expects a NextGoto id 0-255\n");
                 print_help(argv[0]);
                 return 1;
             }
-            g_open_entrance = static_cast<int>(entrance);
         } else if (!strncmp(argv[i], "--entrance=", 11)) {
-            char* end = nullptr;
-            long entrance = strtol(argv[i] + 11, &end, 10);
-            if (end == argv[i] + 11 || *end || entrance < 0 || entrance > 255) {
+            if (!parse_entrance_num(argv[i] + 11, g_open_entrance)) {
                 fprintf(stderr, "--entrance expects a NextGoto id 0-255\n");
                 print_help(argv[0]);
                 return 1;
             }
-            g_open_entrance = static_cast<int>(entrance);
         }
 #ifdef NSMBU_HAS_VULKAN
         else if (!strcmp(argv[i], "--renderer-smoke")) renderer_smoke = true;
 #endif
     }
-    apply_story_entrance_options();
+    {
+        std::string entrance_err;
+        if (!apply_story_entrance_options(entrance_err)) {
+            fprintf(stderr, "%s\n", entrance_err.c_str());
+            print_help(argv[0]);
+            return 1;
+        }
+    }
     crash_context::initialize();
     install_crash_handler();
     start_log_file();

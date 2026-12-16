@@ -28,17 +28,41 @@ def _err_size(path):
         return 0
 
 
-def open(*launch):
-    """Start one muted debug game, or attach when one is already listening."""
+def _entrance_flags(area, entrance):
+    """Build --area / --entrance argv for launch.py. Entrance is required."""
+    flags = []
+    if area is None and entrance is None:
+        return flags
+    if entrance is None:
+        raise GameError("entrance is required when area is set")
+    entrance = int(entrance)
+    if entrance < 0 or entrance > 255:
+        raise GameError("entrance must be 0-255")
+    if area is not None:
+        area = int(area)
+        if area < 1 or area > 4:
+            raise GameError("area must be 1-4")
+        flags.extend(["--area", str(area)])
+    flags.extend(["--entrance", str(entrance)])
+    return flags
+
+
+def open(*launch, area=None, entrance=None):
+    """Start one muted debug game, or attach when one is already listening.
+
+    Optional area (1-4 = courseN.bin) and entrance (NextGoto id) select where
+    a directed course open starts. Example: open("8-43", area=3, entrance=11).
+    """
     launch = [str(arg) for arg in launch]
     if launch and launch[0] == "--":
         launch = launch[1:]
+    entrance_argv = _entrance_flags(area, entrance)
     deadline = time.time() + LAUNCH_LIMIT
     if transport.listener_accepts():
         reply = transport.wait_reply(time.time() + ATTACH_LIMIT)
         if reply is None:
             raise GameError("game did not answer")
-        if launch:
+        if launch or entrance_argv:
             raise GameError("game already open; use goto")
         return Status(reply)
     os.makedirs(os.path.dirname(sessions.scripting_url_path()), exist_ok=True)
@@ -57,6 +81,7 @@ def open(*launch):
     save = save_override or sessions.session_save_dir()
     paths.install_full_save(save)
     env["NSMBU_SAVE_DIR"] = save
+    launch = [*launch, *entrance_argv]
     with _open_file(err_path, "w", encoding="utf-8") as err:
         proc = subprocess.Popen(
             [sys.executable, paths.LAUNCH, *launch],

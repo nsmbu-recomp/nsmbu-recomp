@@ -84,7 +84,12 @@ def main():
     if args.decomp and args.wine:
         sys.exit("--decomp cannot be combined with --wine")
     save_from_args, args.run_args = devdata.pop_save_dir_arg(args.run_args)
+    open_area, open_entrance, args.run_args = slot.pop_entrance_args(args.run_args)
     slot_num, course_pack, args.run_args = slot.take_args(args.run_args)
+    if (open_area is not None or open_entrance is not None) and course_pack is None:
+        sys.exit("--area / --entrance require a course pack such as 8-43")
+    if open_area is not None and open_entrance is None:
+        sys.exit("--area requires --entrance")
     use_debug_env = not args.no_debug and not args.no_debug_env
     if args.wine:
         exe = nsmbu_windows_exe(prefer_release=args.no_debug)
@@ -139,6 +144,10 @@ def main():
         cmd.append("--trace")
     if course_pack is not None:
         cmd.extend(["--open", course_pack])
+    if open_entrance is not None:
+        if open_area is not None:
+            cmd.extend(["--area", str(open_area)])
+        cmd.extend(["--entrance", str(open_entrance)])
     cmd.extend(args.run_args)
     os.chdir(ROOT)
     if args.gdb:

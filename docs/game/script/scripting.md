@@ -40,6 +40,25 @@ nsmbu run -- --open 1-1
 `1-1` is [Acorn Plains Way](../world/levels.md#world-1-acorn-plains).
 Pick any pack from [levels.md](../world/levels.md).
 
+### Area and entrance
+
+A pack has up to four course files (`course1.bin` … `course4.bin`).
+Pass `area` (1–4) and `entrance` (NextGoto id) to start inside one of them:
+
+```python
+nsmbu.open("8-43", area=3, entrance=11)   # cold boot
+nsmbu.goto("8-43", area=3, entrance=11)   # already listening
+```
+
+Shell form for the game binary:
+
+```bash
+nsmbu run -- --open 8-43 --area 3 --entrance 11
+```
+
+`area` alone is invalid.
+`entrance` without `area` uses course1.
+
 ## Jump without restarting
 
 When the debug game is already listening on a session, move in place:
@@ -58,6 +77,8 @@ nsmbu.goto("title")
 | `file` or `fileselect` | file-select menu |
 | `map` or `courseselect` | overworld for the active Mario save file (`--save` on launch; default file 1) |
 | `<pack>` | story course, for example `5-37` for The Mighty Cannonship |
+
+Optional kwargs `area` and `entrance` match `open` above.
 
 Unknown strings must parse as a pack `world-course`.
 Both numbers are decimal.

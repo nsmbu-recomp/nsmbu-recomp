@@ -63,12 +63,9 @@ def course_visible(status, full):
 def wait_course(timeout=120):
     """Open 8-43 area 3 and wait until its area stays live. Do not call goto."""
     deadline = time.monotonic() + timeout
-    # --area 3 --entrance 7 arms a story checkpoint so setCourse_Story
-    # starts in course3.bin at FinalBoss entrance 7.
-    print(
-        nsmbu.open(PACK, f"--area={AREA}", f"--entrance={ENTRANCE}"),
-        flush=True,
-    )
+    # area/entrance arm a story checkpoint so setCourse_Story starts in
+    # course3.bin at the checkpoint NextGoto (Mario draws; FinalBoss does not).
+    print(nsmbu.open(PACK, area=AREA, entrance=ENTRANCE), flush=True)
     last = None
     stable = 0.0
     last_print = 0.0

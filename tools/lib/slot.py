@@ -45,10 +45,57 @@ def course_file_pack(arg):
     return f"{match.group(1)}-{pack_no}"
 
 
+def pop_entrance_args(args):
+    """Pull --area / --entrance out of argv. Area is 1-4; entrance is 0-255."""
+    area = None
+    entrance = None
+    out = []
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        if arg == "--area" and i + 1 < len(args):
+            area = _parse_area(args[i + 1])
+            i += 2
+            continue
+        if arg.startswith("--area="):
+            area = _parse_area(arg.split("=", 1)[1])
+            i += 1
+            continue
+        if arg == "--entrance" and i + 1 < len(args):
+            entrance = _parse_entrance(args[i + 1])
+            i += 2
+            continue
+        if arg.startswith("--entrance="):
+            entrance = _parse_entrance(arg.split("=", 1)[1])
+            i += 1
+            continue
+        out.append(arg)
+        i += 1
+    return area, entrance, out
+
+
+def _parse_area(text):
+    try:
+        area = int(text)
+    except ValueError:
+        sys.exit("--area expects 1, 2, 3, or 4 (courseN.bin)")
+    if area < 1 or area > 4:
+        sys.exit("--area expects 1, 2, 3, or 4 (courseN.bin)")
+    return area
+
+
+def _parse_entrance(text):
+    try:
+        entrance = int(text)
+    except ValueError:
+        sys.exit("--entrance expects a NextGoto id 0-255")
+    if entrance < 0 or entrance > 255:
+        sys.exit("--entrance expects a NextGoto id 0-255")
+    return entrance
+
+
 # Flags whose next token is a value, not a bare save slot or pack.
 _VALUE_FLAGS = frozenset({
-    "--area",
-    "--entrance",
     "--open",
     "--save",
     "--renderer",
@@ -77,7 +124,6 @@ def take_args(args):
             continue
         if arg.startswith("-"):
             rest.append(arg)
-            # `--area 3` must not treat `3` as a save slot.
             if arg in _VALUE_FLAGS:
                 keep_value = True
             continue

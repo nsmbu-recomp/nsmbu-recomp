@@ -36,10 +36,7 @@ def main(argv):
         nsmbu.close()
     except nsmbu.GameError:
         pass
-    print(
-        nsmbu.open(PACK, f"--area={AREA}", f"--entrance={ENTRANCE}"),
-        flush=True,
-    )
+    print(nsmbu.open(PACK, area=AREA, entrance=ENTRANCE), flush=True)
     deadline = time.monotonic() + 120
     while time.monotonic() < deadline:
         st = nsmbu.status()

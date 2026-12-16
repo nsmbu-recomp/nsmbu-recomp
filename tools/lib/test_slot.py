@@ -84,17 +84,25 @@ class TakeArgs(unittest.TestCase):
         self.assertEqual(p, "1-5")
         self.assertEqual(rest, [])
 
-    def test_area_entrance_not_slot(self):
-        s, p, rest = slot.take_args(["8-43", "--area", "3", "--entrance", "7"])
+    def test_pop_entrance_args(self):
+        area, entrance, rest = slot.pop_entrance_args(
+            ["8-43", "--area", "3", "--entrance", "7", "--trace"]
+        )
+        self.assertEqual(area, 3)
+        self.assertEqual(entrance, 7)
+        self.assertEqual(rest, ["8-43", "--trace"])
+        s, p, rest2 = slot.take_args(rest)
         self.assertIsNone(s)
         self.assertEqual(p, "8-43")
-        self.assertEqual(rest, ["--area", "3", "--entrance", "7"])
+        self.assertEqual(rest2, ["--trace"])
 
-    def test_area_entrance_equals(self):
-        s, p, rest = slot.take_args(["8-43", "--area=3", "--entrance=7"])
-        self.assertIsNone(s)
-        self.assertEqual(p, "8-43")
-        self.assertEqual(rest, ["--area=3", "--entrance=7"])
+    def test_pop_entrance_equals(self):
+        area, entrance, rest = slot.pop_entrance_args(
+            ["8-43", "--area=3", "--entrance=11"]
+        )
+        self.assertEqual(area, 3)
+        self.assertEqual(entrance, 11)
+        self.assertEqual(rest, ["8-43"])
 
     def test_bad_course_file_name(self):
         with tempfile.TemporaryDirectory() as tmp:
