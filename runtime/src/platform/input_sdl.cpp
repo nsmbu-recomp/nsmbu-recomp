@@ -11,6 +11,7 @@
 #include "core/log_detail.h"
 #include "save/savestate.h"
 #include "audio/audio_out.h"
+#include "core/debug_dump.h"
 #include "gfx/screenshot.h"
 #include "../gfx/vulkan/settings.h"
 #include "scripting/scripting_ctl.h"
@@ -615,6 +616,7 @@ void handle_event(const SDL_Event& event){
     event.key.windowID==SDL_GetWindowID(g_prompt_window) &&
     !(event.key.mod&(SDL_KMOD_CTRL|SDL_KMOD_ALT|SDL_KMOD_GUI))){
   if(event.key.scancode==SDL_SCANCODE_M){if(event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat)audio::toggle_muted();return;}
+  if(event.key.scancode==SDL_SCANCODE_L){if(event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat)debug_dump::request();return;}
   char action=0;
   switch(event.key.scancode){
    case SDL_SCANCODE_O: action='O';break;

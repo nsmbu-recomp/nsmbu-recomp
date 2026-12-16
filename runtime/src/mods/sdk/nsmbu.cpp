@@ -1140,6 +1140,24 @@ void scene_report(SceneReport& out) {
         if (now_pack) format_pack(now_w, now_c, out.pack);
         if (now_pack && next_pack && (next_w != now_w || next_c != now_c))
             format_pack(next_w, next_c, out.entering);
+        uint8_t file_no = 0;
+        uint8_t goto_no = 0;
+        uint32_t area_no = 0;
+        err.clear();
+        if (guest::read_u8(info + 0x12u, file_no, err)) {
+            out.course_file_known = true;
+            out.course_file = int(file_no) + 1;
+        }
+        err.clear();
+        if (guest::read_u8(info + 0x13u, goto_no, err)) {
+            out.entrance_known = true;
+            out.entrance = goto_no;
+        }
+        err.clear();
+        if (guest::read_u32(info + 0x14u, area_no, err)) {
+            out.area_no_known = true;
+            out.area_no = int(area_no);
+        }
     }
 
     uint32_t mgr = 0;

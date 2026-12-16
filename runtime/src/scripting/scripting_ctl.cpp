@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "core/debug_dump.h"
 #include "scripting/listener.h"
 
 #ifndef _WIN32
@@ -73,7 +74,7 @@ std::deque<PictureWait> g_pictures;
 std::deque<std::string> g_out_lines;
 std::atomic<bool> g_quit{false};
 
-enum class GuestOp { Status, Leave, Goto, Ui, Actors, Teleport };
+enum class GuestOp { Status, Leave, Goto, Ui, Actors, Teleport, DebugDump };
 
 struct GuestJob {
     int id = 0;
@@ -239,6 +240,9 @@ std::string handle_status(int id) {
         std::snprintf(digits, sizeof digits, "%u %u %u", scene.banner[0], scene.banner[1], scene.banner[2]);
         v.object["banner"] = digits;
     }
+    if (scene.course_file_known) v.object["course_file"] = scene.course_file;
+    if (scene.entrance_known) v.object["entrance"] = scene.entrance;
+    if (scene.area_no_known) v.object["area_no"] = scene.area_no;
     return mods::json::dump(v);
 }
 
@@ -402,6 +406,11 @@ void handle_request(const mods::json::Value& req) {
     if (cmd == "status") {
         std::lock_guard<std::mutex> lk(g_mu);
         g_jobs.push_back(GuestJob{id, GuestOp::Status, {}});
+        return;
+    }
+    if (cmd == "debug_dump") {
+        std::lock_guard<std::mutex> lk(g_mu);
+        g_jobs.push_back(GuestJob{id, GuestOp::DebugDump, {}});
         return;
     }
     if (cmd == "leave") {
@@ -738,7 +747,7 @@ void service() {
 namespace {
 
 bool observable(GuestOp op) {
-    return op == GuestOp::Status || op == GuestOp::Ui || op == GuestOp::Actors;
+    return op == GuestOp::Status || op == GuestOp::Ui || op == GuestOp::Actors || op == GuestOp::DebugDump;
 }
 
 bool take_job(GuestJob& job, bool observe_only) {
@@ -795,7 +804,19 @@ void guest_service() {
             queue_line(handle_ui(job.id));
         else if (job.op == GuestOp::Actors)
             queue_line(handle_actors(job.id, job.limit, job.radius));
-        else if (job.op == GuestOp::Leave)
+        else if (job.op == GuestOp::DebugDump) {
+            const std::string path = debug_dump::write_now();
+            if (path.empty())
+                queue_line(response_err(job.id, "debug dump failed"));
+            else {
+                mods::json::Value v;
+                v.type = mods::json::Value::Object;
+                v.object["id"] = job.id;
+                v.object["ok"] = true;
+                v.object["path"] = path;
+                queue_line(mods::json::dump(v));
+            }
+        } else if (job.op == GuestOp::Leave)
             run_leave(job);
         else if (job.op == GuestOp::Goto)
             run_goto(job);
@@ -814,7 +835,19 @@ void guest_observe() {
             queue_line(handle_ui(job.id));
         else if (job.op == GuestOp::Actors)
             queue_line(handle_actors(job.id, job.limit, job.radius));
-        else
+        else if (job.op == GuestOp::DebugDump) {
+            const std::string path = debug_dump::write_now();
+            if (path.empty())
+                queue_line(response_err(job.id, "debug dump failed"));
+            else {
+                mods::json::Value v;
+                v.type = mods::json::Value::Object;
+                v.object["id"] = job.id;
+                v.object["ok"] = true;
+                v.object["path"] = path;
+                queue_line(mods::json::dump(v));
+            }
+        } else
             queue_line(handle_status(job.id));
     }
 }

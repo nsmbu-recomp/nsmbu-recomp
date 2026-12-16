@@ -157,6 +157,7 @@ frame=120 step=118 scene=CourseTask course=1 map=0 pack=1-1 player=(0, 0, 0)
 
 ```python
 nsmbu.status()
+nsmbu.debug_dump()  # same as pressing L; writes debug.txt
 nsmbu.wait(lambda s: s.scene == "CourseTask" and s.pack == "1-1")
 nsmbu.check(lambda s: s.scene == "Title")
 nsmbu.press("A", frames=20)

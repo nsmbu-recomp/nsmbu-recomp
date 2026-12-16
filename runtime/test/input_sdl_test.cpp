@@ -50,6 +50,8 @@ namespace audio { static bool g_muted=false; static int g_mute_toggles=0; bool t
 
 static int shots=0;
 namespace screenshot { bool key_down(int code){for(int k:input_map::current().keys[input_map::kScreenshot])if(k==code){++shots;return true;}return false;} void poll_controller(const float*){} }
+static int debugDumps=0;
+namespace debug_dump { void request(){++debugDumps;} void service(){} }
 
 static void set_env(const env::Var& name, const char* value) {
     if (!value) {
@@ -127,6 +129,19 @@ int main(){
  graphicsEvent(SDL_SCANCODE_M,game);assert(audio::g_mute_toggles==2&&!audio::g_muted);
  input::release_keys();
  set_env(env::NO_HOST_INPUT,"1");graphicsEvent(SDL_SCANCODE_M,game);assert(audio::g_mute_toggles==2);set_env(env::NO_HOST_INPUT,nullptr);
+
+ graphicsEvent(SDL_SCANCODE_L,game);assert(debugDumps==1);
+ graphicsEvent(SDL_SCANCODE_L,game,true);assert(debugDumps==1);
+ graphicsEvent(SDL_SCANCODE_L,game,false,SDL_EVENT_KEY_UP);
+ input::held_keys(held);assert(!held[input_map::key_from_id("L")]);
+ graphicsEvent(SDL_SCANCODE_L,game,false,SDL_EVENT_KEY_DOWN,SDL_KMOD_CTRL);assert(debugDumps==1);
+ input::held_keys(held);assert(held[input_map::key_from_id("L")]);
+ input::release_keys();
+ graphicsEvent(SDL_SCANCODE_L,controls);assert(debugDumps==1);
+ input::release_keys();
+ set_env(env::NO_HOST_INPUT,"1");graphicsEvent(SDL_SCANCODE_L,game);assert(debugDumps==1);set_env(env::NO_HOST_INPUT,nullptr);
+ graphicsEvent(SDL_SCANCODE_L,game);assert(debugDumps==2);
+ input::release_keys();
 
  graphicsEvent(SDL_SCANCODE_F10,game);graphicsEvent(SDL_SCANCODE_F10,game,true);assert(shots==1);
  input::held_keys(held);assert(!held[input_map::key_from_id("F10")]);

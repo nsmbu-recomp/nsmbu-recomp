@@ -32,6 +32,7 @@
 #include "gfx/vulkan/api.h"
 #endif
 #include "core/runtime.h"
+#include "core/debug_dump.h"
 #include "scripting/scripting_ctl.h"
 #include "save/savestate.h"
 #include "mods/sdk/nsmbu.h"
@@ -1411,9 +1412,11 @@ HLE(gx2, GX2SwapScanBuffers) {
         mods::packages::frame(steps);
         mods::scene::native_intro_skip_tick(steps);
         scripting_ctl::guest_service();
+        debug_dump::service();
         collision_wireframe::capture(c);
     } else {
         scripting_ctl::guest_observe();
+        debug_dump::service();
     }
 
     static const char* captureCounter = env::TEST_CAPTURE_LOAD_COUNTER();

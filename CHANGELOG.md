@@ -8,7 +8,14 @@ Each update opens with a short summary, then New, Changed, and Fixed.
 
 ## [Unreleased]
 
-The Peach's Castle finale intro starts when you walk in, directed course boots use `--open` with `--save` only, and backgrounds stay correct after pipes and level finishes on strict Android GPUs (#77, #137).
+Press <kbd>L</kbd> for a debug dump, the Peach's Castle finale intro starts when you walk in, directed course boots use `--open` with `--save` only, and backgrounds stay correct after pipes and level finishes on strict Android GPUs (#77, #137).
+
+### New
+
+- **Press L for a debug dump.**
+  In a game window, <kbd>L</kbd> writes `debug.txt` in the current folder and next to the log.
+  The file has scene, pack, course file, entrance, player state, UI, nearby actors, and recent log lines.
+  It also takes a screenshot.
 
 ### Changed
 

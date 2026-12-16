@@ -1,5 +1,6 @@
 // iOS host hooks: what overlay_appkit.mm, menu.mm, text_input_appkit.mm and mods/mouse.mm provide on the
 // Mac. The settings overlay (overlay/overlay.cpp) is the only settings UI on iOS.
+#include "core/debug_dump.h"
 #include "core/env.h"
 #import <GameController/GameController.h>
 #import <UIKit/UIKit.h>
@@ -151,6 +152,7 @@ void menu_options_changed() { save_prefs(); }
 // hardware keyboard shortcuts (input.mm), as the Mac's Graphics and Save States menus have them
 bool menu_hotkey(uint16_t code) {
     switch (code) {
+    case kVK_ANSI_L: debug_dump::request(); break;
     case kVK_ANSI_M: audio::toggle_muted(); break;
     case kVK_ANSI_N: if (render::feature_available(render::kFeatureAniso)) render::set_aniso(!render::aniso()); break;
     case kVK_ANSI_6: interp::toggle_fps(60); break;

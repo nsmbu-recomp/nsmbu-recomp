@@ -48,6 +48,13 @@ struct SceneReport {
     int map_players = 0;
     bool banner_known = false;
     uint8_t banner[3] = {};
+    // CourseInfo::mCourseNow (courseN.bin index, NextGoto id, in-file area).
+    bool course_file_known = false;
+    int course_file = 0;  // 1..4 = course1.bin .. course4.bin
+    bool entrance_known = false;
+    int entrance = 0;  // NextGoto id
+    bool area_no_known = false;
+    int area_no = 0;
 };
 
 void scene_report(SceneReport& out);

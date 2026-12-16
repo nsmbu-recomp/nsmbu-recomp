@@ -48,6 +48,12 @@ def status():
     return Status(exchange({"cmd": "status"}))
 
 
+def debug_dump():
+    """Write debug.txt (same as pressing L) and return its path."""
+    reply = exchange({"cmd": "debug_dump"})
+    return reply.get("path") or ""
+
+
 def press(button, frames=20):
     payload = {"cmd": "press", "bits": button_bits(button)}
     if frames is not None:
