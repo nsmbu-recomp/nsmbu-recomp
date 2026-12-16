@@ -1,6 +1,6 @@
-# Higher frame rates (experimental)
+# Higher frame rates
 
-Frame rate is under **Settings → Graphics → Frame rate (experimental)**.
+Frame rate is under **Settings → Graphics → Frame rate**.
 
 ## Presets
 

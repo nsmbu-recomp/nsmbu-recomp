@@ -12,6 +12,8 @@ Directed course boots use `--open` with `--save` only, and backgrounds stay corr
 
 ### Changed
 
+- **Frame rate settings label.** **Settings → Graphics → Frame rate** no longer says experimental.
+
 - **`--open` takes only the course pack.** Use `--open 1-1` with `--save 2` or `--save 3` for the other Mario save files.
   Forms like `1-1:2` on `--open` no longer work.
 

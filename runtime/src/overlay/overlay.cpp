@@ -876,7 +876,7 @@ void tab_graphics() {
             if (ov_button("Restart now")) hostui::post([] { render::restart(); });
         }
     }
-    heading("Frame rate (experimental)");
+    heading("Frame rate");
     int m = interp::mode(), f = interp::fps();
     const bool ff = gx2::uncapped();
     const bool match = interp::match_display_on() && !ff;
