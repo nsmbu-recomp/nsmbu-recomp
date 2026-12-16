@@ -166,7 +166,7 @@ Towers and castles on the same world use `T0` / `C0` node ids while the pack tok
 | `8-3` | 8-3 | Rising Tides of Lava | |
 | `8-4` | 8-4 | Firefall Cliffs | secret stage |
 | `8-42` | final castle | Red-Hot Elevator Ride | |
-| `8-43` | final castle | The Final Battle | |
+| `8-43` | final castle | The Final Battle | four areas; see [areas-and-entrances.md](areas-and-entrances.md#pack-8-43--the-final-battle) |
 
 ## World 9 (Superstar Road)
 

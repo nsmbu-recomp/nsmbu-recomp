@@ -58,9 +58,25 @@ A debug build listens on `127.0.0.1`.
 The log line `[scripting]` names the URL.
 The listener is not built for Windows.
 
+## Settings without the overlay
+
+Prefer `nsmbu.setting` / `nsmbu.settings` when a script only needs to change a saved option.
+Those calls write the session `settings.ini` key and apply live cheat toggles.
+They do not open Settings.
+
+```python
+import nsmbu
+
+nsmbu.settings(cheatsEnabled=True, infiniteTime=True, superStar=False, noclip=False)
+nsmbu.setting("noclip", True)
+```
+
+Keys match the `settings.ini` names (`cheatsEnabled`, `noclip`, `superStar`, `infiniteTime`, and the rest).
+Bools become `"1"` or `"0"`.
+
 ## Settings overlay
 
-A script can open Settings and click a control without the host mouse.
+Open Settings only when the script must click a control that has no `setting` key, such as a one-shot cheat button.
 `nsmbu.overlay()` returns the open state, the tab id, and one row for each control in the last drawn frame.
 Each row has `name`, `id`, the normalized rect, and `checked` when the control is a toggle.
 The rect is relative to the TV window, from 0 to 1.

@@ -163,6 +163,25 @@ def overlay_click(name=None, x=None, y=None, timeout=5):
     exchange({"cmd": "overlay_click", "x": float(x), "y": float(y)})
 
 
+def setting(key, value):
+    """Set one settings.ini key and apply it live. Does not open Settings.
+
+    Keys match the session settings.ini names (noclip, cheatsEnabled,
+    infiniteTime, superStar, …). Bools become "1"/"0".
+    """
+    exchange({"cmd": "setting", "key": str(key), "value": value})
+
+
+def settings(**values):
+    """Set several settings.ini keys without opening the Settings overlay.
+
+    Example: nsmbu.settings(cheatsEnabled=True, noclip=False, superStar=False)
+    """
+    if not values:
+        raise GameError("settings needs at least one key")
+    exchange({"cmd": "settings", "values": values})
+
+
 def actors(limit=None, radius=None):
     payload = {"cmd": "actors"}
     if limit is not None:

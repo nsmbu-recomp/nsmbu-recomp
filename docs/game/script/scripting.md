@@ -7,6 +7,7 @@ Full API detail is in the [scripting skill](../../../.cursor/skills/scripting/SK
 | Topic | Page |
 | --- | --- |
 | Level names | [levels.md](../world/levels.md) |
+| Sub-areas and entrances | [areas-and-entrances.md](../world/areas-and-entrances.md) |
 | Status and scenes | [scenes.md](../world/scenes.md) |
 | Mario forms | [power-ups.md](../player/power-ups.md) |
 | Settings and pause UI | [menus.md](../input/menus.md) |
@@ -42,7 +43,7 @@ Pick any pack from [levels.md](../world/levels.md).
 
 ### Area and entrance
 
-A pack has up to four course files (`course1.bin` … `course4.bin`).
+A pack can ship up to four area files (`course1.bin` … `course4.bin`) and many **NextGoto** entrances per file.
 Pass `area` (1–4) and `entrance` (NextGoto id) to start inside one of them:
 
 ```python
@@ -57,7 +58,8 @@ nsmbu run -- --open 8-43 --area 3 --entrance 11
 ```
 
 `area` alone is invalid.
-`entrance` without `area` uses course1.
+`entrance` without `area` uses `course1.bin`.
+Full tables (including every `8-43` area and entrance), status-field naming, and boss-entrance caveats are in [areas-and-entrances.md](../world/areas-and-entrances.md).
 
 ## Jump without restarting
 

@@ -145,6 +145,43 @@ int request_id(const mods::json::Value& req) {
     return int(idv.number);
 }
 
+std::string setting_value_text(const mods::json::Value& v, std::string& err) {
+    switch (v.type) {
+    case mods::json::Value::Bool:
+        return v.boolean ? "1" : "0";
+    case mods::json::Value::Number:
+        if (v.number == 0.0) return "0";
+        if (v.number == 1.0) return "1";
+        return std::to_string(v.number);
+    case mods::json::Value::String:
+        return v.text;
+    default:
+        err = "setting value must be bool, number, or string";
+        return {};
+    }
+}
+
+// Persist a settings.ini key and apply live cheat toggles. Does not open Settings.
+void apply_script_setting(const std::string& key, const std::string& text) {
+    hostui::set(key.c_str(), text);
+    if (key == "cheatsEnabled") {
+        cheats::set_enabled(text != "0");
+    } else if (key == "infiniteLives") {
+        cheats::set_infinite_lives(text == "1");
+    } else if (key == "infiniteTime") {
+        cheats::set_infinite_time(text == "1");
+    } else if (key == "rapidFire") {
+        cheats::set_rapid_fire(text == "1");
+    } else if (key == "superStar") {
+        cheats::set_super_star(text == "1");
+    } else if (key == "invincible") {
+        hostui::set("superStar", text);
+        cheats::set_super_star(text == "1");
+    } else if (key == "noclip") {
+        cheats::set_noclip(text == "1");
+    }
+}
+
 int request_frames(const mods::json::Value& req, int fallback) {
     const auto& fv = req.get("frames");
     if (fv.type == mods::json::Value::Number && fv.number > 0) return int(fv.number);
@@ -500,6 +537,40 @@ void handle_request(const mods::json::Value& req) {
         if (!overlay::script_click_at(float(xv.number), float(yv.number))) {
             queue_line(response_err(id, "the settings overlay is closed"));
             return;
+        }
+        queue_line(response_ok(id));
+        return;
+    }
+    if (cmd == "setting") {
+        const std::string key = req.get("key").string();
+        if (key.empty()) {
+            queue_line(response_err(id, "missing key"));
+            return;
+        }
+        std::string err;
+        const std::string text = setting_value_text(req.get("value"), err);
+        if (!err.empty()) {
+            queue_line(response_err(id, err));
+            return;
+        }
+        apply_script_setting(key, text);
+        queue_line(response_ok(id));
+        return;
+    }
+    if (cmd == "settings") {
+        const auto& values = req.get("values");
+        if (values.type != mods::json::Value::Object || values.object.empty()) {
+            queue_line(response_err(id, "settings needs a non-empty values object"));
+            return;
+        }
+        for (const auto& [key, raw] : values.object) {
+            std::string err;
+            const std::string text = setting_value_text(raw, err);
+            if (!err.empty()) {
+                queue_line(response_err(id, err));
+                return;
+            }
+            apply_script_setting(key, text);
         }
         queue_line(response_ok(id));
         return;

@@ -172,6 +172,22 @@ class Calls(unittest.TestCase):
         self.assertIn("menu=1 cursor=1", text)
         self.assertIn("*1 World", text)
 
+    def test_setting(self):
+        nsmbu.setting("noclip", False)
+        self.assertEqual(self.seen[0], {"cmd": "setting", "key": "noclip", "value": False})
+
+    def test_settings(self):
+        nsmbu.settings(cheatsEnabled=True, noclip=False, superStar=False)
+        self.assertEqual(self.seen[0]["cmd"], "settings")
+        self.assertEqual(
+            self.seen[0]["values"],
+            {"cheatsEnabled": True, "noclip": False, "superStar": False},
+        )
+
+    def test_settings_needs_keys(self):
+        with self.assertRaises(nsmbu.GameError):
+            nsmbu.settings()
+
     def test_overlay_open_tab(self):
         nsmbu.overlay_open("cheats")
         self.assertEqual(self.seen[0], {"cmd": "overlay_open", "tab": "cheats"})

@@ -48,8 +48,11 @@ Details are in [course runtime](../../developer/course.md#opening-a-course).
 | `entering` | string | next pack when it differs from `pack` during a transition |
 | `file` | int | active save file index when known (`0` = first file) |
 | `cp` | int | checkpoint index in the course (`-1` when none) |
+| `area` | bool | (full status only) `AreaTask` mounted; not the script `area=` course-file number |
 
 A stable in-level check is `scene == "CourseTask"` and `course` and `pack` match the level you opened.
+Script kwargs `area=3` pick `course3.bin`; exchange `area: true` only means a sub-level is live.
+See [areas-and-entrances.md](areas-and-entrances.md#status-fields-do-not-confuse-names).
 
 ## Overworld-only fields
 

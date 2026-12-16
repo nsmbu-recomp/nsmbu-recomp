@@ -35,6 +35,7 @@ Use `nsmbu.profile_name(id)` or `tools/scripting/profile_lookup.py` beside raw `
 | Question | Page |
 | --- | --- |
 | What is pack `1-1` called on the map? | [levels.md](world/levels.md) |
+| Which `courseN.bin` or entrance id inside a pack? | [areas-and-entrances.md](world/areas-and-entrances.md) |
 | What screen or mode is the game in? | [scenes.md](world/scenes.md) |
 | What is Flying Squirrel Mario in a script? | [power-ups.md](player/power-ups.md) |
 | What do I pass to `overlay_click`? | [menus.md](input/menus.md) |

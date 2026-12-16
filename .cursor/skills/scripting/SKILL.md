@@ -18,6 +18,7 @@ That folder maps player language to the strings this API accepts.
 | You are naming | Page |
 | --- | --- |
 | A level (`1-1`, Acorn Plains Way, `W101`) | `docs/game/world/levels.md` |
+| A sub-area (`course3.bin`) or entrance id | `docs/game/world/areas-and-entrances.md` |
 | A screen or `status()` field | `docs/game/world/scenes.md` |
 | A form (Flying Squirrel, Fire Mario) | `docs/game/player/power-ups.md` |
 | An enemy or `profile=` in `actors()` | `docs/game/player/actors.md` |
@@ -169,6 +170,8 @@ nsmbu.goto("1-1")
 nsmbu.ui()
 nsmbu.actors(limit=16, radius=400)
 nsmbu.profile_name(467)  # English name from actor_profiles.json
+nsmbu.settings(cheatsEnabled=True, noclip=True, superStar=False)
+nsmbu.setting("infiniteTime", True)
 nsmbu.overlay()
 nsmbu.overlay_open("cheats")
 nsmbu.overlay_click("Yoshi by player 1")
@@ -176,6 +179,9 @@ nsmbu.overlay_close()
 nsmbu.picture("a.png", "b.png")
 nsmbu.close()
 ```
+
+`nsmbu.settings` / `nsmbu.setting` write `settings.ini` keys and apply live cheats without opening Settings.
+Use the overlay only for one-shot controls such as **Yoshi by player 1**.
 
 `nsmbu.press` takes a button name or a hex value. `frames` defaults to 20.
 Button names: `A` `B` `X` `Y` `L` `R` `ZL` `ZR` `Plus` `Minus` `Home` `Up` `Down` `Left` `Right`.
@@ -203,7 +209,7 @@ That cheat plays the star music and paints the rainbow.
 Turn **Noclip** on after Mario is standing in the course.
 A saved `noclip=1` in `nsmbu/sessions/NAME/settings.ini` starts the next launch already flying, before he spawns.
 Write `noclip=0` and `superStar=0` in that file before `nsmbu.open` when this session flew last time.
-Open the cheats tab, turn on **Enable cheats** and **Noclip**, and close the overlay before the stick moves him.
+Prefer `nsmbu.settings(cheatsEnabled=True, noclip=True, superStar=False)` so Settings never flashes on screen.
 Turn on **Infinite time** when the path is longer than the course timer.
 
 Positive `x` on `nsmbu.stick` is right and positive `y` is up.

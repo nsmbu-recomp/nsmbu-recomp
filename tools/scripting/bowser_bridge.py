@@ -140,28 +140,14 @@ def watch_line(rows):
     return " ".join(found) if found else "-"
 
 
-def ensure_checked(name, on=True):
-    deadline = time.monotonic() + 8
-    want = 1 if on else 0
-    while True:
-        item = nsmbu.overlay().find(name)
-        if item is not None and item.get("checked") == want:
-            return
-        if item is not None:
-            nsmbu.overlay_click(name)
-        if time.monotonic() >= deadline:
-            raise SystemExit(f"timeout setting {name}={want}")
-        time.sleep(0.15)
-
-
-def enable_flight():
-    nsmbu.overlay_open("cheats")
-    ensure_checked("Enable cheats")
-    ensure_checked("Infinite time")
-    ensure_checked("Super Star", on=False)
-    ensure_checked("Noclip")
-    nsmbu.overlay_close()
-    time.sleep(0.3)
+def prep_cheats():
+    """Infinite time on, Super Star and Noclip off. No overlay flash."""
+    nsmbu.settings(
+        cheatsEnabled=True,
+        infiniteTime=True,
+        superStar=False,
+        noclip=False,
+    )
 
 
 def shot(name):
@@ -202,22 +188,15 @@ def still_in_course():
     return True
 
 
-def fly_toward(target_x, target_y, steps=24):
+def walk_right(steps=24, frames=40):
+    """Hold right on the floor. No Noclip."""
     for i in range(steps):
         if not still_in_course():
             return False
         x, y = player_xy(nsmbu.status())
-        print(f"fly i={i} x={x:.0f} y={y:.0f} aim=({target_x:.0f},{target_y:.0f})", flush=True)
-        if abs(x - target_x) < 80 and abs(y - target_y) < 80:
-            hold_stick(0, 0, 10)
-            return True
-        sx = 1.0 if x < target_x - 40 else -1.0 if x > target_x + 40 else 0.0
-        sy = 0.0
-        if y > target_y + 40:
-            sy = -1.0
-        elif y < target_y - 40:
-            sy = 0.5
-        hold_stick(sx, sy, 40)
+        print(f"walk i={i} x={x:.0f} y={y:.0f}", flush=True)
+        hold_stick(1.0, 0.0, frames)
+    hold_stick(0, 0, 10)
     return True
 
 
@@ -277,18 +256,14 @@ def main(argv):
         raise SystemExit(f"no standing player after open, last=({x:.0f},{y:.0f})")
     print(f"floor y={floor_y:.0f}", flush=True)
 
+    prep_cheats()
     boss, rows = wait_boss(timeout=20)
     if boss is None:
-        enable_flight()
-        # FinalKoopa bin x≈2768; live y negated. Fly toward the arena center.
-        fly_toward(2500, floor_y, steps=20)
+        # FinalKoopa bin x≈2768; walk right along the bridge.
+        walk_right(steps=20)
         boss, rows = wait_boss(timeout=25)
     else:
-        # Still enable flight so we can move next to the boss for the shot.
-        enable_flight()
-
-    if boss is not None:
-        fly_toward(float(boss["x"]), float(boss["y"]), steps=16)
+        walk_right(steps=12)
         rows = actor_rows(radius=0)
         boss = find_profile(rows, FINAL_KOOPA) or find_profile(rows, FINAL_JR) or boss
 
