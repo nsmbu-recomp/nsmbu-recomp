@@ -669,6 +669,10 @@ int renderer_smoke_test() {
         t.addr>>8,t.mipAddr>>8,(1u<<19)|(2u<<22)|(3u<<25),1,0};
     auto* sampledMip=sampled_texture(words,false);
     require(sampledMip!=target && sampledMip->mips==2,"GPU-rendered mip chain was not assembled");
+    require(target->layout==VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+            "mip chain left the render target in a transfer layout");
+    require(mipTarget->layout==VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+            "mip chain left the game mip surface in a transfer layout");
     const uint8_t mipBytes[4]={0,255,0,255};
     rgba_is(read_image(*sampledMip,VK_IMAGE_ASPECT_COLOR_BIT,4,1),mipBytes,
         "fixed-LOD rendered mip readback differs");

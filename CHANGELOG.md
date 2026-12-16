@@ -8,6 +8,12 @@ Each update opens with a short summary, then New, Changed, and Fixed.
 
 ## [Unreleased]
 
+After a pipe or the end of a level, the background stays correct on phones whose graphics chip is strict about texture layouts (#137).
+
+### Fixed
+
+- **Backgrounds after a pipe or a level finish.** The background and terrain no longer glitch or turn black when you leave a pipe or finish a level on Android (#137).
+
 ## [0.15.1] - 2026-12-15
 
 Edge smoothing leaves the HUD text sharp.
