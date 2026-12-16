@@ -41,8 +41,9 @@ Use the `decomp-tools` skill when you need an assert index or an RPX xref.
    Put the description and `// Address: 0xXXXXXXXX` above it, in the neighbor's style.
    Done when the header has that comment, that address, and the declaration.
 
-4. On **sketch**, write a replaceable body that is only a `/* Sketch: ... */` comment block of readable pseudocode (loads, stores, calls, branches).
+4. On **sketch**, write a replaceable body that is only a `/* Sketch: ... */` comment of readable C-like pseudocode (named fields, calls, branches).
    No verified C++ statements.
+   No PowerPC assembly (mnemonics, register names, or instruction listings) in the sketch, changelog, progress, or docs — see `vendor/decomp/AGENTS.md`.
    No verify run.
    Changelog heading is `### Sketched`.
    Done when the stub body and tracking files are in place.

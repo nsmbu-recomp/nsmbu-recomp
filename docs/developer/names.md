@@ -170,8 +170,8 @@ grep -rn "setNextScene" vendor/decomp/include
 | `0x029D82D4` | `SaveMgr::startReadPersonalSavedata` | state 5 kicker |
 | `0x029D8394` | `SaveMgr::startWritePersonalSavedata` | state 6 kicker |
 | `0x029D9ABC` | `SaveMgr::normalizePersonalSavedataVersion` | clamp version ≤ 2 after load |
-| `0x029D9AD8` | `SaveMgr` load `save_act://rp_personal_savedata.dat` | state 5 |
-| `0x029D9CBC` | `SaveMgr` save `save_act://rp_personal_savedata.dat` | state 6 |
+| `0x029D9AD8` | `SaveMgr::readPersonalSavedata` | state 5 body |
+| `0x029D9CBC` | `SaveMgr::writePersonalSavedata` | state 6 body |
 | `0x029D9E30` | `SaveMgr` state dispatch | states 1..6 |
 | `0x02699394` | `CourseData` static pool pre-clean (build path runs before the ctor) | below `CourseData::instance` |
 | `0x0269972C` | `CourseDataFile` block-table fill from image data (drives the 0x3B8 pool with block ranges) | parses `course%d.bin` |

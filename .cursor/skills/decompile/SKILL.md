@@ -18,7 +18,7 @@ Pick one mode before you queue work.
 
 | Mode | When | Subagent writes |
 | --- | --- | --- |
-| **sketch** | Exploring, RE, "what is this", or no explicit ask for a verified body | Declaration plus a replaceable pseudocode comment body. No verify. |
+| **sketch** | Exploring, RE, "what is this", or no explicit ask for a verified body | Declaration plus a replaceable C-like `/* Sketch: … */` body (no assembly; see `vendor/decomp/AGENTS.md`). No verify. |
 | **declare** | User asked only to declare | Declaration only. |
 | **decompile** | User asked to decompile, write the body, or replace a sketch with real C++ | Declaration and verified C++ body. |
 

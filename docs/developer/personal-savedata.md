@@ -44,8 +44,8 @@ State 6 writes it back.
 
 | State | Kicker | Body | Path | Size |
 | ---: | --- | --- | --- | ---: |
-| 5 | `0x029D82D4` `startReadPersonalSavedata` | `0x029D9AD8` | `save_act://rp_personal_savedata.dat` | 8 |
-| 6 | `0x029D8394` `startWritePersonalSavedata` | `0x029D9CBC` | `save_act://rp_personal_savedata.dat` | 8 |
+| 5 | `0x029D82D4` `startReadPersonalSavedata` | `0x029D9AD8` `readPersonalSavedata` | `save_act://rp_personal_savedata.dat` | 8 |
+| 6 | `0x029D8394` `startWritePersonalSavedata` | `0x029D9CBC` `writePersonalSavedata` | `save_act://rp_personal_savedata.dat` | 8 |
 
 Related helpers:
 
@@ -109,7 +109,7 @@ mStatus = Writing          // 2
 mDelegateThread->sendMessage(6, cNoBlock)
 ```
 
-### Load body (`0x029D9AD8`)
+### `readPersonalSavedata` (`0x029D9AD8`)
 
 ```
 open save_act device / path "save_act://rp_personal_savedata.dat"
@@ -135,7 +135,7 @@ mReadError = OK
 finish / unmount
 ```
 
-### Save body (`0x029D9CBC`)
+### `writePersonalSavedata` (`0x029D9CBC`)
 
 ```
 recomputeCrcTrailer(mPersonalSavedata, 8)      // 0x029E2994
