@@ -18,6 +18,14 @@
 #include "harness_api.h"
 #include "vm.h"
 
+/* Host stubs for Cafe mem helpers pulled in by sead MemUtil / Bitfield. */
+extern "C" void* OSBlockSet(void* dst, int val, uint32_t size) {
+    return memset(dst, val, size);
+}
+extern "C" void* OSBlockMove(void* dst, const void* src, uint32_t size, int) {
+    return memmove(dst, src, size);
+}
+
 struct Span {
     uint32_t addr;
     std::vector<uint8_t> data;
@@ -417,6 +425,12 @@ static bool one_input(const VerifyRow& row, uint32_t n, int verbose, char* why, 
     g_trap = 0;
     refill_all();
     Cpu in = make_cpu(row, n);
+    if (strstr(row.name, "CourseTask::prepare") != nullptr) {
+        constexpr uint32_t task_ea = 0x7E000000u;
+        for (uint32_t off = 0; off < 0x600u; off += 0x1000u)
+            materialize(task_ea + off);
+        in.r[3] = task_ea;
+    }
     Cpu left = in, right = in;
     g_calls.clear();
     g_candidate = 0;

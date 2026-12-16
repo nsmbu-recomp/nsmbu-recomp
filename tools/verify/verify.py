@@ -26,6 +26,8 @@ INC = [
     "-I" + os.path.join(_third, "sead/packages/agl/include"),
     "-I" + os.path.join(_third, "sead/packages/nw_ptcl/library/include"),
     "-Ivendor/decomp/include",
+    "-Ivendor/decomp/lib/ffl/include",
+    "-Ivendor/decomp/lib/sead/engine/library/include",
 ]
 GUEST = ["-include", "tools/decomp_build/host_prefix.h"]
 

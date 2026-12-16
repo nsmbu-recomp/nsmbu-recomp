@@ -69,6 +69,7 @@ The procedure is the `decomp-build` skill (`.cursor/skills/decomp-build/SKILL.md
 
 The plan to compile more of `vendor/decomp` than this build does today is [A fuller decomp build](../plans/full-decomp-build.md).
 Autoglue (guest statics, strings, and address calls inside bodies) is described in [Adding verify and decomp glue](../plans/decomp-autoglue.md).
+Harness and boot status for written bodies is [Decomp verify progress](../plans/decomp-verify-progress.md).
 
 ## Parallel workers
 
