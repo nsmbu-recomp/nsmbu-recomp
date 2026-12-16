@@ -1,6 +1,6 @@
 ---
 name: changelog
-description: "Write or edit a CHANGELOG.md note, or turn Unreleased into the next version block. Use when a change is player-facing, when a fix cites an issue, or when cutting a release."
+description: "Write or edit a player-facing CHANGELOG.md note, or turn Unreleased into the next version block. Use when a change is player-facing, when a fix cites an issue, or when cutting a release. Decomp declarations and bodies go in vendor/decomp/CHANGELOG.md only."
 ---
 
 # Changelog
@@ -15,6 +15,10 @@ Install steps, checksums, and scan results stay out of this file.
 A note belongs here when a player can see it or act on it: setup, a crash, the picture, the sound, controls, or the Mods tab.
 A note that only names a source file, a guest address, a test flag, or a CI job does not.
 When the change is speed or a picture, say what the player waits for or sees.
+
+Decomp work stays out of this file.
+Record each declared or decompiled piece in `vendor/decomp/CHANGELOG.md` under `## YYYY-MM-DD` instead (date-only, no versions).
+The decompile agent owns that file.
 
 Every version block uses this form, including releases that already shipped.
 A release cut writes the new block and leaves the older blocks as they are.

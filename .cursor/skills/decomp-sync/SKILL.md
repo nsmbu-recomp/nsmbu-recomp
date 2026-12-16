@@ -60,9 +60,11 @@ python3 recomp/names.py
 python3 tools/decomp/test_sync_upstream.py
 ```
 
-6. Leave the diff for the user to review.
-The user commits inside `vendor/decomp`.
-The user then bumps the parent gitlink with only `vendor/decomp` staged, unless they also asked for parent-repo files.
+6. Leave the diff uncommitted for human review.
+Append a short note to `vendor/decomp/CHANGELOG.md` under today's `## YYYY-MM-DD` when the sync kept meaningful tree changes.
+Add that date heading at the top when it is missing.
+Record decomp sync notes only there.
+Commit inside `vendor/decomp` and bump the parent gitlink only when the user asks.
 
 Done when the diff is ready for review and `recomp/headers_names.txt` matches any `include/` update you kept.
 
@@ -108,5 +110,5 @@ git submodule update --init vendor/decomp
 python3 tools/decomp/inline_vendor_libs.py
 ```
 
-Leave that diff for the user to review.
-The user commits in `vendor/decomp`, then updates the parent gitlink.
+Leave that diff uncommitted.
+Commit inside `vendor/decomp` and bump the parent gitlink only when the user asks.

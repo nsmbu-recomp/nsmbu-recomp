@@ -25,6 +25,10 @@
 025CF020  # course HUD helper: AreaTask is null during course teardown
 024E25F4  # light field copy: a null-page optional pointer is absent
 024E29B8  # light teardown on course exit: return when the object is in the null page
+02091C80  # FinalKoopaDemo::execute: prove the demo actor is ticking (#77 temp)
+02093FB8  # FinalKoopaDemo::initialize: log mDemoScrollX for #77 walk-in (temp)
+0202E5B8  # BossDemo Ready→BattleStDemo gate: log scroll/jr misses for #77 (temp)
+029C4AF0  # StateMethod::changeStateMethod: log Ready/BattleStDemo for #77 (temp)
 @029B00D8  # ZoomHio::getZoomHioData: a null-page object must not be loaded
 @029A9A48  # zoom data lookup: a null-page child reads as a clear flag
 @029ACB5C  # zoom update caller: same flag at arg+0x10

@@ -27,8 +27,15 @@ Take the body from that listing: the instructions, each call, each load and stor
 Name each call target.
 When no name exists, write `sub_` plus the address.
 When you wrote the body, the check is step 5 of the agent file.
-Step 6 leaves the diff for the user to review.
-The user commits inside `vendor/decomp`, then stages only `vendor/decomp` in this repo.
+Step 6 leaves the diff uncommitted for human review and appends one bullet to [`vendor/decomp/CHANGELOG.md`](../../vendor/decomp/CHANGELOG.md).
+Commit inside `vendor/decomp` and bump the parent gitlink only when the user asks.
+
+## Changelog
+
+Track each declared or decompiled piece in `vendor/decomp/CHANGELOG.md` under today's `## YYYY-MM-DD` heading (newest first, no versions).
+Use `### Declared` for a declaration-only run and `### Decompiled` when the body landed.
+Leave that file and the rest of `vendor/decomp` uncommitted for human review.
+The top-level [`CHANGELOG.md`](../../CHANGELOG.md) is player-facing only, so decomp symbols, addresses, and header work stay in the decomp changelog.
 
 ## Check
 

@@ -1,6 +1,7 @@
 # Decomp tooling
 
 Scripts beside `vendor/decomp` and the decomp build.
+Decomp progress notes go in `vendor/decomp/CHANGELOG.md`, not the port `CHANGELOG.md`.
 Several are adapted from [ZeldaWWHDRecomp/decomp/tools](https://github.com/ZeldaWWHDRecomp/ZeldaWWHDRecomp/tree/master/decomp/tools).
 
 ## Upstream sync

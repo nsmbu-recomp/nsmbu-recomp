@@ -29,8 +29,9 @@ python3 tools/decomp/sync_upstream.py --preset port
 python3 tools/decomp/test_sync_upstream.py
 ```
 
-Leave the diff for the user to review.
-The user commits in `vendor/decomp`, then bumps the parent gitlink.
+Leave the diff uncommitted for human review.
+Record sync or tree notes in `vendor/decomp/CHANGELOG.md` only.
+Commit inside `vendor/decomp` and bump the parent gitlink only when the user asks.
 Full preset table: `decomp-sync` skill.
 
 ## Assert and string index

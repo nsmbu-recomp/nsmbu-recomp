@@ -289,7 +289,7 @@ def main() -> int:
     if not args.dry_run:
         print(
             "\nSync finished. Review changes under vendor/decomp, run recomp/names.py if include/ moved, "
-            "then commit inside vendor/decomp and bump the parent gitlink.",
+            "leave vendor/decomp uncommitted unless asked to commit.",
             file=sys.stderr,
         )
     return 0

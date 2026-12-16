@@ -28,6 +28,10 @@ extern "C" void f_024E25F4_orig(Cpu* c);
 extern "C" void f_024E29B8_orig(Cpu* c);
 extern "C" void f_024EFE58_orig(Cpu* c);
 extern "C" void f_024F009C_orig(Cpu* c);
+extern "C" void f_02091C80_orig(Cpu* c);
+extern "C" void f_02093FB8_orig(Cpu* c);
+extern "C" void f_0202E5B8_orig(Cpu* c);
+extern "C" void f_029C4AF0_orig(Cpu* c);
 
 static const uint32_t kAreaTask = GD(0x101D1598);
 static const uint32_t kMiiCentral = GD(0x101D2CC4);
@@ -840,4 +844,69 @@ extern "C" void hook_0226FBC4(Cpu* c) {
 extern "C" void hook_021E0288(Cpu* c) {
     if (!g_return_camera_set && seed_map_return_pose(0, false)) g_return_camera_set = true;
     f_021E0288_orig(c);
+}
+
+// Temp #77 inspection only — LOG, then call orig. Remove after the cutscene root cause is known.
+extern "C" void hook_02091C80(Cpu* c) {
+    static int last_step = -1;
+    int step = (int)interp::logic_steps();
+    if (step - last_step >= 60) {
+        last_step = step;
+        uint32_t self = c->r[3];
+        // StateMethod at +0x17B0: mFactory/+0, mNewStateID/+4, mState/+8, mOldStateID/+C.
+        // FState::mStateID sits at actor+0x17A8.
+        uint32_t factory = self ? ld32(self + 0x17B0u) : 0;
+        uint32_t new_id = self ? ld32(self + 0x17B4u) : 0;
+        uint32_t mstate = self ? ld32(self + 0x17B8u) : 0;
+        uint32_t state_id = self ? ld32(self + 0x17A8u) : 0;
+        uint32_t actor_status = ld32(GD(0x101C30E8));
+        uint32_t status_18 = actor_status ? ld32(actor_status + 0x18u) : 0;
+        LOG("[demo] FinalKoopaDemo::execute self=%08X mState=%08X stateID=%08X newID=%08X factory=%08X status18=%08X step=%d",
+            self, mstate, state_id, new_id, factory, status_18, step);
+    }
+    f_02091C80_orig(c);
+}
+
+// FinalKoopaDemo::initialize — mDemoScrollX = BgScrollMgr[+0xD0] + 176.
+extern "C" void hook_02093FB8(Cpu* c) {
+    uint32_t self = c->r[3];
+    uint32_t scroll = ld32(GD(0x101E7C54));
+    float d0 = scroll ? (float)ldf32(scroll + 0xD0u) : -1.f;
+    f_02093FB8_orig(c);
+    float line = self ? (float)ldf32(self + 0x1830u) : -1.f;
+    LOG("[demo] FinalKoopaDemo init self=%08X scroll=%08X d0=%.1f mDemoScrollX=%.1f", self, scroll, d0, line);
+}
+
+// BossDemo tryStartBattleStDemoFromReady_ — rate-limited gate dump for #77.
+extern "C" void hook_0202E5B8(Cpu* c) {
+    uint32_t self = c->r[3];
+    static int last_step = -1;
+    static int calls = 0;
+    calls++;
+    int step = (int)interp::logic_steps();
+    if (self && (calls <= 3 || step - last_step >= 30)) {
+        last_step = step;
+        float scroll_x = (float)ldf32(self + 0x1830u);
+        float need = scroll_x - 48.f;
+        uint32_t pos_tbl = ld32(GD(0x101E1E14));
+        float px = -1.f;
+        if (pos_tbl) {
+            uint32_t pos = ld32(pos_tbl + 0x20u);
+            if (pos) px = (float)ldf32(pos);
+        }
+        uint32_t boss_id = ld32(self + 0x17D4u);
+        uint32_t state = ld32(self + 0x17B0u);
+        LOG("[demo] Ready gate #%d self=%08X px=%.0f need=%.0f scrollX=%.0f bossId=%08X state=%08X", calls, self, px,
+            need, scroll_x, boss_id, state);
+    }
+    f_0202E5B8_orig(c);
+}
+
+extern "C" void hook_029C4AF0(Cpu* c) {
+    // Ready 0x101F0AA0, BattleStDemo 0x101F0AC4.
+    if (c->r[4] == 0x101F0AA0u)
+        LOG("[demo] -> Ready method=%08X", c->r[3]);
+    if (c->r[4] == 0x101F0AC4u)
+        LOG("[demo] -> BattleStDemo method=%08X", c->r[3]);
+    f_029C4AF0_orig(c);
 }

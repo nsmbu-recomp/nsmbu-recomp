@@ -23,8 +23,10 @@ Read the listing to write the function.
 Prove a written body with `tools/verify/verify.py`.
 When `tools/decomp_build/drop.txt` does not name that source, prove it with the decomp build as well.
 The `decomp-build` skill is the boot procedure.
-Leave `vendor/decomp` and the parent gitlink for the user to review.
-The user commits that diff.
+Leave `vendor/decomp` uncommitted for human review.
+Append one bullet for this piece to `vendor/decomp/CHANGELOG.md` under today's `## YYYY-MM-DD` heading.
+Record decomp progress only in that date-only file.
+Commit inside `vendor/decomp` and bump the parent gitlink only when the user asks.
 
 Copy this list into TodoWrite before step 1.
 Keep exactly one item `in_progress`.
@@ -36,7 +38,7 @@ Cancel `Write the body` and `Check the body` unless the parent asked for the bod
 - [ ] Put the declaration in `vendor/decomp`
 - [ ] Write the body
 - [ ] Check the body
-- [ ] Leave the diff for the user to review
+- [ ] Leave the diff and changelog note uncommitted
 
 1. Resolve the address, the symbol, and the parameters.
    An address is `0x` plus eight hex digits.
@@ -99,13 +101,15 @@ Cancel `Write the body` and `Check the body` unless the parent asked for the bod
    The final message includes that result.
    Leave the files for the user to review.
 
-6. Leave the diff for the user to review.
+6. Leave the diff and changelog note uncommitted for human review.
    A declaration-only run skips step 5 and starts here.
-   Suggest `Declare <symbol>.` when you wrote only the declaration.
-   Suggest `Decompile <symbol>.` when you wrote the body.
-   The diff is the header and the source under `vendor/decomp`.
-   The user commits inside `vendor/decomp`, then stages only `vendor/decomp` in this repo.
-   Done when the final message is the declaration, the suggested message, and the body when you wrote it.
+   Append one bullet for this piece under today's `## YYYY-MM-DD` in `vendor/decomp/CHANGELOG.md`.
+   Add that date heading at the top when it is missing.
+   Use `### Declared` for a declaration-only run and `### Decompiled` when you wrote the body.
+   Name the symbol (and address when useful) in that bullet.
+   Leave every path under `vendor/decomp` uncommitted.
+   Leave the parent gitlink unchanged.
+   Done when the final message is the declaration, the decomp changelog bullet, and the body when you wrote it.
 
 The parent schedules workers from `.cursor/skills/decompile/SKILL.md`.
 Leave a header that another worker owns.
