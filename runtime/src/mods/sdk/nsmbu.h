@@ -81,4 +81,8 @@ struct ActorProbe {
 
 bool probe_actors(int limit, float radius, ActorProbe& out, std::string& err);
 
+// Zero Boss::mLifeHP on the first live actor with that profile and call
+// Boss::startBattleEdDemo (sets ActorStatus BossDemo mIsBattleEdDemo).
+bool force_boss_end(uint32_t profile, std::string& err);
+
 }

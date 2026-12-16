@@ -74,7 +74,7 @@ std::deque<PictureWait> g_pictures;
 std::deque<std::string> g_out_lines;
 std::atomic<bool> g_quit{false};
 
-enum class GuestOp { Status, Leave, Goto, Ui, Actors, Teleport, DebugDump };
+enum class GuestOp { Status, Leave, Goto, Ui, Actors, Teleport, DebugDump, ForceDamage };
 
 struct GuestJob {
     int id = 0;
@@ -88,6 +88,7 @@ struct GuestJob {
     int player = 0;
     int area = 0;       // 1-based courseN.bin; 0 = default
     int entrance = -1;  // NextGoto id; -1 = unset
+    uint32_t profile = 0;
 };
 std::deque<GuestJob> g_jobs;
 thread_local bool g_servicing = false;
@@ -614,6 +615,20 @@ void handle_request(const mods::json::Value& req) {
         g_jobs.push_back(std::move(job));
         return;
     }
+    if (cmd == "force_damage") {
+        const auto& pv = req.get("profile");
+        if (pv.type != mods::json::Value::Number || pv.number <= 0) {
+            queue_line(response_err(id, "force_damage needs profile"));
+            return;
+        }
+        GuestJob job;
+        job.id = id;
+        job.op = GuestOp::ForceDamage;
+        job.profile = (uint32_t)pv.number;
+        std::lock_guard<std::mutex> lk(g_mu);
+        g_jobs.push_back(std::move(job));
+        return;
+    }
     if (cmd == "quit") {
         g_quit.store(true);
         queue_line(response_ok(id));
@@ -790,6 +805,15 @@ void run_teleport(const GuestJob& job) {
     queue_line(response_ok(job.id));
 }
 
+void run_force_damage(const GuestJob& job) {
+    std::string err;
+    if (!mods::scene::force_boss_end(job.profile, err)) {
+        queue_line(response_err(job.id, err.empty() ? "force_damage failed" : err));
+        return;
+    }
+    queue_line(response_ok(job.id));
+}
+
 }
 
 void guest_service() {
@@ -822,6 +846,8 @@ void guest_service() {
             run_goto(job);
         else if (job.op == GuestOp::Teleport)
             run_teleport(job);
+        else if (job.op == GuestOp::ForceDamage)
+            run_force_damage(job);
     }
 }
 

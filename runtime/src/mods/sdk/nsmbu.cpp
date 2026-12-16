@@ -31,6 +31,8 @@ const uint32_t kPlayerMgrSingleton = GD(0x101E6994);
 const uint32_t kActorMgrSingleton = GD(0x101C30C8);
 const uint32_t kProfileList = GD(0x101ED8DC);
 const uint32_t kActorMgrCreateLater = GC(0x02009954);
+const uint32_t kBossStartBattleEdDemo = GC(0x0202BFBC);
+const uint32_t kActorStatus = GD(0x101C30D0);
 const uint32_t kTypeInfoActor = GD(0x101E9CC0);
 const uint32_t kCourseSelectInstance = GD(0x101CC96C);
 const uint32_t kCourseTaskInstance = GD(0x101D15F0);
@@ -146,6 +148,10 @@ constexpr uint32_t kScaleZ = 0x98u;
 constexpr uint32_t kActorMode = 0x500u;
 constexpr uint32_t kNowBgCross = 0x1AC8u;
 constexpr uint32_t kBgCrossIsFoot = 1u;
+constexpr uint32_t kBossLifeHP = 0x1880u;
+constexpr uint32_t kBossDemoIsBattleEd = 0x17CAu;
+constexpr uint32_t kActorStatusDemoOff = 0x18u;
+constexpr uint32_t kFinalKoopaDemoProfile = 691u;
 
 constexpr int kPlayerCount = 4;
 constexpr uint32_t kActorArraySize = 520;
@@ -1411,6 +1417,58 @@ bool probe_actors(int limit, float radius, ActorProbe& out, std::string& err) {
     if (n > limit) n = limit;
     out.count = n;
     for (int i = 0; i < n; i++) out.rows[i] = cand[i].row;
+    err.clear();
+    return true;
+}
+
+bool find_live_profile(uint32_t profile, uint32_t need_bytes, uint32_t& out, std::string& err) {
+    out = 0;
+    uint32_t begin = 0, end = 0;
+    if (!live_actor_range(begin, end, err)) return false;
+    for (uint32_t slot = begin; slot < end; slot += kActorIdxToPtr) {
+        uint32_t actor = 0;
+        std::string local;
+        if (!guest::read_u32(slot, actor, local) || actor == 0) continue;
+        if (!guest_ok(actor, need_bytes, local)) continue;
+        bool is_actor_value = false;
+        if (!actor_is_actor(actor, is_actor_value, local) || !is_actor_value) continue;
+        uint32_t id = 0;
+        if (!actor_profile_id(actor, id, local) || id != profile) continue;
+        out = actor;
+        return true;
+    }
+    err = "actor not found";
+    return false;
+}
+
+bool force_boss_end(uint32_t profile, std::string& err) {
+    if (!t_guest_cpu) {
+        err = "no guest cpu";
+        return false;
+    }
+    if (profile == 0) {
+        err = "profile required";
+        return false;
+    }
+    uint32_t boss = 0;
+    if (!find_live_profile(profile, kBossLifeHP + 4, boss, err)) return false;
+    if (!guest::write_s32(boss + kBossLifeHP, 0, err)) return false;
+
+    // Boss::startBattleEdDemo writes ActorStatus→demo +0x17CA when that ptr is live.
+    // BossDemo::BattleIn polls checkBattleEdDemo and changes state itself — do not
+    // force changeState here (that skips FinalKoopaDemo BattleEd init and stalls).
+    guest_call(t_guest_cpu, kBossStartBattleEdDemo, {boss});
+
+    uint32_t demo = 0;
+    std::string local;
+    uint32_t status = 0;
+    if (guest::read_u32(kActorStatus, status, local) && status != 0)
+        guest::read_u32(status + kActorStatusDemoOff, demo, local);
+    if (demo == 0 || !guest_ok(demo, kBossDemoIsBattleEd + 1, local)) {
+        if (!find_live_profile(kFinalKoopaDemoProfile, kBossDemoIsBattleEd + 1, demo, err))
+            return false;
+    }
+    if (!guest::write_u8(demo + kBossDemoIsBattleEd, 1, err)) return false;
     err.clear();
     return true;
 }

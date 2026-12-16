@@ -196,6 +196,11 @@ def actors(session, limit=None, radius=None):
     return format_actors(exchange(session, payload))
 
 
+def force_damage(session, profile):
+    """Zero Boss::mLifeHP on that profile and start the battle-end demo."""
+    exchange(session, {"cmd": "force_damage", "profile": int(profile)})
+
+
 def picture(session, *paths_):
     if not paths_:
         raise GameError("picture needs paths")

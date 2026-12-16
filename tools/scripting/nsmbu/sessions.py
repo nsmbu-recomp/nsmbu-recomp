@@ -5,6 +5,7 @@ import sys
 
 from . import paths
 from .errors import GameError
+from .wait import UNSET
 
 _cli_session = None
 _cli_parsed = False
@@ -88,6 +89,9 @@ class Session:
     def __init__(self, name="default"):
         self.name = _validate_name(name)
         self._pulse_watch = None
+        self._fails = []
+        self._watch_quiet = UNSET
+        self._watch_stall = UNSET
 
     def url_path(self):
         if self.name == "default":
@@ -202,6 +206,11 @@ class Session:
 
         return commands.actors(self, limit=limit, radius=radius)
 
+    def force_damage(self, profile):
+        from . import commands
+
+        return commands.force_damage(self, profile)
+
     def picture(self, *paths_):
         from . import commands
 
@@ -216,6 +225,29 @@ class Session:
         from . import game
 
         return game.close(self)
+
+    def fail_when(self, pred, message="failed"):
+        """Raise GameError with `message` when `pred(status)` is true in wait/pulse/check."""
+        self._fails.append((pred, message))
+        return self
+
+    def clear_fails(self):
+        """Drop every registered fail_when pred."""
+        self._fails.clear()
+        return self
+
+    def watch(self, quiet=UNSET, stall=UNSET):
+        """Set default still-screen / freeze timers for later wait and pulse.
+
+        Pass only the knobs you want to change. `quiet=5` fails when the screen
+        stays still for 5 seconds. `quiet=None` disables that timer. `stall`
+        is the frozen frame/step budget.
+        """
+        if quiet is not UNSET:
+            self._watch_quiet = quiet
+        if stall is not UNSET:
+            self._watch_stall = stall
+        return self
 
     def wait(self, ready, **kwargs):
         from . import wait as wait_mod

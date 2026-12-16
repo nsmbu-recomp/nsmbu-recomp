@@ -105,7 +105,7 @@ On these three scripts, the first argument is the session when the command omits
 
 ## Fail fast
 
-A wait ends when the goal is met, the game freezes, or the screen stops changing.
+A wait ends when the goal is met, the game freezes, the screen stops changing, or a registered fail fires.
 `session.wait(ready)` polls `status()` until `ready` returns true.
 It raises `GameError` with `stalled` when `frame` and `step` stay still for 20 seconds.
 It raises `GameError` with `no progress` when scene, pack, entering, course, and map stay still for 12 seconds.
@@ -117,10 +117,24 @@ It is 90 seconds unless the call sets another one.
 End the script on `wait` or `check` for the goal.
 Exit 0 means that goal happened.
 
+Register script-wide fails up front so a death or wrong screen cuts the run early:
+
+```python
+session.fail_when(nsmbu.left_course, "mario died")
+session.fail_when(nsmbu.left_pack("1-1"), "left 1-1")
+session.watch(quiet=5)  # still screen fails after 5s on later wait/pulse
+```
+
+`nsmbu.left_course` is true on Map/CourseSelect with `course` off (death or quit).
+`nsmbu.no_player` is true when the player snapshot is missing in a live course.
+`session.clear_fails()` drops the registered preds.
+`wait`, `check`, and `pulse` all honor them.
+`session.watch(quiet=5)` shortens the still-screen timer for later waits and for pulse.
+Pass `quiet=None` on one call, or `session.watch(quiet=None)`, when a load must sit until `timeout`.
+
 Pass `progress` when the goal is a map node or an actor and those screen fields stay still.
 `progress` is a function of the status object.
-Pass `quiet=None` when a load is supposed to sit on one screen until `timeout`.
-Call `session.pulse(status)` inside that loop so a frozen frame still raises.
+Call `session.pulse(status)` inside a custom loop so a frozen frame, a still screen (when watch quiet is set), or a fail_when pred still raises.
 `still=True` also raises when the screen stays still, with the same boot and course-load pause as `wait`.
 Let that `GameError` leave the loop.
 
@@ -161,6 +175,8 @@ frame=120 step=118 scene=CourseTask course=1 map=0 pack=1-1 player=(0, 0, 0)
 session = nsmbu.session("play")
 session.status()
 session.debug_dump()  # same as pressing L; writes logs/debug.txt
+session.fail_when(nsmbu.left_course, "mario died")
+session.watch(quiet=5)
 session.wait(lambda s: s.scene == "CourseTask" and s.pack == "1-1")
 session.check(lambda s: s.scene == "Title")
 session.press("A", frames=20)

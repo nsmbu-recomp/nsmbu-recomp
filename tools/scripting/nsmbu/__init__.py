@@ -20,7 +20,7 @@ sessions.py    Session and nsmbu.session()
 transport.py   the loopback HTTP call to the listener
 formatting.py  the objects and text a script prints
 commands.py    one command (used by Session methods)
-wait.py        wait, check, and pulse on a Session
+wait.py        wait, check, pulse, fail helpers on a Session
 game.py        open() and close() for a Session
 headless.py    scripted_boot() for exit-at-frame runs
 """
@@ -41,6 +41,7 @@ from .paths import (
 from .profiles import profile_name, profile_row, profile_symbol
 from .sessions import Session, cli_session, session
 from . import sessions
+from .wait import left_course, left_pack, no_player
 
 __all__ = [
     "BUTTONS",
@@ -59,6 +60,9 @@ __all__ = [
     "format_actors",
     "format_ui",
     "install_full_save",
+    "left_course",
+    "left_pack",
+    "no_player",
     "profile_name",
     "profile_row",
     "profile_symbol",

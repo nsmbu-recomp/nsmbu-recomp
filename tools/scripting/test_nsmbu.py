@@ -151,6 +151,10 @@ class Calls(unittest.TestCase):
         self.assertEqual(self.seen[0]["limit"], 4)
         self.assertEqual(self.seen[0]["radius"], 10)
 
+    def test_force_damage(self):
+        self.session.force_damage(374)
+        self.assertEqual(self.seen[0], {"cmd": "force_damage", "profile": 374})
+
     def test_screenshot_default(self):
         path = self.session.screenshot()
         self.assertTrue(self.seen[0]["path"].endswith(os.path.join("nsmbu-recomp", "game-shot.png")))
@@ -725,6 +729,85 @@ class WaitFailsFast(unittest.TestCase):
         self.now[0] += 20
         sample["frame"] = 2
         self.session.pulse(sample, clock=self.clock)
+
+    def test_fail_when_cuts_wait_early(self):
+        self.sample = _Sample(scene="CourseSelect", course=False, map=True)
+        self.session.fail_when(nsmbu.left_course, "mario died")
+
+        def pause(_seconds):
+            self.now[0] += 1
+
+        with self.assertRaises(nsmbu.GameError) as caught:
+            self.session.wait(
+                lambda sample: False,
+                timeout=100,
+                quiet=100,
+                stall=100,
+                clock=self.clock,
+                read=lambda: self.sample,
+                pause=pause,
+            )
+        self.assertIn("mario died", str(caught.exception))
+        self.assertLess(self.now[0], 5)
+
+    def test_fail_when_ready_wins(self):
+        self.sample = _Sample(scene="CourseSelect", course=False, map=True)
+        self.session.fail_when(nsmbu.left_course, "mario died")
+        found = self.session.wait(
+            lambda sample: sample.scene == "CourseSelect",
+            clock=self.clock,
+            read=lambda: self.sample,
+            pause=lambda _seconds: None,
+        )
+        self.assertEqual(found.scene, "CourseSelect")
+
+    def test_fail_when_on_pulse(self):
+        self.sample = _Sample(scene="Map", course=False, map=True)
+        self.session.fail_when(nsmbu.left_course, "mario died")
+        with self.assertRaises(nsmbu.GameError) as caught:
+            self.session.pulse(self.sample, clock=self.clock)
+        self.assertIn("mario died", str(caught.exception))
+
+    def test_watch_quiet_shortens_still(self):
+        self.session.watch(quiet=5)
+
+        def pause(_seconds):
+            self.now[0] += 3
+
+        with self.assertRaises(nsmbu.GameError) as caught:
+            self.session.wait(
+                lambda sample: False,
+                timeout=100,
+                stall=100,
+                clock=self.clock,
+                read=lambda: self.sample,
+                pause=pause,
+            )
+        self.assertIn("no progress", str(caught.exception))
+        self.assertLess(self.now[0], 12)
+
+    def test_watch_quiet_on_pulse(self):
+        self.session.watch(quiet=5)
+        self.session.pulse(self.sample, clock=self.clock)
+        self.sample.frame += 1
+        self.sample.step += 1
+        self.now[0] += 5
+        with self.assertRaises(nsmbu.GameError) as caught:
+            self.session.pulse(self.sample, clock=self.clock)
+        self.assertIn("no progress", str(caught.exception))
+
+    def test_left_pack_helper(self):
+        self.sample = _Sample(scene="CourseTask", course=True, pack="1-2")
+        self.session.fail_when(nsmbu.left_pack("1-1"), "left 1-1")
+        with self.assertRaises(nsmbu.GameError) as caught:
+            self.session.pulse(self.sample, clock=self.clock)
+        self.assertIn("left 1-1", str(caught.exception))
+
+    def test_clear_fails(self):
+        self.sample = _Sample(scene="Map", course=False, map=True)
+        self.session.fail_when(nsmbu.left_course, "mario died")
+        self.session.clear_fails()
+        self.session.pulse(self.sample, clock=self.clock)
 
 
 class CloseScript(unittest.TestCase):

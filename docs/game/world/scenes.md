@@ -111,7 +111,9 @@ session.open("1-1")
 session.wait(lambda s: s.scene == "CourseTask" and s.pack == "1-1" and s.course)
 ```
 
-`wait` raises `GameError` when the TV frame and the guest step stop, when the screen stays unchanged off a boot or a course load, or when its budget ends.
+`wait` raises `GameError` when the TV frame and the guest step stop, when the screen stays unchanged off a boot or a course load, when a `session.fail_when` pred matches, or when its budget ends.
+Register death and other wasteful exits up front with `session.fail_when(nsmbu.left_course, "mario died")`.
+Shorten the still-screen timer with `session.watch(quiet=5)`.
 The budget is 90 seconds unless the call passes `timeout`.
 `wait_scene.py` uses a 180 second budget for the same check after `open` already passed `1-1`.
 
