@@ -108,17 +108,17 @@ def line_classes(text):
         return "::".join(names)
 
     while i < n:
+        # Newlines end // comments. Handle that before scanning code tokens.
         if text[i] == "\n":
+            if mode == "line":
+                mode = "code"
             line += 1
             if line < len(scopes):
                 scopes[line] = current()
             i += 1
             continue
         if mode == "line":
-            if text[i] == "\n":
-                mode = "code"
-            else:
-                i += 1
+            i += 1
             continue
         if mode == "block":
             if text.startswith("*/", i):

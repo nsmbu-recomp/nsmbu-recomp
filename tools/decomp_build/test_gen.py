@@ -155,6 +155,46 @@ u32 call(void* obj)
         self.assertIn("decomp::make_fn<u32, void*, u32>(decomp::fn_addr(obj))", out)
 
 
+class Scope(unittest.TestCase):
+    def test_line_comment_does_not_hide_following_class(self):
+        text = """
+// vtbl Address: 0x1003B0F4
+class FireBallBase : public ActorState
+{
+    // Address: 0x02171854
+    virtual void changeZpos()
+    {
+    }
+};
+"""
+        scopes = gen.line_classes(text)
+        lines = text.splitlines()
+        for i, line in enumerate(lines):
+            if "changeZpos" in line or "02171854" in line:
+                self.assertEqual(scopes[i], "FireBallBase", msg="line %d %r scope=%r" % (i + 1, line, scopes[i]))
+
+    def test_header_method_wrap_uses_self(self):
+        with tempfile.TemporaryDirectory() as root:
+            write_tree(root, {
+                "include/bullet/Toy.h": """
+// vtbl Address: 0x10000000
+class Toy
+{
+public:
+    // Address: 0x02171854
+    virtual void changeZpos()
+    {
+    }
+};
+""",
+            })
+            funcs, _skipped = gen.collect(root, os.path.join(root, "hooks"))
+            self.assertEqual(len(funcs), 1)
+            text = "\n".join(funcs[0].call)
+            self.assertIn("auto* self = reinterpret_cast<Toy*>", text)
+            self.assertIn("self->Toy::changeZpos()", text)
+
+
 class Glue(unittest.TestCase):
     def test_opted_in_source_is_written_under_glue(self):
         with tempfile.TemporaryDirectory() as root:
