@@ -722,7 +722,12 @@ class Recompiler:
         if interior:
             icases = []
             for slot, label in sorted(interior):
-                if self.cur_start <= label < self.cur_end:
+                # Prefer the slot instruction (usually `b label`) when it lives in this
+                # body so out-of-function labels still re-enter correctly. Fall back to
+                # the branch target when only that label is local (classic switch cases).
+                if self.cur_start <= slot < self.cur_end:
+                    icases.append("case 0x%08Xu: goto L_%08X;" % (slot, slot))
+                elif self.cur_start <= label < self.cur_end:
                     icases.append("case 0x%08Xu: goto L_%08X;" % (slot, label))
             if icases:
                 out.append("    if (c->pc != 0x%08Xu) { switch (c->pc) { %s default: break; } }" % (

@@ -97,20 +97,32 @@ def main(argv):
     nsmbu.settings(cheatsEnabled=True, infiniteTime=True, superStar=False, noclip=False)
     shot("probe-start.png")
 
+    # BattleStDemo often yanks Mario while the stick is still held (stall near the
+    # scroll line, then a large X jump). Detect that during the approach, not only
+    # during the neutral wait afterward.
+    stalled_x = None
+    yanked = False
     for i in range(40):
         x, y = player_xy(nsmbu.status())
         print(f"walk i={i} x={x:.0f} y={y:.0f}", flush=True)
+        if stalled_x is not None and x - stalled_x > 200:
+            yanked = True
+            print(f"demo yank from {stalled_x:.0f} to {x:.0f}", flush=True)
         if x >= CROSS_X:
             break
+        before = x
         hold_stick(1.0, 0.0, 40)
+        after, _ = player_xy(nsmbu.status())
+        if before >= 1850 and abs(after - before) < 8:
+            stalled_x = after
     hold_stick(0, 0, 10)
     shot("probe-crossed.png")
     x, y = player_xy(nsmbu.status())
     print(f"crossed x={x:.0f} y={y:.0f}; waiting for demo walk", flush=True)
 
-    # Neutral stick: a started BattleStDemo forces Mario via setControlDemoWalk.
+    # Neutral stick: catch a late setControlDemoWalk if the yank was missed above.
     start_x = x
-    moved = False
+    moved = yanked
     for t in range(25):
         time.sleep(0.4)
         st = nsmbu.status()
@@ -124,6 +136,8 @@ def main(argv):
         if t in (5, 12, 20):
             shot(f"probe-wait-{t}.png")
 
+    if moved and yanked:
+        shot("probe-demo.png")
     print(nsmbu.log(tag="demo", lines=40), flush=True)
     if moved:
         print("RESULT demo-walk", flush=True)

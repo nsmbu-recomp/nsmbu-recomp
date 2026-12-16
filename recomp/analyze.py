@@ -103,8 +103,15 @@ class Program:
                 count = 0
                 while self.in_text(t + 4 * count) and (self.word(t + 4 * count) >> 26) == 18 and not (self.word(t + 4 * count) & 3):
                     count += 1
+            # Vtable method thunks are often a run of `b callee` words with each word
+            # address-taken. A real switch table is only referenced at its base.
+            if self._jump_table_slots_addr_taken(t, count) > 1:
+                continue
             self.jump_tables[t - 4] = (t, count)
         self._find_bctr_branch_islands()
+
+    def _jump_table_slots_addr_taken(self, base, count):
+        return sum(1 for i in range(count) if (base + 4 * i) in self.code_refs)
 
     def _branch_island_count(self, base):
         count = 0
@@ -128,6 +135,8 @@ class Program:
                     continue
                 count = self._branch_island_count(base)
                 if count < 2:
+                    continue
+                if self._jump_table_slots_addr_taken(base, count) > 1:
                     continue
                 self.jump_tables[bctr] = (base, count)
                 break

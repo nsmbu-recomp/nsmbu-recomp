@@ -8,7 +8,7 @@ Each update opens with a short summary, then New, Changed, and Fixed.
 
 ## [Unreleased]
 
-Directed course boots use `--open` with `--save` only, and backgrounds stay correct after pipes and level finishes on strict Android GPUs (#137).
+The Peach's Castle finale intro starts when you walk in, directed course boots use `--open` with `--save` only, and backgrounds stay correct after pipes and level finishes on strict Android GPUs (#77, #137).
 
 ### Changed
 
@@ -23,6 +23,9 @@ Directed course boots use `--open` with `--save` only, and backgrounds stay corr
   Forms like `1-1:2` on `--open` no longer work.
 
 ### Fixed
+
+- **Peach's Castle finale intro (#77).**
+  Walking into the final arena now starts the Bowser intro cutscene instead of leaving Mario stuck before the fight.
 
 - **Backgrounds after a pipe or a level finish.** The background and terrain no longer glitch or turn black when you leave a pipe or finish a level on Android (#137).
 
