@@ -549,4 +549,35 @@ void after_logic(Cpu* cpu) {
     for (int i = 0; i < 13; i++) cpu->r[i] = gpr[i];
 }
 
+// Super Star is a different cheat. This one must not call setStar.
+bool noclip_guards(uint32_t actor) {
+    if (!actor) return false;
+    if (!g_enabled.load(std::memory_order_relaxed)) return false;
+    if (!g_noclip.load(std::memory_order_relaxed)) return false;
+    if (!ld32(kCourse) || title_course()) return false;
+    for (int player = 0; player < 4; player++) {
+        if (!g_fly[player].on) continue;
+        if (player_actor(player) == actor) return true;
+    }
+    return false;
+}
+
+}
+
+extern "C" void f_02930858_orig(Cpu* c);
+extern "C" void f_029376B8_orig(Cpu* c);
+
+// setDamage, lava, and crush all land in setDamage2. Return 0 means the hit missed.
+extern "C" void hook_02930858(Cpu* c) {
+    if (cheats::noclip_guards(c->r[3])) {
+        c->r[3] = 0;
+        return;
+    }
+    f_02930858_orig(c);
+}
+
+// The pit below the screen does not ask setDamage2. Skip that demo while flying.
+extern "C" void hook_029376B8(Cpu* c) {
+    if (cheats::noclip_guards(c->r[3])) return;
+    f_029376B8_orig(c);
 }

@@ -32,8 +32,11 @@ The switches on this page are saved with the other settings, so they come back o
   The cheat keeps the star going until you turn it off or leave the course.
 - **Noclip** turns off gravity and collision.
   Left and right move Mario, and up and down float him, on the stick or the d-pad.
+  Hits and pits do not kill him while it is on.
+  There is no star music and no rainbow.
+  That effect is **Super Star**.
   It works in a course.
-  Turning the cheat off, or leaving the course, gives gravity and collision back.
+  Turning the cheat off, or leaving the course, gives gravity, collision, and normal damage back.
 
 ## Spawn
 

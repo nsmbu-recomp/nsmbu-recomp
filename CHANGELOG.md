@@ -14,6 +14,11 @@ Directed course boots use `--open` with `--save` only, and backgrounds stay corr
 
 - **Frame rate settings label.** **Settings → Graphics → Frame rate** no longer says experimental.
 
+- **Noclip keeps Mario alive.**
+  With **Noclip** on, hits and pits do not kill Mario.
+  This is not **Super Star**.
+  There is no star music and no rainbow.
+
 - **`--open` takes only the course pack.** Use `--open 1-1` with `--save 2` or `--save 3` for the other Mario save files.
   Forms like `1-1:2` on `--open` no longer work.
 

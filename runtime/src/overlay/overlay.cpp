@@ -1548,7 +1548,7 @@ void tab_cheats() {
         cheats::set_noclip(v);
         hostui::post([v] { hostui::set("noclip", v ? "1" : "0"); });
     }
-    help("Turns off gravity and collision. Up and down float. Left and right move.");
+    help("Turns off gravity and collision. Hits and pits do not kill. Up and down float. Left and right move.");
 
     heading("Spawn");
     ImGui::BeginDisabled(!on);
