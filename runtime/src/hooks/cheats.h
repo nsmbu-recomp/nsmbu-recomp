@@ -20,6 +20,8 @@ bool super_star();
 void set_super_star(bool on);
 bool noclip();
 void set_noclip(bool on);
+// Snap the player actor to world x,y,z. Syncs the Noclip fly target when flying.
+bool teleport(float x, float y, float z, int player = 0);
 void request_power(int mode);
 void spawn_yoshi();
 int pending_power();

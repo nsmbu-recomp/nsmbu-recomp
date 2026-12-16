@@ -26,6 +26,7 @@
 #ifdef NSMBU_VULKAN
 #include "gfx/vulkan/api.h"
 #endif
+#include "hooks/cheats.h"
 #include "hooks/interp.h"
 #include "hooks/map_menu_settings.h"
 #include "mods/mod_json.h"
@@ -72,7 +73,7 @@ std::deque<PictureWait> g_pictures;
 std::deque<std::string> g_out_lines;
 std::atomic<bool> g_quit{false};
 
-enum class GuestOp { Status, Leave, Goto, Ui, Actors };
+enum class GuestOp { Status, Leave, Goto, Ui, Actors, Teleport };
 
 struct GuestJob {
     int id = 0;
@@ -80,6 +81,10 @@ struct GuestJob {
     std::string code;
     int limit = 16;
     float radius = 0;
+    float x = 0;
+    float y = 0;
+    float z = 0;
+    int player = 0;
 };
 std::deque<GuestJob> g_jobs;
 thread_local bool g_servicing = false;
@@ -502,6 +507,26 @@ void handle_request(const mods::json::Value& req) {
         g_jobs.push_back(std::move(job));
         return;
     }
+    if (cmd == "teleport") {
+        const auto& xv = req.get("x");
+        const auto& yv = req.get("y");
+        const auto& zv = req.get("z");
+        if (xv.type != mods::json::Value::Number || yv.type != mods::json::Value::Number ||
+            zv.type != mods::json::Value::Number) {
+            queue_line(response_err(id, "missing x, y, or z"));
+            return;
+        }
+        GuestJob job;
+        job.id = id;
+        job.op = GuestOp::Teleport;
+        job.x = float(xv.number);
+        job.y = float(yv.number);
+        job.z = float(zv.number);
+        if (req.get("player").type == mods::json::Value::Number) job.player = int(req.get("player").number);
+        std::lock_guard<std::mutex> lk(g_mu);
+        g_jobs.push_back(std::move(job));
+        return;
+    }
     if (cmd == "quit") {
         g_quit.store(true);
         queue_line(response_ok(id));
@@ -670,6 +695,14 @@ void run_goto(const GuestJob& job) {
     queue_line(response_ok(job.id));
 }
 
+void run_teleport(const GuestJob& job) {
+    if (!cheats::teleport(job.x, job.y, job.z, job.player)) {
+        queue_line(response_err(job.id, "no player"));
+        return;
+    }
+    queue_line(response_ok(job.id));
+}
+
 }
 
 void guest_service() {
@@ -688,6 +721,8 @@ void guest_service() {
             run_leave(job);
         else if (job.op == GuestOp::Goto)
             run_goto(job);
+        else if (job.op == GuestOp::Teleport)
+            run_teleport(job);
     }
 }
 

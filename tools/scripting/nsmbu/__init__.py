@@ -41,6 +41,7 @@ from .commands import (
     screenshot,
     status,
     stick,
+    teleport,
     ui,
 )
 from .errors import GameError
@@ -114,6 +115,7 @@ __all__ = [
     "status",
     "status_line",
     "stick",
+    "teleport",
     "ui",
     "wait",
 ]

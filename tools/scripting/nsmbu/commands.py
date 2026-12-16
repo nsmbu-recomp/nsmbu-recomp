@@ -98,6 +98,23 @@ def goto(place):
     exchange({"cmd": "goto", "place": place})
 
 
+def teleport(x, y, z=None, player=0):
+    """Snap the player to world coordinates. Omit z to keep the current height."""
+    if z is None:
+        snap = status()
+        if not snap.player:
+            raise GameError("no player")
+        z = snap.player["z"]
+    payload = {
+        "cmd": "teleport",
+        "x": float(x),
+        "y": float(y),
+        "z": float(z),
+        "player": int(player),
+    }
+    exchange(payload)
+
+
 def ui():
     return format_ui(exchange({"cmd": "ui"}))
 

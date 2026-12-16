@@ -1,6 +1,6 @@
 ---
 name: scripting
-description: "Drive the live NSMBU debug game from a file in tools/scripting/ that imports nsmbu. Pass -s NAME so the next script uses that same game. Use when you start the game, press a button, move a stick, read status, take a screenshot, or close the game. Name levels, scenes, and menus from docs/game/."
+description: "Drive the live NSMBU debug game from a file in tools/scripting/ that imports nsmbu. Pass -s NAME so the next script uses that same game. Use when you start the game, press a button, stick, teleport, fly with Noclip, read status, screenshot, or close the game. Name places from docs/game/."
 ---
 
 # scripting
@@ -30,7 +30,7 @@ That folder maps player language to the strings this API accepts.
 | Midway, Star Coins, `cp` | `docs/game/modes/progress.md` |
 | Luigi U or combo dump | `docs/game/modes/luigi-u.md` |
 | 21:9 or ultrawide screenshots | `docs/game/presentation/layouts.md` |
-| `open`, `goto`, and `--open` | `docs/game/script/scripting.md` |
+| `open`, `goto`, `teleport`, and `--open` | `docs/game/script/scripting.md` |
 
 Pass `-s NAME` on the command.
 `--session NAME` is the same flag.
@@ -160,6 +160,7 @@ nsmbu.check(lambda s: s.scene == "Title")
 nsmbu.press("A", frames=20)
 nsmbu.stick(0, 1, frames=20)
 nsmbu.rstick(0, -1)
+nsmbu.teleport(1000, -200)
 nsmbu.screenshot("shot.png")
 nsmbu.log(tag="scripting", lines=40)
 nsmbu.leave()
@@ -178,6 +179,40 @@ nsmbu.close()
 `nsmbu.press` takes a button name or a hex value. `frames` defaults to 20.
 Button names: `A` `B` `X` `Y` `L` `R` `ZL` `ZR` `Plus` `Minus` `Home` `Up` `Down` `Left` `Right`.
 `nsmbu.stick` and `nsmbu.rstick` take `x` and `y` from -1 to 1.
+
+## Teleport
+
+`nsmbu.teleport(x, y, z=None, player=0)` snaps the player to those world coordinates.
+Omit `z` to keep the current height.
+The values match `status().player`.
+Raise when there is no player actor yet.
+Turn **Noclip** on before a mid-air snap so gravity does not drop him.
+A stick fly still works, teleport is the fast path when you already know the goal.
+`tools/scripting/teleport_smoke.py` is the pattern.
+
+## Fly
+
+Cross a course with **Noclip**.
+Gravity, collision, hits, and pits stay off, so the stick is the whole path.
+Prefer `nsmbu.teleport` when the goal coordinates are known, use the stick for a short crawl or a watch loop.
+Leave **Super Star** off unless the check is the star itself.
+That cheat plays the star music and paints the rainbow.
+`tools/scripting/noclip_alive.py` is the pattern.
+
+Turn **Noclip** on after Mario is standing in the course.
+A saved `noclip=1` in `nsmbu/sessions/NAME/settings.ini` starts the next launch already flying, before he spawns.
+Write `noclip=0` and `superStar=0` in that file before `nsmbu.open` when this session flew last time.
+Open the cheats tab, turn on **Enable cheats** and **Noclip**, and close the overlay before the stick moves him.
+Turn on **Infinite time** when the path is longer than the course timer.
+
+Positive `x` on `nsmbu.stick` is right and positive `y` is up.
+Read `status().player` after the hold and hold again until `x` or `y` has reached the goal.
+`actors()` omits that player.
+A directed open can keep `scene=Map` and player `z` at 3000 while he is already on the floor.
+He is standing when `abs(x) > 50` and `y < -200`.
+The course is still up when `nsmbu.exchange({"cmd": "status"})` reports `area` and `course`.
+Turn **Noclip** off when a later check needs gravity or damage.
+
 `nsmbu.screenshot` writes a PNG and returns the path.
 With no path, the file is `game-shot-NAME.png` under the system temp `nsmbu-recomp` directory.
 `nsmbu.log` returns the newest lines. `tag` keeps lines that contain that log tag. `lines` defaults to 40.

@@ -114,6 +114,21 @@ class Calls(unittest.TestCase):
         nsmbu.goto("1-1")
         self.assertEqual(self.seen[0], {"cmd": "goto", "place": "1-1"})
 
+    def test_teleport(self):
+        nsmbu.teleport(100, 200, 300)
+        self.assertEqual(
+            self.seen[0],
+            {"cmd": "teleport", "x": 100.0, "y": 200.0, "z": 300.0, "player": 0},
+        )
+
+    def test_teleport_keeps_z(self):
+        nsmbu.teleport(10, 20)
+        self.assertEqual(self.seen[0]["cmd"], "status")
+        self.assertEqual(
+            self.seen[1],
+            {"cmd": "teleport", "x": 10.0, "y": 20.0, "z": 3.0, "player": 0},
+        )
+
     def test_actors(self):
         nsmbu.actors(limit=4, radius=10)
         self.assertEqual(self.seen[0]["limit"], 4)

@@ -87,6 +87,7 @@ The sentence beside the digits uses world and course tags in the game; see [cour
 | `step` | guest step counter |
 
 Use `player` for movement checks inside a level.
+`nsmbu.teleport(x, y, z)` snaps to those coordinates; see [scripting.md](../script/scripting.md#teleport-in-a-course).
 On the map, prefer `map_x` / `map_y` from the full status object.
 
 ## Wait recipes

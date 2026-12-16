@@ -63,6 +63,18 @@ Unknown strings must parse as a pack `world-course`.
 Both numbers are decimal.
 World is `1` through `9` for story archives.
 
+## Teleport in a course
+
+Snap Mario to world coordinates from `status().player`:
+
+```python
+nsmbu.teleport(1000, -200)       # keep current z
+nsmbu.teleport(1000, -200, 0)    # set x, y, z
+```
+
+Turn on **Noclip** before a mid-air snap so gravity does not drop him.
+Full API notes are in the [scripting skill](../../../.cursor/skills/scripting/SKILL.md).
+
 ## Read where you are
 
 ```python

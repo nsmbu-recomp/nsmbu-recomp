@@ -506,6 +506,27 @@ bool super_star() { return g_super_star.load(std::memory_order_relaxed); }
 void set_super_star(bool on) { g_super_star.store(on, std::memory_order_relaxed); }
 bool noclip() { return g_noclip.load(std::memory_order_relaxed); }
 void set_noclip(bool on) { g_noclip.store(on, std::memory_order_relaxed); }
+
+bool teleport(float x, float y, float z, int player) {
+    if (player < 0 || player > 3) return false;
+    const uint32_t actor = player_actor(player);
+    if (!actor) return false;
+    const float dx = x - fval(ld32(actor + kPos));
+    const float dy = y - fval(ld32(actor + kPos + 4));
+    const float dz = z - fval(ld32(actor + kPos + 8));
+    st32(actor + kPos, fbits(x));
+    st32(actor + kPos + 4, fbits(y));
+    st32(actor + kPos + 8, fbits(z));
+    shift_player(actor, dx, dy, dz);
+    zero_motion(actor);
+    if (g_fly[player].on) {
+        g_fly[player].x = x;
+        g_fly[player].y = y;
+        g_fly[player].z = z;
+    }
+    return true;
+}
+
 void request_power(int mode) {
     if (mode < 0 || mode > 8) return;
     g_power_req.store(mode, std::memory_order_relaxed);
