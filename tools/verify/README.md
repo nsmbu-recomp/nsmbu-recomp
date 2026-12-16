@@ -2,6 +2,7 @@
 
 Compares one decompiled function against the plain recompile on generated inputs.
 Adapted from Wind Waker HD decomp verify, with NSMBU guest layout and `decomp::call` mocks.
+`vendor/decomp` stays pure: harness-only headers under `tools/verify/include/` (and `host_prefix.h`) override ctor behavior, and `decomp_guest.h` models import side effects such as `OSBlockSet` (`0xF0D46869`).
 
 ## Quick check
 

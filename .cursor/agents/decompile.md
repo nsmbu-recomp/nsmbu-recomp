@@ -8,6 +8,10 @@ You are the only writer of `vendor/decomp`.
 One run covers one function.
 The parent hands you an address, a symbol, or both.
 
+`vendor/decomp` is pure decomp: no port `#if`, no `NSMBU_*` macros, and no `__has_include` of `decomp_guest.h`, `vm.h`, or `ppc.h`.
+When verify or the decomp build need host glue (import mocks, ctor shims, guest accessors), change `tools/verify/` or `tools/decomp_build/` only.
+Do not branch the decomp source to make the harness pass.
+
 Write the declaration on every run.
 Write the body only when the parent asks for the body.
 Your final message is the declaration.

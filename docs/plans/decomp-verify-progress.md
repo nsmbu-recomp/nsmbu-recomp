@@ -107,7 +107,7 @@ Verify could not compile several units until these landed in `vendor/decomp`:
 - Stubbed `OSBlockSet` / `OSBlockMove` in `tools/verify/src/harness.cpp` so FieldGame links (sead `MemUtil` via `Bitfield`).
 - Matched `Scene::setNextScene` header to the pointer parameter in the cpp body.
 - Added FFL and vendored sead include paths in `tools/verify/verify.py`.
-- Guest no-op `Bitfield` / `Mii::SlotID` ctors under `NSMBU_DECOMP_GUEST_CTORS` so host member ctors do not dirty guest memory before the body.
+- Guest no-op `Bitfield` / `Mii::SlotID` ctors via `tools/verify/include` and `tools/decomp_build/include` header overrides (not `#if` in `vendor/decomp`).
 - Defined `FFLStoreData` (0x60) and restored `SaveMgr` method decls.
 - Harness pins a CourseInfo object at `0x101D18EC` for `sub_024C2230`.
 - `sub_024C2230` matches PPC r3 fallthrough into `clearAllPlayerCoinNums` after the void `setCoinNum` mock.

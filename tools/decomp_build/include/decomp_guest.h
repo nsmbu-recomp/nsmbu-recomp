@@ -1,9 +1,5 @@
 #pragma once
 
-#ifndef NSMBU_DECOMP_GUEST_CTORS
-#define NSMBU_DECOMP_GUEST_CTORS 1
-#endif
-
 #include <cstdint>
 #include <cstring>
 #include <type_traits>

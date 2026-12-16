@@ -1,14 +1,12 @@
 #pragma once
 
-#ifndef NSMBU_DECOMP_GUEST_CTORS
-#define NSMBU_DECOMP_GUEST_CTORS 1
-#endif
-
 #include <cstdint>
 #include <cstring>
 #include <type_traits>
 
 #include "harness_api.h"
+
+extern "C" void vm_st8(uint32_t ea, uint8_t v);
 
 /* Harness stand-in for tools/decomp_build/include/decomp_guest.h.
  * decomp::call records the target and the argument registers, then returns a mock.
@@ -58,9 +56,25 @@ inline void arg_f32(int slot, float value) {
     c->f[1 + slot].ps1 = value;
 }
 
+inline void apply_import_side_effect(uint32_t fn) {
+    Cpu* c = vm_cpu();
+    if (!c)
+        return;
+    /* coreinit OSBlockSet import; same slot MainGame and FieldPlayerData call through decomp::call. */
+    if (fn == 0xF0D46869u) {
+        const uint32_t dst = c->r[3];
+        const uint8_t val = static_cast<uint8_t>(c->r[4]);
+        const uint32_t size = c->r[5];
+        for (uint32_t i = 0; i < size; ++i)
+            vm_st8(dst + i, val);
+        c->r[3] = dst;
+    }
+}
+
 inline void finish(CallFrame frame, uint32_t fn) {
     Cpu* c = vm_cpu();
     vm_note_call(fn);
+    apply_import_side_effect(fn);
     if (!frame.live || !c) return;
     c->r[1] = frame.sp;
     c->lr = frame.lr;

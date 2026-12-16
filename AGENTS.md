@@ -3,6 +3,10 @@
 ## Rules
 
 - Never commit any game files to the repo they must always be gitignored.
+- `vendor/decomp` is pure decomp only.
+  No port `#if`, no `NSMBU_*` toggles, no `__has_include` of harness or guest-memory headers, and no `#define NSMBU_*` before includes.
+  Verify, decomp-build glue, ctor shims, and import mocks live under `tools/verify/` and `tools/decomp_build/` (include-path overrides, `host_prefix.h`, `decomp_guest.h`, harness).
+  Decompile agents must not add conditional compilation to dodge the harness; fix the external harness instead.
 - For automated headless checks, add or run a script under `tools/scripting/` (for exit-at-frame env boots, use `headless_boot.py`; see `docs/developer/automation.md`).
 - Before you finish a change, run an automated script that can fail it.
   Read the log and each screenshot that script writes.

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Smoke tests for tools/decomp helpers."""
 import os
+import re
 import subprocess
 import sys
 import unittest
@@ -32,6 +33,29 @@ class DecompToolsTest(unittest.TestCase):
         )
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("hook slots", r.stdout)
+
+    def test_vendor_decomp_no_port_ifdef(self):
+        """vendor/decomp game sources must not branch on port-only macros or harness headers."""
+        roots = [os.path.join(DECOMP, "src"), os.path.join(DECOMP, "include")]
+        bad = re.compile(
+            r"^\s*#\s*(if|ifdef|ifndef|elif)\b.*("
+            r"NSMBU_|__has_include\s*\(\s*\"(decomp_guest|vm|ppc)\."
+            r")",
+            re.M,
+        )
+        define_bad = re.compile(r"^\s*#\s*define\s+NSMBU_", re.M)
+        for root in roots:
+            for dirpath, _, files in os.walk(root):
+                for name in files:
+                    if not name.endswith((".cpp", ".h", ".hpp")):
+                        continue
+                    path = os.path.join(dirpath, name)
+                    with open(path, encoding="utf-8", errors="replace") as fh:
+                        text = fh.read()
+                    if bad.search(text):
+                        self.fail("%s uses port/harness #if (keep glue in tools/verify or tools/decomp_build)" % path)
+                    if define_bad.search(text):
+                        self.fail("%s defines NSMBU_* before include (use external headers only)" % path)
 
     def test_course_task_prepare_no_ppc_comments(self):
         course_task = os.path.join(DECOMP, "src", "game", "CourseTask.cpp")
