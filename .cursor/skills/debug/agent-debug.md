@@ -44,6 +44,7 @@ There is no `nsmbu scenario` command.
 
 This loop can fail a live picture of a course, the world map, file select, or the pause menu.
 The live-control interface is the `scripting` skill (`.cursor/skills/scripting/SKILL.md`).
+Player names for the course, the screen, the power-up, and the menu are in `docs/game/`.
 Write the check as a file in `tools/scripting/` and leave it there. Run an existing file when it already does this check.
 Pass `-s NAME` on the command so the next script uses that game. `python tools/scripting/<file>.py -s NAME` runs it.
 `nsmbu.open()` starts the game with no audio.

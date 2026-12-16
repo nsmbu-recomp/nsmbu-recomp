@@ -12,7 +12,7 @@ The runtime has a native boot skip.
 `nsmbu run W-C`, `nsmbu launch W-C`, and `nsmbu open W-C`
 pass `--open W-C`.
 The native skip uses save file 1 by default.
-`W-C:F` selects file 1, 2, or 3.
+`--save` selects file 1, 2, or 3.
 It presses A on the boot GamePad popup, forces the title if needed, applies the save,
 and enters the pack.
 The native skip writes `[open]` log lines.
@@ -26,7 +26,7 @@ The native skip runs on each logic step:
 3. Press A up to four times.
 4. If the popup remains, force `kCreatorTitle`.
 5. Wait for `BootScene` (`kCreatorBoot`) to end.
-6. Apply save file 1 by default with `apply_save_file`. `W-C:F` selects file 1, 2, or 3.
+6. Apply save file 1 by default with `apply_save_file`. `--save` selects file 1, 2, or 3.
 7. Call `scene_load_story_transition` for the requested pack.
 8. Stop when `CourseTask` is current.
 

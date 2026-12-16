@@ -20,17 +20,13 @@ class TakeArgs(unittest.TestCase):
         self.assertEqual(p, "2-3")
         self.assertEqual(rest, [])
 
-    def test_pack_save_file(self):
-        s, p, rest = slot.take_args(["1-1:2", "--trace"])
-        self.assertIsNone(s)
-        self.assertEqual(p, "1-1:2")
-        self.assertEqual(rest, ["--trace"])
+    def test_pack_save_file_suffix_rejected(self):
+        with self.assertRaises(SystemExit):
+            slot.take_args(["1-1:2", "--trace"])
 
-    def test_pack_file_is_not_a_slot(self):
-        s, p, rest = slot.take_args(["1-1:1"])
-        self.assertIsNone(s)
-        self.assertEqual(p, "1-1:1")
-        self.assertEqual(rest, [])
+    def test_pack_file_suffix_rejected(self):
+        with self.assertRaises(SystemExit):
+            slot.take_args(["1-1:1"])
 
     def test_bad_pack_file(self):
         for arg in ("1-1:0", "1-1:4", "1-1:", "1-1:12", "1-1:2x"):

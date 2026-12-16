@@ -1,11 +1,24 @@
 ---
 name: scripting
-description: "Drive the live NSMBU debug game from a file in tools/scripting/ that imports nsmbu. Pass -s NAME so the next script uses that same game. Leave the file for the next run. Use when you start the game, press a button, move a stick, read status, take a screenshot, or close the game."
+description: "Drive the live NSMBU debug game from a file in tools/scripting/ that imports nsmbu. Pass -s NAME so the next script uses that same game. Use when you start the game, press a button, move a stick, read status, take a screenshot, or close the game. Name levels, scenes, and menus from docs/game/."
 ---
 
 # scripting
 
 Write each live check as a file in `tools/scripting/`, next to the `nsmbu/` package. Leave that file when the run finishes. Run an existing file when it already does this check. Name the file for the check.
+
+## Gameplay names
+
+Read `docs/game/README.md` before you invent a course token, a scene name, a power-up, or an overlay label.
+That folder maps player language to the strings this API accepts.
+
+| You are naming | Page |
+| --- | --- |
+| A level (`1-1`, Acorn Plains Way, `W101`) | `docs/game/levels.md` |
+| A screen or `status()` field | `docs/game/scenes.md` |
+| A form (Flying Squirrel, Fire Mario) | `docs/game/power-ups.md` |
+| A Settings tab or a pause button | `docs/game/menus.md` |
+| `open`, `goto`, and `--open` | `docs/game/scripting.md` |
 
 Pass `-s NAME` on the command. `--session NAME` is the same flag. The same `-s` on the next script uses that game. Each name is its own process, save, and log.
 

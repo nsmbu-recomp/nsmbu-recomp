@@ -15,6 +15,7 @@ It should name what to do, what counts as pass, and optionally a session name.
 When the parent omits a session name, name the file for the check and use that name.
 
 Before any command, read `.cursor/skills/scripting/SKILL.md` and follow it.
+When the check names a level, a screen, a power-up, or a menu, read `docs/game/README.md` and use those tokens.
 Pass `-s NAME` on every script command for this run. Run those commands from the repo root.
 
 ## Artifacts

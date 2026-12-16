@@ -151,7 +151,6 @@ On macOS the same program is `NSMBU.app/Contents/MacOS/nsmbu`.
 - `--open W-C` opens that course and skips the intro (`1-1`, and so on).
 - `--save` picks the save file for that boot (1, 2, or 3).
   With no number it uses save file 1.
-  `W-C:2` on `--open` is the same as `--save 2`.
 - `--renderer API` chooses `metal` or `vulkan` for this start.
   `--renderer=vulkan` is the same option.
 - `--trace` writes each host library call to the log.

@@ -419,7 +419,7 @@ static void print_help(const char* argv0) {
            "  --trace               Log HLE calls\n"
            "  --renderer API        metal or vulkan (also --renderer=API)\n"
            "  --open W-C            Boot into a course pack with the native intro skip (e.g. 1-1)\n"
-           "  --save [N]            Save file for --open (1, 2, or 3; default 1). Same as W-C:N on --open.\n"
+           "  --save [N]            Save file for --open (1, 2, or 3; default 1).\n"
 #ifdef NSMBU_HAS_METAL
            "  --warm-shaders        Fill the Metal shader cache and exit\n"
 #endif
@@ -430,14 +430,9 @@ static void print_help(const char* argv0) {
            name);
 }
 
-static bool valid_open_pack(const char* s, std::string& pack, uint32_t& file) {
-    file = 0;
+static bool valid_open_pack(const char* s, std::string& pack) {
+    if (strchr(s, ':')) return false;
     const char* end = s + strlen(s);
-    if (const char* colon = strchr(s, ':')) {
-        if (colon[1] < '1' || colon[1] > '3' || colon[2] != '\0') return false;
-        file = (uint32_t)(colon[1] - '1');
-        end = colon;
-    }
     const char* dash = nullptr;
     for (const char* q = s; q != end; ++q) {
         if (*q == '-') {
@@ -557,25 +552,21 @@ int main(int argc, char** argv) {
             apply_save_file_option(file);
         } else if (!strcmp(argv[i], "--open") && i + 1 < argc) {
             std::string pack;
-            uint32_t file = 0;
-            if (!valid_open_pack(argv[++i], pack, file)) {
-                fprintf(stderr, "--open expects a course pack like 1-1, or 1-1:2\n");
+            if (!valid_open_pack(argv[++i], pack)) {
+                fprintf(stderr, "--open expects a course pack like 1-1; use --save for save file 2 or 3\n");
                 print_help(argv[0]);
                 return 1;
             }
             mods::packages::set_open_pack(std::move(pack));
-            mods::packages::set_open_file(file);
         }
         else if (!strncmp(argv[i], "--open=", 7)) {
             std::string pack;
-            uint32_t file = 0;
-            if (!valid_open_pack(argv[i] + 7, pack, file)) {
-                fprintf(stderr, "--open expects a course pack like 1-1, or 1-1:2\n");
+            if (!valid_open_pack(argv[i] + 7, pack)) {
+                fprintf(stderr, "--open expects a course pack like 1-1; use --save for save file 2 or 3\n");
                 print_help(argv[0]);
                 return 1;
             }
             mods::packages::set_open_pack(std::move(pack));
-            mods::packages::set_open_file(file);
         }
 #ifdef NSMBU_HAS_VULKAN
         else if (!strcmp(argv[i], "--renderer-smoke")) renderer_smoke = true;

@@ -1,8 +1,9 @@
 # Documentation
 
-Four folders hold the pages.
+Five folders hold the pages.
 Open the folder that matches the job.
 
+[Game](game/README.md) names levels and places for scripts (`1-1`, map nodes, English titles).
 [Features](features/README.md) is how to use what the port adds.
 [Modding](modding/README.md) is how to install a graphics pack, plus the `--open` notes.
 [Developer](developer/README.md) is how to build, check, and look up a host fact.

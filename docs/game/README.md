@@ -1,0 +1,57 @@
+# Game vocabulary for scripts
+
+These pages name places the way players and scripts talk about them.
+They map those names to pack tokens, map nodes, status fields, forms, and UI strings.
+Host facts such as save bytes and guest addresses stay in [developer/course.md](../developer/course.md).
+
+## Pages
+
+| Question | Page |
+| --- | --- |
+| What is pack `1-1` called on the map? | [levels.md](levels.md) |
+| What screen or mode is the game in? | [scenes.md](scenes.md) |
+| What is Flying Squirrel Mario in a script? | [power-ups.md](power-ups.md) |
+| What do I pass to `overlay_click`? | [menus.md](menus.md) |
+| How do I open a level from a script? | [scripting.md](scripting.md) |
+
+## Pack token
+
+A **pack** is one course archive.
+The token is two numbers with a hyphen: `world-course`.
+Examples are `1-1`, `2-4`, and `8-43`.
+
+The token matches:
+
+- the file stem `content/Common/course_res_pack/<pack>.szs`
+- `status().pack` in a live script
+- `--open <pack>` on launch
+- `nsmbu.open("<pack>")` and `nsmbu.goto("<pack>")`
+
+The second number is the **course slot** in the file name.
+It is not always the small digit printed on the world-map icon.
+Tower, castle, ghost house, and secret courses use high slot numbers.
+See [Course slot types](levels.md#course-slot-types) in [levels.md](levels.md).
+
+## World number
+
+World `1` through `9` are the nine overworlds on the main map.
+World `1` is Acorn Plains.
+The table in [World names](levels.md#world-names) lists every world title.
+
+Worlds `11` through `18` are challenge and multiplayer packs.
+They use the same `world-course` file pattern but are not normal story nodes.
+
+## Map node name
+
+On the overworld, each stop has a **node name** such as `W102` or `W1T0`.
+`nsmbu.exchange({"cmd": "status"})` can return `node_name`.
+[Map nodes](levels.md#map-nodes) in [levels.md](levels.md) explains the pattern.
+Course nodes for ordinary levels follow `W` + world digit + two-digit course index, for example `W101` for pack `1-1`.
+
+## Sources
+
+Level display names on this site follow USA disc content at title version 1.3.0.
+The [NSMBU Modding Wiki course_res_pack table](https://zenith.nsmbu.net/wiki/Filesystem/content/Common/course_res_pack) is the file list we mirror.
+[Mario Wiki](https://www.mariowiki.com/) course and power-up articles match in-game titles.
+[Point tables](https://zenith.nsmbu.net/wiki/World_Maps/Point_Tables) on the modding wiki list map node ids.
+The [Wii U manual](https://csassets.nintendo.com/noaext/image/private/t_KA_PDF_MIN/manual-WiiU-New_Super_Mario_Bros_U?_a=DATAg1AAZAA0) names forms and items in player language.

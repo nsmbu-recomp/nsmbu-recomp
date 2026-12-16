@@ -1,6 +1,6 @@
 ---
 name: debug
-description: "Pick the smallest loop that can fail a change, then read its log and screenshots. Use when deciding how to check a change, for a live game picture, for a scenario compare, or when debugging a port bug."
+description: "Pick the smallest loop that can fail a change, then read its log and screenshots. Use when deciding how to check a change, for a live game picture, for a scenario compare, or when debugging a port bug. A live script names levels, scenes, power-ups, and menus from docs/game/."
 ---
 
 # Debug

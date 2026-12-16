@@ -127,7 +127,7 @@ The load starts at TV frame 200 and waits until the boot threads exist.
 
 `nsmbu run 1-1` does not load a save state.
 It passes `--open 1-1` to the native boot skip.
-The native skip applies the chosen save file (default 1; `--save 2` or `1-1:2`) and enters the pack.
+The native skip applies the chosen save file (default 1; `--save 2`) and enters the pack.
 Any `N-M` token with that shape works the same way.
 A `course_res_pack` file works the same way.
 `nsmbu open game/content/Common/course_res_pack/1-27.szs` starts course `1-27`.
@@ -192,6 +192,7 @@ The native skip applies save file 1, then runs the same story transition as
 The pack string is `world-course` with the numbers players see.
 World is 1 through 9.
 The course number in the name is 1 through 256.
+English titles and map node ids for each pack are in [game/levels.md](../game/levels.md).
 
 `CourseInfo` stores both numbers minus one.
 
@@ -412,7 +413,7 @@ The skip does not call `confirmFile`.
 
 The default skip still calls `apply_save_file(0, world, course, true)`.
 File index 0 is save file 1.
-`W-C:F` passes file index F-1.
+`--save F` passes file index F-1.
 The keyboard confirm can select file 1, file 2, or file 3.
 `apply_save_file` writes `header.last_file`.
 It writes the pack into `CourseInfo` next world and next course.

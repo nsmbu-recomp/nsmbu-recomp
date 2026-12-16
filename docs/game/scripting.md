@@ -1,0 +1,94 @@
+# Script with gameplay names
+
+Use a pack token when you mean a level file.
+Use a place keyword when you mean a menu or the overworld.
+Full API detail is in the [scripting skill](../../.cursor/skills/scripting/SKILL.md) and [commands.md](../developer/commands.md).
+
+| Topic | Page |
+| --- | --- |
+| Level names | [levels.md](levels.md) |
+| Status and scenes | [scenes.md](scenes.md) |
+| Mario forms | [power-ups.md](power-ups.md) |
+| Settings and pause UI | [menus.md](menus.md) |
+
+## Open a course
+
+```python
+import nsmbu
+
+nsmbu.open("1-1")
+# Or: python tools/scripting/wait_scene.py -s play CourseTask 1-1
+print(nsmbu.status().pack)  # 1-1
+```
+
+Launch from the shell with the same token:
+
+```bash
+python tools/scripting/status.py -s play 1-1
+nsmbu run -- --open 1-1
+```
+
+`1-1` is [Acorn Plains Way](levels.md#world-1-acorn-plains).
+Pick any pack from [levels.md](levels.md).
+
+## Jump without restarting
+
+When the debug game is already listening on a session, move in place:
+
+```python
+nsmbu.goto("2-1")   # Stone-Eye Zone
+nsmbu.goto("map")   # overworld for the current save file
+nsmbu.goto("title")
+```
+
+`goto` accepts:
+
+| Place | Meaning |
+| --- | --- |
+| `title` | title screen |
+| `file` or `fileselect` | file-select menu |
+| `map` or `courseselect` | overworld for save file 1 unless `--open` set another file index |
+| `<pack>` | story course, for example `5-37` for The Mighty Cannonship |
+
+Unknown strings must parse as a pack `world-course`.
+Both numbers are decimal.
+World is `1` through `9` for story archives.
+
+## Read where you are
+
+```python
+s = nsmbu.status()
+# frame, step, scene, course, map, pack, player
+
+full = nsmbu.exchange({"cmd": "status"})
+# adds node_name, map_lock, map_x, node_x, map_players on the map
+```
+
+See [scenes.md](scenes.md) for every `scene` value, map fields, and wait recipes.
+
+Match `pack` before you trust a screenshot.
+A directed open can keep `scene=Map` while the course loads; see [course runtime](../developer/course.md#opening-a-course).
+
+## Save file index on open
+
+Default directed open uses save **file 1** (first profile icon).
+Pass `--save` for files 2 or 3:
+
+```bash
+nsmbu run -- --open 1-2 --save 2
+```
+
+This is separate from save-state slot numbers `1` through `5`.
+
+## Leave a course
+
+`nsmbu.leave()` exits to the map without walking the pause menu.
+Saved menu walks are `tools/scripting/map_exit_walk.py` and `map_exit_open.py`.
+
+## Name lookup
+
+1. Start from player words ("world 2 tower", "Lemmy castle").
+2. Find the pack in [levels.md](levels.md).
+3. Pass that token to `open`, `goto`, or `--open`.
+
+Example: "Tilted Tunnel" is pack `1-2`, map node `W102`, file `course_res_pack/1-2.szs`.

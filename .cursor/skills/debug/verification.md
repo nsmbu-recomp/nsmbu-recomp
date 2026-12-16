@@ -101,6 +101,7 @@ The TypeScript playtest runner is gone.
 Headless env-timeline checks use `python3 tools/scripting/headless_boot.py`.
 Live checks use a file in `tools/scripting/` with `-s NAME`.
 A live look uses the `scripting` skill. Write the check as a file in `tools/scripting/` and leave it there.
+Name the level, the screen, the power-up, and the menu from `docs/game/`.
 A command that starts the game follows Stop in that skill.
 
 Registered cases (run `--list` for summaries):
