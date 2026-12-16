@@ -14,6 +14,8 @@
 - Before you finish a change, run an automated script that can fail it.
   Read the log and each screenshot that script writes.
   The `debug` skill is that loop.
+- A long live check is a good fit for a subagent.
+  The top-level agent decides whether to start one.
 
 ## Versions
 

@@ -16,18 +16,10 @@ Run `python3 tools/rpx/ppcdis.py ADDR [COUNT] [RPX]`.
 
 ## Loop
 
-The parent hands you an address, a symbol, or both.
-Resolve the address, the symbol, and the parameters from the prologue and from neighbors in `vendor/decomp`.
-Read `recomp/headers_names.txt` when that file exists.
-Write one or two sentences on the behavior before you edit.
-Put the declaration in the header beside that neighbor.
-The comment record is `// Address: 0xXXXXXXXX` and a description comment, in the neighbor's style.
-Write the body only when the parent asks for the body.
-Take the body from that listing: the instructions, each call, each load and store, and each data address.
-Name each call target.
-When no name exists, write `sub_` plus the address.
-When you wrote the body, the check is step 5 of the agent file.
-Step 6 leaves the diff uncommitted for human review and appends one bullet to [`vendor/decomp/CHANGELOG.md`](../../vendor/decomp/CHANGELOG.md).
+The worker steps are in [`.cursor/agents/decompile.md`](../../.cursor/agents/decompile.md).
+The parent hands the subagent an address, a symbol, or both, and says whether to write the body.
+The subagent writes the declaration on every run and writes the body when asked.
+It leaves `vendor/decomp` uncommitted and adds one bullet to [`vendor/decomp/CHANGELOG.md`](../../vendor/decomp/CHANGELOG.md).
 Commit inside `vendor/decomp` and bump the parent gitlink only when the user asks.
 
 ## Changelog
