@@ -125,6 +125,8 @@ extern "C" uint8_t vm_ld8(uint32_t ea) { return *byte_at(ea); }
 extern "C" void vm_st8(uint32_t ea, uint8_t v) {
     Page* p = materialize(ea);
     p->touched = 1;
+    if (g_candidate)
+        p->dirty = 1;
     p->mem[ea & 0xFFF] = v;
 }
 
@@ -232,6 +234,16 @@ static void record(Cpu* c, uint32_t target) {
 
 extern "C" void vm_call(Cpu* c, uint32_t target) { record(c, target); }
 extern "C" void vm_import(Cpu* c, const char* name) {
+    if (strcmp(name, "imp_coreinit_OSBlockSet") == 0) {
+        const uint32_t dst = c->r[3];
+        const uint8_t val = static_cast<uint8_t>(c->r[4]);
+        const uint32_t size = c->r[5];
+        for (uint32_t i = 0; i < size; ++i)
+            vm_st8(dst + i, val);
+        c->r[3] = dst;
+        record(c, 0xF0D46869u);
+        return;
+    }
     uint32_t h = 2166136261u;
     for (const unsigned char* p = (const unsigned char*)name; *p; ++p)
         h = (h ^ *p) * 16777619u;
@@ -379,6 +391,17 @@ static std::vector<std::pair<uint32_t, uint8_t>> diff_of(bool cand, uint32_t sp)
     return out;
 }
 
+static void write_guest_be32(uint32_t ea, uint32_t value) {
+    Page* page = materialize(ea);
+    const uint32_t off = ea & 0xFFFu;
+    const uint8_t be[4] = {(uint8_t)(value >> 24), (uint8_t)(value >> 16), (uint8_t)(value >> 8),
+                           (uint8_t)value};
+    for (int i = 0; i < 4; i++) {
+        page->mem[off + (uint32_t)i] = be[i];
+        page->initial[off + (uint32_t)i] = be[i];
+    }
+}
+
 static bool same_calls(const std::vector<CallRec>& a, const std::vector<CallRec>& b) {
     if (a.size() != b.size()) return false;
     for (size_t i = 0; i < a.size(); i++) {
@@ -430,6 +453,38 @@ static bool one_input(const VerifyRow& row, uint32_t n, int verbose, char* why, 
         for (uint32_t off = 0; off < 0x600u; off += 0x1000u)
             materialize(task_ea + off);
         in.r[3] = task_ea;
+    }
+    if (strstr(row.name, "clearPersonalSavedata") != nullptr ||
+        strstr(row.name, "setPersonalSavedataVersion") != nullptr ||
+        strstr(row.name, "normalizePersonalSavedataVersion") != nullptr ||
+        strstr(row.name, "startReadPersonalSavedata") != nullptr) {
+        constexpr uint32_t personal_ea = 0x7E200000u;
+        constexpr uint32_t save_mgr_ea = 0x7E210000u;
+        materialize(personal_ea);
+        materialize(save_mgr_ea);
+        const uint32_t ptr_ea = save_mgr_ea + 0x28u;
+        Page* ptr_page = materialize(ptr_ea);
+        const uint32_t ptr_off = ptr_ea & 0xFFFu;
+        const uint8_t be[4] = {(uint8_t)(personal_ea >> 24), (uint8_t)(personal_ea >> 16),
+                               (uint8_t)(personal_ea >> 8), (uint8_t)personal_ea};
+        for (int i = 0; i < 4; i++) {
+            ptr_page->mem[ptr_off + (uint32_t)i] = be[i];
+            ptr_page->initial[ptr_off + (uint32_t)i] = be[i];
+        }
+        in.r[3] = save_mgr_ea;
+
+        if (strstr(row.name, "startReadPersonalSavedata") != nullptr) {
+            constexpr uint32_t delegate_thread_ea = 0x7E220000u;
+            constexpr uint32_t vtable_ea          = 0x7E230000u;
+            constexpr uint32_t send_message_ea    = 0x021A0000u;
+            materialize(delegate_thread_ea);
+            materialize(vtable_ea);
+            write_guest_be32(save_mgr_ea + 0x10u, delegate_thread_ea);
+            write_guest_be32(delegate_thread_ea + 0x0Cu, vtable_ea);
+            write_guest_be32(vtable_ea + 0x1Cu, send_message_ea);
+            const uint32_t status = (hash3(g_seed, n, 99ull) & 1u) ? 1u : 0u;
+            write_guest_be32(save_mgr_ea + 0x14u, status);
+        }
     }
     /* Stock image.bin has 0 at CourseInfo::sInstance; pin a guest object so
      * bodies that lbz through that singleton can score (e.g. sub_024C2230).

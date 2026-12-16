@@ -10,22 +10,23 @@ The parent follows [`.cursor/skills/decompile/SKILL.md`](../../.cursor/skills/de
 Pass `model` on that call.
 Prefer a composer model when the function is short and the control flow is straight.
 Use a grok model when the function is long or the control flow is hard to follow.
-The subagent writes the function.
+Modes are **sketch** (pseudocode stub, default while exploring), **declare**, and **decompile** (verified C++).
 The disassembler is [`tools/rpx/ppcdis.py`](../../tools/rpx/ppcdis.py).
 Run `python3 tools/rpx/ppcdis.py ADDR [COUNT] [RPX]`.
 
 ## Loop
 
 The worker steps are in [`.cursor/agents/decompile.md`](../../.cursor/agents/decompile.md).
-The parent hands the subagent an address, a symbol, or both, and says whether to write the body.
-The subagent writes the declaration on every run and writes the body when asked.
+The parent hands the subagent an address, a symbol, or both, and the mode.
+A sketch is a declaration plus a `/* Sketch: ... */` pseudocode body with no verify.
+A decompile replaces that sketch with verified C++.
 It leaves `vendor/decomp` uncommitted and adds one bullet to [`vendor/decomp/CHANGELOG.md`](../../vendor/decomp/CHANGELOG.md).
 Commit inside `vendor/decomp` and bump the parent gitlink only when the user asks.
 
 ## Changelog
 
-Track each declared or decompiled piece in `vendor/decomp/CHANGELOG.md` under today's `## YYYY-MM-DD` heading (newest first, no versions).
-Use `### Declared` for a declaration-only run and `### Decompiled` when the body landed.
+Track each sketched, declared, or decompiled piece in `vendor/decomp/CHANGELOG.md` under today's `## YYYY-MM-DD` heading (newest first, no versions).
+Use `### Sketched`, `### Declared`, or `### Decompiled`.
 Leave that file and the rest of `vendor/decomp` uncommitted for human review.
 The top-level [`CHANGELOG.md`](../../CHANGELOG.md) is player-facing only, so decomp symbols, addresses, and header work stay in the decomp changelog.
 

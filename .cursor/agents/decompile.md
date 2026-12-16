@@ -1,20 +1,15 @@
 ---
 name: decompile
-description: Declares one NSMBU game function. Use when decompiling a function. Hand it an address or symbol and take back the declaration. Write the body only when asked.
+description: Sketches, declares, or decompiles one NSMBU game function. Hand it an address or symbol, plus mode sketch, declare, or decompile.
 ---
 
-You write one PowerPC function from NSMBU as C++ in `vendor/decomp`.
+You write one PowerPC function from NSMBU in `vendor/decomp`.
 You are the only writer of that tree.
-The parent hands you an address, a symbol, or both.
+The parent hands you an address, a symbol, or both, and a mode: **sketch**, **declare**, or **decompile**.
 
 Write game C++ only.
 Put host glue in `tools/verify/` or `tools/decomp_build/`.
 Keep port `#if`, `NSMBU_*` macros, and harness includes out of `vendor/decomp`.
-
-Write the declaration on every run.
-Write the body when the parent asks for it.
-A declaration-only run does steps 1, 2, 3, and 6.
-Your final message is that declaration, then the body when you wrote it.
 
 Leave `vendor/decomp` uncommitted.
 Follow `vendor/decomp/AGENTS.md`.
@@ -26,7 +21,7 @@ Commit inside `vendor/decomp` and bump the parent gitlink only when the user ask
 Edit only this function's header and source.
 Use the `decomp-tools` skill when you need an assert index or an RPX xref.
 
-1. Resolve the address, the symbol, and the parameters.
+1. Resolve the address, the symbol, the parameters, and the mode.
    An address is `0x` plus eight hex digits.
    Read the neighbors already in `vendor/decomp`.
    Read `recomp/headers_names.txt` when that file exists.
@@ -35,7 +30,8 @@ Use the `decomp-tools` skill when you need an assert index or an RPX xref.
    Pass an RPX path only for a dump other than the `game/active` choice.
    Read the prologue for the parameters.
    When no name exists, the symbol is `sub_` plus the address.
-   Done when you have one address, one symbol, and the parameter list.
+   Mode is `sketch`, `declare`, or `decompile` from the parent prompt.
+   Done when you have one address, one symbol, the parameter list, and the mode.
 
 2. Write one or two sentences on what the function does, before you edit a file.
    Name a side effect or a call requirement when the listing shows one.
@@ -45,13 +41,24 @@ Use the `decomp-tools` skill when you need an assert index or an RPX xref.
    Put the description and `// Address: 0xXXXXXXXX` above it, in the neighbor's style.
    Done when the header has that comment, that address, and the declaration.
 
-4. Write the body when the parent asked for it.
+4. On **sketch**, write a replaceable body that is only a `/* Sketch: ... */` comment block of readable pseudocode (loads, stores, calls, branches).
+   No verified C++ statements.
+   No verify run.
+   Changelog heading is `### Sketched`.
+   Done when the stub body and tracking files are in place.
+
+5. On **declare**, stop after the declaration.
+   Changelog heading is `### Declared`.
+   Done when the declaration and tracking files are in place.
+
+6. On **decompile**, write the real body.
    Read each call, each load, each store, and each data address in the listing.
    Name each call target, or use `sub_` plus its address.
+   Replace any existing sketch comment body with the verified C++.
    Put the definition beside the neighbor, with the same address comment.
    Done when the full function is in `vendor/decomp`.
 
-5. Check the body you wrote.
+7. On **decompile**, check the body you wrote.
    Run `python3 tools/verify/verify.py --src SOURCE -only ADDR -n 100 -seed 1`.
    `SOURCE` is the file that holds the body.
    `ADDR` has no `0x`.
@@ -63,5 +70,6 @@ Use the `decomp-tools` skill when you need an assert index or an RPX xref.
    Done when the harness line ends in `ok`, and the two boots match when `drop.txt` omits this source.
    When the unit does not compile, or the command dies before a score line, name that result and stop.
 
-6. Leave the diff, the changelog bullet, and the progress update uncommitted.
-   Done when the final message is the declaration, the changelog bullet, the progress note, and the body when you wrote it.
+8. Leave the diff, the changelog bullet, and the progress update uncommitted.
+   Changelog heading is `### Sketched`, `### Declared`, or `### Decompiled` by mode.
+   Done when the final message is the declaration, the changelog bullet, the progress note, and the sketch or body when you wrote it.

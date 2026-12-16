@@ -1,6 +1,6 @@
 ---
 name: decompile
-description: "Decompile NSMBU guest code into vendor/decomp. Use when decompiling a function or a call chain, or when the user runs /decompile."
+description: "Decompile or sketch NSMBU guest code into vendor/decomp. Use when exploring a function, sketching pseudocode, decompiling a body, or when the user runs /decompile."
 ---
 
 You are the parent.
@@ -12,17 +12,33 @@ Pass `model` on that call.
 Use a composer model when the function is short and the control flow is straight.
 Use a grok model when the function is long or the control flow is hard to follow.
 
+## Mode
+
+Pick one mode before you queue work.
+
+| Mode | When | Subagent writes |
+| --- | --- | --- |
+| **sketch** | Exploring, RE, "what is this", or no explicit ask for a verified body | Declaration plus a replaceable pseudocode comment body. No verify. |
+| **declare** | User asked only to declare | Declaration only. |
+| **decompile** | User asked to decompile, write the body, or replace a sketch with real C++ | Declaration and verified C++ body. |
+
+Default is **sketch** when the user is exploring guest behavior and has not asked for a verified body.
+A later "decompile this" or "write the real C++" run is **decompile** and replaces the sketch.
+
+While exploring (before or without a subagent), put the same pseudocode into the matching developer doc when the topic is a file or call chain, not only a single address.
+That doc sketch is the map.
+The `vendor/decomp` sketch is the replaceable stub.
+
 1. Turn the request into a queue of functions.
-   Each entry is an address, a symbol, or both.
+   Each entry is an address, a symbol, or both, plus the mode.
    For a call chain, read targets with `python3 tools/rpx/ppcdis.py` and queue an address that has no body yet.
    Keep a function the user named.
-   Done when every entry is one function.
+   Done when every entry is one function and one mode.
 
 2. Launch one `decompile` subagent for the first entry.
-   The prompt names the address, the symbol when you have it, and whether to write the body.
-   Ask for the body when the user said to decompile.
-   Ask for the declaration only when the user said to declare.
-   The subagent owns the listing, the check, the changelog note, and the progress update.
+   The prompt names the address, the symbol when you have it, and the mode (`sketch`, `declare`, or `decompile`).
+   The subagent owns the listing, the changelog note, and the progress update.
+   On **decompile**, it also owns the verify check.
    Wait when this is the only entry.
    When more entries are queued, set `run_in_background` true and end the turn.
    Done when that subagent has returned, or the background run has started.
@@ -30,6 +46,6 @@ Use a grok model when the function is long or the control flow is hard to follow
 3. On the completion notice, record the result and start the next entry.
    Resume that subagent only to hand it a fix for the function it already owns.
    Launch the next entry as a new subagent.
-   Done when every entry has a declaration or a named failure.
+   Done when every entry has a sketch, a declaration, a body, or a named failure.
 
-The reply lists each function and the declaration or the failure.
+The reply lists each function and the sketch, declaration, body, or failure.

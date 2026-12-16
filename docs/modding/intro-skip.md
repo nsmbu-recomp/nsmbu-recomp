@@ -172,6 +172,7 @@ A delegate thread at `+0x10` runs a state machine; the kickers only run when `mS
 `mReadError` is `+0x18`, `mWriteError` is `+0x1C`.
 `+0x20` holds a work parameter written by the kickers (the challenge replay slot for states 3/4).
 `+0x24` is the `rp_savedata` buffer (`SaveData`, 0xB134), `+0x28` the `rp_personal_savedata` buffer (8 bytes).
+The personal file layout and version field are in [personal-savedata.md](../developer/personal-savedata.md).
 
 | State | Kicker | Body | File | Size |
 | --- | --- | --- | --- | --- |

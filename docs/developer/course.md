@@ -545,9 +545,12 @@ The Mods tab does not install file-replacement packs.
 The game itself has a second channel that loads course data from the
 save device, not from the pack:
 
-1. The personal savedata root (`0x101E7D94`, fed from
-   `save_act://rp_personal_savedata.dat`) keeps one record per
+1. The account save mount (`save_act://`) can keep one record per
    world-course.
+   That record channel is separate from the 8-byte
+   `rp_personal_savedata.dat` blob (see [personal-savedata.md](personal-savedata.md)).
+   The manager used for record lookup sits with `ResMgr::sInstance`
+   (`0x101E7D94`).
    The record name is the pack name `world-course`
    (built by the `%d-%d` site at `0x029CB3B0`, world and course + 1).
 2. Inside that record sit four files `course/course1.bin` .. `course4.bin`.

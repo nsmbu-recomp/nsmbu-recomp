@@ -73,8 +73,8 @@ inline void apply_import_side_effect(uint32_t fn) {
 
 inline void finish(CallFrame frame, uint32_t fn) {
     Cpu* c = vm_cpu();
-    vm_note_call(fn);
     apply_import_side_effect(fn);
+    vm_note_call(fn);
     if (!frame.live || !c) return;
     c->r[1] = frame.sp;
     c->lr = frame.lr;

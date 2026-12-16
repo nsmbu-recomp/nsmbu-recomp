@@ -25,6 +25,7 @@ Install steps are in the [Install](../../README.md#install) section of the READM
 | Function names and hook addresses | [names.md](names.md) |
 | Shader course list file | [shadercache/README.md](../../tools/shadercache/README.md) |
 | Course runtime | [course.md](course.md) |
+| `rp_personal_savedata.dat` | [personal-savedata.md](personal-savedata.md) |
 | Replay file format | [replay-format.md](replay-format.md) |
 | Vulkan renderer | [vulkan.md](vulkan.md) |
 | Performance measurements | [performance.md](performance.md) |

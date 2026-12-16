@@ -116,6 +116,11 @@ def rewrite(body, addr):
     body = re.sub(r"MUSTTAIL return ppc_dispatch\(c\);", r"vm_call(c, c->pc); return;", body)
     body = re.sub(r"\bf_([0-9A-F]{8})\(c\)", r"vm_call(c, 0x\1u)", body)
     body = re.sub(r"\b(imp_[A-Za-z0-9_]+)\(c\)", r'vm_import(c, "\1")', body)
+    body = re.sub(
+        r'MUSTTAIL return vm_import\(c, "([^"]+)"\);',
+        r'vm_import(c, "\1"); return;',
+        body,
+    )
     return body
 
 

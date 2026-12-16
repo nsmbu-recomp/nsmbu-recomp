@@ -165,6 +165,11 @@ grep -rn "setNextScene" vendor/decomp/include
 | `0x029D9560` | `SaveMgr` save `save://rp_savedata.dat` | state 2 |
 | `0x029D97BC` | `SaveMgr` load `save://rp_challenge_replay%02d.dat` | state 3 |
 | `0x029D994C` | `SaveMgr` save `save://rp_challenge_replay%02d.dat` | state 4 |
+| `0x029D6F54` | `SaveMgr::clearPersonalSavedata` | zero the 8-byte personal buffer |
+| `0x029D8264` | `SaveMgr::setPersonalSavedataVersion` | store version byte |
+| `0x029D82D4` | `SaveMgr::startReadPersonalSavedata` | state 5 kicker |
+| `0x029D8394` | `SaveMgr::startWritePersonalSavedata` | state 6 kicker |
+| `0x029D9ABC` | `SaveMgr::normalizePersonalSavedataVersion` | clamp version ≤ 2 after load |
 | `0x029D9AD8` | `SaveMgr` load `save_act://rp_personal_savedata.dat` | state 5 |
 | `0x029D9CBC` | `SaveMgr` save `save_act://rp_personal_savedata.dat` | state 6 |
 | `0x029D9E30` | `SaveMgr` state dispatch | states 1..6 |
