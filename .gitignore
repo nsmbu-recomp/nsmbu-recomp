@@ -38,6 +38,8 @@ shaderprep_template.bin
 headstart.bin
 # logs and dumps (may contain game text or imagery)
 *.log
+/debug.txt
+debug.txt
 *.metal
 *.tsv
 # local coordination board
