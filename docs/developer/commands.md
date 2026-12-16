@@ -13,6 +13,7 @@ A live check is a file in `tools/scripting/` that imports `nsmbu`. Leave the fil
 just run
 just launch
 just launch -- --open 1-1
+just launch -- --open 1-2 --save 2
 just replay tools/replay/1-1.replay
 just replay tools/replay/1-1.replay --uncapped
 just record door 1-1
@@ -30,8 +31,12 @@ The same scripts:
 python3 tools/build/build.py
 python3 tools/run/launch.py
 python3 tools/run/launch.py -- --open 1-1
+python3 tools/run/launch.py -- --open 1-2 --save 2
 NSMBU_NO_AUDIO=1 python3 tools/run/launch.py -- --open 1-1
 ```
+
+`--save` picks Mario save file 1, 2, or 3 for that boot.
+`--open` accepts only a pack token such as `1-1`, not a `:2` suffix.
 
 `tools/run/launch.py` sets `NSMBU_PROFILE`, `NSMBU_VK_STATS`, and `NSMBU_SYNC_STATS` when those variables are unset.
 Those three variables turn on the Performance logs.

@@ -24,7 +24,7 @@ The token matches:
 
 - the file stem `content/Common/course_res_pack/<pack>.szs`
 - `status().pack` in a live script
-- `--open <pack>` on launch
+- `--open <pack>` on launch, with `--save` when you need Mario save file 2 or 3
 - `nsmbu.open("<pack>")` and `nsmbu.goto("<pack>")`
 
 The second number is the **course slot** in the file name.

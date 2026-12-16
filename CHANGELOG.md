@@ -8,7 +8,12 @@ Each update opens with a short summary, then New, Changed, and Fixed.
 
 ## [Unreleased]
 
-After a pipe or the end of a level, the background stays correct on phones whose graphics chip is strict about texture layouts (#137).
+Directed course boots use `--open` with `--save` only, and backgrounds stay correct after pipes and level finishes on strict Android GPUs (#137).
+
+### Changed
+
+- **`--open` takes only the course pack.** Use `--open 1-1` with `--save 2` or `--save 3` for the other Mario save files.
+  Forms like `1-1:2` on `--open` no longer work.
 
 ### Fixed
 

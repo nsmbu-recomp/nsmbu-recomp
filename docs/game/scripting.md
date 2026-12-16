@@ -47,7 +47,7 @@ nsmbu.goto("title")
 | --- | --- |
 | `title` | title screen |
 | `file` or `fileselect` | file-select menu |
-| `map` or `courseselect` | overworld for save file 1 unless `--open` set another file index |
+| `map` or `courseselect` | overworld for the active Mario save file (`--save` on launch; default file 1) |
 | `<pack>` | story course, for example `5-37` for The Mighty Cannonship |
 
 Unknown strings must parse as a pack `world-course`.
