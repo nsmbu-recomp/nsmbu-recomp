@@ -2,14 +2,22 @@
 
 Use a pack token when you mean a level file.
 Use a place keyword when you mean a menu or the overworld.
-Full API detail is in the [scripting skill](../../.cursor/skills/scripting/SKILL.md) and [commands.md](../developer/commands.md).
+Full API detail is in the [scripting skill](../../../.cursor/skills/scripting/SKILL.md) and [commands.md](../../developer/commands.md).
 
 | Topic | Page |
 | --- | --- |
-| Level names | [levels.md](levels.md) |
-| Status and scenes | [scenes.md](scenes.md) |
-| Mario forms | [power-ups.md](power-ups.md) |
-| Settings and pause UI | [menus.md](menus.md) |
+| Level names | [levels.md](../world/levels.md) |
+| Status and scenes | [scenes.md](../world/scenes.md) |
+| Mario forms | [power-ups.md](../player/power-ups.md) |
+| Settings and pause UI | [menus.md](../input/menus.md) |
+| Save files and players | [players-and-saves.md](../player/players-and-saves.md) |
+| Buttons and sticks | [controllers-and-input.md](../input/controllers-and-input.md) |
+| World map actions | [map-play.md](../world/map-play.md) |
+| Existing check scripts | [script-checks.md](script-checks.md) |
+| Challenge / side modes | [modes.md](../modes/README.md) |
+| Midway and Star Coins | [progress.md](../modes/progress.md) |
+| Combo / Luigi U dump | [luigi-u.md](../modes/luigi-u.md) |
+| Ultrawide captures | [layouts.md](../presentation/layouts.md) |
 
 ## Open a course
 
@@ -28,8 +36,8 @@ python tools/scripting/status.py -s play 1-1
 nsmbu run -- --open 1-1
 ```
 
-`1-1` is [Acorn Plains Way](levels.md#world-1-acorn-plains).
-Pick any pack from [levels.md](levels.md).
+`1-1` is [Acorn Plains Way](../world/levels.md#world-1-acorn-plains).
+Pick any pack from [levels.md](../world/levels.md).
 
 ## Jump without restarting
 
@@ -64,10 +72,10 @@ full = nsmbu.exchange({"cmd": "status"})
 # adds node_name, map_lock, map_x, node_x, map_players on the map
 ```
 
-See [scenes.md](scenes.md) for every `scene` value, map fields, and wait recipes.
+See [scenes.md](../world/scenes.md) for every `scene` value, map fields, and wait recipes.
 
 Match `pack` before you trust a screenshot.
-A directed open can keep `scene=Map` while the course loads; see [course runtime](../developer/course.md#opening-a-course).
+A directed open can keep `scene=Map` while the course loads; see [course runtime](../../developer/course.md#opening-a-course).
 
 ## Save file index on open
 
@@ -84,11 +92,12 @@ This is separate from save-state slot numbers `1` through `5`.
 
 `nsmbu.leave()` exits to the map without walking the pause menu.
 Saved menu walks are `tools/scripting/map_exit_walk.py` and `map_exit_open.py`.
+See [map-play.md](../world/map-play.md) and [script-checks.md](script-checks.md).
 
 ## Name lookup
 
 1. Start from player words ("world 2 tower", "Lemmy castle").
-2. Find the pack in [levels.md](levels.md).
+2. Find the pack in [levels.md](../world/levels.md).
 3. Pass that token to `open`, `goto`, or `--open`.
 
 Example: "Tilted Tunnel" is pack `1-2`, map node `W102`, file `course_res_pack/1-2.szs`.

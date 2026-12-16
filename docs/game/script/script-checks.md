@@ -1,0 +1,81 @@
+# Scripted checks index
+
+Copy an existing script when your goal matches a row below.
+Player names point at [levels.md](../world/levels.md), [map-play.md](../world/map-play.md), and [scenes.md](../world/scenes.md).
+Host-only tests (`ctest`, installer) stay in [automation.md](../../developer/automation.md).
+
+## Live scripts in `tools/scripting/`
+
+| Goal | Pack / place | Pass hint | Script | Session |
+| --- | --- | --- | --- | --- |
+| Boot status | `1-1` optional | prints `status()` | `status.py` | `-s NAME` |
+| Wait for scene | `CourseTask`, `Title`, … | scene matches | `wait_scene.py` | `-s NAME` |
+| Spawn Yoshi cheat | any course with assets | `profile=442` in `actors()` | `spawn_yoshi.py` | `-s yoshi` |
+| Map View L in/out | overworld | zoom toggles | `map_view_exit.py` | `mapview` |
+| Pause quit (walked save) | `1-2` | map node **W102**, stick moves | `map_exit_walk.py` | `exitmatch` |
+| Pause quit (`--open`) | `1-2` | same as walk path | `map_exit_open.py` | `exitmatch` |
+| Headless frame dump | env `NSMBU_EXIT_AT_FRAME` | process exits | `headless_boot.py` | name arg |
+
+Run with `-s NAME` unless the script fixes the session (last column).
+
+```bash
+python tools/scripting/wait_scene.py -s play CourseTask 1-1
+python tools/scripting/map_exit_walk.py   # then map_exit_open.py after close
+```
+
+## Map and course regression anchors
+
+| Player phrase | Pack | Node / status | Why it matters |
+| --- | --- | --- | --- |
+| First level | `1-1` | `W101`, `CourseTask` | default boot, `replay-1-1` |
+| Desert 2-1 | `2-1` | `W201` | intro-skip quit ([#102](https://github.com/nsmbu-recomp/nsmbu-recomp/issues/102) family) |
+| Tilted Tunnel quit | `1-2` | `W102`, `map_lock=0` | `--open` map return, `opened-course` |
+| Ludwig airship | `7-37` | airship node | long course stability ([#110](https://github.com/nsmbu-recomp/nsmbu-recomp/issues/110)) |
+| Morton castle / cannon | `2-23` area | castle chain | cannon scene ([#133](https://github.com/nsmbu-recomp/nsmbu-recomp/issues/133)) |
+| Final Peach / Bowser | `8-42`, `8-43` | world 8 castle | boss scenes ([#77](https://github.com/nsmbu-recomp/nsmbu-recomp/issues/77), [#99](https://github.com/nsmbu-recomp/nsmbu-recomp/issues/99)) |
+
+Automated quit to **W201** uses `leave()` after directed open of `2-1` (`replay-bug-1` in [automation.md](../../developer/automation.md)).
+
+## Playtest names (when `nsmbu test` is available)
+
+| Case | Checks |
+| --- | --- |
+| `opened-course` | `--open` then leave → correct map pose |
+| `replay-bug-1` | `2-1` intro skip → quit on **W201** |
+| `replay-1-1`, `replay-2-1` | recorded pad in course |
+| `widescreen-title`, `widescreen-map-ui` | 21:9 layout ([#24](https://github.com/nsmbu-recomp/nsmbu-recomp/issues/24), [#30](https://github.com/nsmbu-recomp/nsmbu-recomp/issues/30), [#38](https://github.com/nsmbu-recomp/nsmbu-recomp/issues/38)); see [layouts.md](../presentation/layouts.md) |
+| `course-enter`, `map-shadow-120` | enter course / map render at high fps |
+
+Environment variables for headless timelines: [automation.md](../../developer/automation.md).
+
+## Replays and measurements
+
+| File | Course | Use |
+| --- | --- | --- |
+| `tools/replay/1-1.replay` | `1-1` | scroll camera / `[prof]` course measure |
+| `tools/replay/2-1.replay` | `2-1` | second world replay |
+| `tools/replay/ground_shift.py` | `1-1` | camera unlock / yellow-block deltas |
+
+Set `NSMBU_REPLAY_INPUT` to a replay path for headless or launch runs ([replay-format.md](../../developer/replay-format.md)).
+
+## Before you write a new script
+
+1. Name the **pack** and **node** using [levels.md](../world/levels.md).
+2. Pick **scene** waits from [scenes.md](../world/scenes.md).
+3. Pick **input** from [controllers-and-input.md](../input/controllers-and-input.md).
+4. Search this file and `tools/scripting/` for an existing check.
+5. Leave the new file in `tools/scripting/` and pass `-s NAME` on every run ([scripting skill](../../../.cursor/skills/scripting/SKILL.md)).
+
+## Related issues (input and UI, not map pose)
+
+| Issue | Topic | Doc |
+| --- | --- | --- |
+| [#103](https://github.com/nsmbu-recomp/nsmbu-recomp/issues/103) | title face buttons | [players-and-saves.md](../player/players-and-saves.md), [controllers-and-input.md](../input/controllers-and-input.md) |
+| [#101](https://github.com/nsmbu-recomp/nsmbu-recomp/issues/101) | file-select layout mod crash | file select `scene=FileSelect` |
+| [#105](https://github.com/nsmbu-recomp/nsmbu-recomp/issues/105) / [#114](https://github.com/nsmbu-recomp/nsmbu-recomp/issues/114) | file-select confirm | [controllers-and-input.md](../input/controllers-and-input.md) |
+
+Close the game when you finish:
+
+```bash
+python tools/scripting/close.py -s NAME
+```

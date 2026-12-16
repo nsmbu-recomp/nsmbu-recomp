@@ -192,7 +192,7 @@ The native skip applies save file 1, then runs the same story transition as
 The pack string is `world-course` with the numbers players see.
 World is 1 through 9.
 The course number in the name is 1 through 256.
-English titles and map node ids for each pack are in [game/levels.md](../game/levels.md).
+English titles and map node ids for each pack are in [game/world/levels.md](../game/world/levels.md).
 
 `CourseInfo` stores both numbers minus one.
 

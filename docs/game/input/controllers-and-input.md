@@ -1,0 +1,85 @@
+# Controllers and script input
+
+Maps **physical controls** to `nsmbu.press`, `nsmbu.stick`, and common env toggles.
+Pause menu labels are in [menus.md](menus.md).
+
+Sources: [NSMBU manual — menus and controllers](https://csassets.nintendo.com/noaext/image/private/t_KA_PDF_MIN/manual-WiiU-New_Super_Mario_Bros_U?_a=DATAg1AAZAA0).
+
+## `nsmbu.press` button names
+
+These strings are the first argument to `nsmbu.press("A")`.
+You can also pass a hex bitmask.
+
+| Name | Typical use in scripts |
+| --- | --- |
+| `A` | confirm, jump |
+| `B` | run / cancel (context) |
+| `X`, `Y` | alternate face buttons |
+| `L`, `R`, `ZL`, `ZR` | shoulders |
+| `Plus` | **pause** in course |
+| `Minus` | — |
+| `Home` | — |
+| `Up`, `Down`, `Left`, `Right` | D-pad |
+
+`frames` defaults to 20.
+Example: `nsmbu.press("Plus", frames=10)` opens the pause sheet.
+
+Host bit layout (for hex): `A=0x8000`, `B=0x4000`, `Down=0x0100`, `Plus=0x0008`, `Right=0x0400`.
+
+## Sticks
+
+```python
+nsmbu.stick(x, y, frames=20)    # left stick, -1..1
+nsmbu.rstick(x, y, frames=20)   # right stick
+```
+
+`nsmbu.press` replaces button bits and **clears** the stick overlay for that command.
+Do not expect a held stick to survive a `press` in the same frame unless you send stick again after.
+
+### Course pause: use the stick, not D-pad Down
+
+Saved quit scripts (`map_exit_open.py`, `map_exit_walk.py`) open pause with **Plus**, then move the cursor with the **left stick** (`stick(0, -1)`), not `press("Down")`.
+
+On many binds the D-pad does not move the pause cursor off **Continue**.
+Stick navigation matches Wii U retail behavior more reliably.
+
+After **Quit** and **A**, the “return to map?” prompt starts on **Cancel**.
+Use `press("Right")` then `press("A")` to choose **OK**.
+
+See [menus.md](menus.md#course-pause-flow-player-path).
+
+## Player-one identity (GamePad vs Pro)
+
+Retail single-player treats **player 1** as the **GamePad** when that role is active.
+Other controllers map to KPAD channels.
+The title “Press 2!” prompt follows that identity.
+
+| Situation | What helps |
+| --- | --- |
+| Pro Controller only, GamePad window hidden | **Settings → Controls** or env `NSMBU_PRO_CONTROLLER` (saved as a controls choice) |
+| Title ignores face buttons | Keyboard **A**; confirm GamePad-as-player-one is restored in current builds ([#103](https://github.com/nsmbu-recomp/nsmbu-recomp/issues/103)) |
+| File select confirm goes “back” | Wrong confirm mapping; see [#105](https://github.com/nsmbu-recomp/nsmbu-recomp/issues/105), [#114](https://github.com/nsmbu-recomp/nsmbu-recomp/issues/114) |
+
+Scripting defaults on Linux use keyboard as GamePad unless you configured a gamepad in Settings.
+The TV window does not need focus for `press` / `stick` injection.
+
+## Map View shoulder button
+
+On the overworld, retail uses **L** to toggle **Map View** zoom.
+Scripts use `nsmbu.press("L")` the same way.
+A **second** **L** may not exit zoom on all binds; the port also accepts **B** to leave zoom after the 0.15.0 map-view fix.
+
+Details: [map-play.md](../world/map-play.md#map-view-zoom).
+
+## Settings overlay from the game
+
+**Settings** on the port overlay is not a `press` name.
+Open it with `nsmbu.overlay_open()` or the map-start **Settings** row from `nsmbu.ui()` when enabled.
+
+## Related pages
+
+| Topic | Page |
+| --- | --- |
+| Pause button labels | [menus.md](menus.md) |
+| Save file + controller issues | [players-and-saves.md](../player/players-and-saves.md) |
+| Full API | [scripting skill](../../../.cursor/skills/scripting/SKILL.md) |

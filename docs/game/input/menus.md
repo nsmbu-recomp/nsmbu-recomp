@@ -4,7 +4,7 @@ Maps **visible UI text** and **tab ids** to `nsmbu.overlay_*` and `nsmbu.ui()`.
 Settings is the port overlay on top of the game.
 Pause and map menus are guest UI read through `nsmbu.ui()`.
 
-API summary: [commands.md](../developer/commands.md#settings-overlay) and [scripting.md](scripting.md).
+API summary: [commands.md](../../developer/commands.md#settings-overlay) and [scripting.md](../script/scripting.md).
 
 ## Settings overlay tabs
 
@@ -65,7 +65,7 @@ Example: `tools/scripting/spawn_yoshi.py`.
 ### Power-up row
 
 Click one button to set Mario's form in the course.
-Labels map to indices in [power-ups.md](power-ups.md#player-forms-cheat-index).
+Labels map to indices in [power-ups.md](../player/power-ups.md#player-forms-cheat-index).
 
 `Small`, `Super`, `Fire`, `Mini`, `Propeller`, `Penguin`, `Ice`, `Squirrel`, `P-Acorn`.
 
@@ -91,7 +91,7 @@ nsmbu.overlay_click("Show controls window")  # example; verify with overlay() fi
 
 Saves and Mods are useful for manual checks.
 Automated tests usually use env flags instead of clicking Debug rows.
-See [env.md](../developer/env.md).
+See [env.md](../../developer/env.md).
 
 ## Guest menus (`nsmbu.ui()`)
 
@@ -119,7 +119,7 @@ Typical USA quit sequence used in `map_exit_open.py` and `map_exit_walk.py`:
 3. Map prompt starts on **Cancel**; **Right** moves to **OK**, then **A**.
 
 `nsmbu.leave()` skips this chain.
-See [scenes.md](scenes.md#pause-and-start-menus-in-game-ui).
+See [scenes.md](../world/scenes.md#pause-and-start-menus-in-game-ui).
 
 ### Map start menu
 
@@ -137,7 +137,8 @@ Opening it focuses the port Settings overlay (same as the Home shortcut in some 
 | `Right` | move map prompt to OK |
 | `Up` / `Down` / `Left` | move pause cursor |
 
-Full list: [scripting skill](../../.cursor/skills/scripting/SKILL.md) (`A`, `B`, sticks, `Home`, …).
+Button and stick names for scripts: [controllers-and-input.md](controllers-and-input.md).
+Full API: [scripting skill](../../../.cursor/skills/scripting/SKILL.md).
 
 ## Click by position
 

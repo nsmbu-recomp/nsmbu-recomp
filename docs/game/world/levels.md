@@ -203,6 +203,7 @@ Towers and castles on the same world use `T0` / `C0` node ids while the pack tok
 Toad houses, ambushes, and unused slots share the `25`–`57` slot ranges on each world.
 They have a `.szs` file but no separate row on the tables above.
 See the [full file list](https://zenith.nsmbu.net/wiki/Filesystem/content/Common/course_res_pack).
+Mode menus and scripting limits for `11-*`–`18-*` are in [modes.md](../modes/README.md).
 
 ## Quick examples
 
@@ -215,6 +216,6 @@ See the [full file list](https://zenith.nsmbu.net/wiki/Filesystem/content/Common
 | Bowser finale | `8-43` | world 8 castle chain |
 | superstar 9-7 | `9-7` | Superstar Road |
 
-Scripting calls are in [scripting.md](scripting.md).
+Scripting calls are in [scripting.md](../script/scripting.md).
 Status and map waits are in [scenes.md](scenes.md).
-Bytes behind `CourseInfo` are in [course.md](../developer/course.md#pack-name).
+Bytes behind `CourseInfo` are in [course.md](../../developer/course.md#pack-name).

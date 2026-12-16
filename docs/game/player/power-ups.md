@@ -27,7 +27,7 @@ Flying Squirrel Mario from a **Super Acorn** matches index `7` (`squirrel`).
 The manual groups both under squirrel movement; only P-Acorn lasts for the whole level.
 
 Super Star invincibility is a **cheat toggle**, not a row in this table.
-Use **Super Star** under [menus.md](menus.md#cheats-tab).
+Use **Super Star** under [menus.md](../input/menus.md#cheats-tab).
 
 ## Read the current form
 
@@ -56,7 +56,7 @@ nsmbu.overlay_click("Squirrel")   # Flying Squirrel Mario
 ```
 
 Labels must match the Cheats tab exactly: `Small`, `Super`, `Fire`, `Mini`, `Propeller`, `Penguin`, `Ice`, `Squirrel`, `P-Acorn`.
-Cheat controls are listed in [menus.md](menus.md#cheats-tab).
+Cheat controls are listed in [menus.md](../input/menus.md#cheats-tab).
 
 The click queues `request_power(index)` in the guest.
 Give the course a few frames before you read `power_name` again.
@@ -102,6 +102,7 @@ Use `nsmbu.actors()` after you know the profile from a capture.
 
 | Topic | Page |
 | --- | --- |
-| Cheats overlay strings | [menus.md](menus.md) |
-| When `actors()` is valid | [scenes.md](scenes.md) |
-| Which course allows Yoshi resources | [levels.md](levels.md) (for example `1-3` Yoshi Hill) |
+| Cheats overlay strings | [menus.md](../input/menus.md) |
+| When `actors()` is valid | [scenes.md](../world/scenes.md) |
+| Which course allows Yoshi resources | [levels.md](../world/levels.md) (for example `1-3` Yoshi Hill) |
+| Other actor profiles | [actors.md](actors.md) |

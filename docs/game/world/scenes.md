@@ -2,7 +2,7 @@
 
 Use this page when a script must wait for a screen or read flags from `nsmbu.status()`.
 Pack names are in [levels.md](levels.md).
-Menu clicks are in [menus.md](menus.md).
+Menu clicks are in [menus.md](../input/menus.md).
 
 ## Two ways to ask where you are
 
@@ -36,7 +36,7 @@ It names the top-level mode, not the pause overlay.
 
 On a directed `--open` boot, `scene` can stay `Map` while `course=1` and `pack` already name the target course.
 Read `pack` and take screenshots only after `scene=CourseTask` unless you mean to capture loading.
-Details are in [course runtime](../developer/course.md#opening-a-course).
+Details are in [course runtime](../../developer/course.md#opening-a-course).
 
 ## Course and map flags
 
@@ -76,7 +76,7 @@ Present when `map` is true and the port can read map state.
 Each byte is a glyph slot on the loading card.
 `1` through `5` are digit glyphs.
 `255` (`0xFF`) is blank.
-The sentence beside the digits uses world and course tags in the game; see [course runtime](../developer/course.md#worldcourse-text).
+The sentence beside the digits uses world and course tags in the game; see [course runtime](../../developer/course.md#worldcourse-text).
 
 ## Player position
 
@@ -120,11 +120,12 @@ Or use `wait_scene.py` with `CourseTask` after `open` already passed `1-1`.
 
 Expect `scene` in (`Map`, `CourseSelect`), `map=1`, `course=0`, and a `node_name` on the course you left.
 `map_exit_walk.py` and `map_exit_open.py` document pause-to-map timing.
+[map-play.md](map-play.md) and [script-checks.md](../script/script-checks.md) list the expected nodes.
 
 ### Skip the pause menu
 
 `nsmbu.leave()` requests a course exit without Plus → Quit → OK.
-Use [menus.md](menus.md) when you need the same path a player uses.
+Use [menus.md](../input/menus.md) when you need the same path a player uses.
 
 ## Pause and start menus (in-game UI)
 
@@ -152,4 +153,4 @@ It does not set `scene` by itself; poll until `map` is true.
 `nsmbu.goto("1-1")` loads a pack like `--open`.
 Pair `goto` with the waits above.
 
-Place keywords are listed in [scripting.md](scripting.md#jump-without-restarting).
+Place keywords are listed in [scripting.md](../script/scripting.md#jump-without-restarting).
