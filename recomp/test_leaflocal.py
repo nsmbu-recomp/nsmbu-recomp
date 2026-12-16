@@ -101,6 +101,50 @@ class Nonleaf(unittest.TestCase):
         ], [0x02000000, 0x02000004, 0x02000008, 0x0200000C])
         self.assertEqual(gpr_reloads(out[1]), {5})
 
+    def test_call_writes_back_a_live_callee_saved_before_reload(self):
+        # ActorMgr leaves r31 = list offset 0x38 across a bctrl into actor execute. A later call
+        # that reloads live r31 without writing the local first would adopt that 0x38 as `this`.
+        _, out, _ = self.nonleaf([
+            "c->r[31] = c->r[3];",
+            "f_02000000(c);",
+            "c->r[4] = 1;",
+            "f_02000004(c);",
+            "c->r[5] = c->r[31];",
+        ])
+        pre, _ = out[3].split("f_02000004(c);", 1)
+        self.assertIn("c->r[31] = r31;", pre)
+        self.assertIn("r31 = c->r[31];", out[3].split("f_02000004(c);", 1)[1])
+
+    def test_call_writes_back_a_live_fpr_with_half_ids(self):
+        # reload_regs is whole-FPR encoded; wb must expand to both halves of locals that exist.
+        _, out, _ = self.nonleaf([
+            "c->f[14].ps0 = c->f[1].ps0;",
+            "f_02000000(c);",
+            "c->r[4] = 1;",
+            "f_02000004(c);",
+            "c->f[2].ps0 = c->f[14].ps0;",
+        ])
+        pre, _ = out[3].split("f_02000004(c);", 1)
+        self.assertIn("c->f[14].ps0 = f14_0;", pre)
+        self.assertIn("c->f[14].ps1 = f14_1;", pre)
+        self.assertNotIn("c->f[5].ps0 = f5_0;", pre)
+        self.assertIn("f14_0 = c->f[14].ps0; f14_1 = c->f[14].ps1;", out[3].split("f_02000004(c);", 1)[1])
+
+    def test_call_does_not_write_a_clean_volatile_before_reload(self):
+        # Writing a stale volatile local over the struct drops the callee's return value.
+        # r31 stays live across the second call so it is written; r3 is only reloaded.
+        _, out, _ = self.nonleaf([
+            "c->r[31] = c->r[3];",
+            "f_02000000(c);",
+            "c->r[5] = c->r[3];",
+            "f_02000004(c);",
+            "c->r[6] = c->r[31];",
+        ])
+        pre, post = out[3].split("f_02000004(c);", 1)
+        self.assertNotIn("c->r[3] = r3;", pre)
+        self.assertIn("c->r[31] = r31;", pre)
+        self.assertIn("r31 = c->r[31];", post)
+
     def test_call_writes_back_a_dirty_r0(self):
         _, out, _ = self.nonleaf(
             ["c->r[0] = 1; c->r[3] = 2; f_02000000(c); return;"])
@@ -160,15 +204,28 @@ class Nonleaf(unittest.TestCase):
         self.assertNotIn("f1_0 = f1_1 = __builtin_nan", out[0])
 
     def test_a_later_call_stores_only_the_float_half_it_wrote(self):
+        # Volatile f1: only the dirty half is written; clean ps1 is not (would need callee-saved).
         _, out, _ = self.nonleaf([
             "f_02000000(c);",
             "c->f[1].ps0 = c->f[2].ps0;",
             "f_02000004(c);",
             "c->f[3].ps0 = c->f[1].ps1;",
         ])
-        self.assertNotIn("c->f[1].ps1 = f1_1;", out[2])
         self.assertIn("c->f[1].ps0 = f1_0;", out[2])
+        self.assertNotIn("c->f[1].ps1 = f1_1;", out[2])
         self.assertIn("f1_0 = c->f[1].ps0; f1_1 = c->f[1].ps1;", out[2])
+
+    def test_callee_saved_fpr_reload_writes_both_halves(self):
+        # f14 is callee-saved: a live reload writes both halves even when only ps0 is dirty.
+        _, out, _ = self.nonleaf([
+            "f_02000000(c);",
+            "c->f[14].ps0 = c->f[2].ps0;",
+            "f_02000004(c);",
+            "c->f[3].ps0 = c->f[14].ps1;",
+        ])
+        self.assertIn("c->f[14].ps0 = f14_0;", out[2])
+        self.assertIn("c->f[14].ps1 = f14_1;", out[2])
+        self.assertIn("f14_0 = c->f[14].ps0; f14_1 = c->f[14].ps1;", out[2])
 
     def test_count_register_stays_in_a_local_across_a_call(self):
         prologue, out, end = self.nonleaf([

@@ -75,6 +75,8 @@ def localize_cr(stmts):
 
 RET_GPR = {1, 2, 3, 4, 13} | set(range(14, 32))
 RET_FPR = {1, 2} | set(range(14, 32))
+# Whole-register ids (GPR n, FPR as 32+n) that EABI treats as callee-saved.
+CALLEE_SAVED = {1} | set(range(14, 32)) | {32 + n for n in range(14, 32)}
 
 
 def eligible(stmts):
@@ -139,17 +141,20 @@ def transform(stmts):
 
 # ---------------------------------------------------------------- functions with calls
 # The same locals in a function that calls others. Before each call the registers the function
-# assigned since the last sync go back to the Cpu struct. A later return, tail call or loop-head
-# sync also stores them when they are dirty. After the call, a register is read again only when it
-# is live (NSMBU_RECOMP_NONLEAF_LIVE=0 reads every used register again). r0, r11 and r12 are still
-# tracked as dirty locals between calls like any other register, but they are always written back
-# before a call (a callee loads them from the struct in its prologue) and always reloaded when live
-# after a call (a callee with calls writes them back at its own calls). One float half does not
-# stand in for the other: a store writes only the half that changed. The callee-saved registers
-# (r1, r14-r31, f14-f31) are read again when they are live, although the PowerPC EABI has callees
-# preserve them: a full save state may replace a thread's registers while it waits inside a call,
-# and the compiler's save/restore helpers change them on purpose. Between calls the values stay in
-# locals, so the C compiler can keep them in host registers and drop the stores of values that are
+# assigned since the last sync go back to the Cpu struct. Callee-saved registers that will be
+# reloaded after the call are written too, even when not dirty: a callee may leave its own value
+# in that slot (ActorMgr leaves list offset 0x38 in r31), and a reload would then adopt it.
+# Volatile registers are written only when dirty — writing a stale local over the struct breaks
+# boot when a later path still needs the callee's return value. A later return, tail call or
+# loop-head sync also stores dirty registers. After the call, a register is read again only when
+# it is live (NSMBU_RECOMP_NONLEAF_LIVE=0 reads every used register again). r0, r11 and r12 are
+# still tracked as dirty locals between calls like any other register, and they are written
+# before a call when dirty. One float half does not stand in for the other: a store writes only
+# the half that changed. The callee-saved registers (r1, r14-r31, f14-f31) are read again when
+# they are live, although the PowerPC EABI has callees preserve them: a full save state may
+# replace a thread's registers while it waits inside a call, and the compiler's save/restore
+# helpers change them on purpose. Between calls the values stay in locals, so the C compiler can
+# keep them in host registers and drop the stores of values that are
 # overwritten before the next call or exit. Functions whose code passes the Cpu to anything else
 # keep the struct form.
 _NL_CALL = re.compile(r"(?<!MUSTTAIL return )\b(f_[0-9A-F]{8}(?:_orig)?|imp_\w+|ppc_dispatch|site_[0-9A-F]{8})\(c\);"
@@ -234,6 +239,17 @@ def _wholes(halves):
     for h in halves:
         if h >= 32:
             regs.add(32 + (h - 32) // 2)
+    return regs
+
+
+def _wholes_to_halves(wholes):
+    """GPR ids and whole-FPR ids (32+n) → the half-ids wb() stores."""
+    regs = {r for r in wholes if r < 32}
+    for r in wholes:
+        if r >= 32:
+            n = r - 32
+            regs.add(_half_id(n, 0))
+            regs.add(_half_id(n, 1))
     return regs
 
 
@@ -447,9 +463,12 @@ def transform_nonleaf(stmts, addrs):
         for k, m in enumerate(calls[i]):
             d |= kills[i][k]
             pieces.append(s[pos:m.start()])
-            wb_regs = set(d)
             live = live_after[i][k]
+            # reload_regs uses whole FPR ids (32+n); dirty d and wb() use half-ids.
             reload_regs = set(fn_used if not live_on else _wholes(live))
+            # Locals are truth for dirty regs. For callee-saved reloads, also write even when
+            # clean so a callee's leftover value cannot poison the reload (r31 = 0x38 case).
+            wb_regs = set(d) | _wholes_to_halves(reload_regs & CALLEE_SAVED)
             if live_on:
                 reloads_written += len(reload_regs)
                 reloads_left_out += len(_all_dead(fn_used, live))

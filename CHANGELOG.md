@@ -8,12 +8,12 @@ Each update opens with a short summary, then New, Changed, and Fixed.
 
 ## [Unreleased]
 
-Press <kbd>L</kbd> for a debug dump, the Peach's Castle finale intro starts when you walk in, directed course boots use `--open` with `--save` only, and backgrounds stay correct after pipes and level finishes on strict Android GPUs (#77, #137).
+Press <kbd>L</kbd> for a debug dump, the Peach's Castle finale intro starts when you walk in, directed course boots use `--open` with `--save` only, the game no longer crashes mid-course on some actor updates, and backgrounds stay correct after pipes and level finishes on strict Android GPUs (#77, #137).
 
 ### New
 
 - **Press L for a debug dump.**
-  In a game window, <kbd>L</kbd> writes `debug.txt` in the current folder and next to the log.
+  In a game window, <kbd>L</kbd> writes `debug.txt` in the logs folder next to `nsmbu.log`.
   The file has scene, pack, course file, entrance, player state, UI, nearby actors, and recent log lines.
   It also takes a screenshot.
 
@@ -33,6 +33,10 @@ Press <kbd>L</kbd> for a debug dump, the Peach's Castle finale intro starts when
 
 - **Peach's Castle finale intro (#77).**
   Walking into the final arena now starts the Bowser intro cutscene instead of leaving Mario stuck before the fight.
+
+- **Mid-course crash.**
+  The game no longer stops with a crash while actors update during a course.
+  That includes a long finale session and chaining courses.
 
 - **Backgrounds after a pipe or a level finish.** The background and terrain no longer glitch or turn black when you leave a pipe or finish a level on Android (#137).
 

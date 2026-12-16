@@ -70,13 +70,6 @@ std::string utc_now() {
     return buf;
 }
 
-std::string abs_cwd_file(const char* name) {
-    std::error_code ec;
-    const auto path = std::filesystem::absolute(name, ec);
-    if (ec) return name;
-    return path.string();
-}
-
 const char* power_name(int mode) {
     switch (mode) {
     case 0: return "small";
@@ -96,7 +89,7 @@ std::string build_text() {
     std::ostringstream out;
     out << "# NSMBU debug dump\n";
     out << "# Hand this file to an agent with a short note about what went wrong.\n";
-    out << "# Press L in a game window to refresh it.\n\n";
+    out << "# Press L in a game window to refresh it (written next to nsmbu.log).\n\n";
 
     line(out, "time_utc", utc_now());
     line(out, "host_version", build::version());
@@ -241,26 +234,20 @@ bool write_file(const std::string& path, const std::string& text) {
 
 std::string write_now() {
     const std::string text = build_text();
-    const std::string cwd_path = abs_cwd_file("debug.txt");
     host::ensure_log_dir();
-    const std::string log_path = host::log_dir() + "/debug.txt";
-
-    const bool cwd_ok = write_file(cwd_path, text);
-    const bool log_ok = write_file(log_path, text);
+    const std::string path = host::log_dir() + "/debug.txt";
     screenshot::request();
-
-    if (cwd_ok || log_ok) {
-        LOG("[debug] wrote %s%s%s (screenshot requested)", cwd_ok ? cwd_path.c_str() : "",
-            cwd_ok && log_ok ? " and " : "", log_ok ? log_path.c_str() : "");
-        return cwd_ok ? cwd_path : log_path;
+    if (!write_file(path, text)) {
+        LOG("[debug] could not write %s", path.c_str());
+        return {};
     }
-    LOG("[debug] could not write debug.txt");
-    return {};
+    LOG("[debug] wrote %s (screenshot requested)", path.c_str());
+    return path;
 }
 
 void request() {
     g_pending.store(true, std::memory_order_release);
-    LOG("[debug] L pressed: dumping status to debug.txt on the next game tick");
+    LOG("[debug] L pressed: dumping status to the logs folder on the next game tick");
 }
 
 void service() {

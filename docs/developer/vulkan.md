@@ -416,7 +416,7 @@ controls remain disabled until the renderer reports support.
 
 | Control | Behavior |
 | --- | --- |
-| `L` | Write a debug status dump to `debug.txt` (cwd and the log folder) and request a screenshot. Scene, pack, course file, entrance, player, UI, actors, and recent log lines. |
+| `L` | Write a debug status dump to `debug.txt` in the logs folder (next to `nsmbu.log`) and request a screenshot. Scene, pack, course file, entrance, player, UI, actors, and recent log lines. |
 | `R` | Cycle internal resolution through 360p, 540p, 720p (the Wii U picture), 1080p, 1440p, and 2160p/4K, with lower choices scaled up to the window and each preset also available in the menu. |
 | `N` | Toggle anisotropic filtering up to 16×, bounded by device support, for eligible mipmapped asset textures. |
 | `8` | Toggle FXAA in final screen presentation. This is post-process antialiasing; it does not enable multisampled guest surfaces. |

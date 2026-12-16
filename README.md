@@ -61,7 +61,7 @@ App shortcuts:
 | Save states | <kbd>Shift</kbd>+<kbd>F1</kbd>–<kbd>F5</kbd> saves; <kbd>F1</kbd>–<kbd>F5</kbd> loads | — |
 | Screenshot | <kbd>F10</kbd> | — |
 | Mute | <kbd>M</kbd> | — |
-| Debug dump | <kbd>L</kbd> (writes `debug.txt`) | — |
+| Debug dump | <kbd>L</kbd> (writes `debug.txt` in the logs folder) | — |
 | GamePad screen | <kbd>Ctrl</kbd>+<kbd>G</kbd>; on macOS <kbd>Cmd</kbd>+<kbd>G</kbd> | — |
 
 ## Supported versions

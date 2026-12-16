@@ -144,7 +144,7 @@ int key_from_id(const std::string& id) {
 const char* reserved_key(int code) {
 
     switch (code) {
-    case kVK_ANSI_L: return "Debug › Dump status to debug.txt";
+    case kVK_ANSI_L: return "Debug › Dump status to logs/debug.txt";
     case kVK_ANSI_M: return "Audio › Mute";
     case kVK_ANSI_N: return "Graphics › Anisotropic filtering";
     case kVK_ANSI_6: return "Graphics › 60 fps: frame interpolation";
