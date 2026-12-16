@@ -22,7 +22,7 @@ Use a grok model when the function is long or the control flow is hard to follow
    The prompt names the address, the symbol when you have it, and whether to write the body.
    Ask for the body when the user said to decompile.
    Ask for the declaration only when the user said to declare.
-   The subagent owns the listing, the check, and the changelog note.
+   The subagent owns the listing, the check, the changelog note, and the progress update.
    Wait when this is the only entry.
    When more entries are queued, set `run_in_background` true and end the turn.
    Done when that subagent has returned, or the background run has started.

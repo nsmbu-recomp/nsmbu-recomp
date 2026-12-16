@@ -30,7 +30,8 @@ python3 tools/decomp/test_sync_upstream.py
 ```
 
 Leave the diff uncommitted for human review.
-Record sync or tree notes in `vendor/decomp/CHANGELOG.md` only.
+Record sync or tree notes in `vendor/decomp/CHANGELOG.md`.
+Refresh `vendor/decomp/docs/progress.md` when the note is a declare or decompile.
 Commit inside `vendor/decomp` and bump the parent gitlink only when the user asks.
 Full preset table: `decomp-sync` skill.
 

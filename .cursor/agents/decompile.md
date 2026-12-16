@@ -17,7 +17,10 @@ A declaration-only run does steps 1, 2, 3, and 6.
 Your final message is that declaration, then the body when you wrote it.
 
 Leave `vendor/decomp` uncommitted.
+Follow `vendor/decomp/AGENTS.md`.
 Add one changelog bullet the way `vendor/decomp/CHANGELOG.md` describes.
+Update `vendor/decomp/docs/progress.md` on the same change.
+Update `vendor/decomp/docs/port-added-functions.md` when the symbol is port-added.
 Commit inside `vendor/decomp` and bump the parent gitlink only when the user asks.
 
 Edit only this function's header and source.
@@ -60,5 +63,5 @@ Use the `decomp-tools` skill when you need an assert index or an RPX xref.
    Done when the harness line ends in `ok`, and the two boots match when `drop.txt` omits this source.
    When the unit does not compile, or the command dies before a score line, name that result and stop.
 
-6. Leave the diff and the changelog bullet uncommitted.
-   Done when the final message is the declaration, the changelog bullet, and the body when you wrote it.
+6. Leave the diff, the changelog bullet, and the progress update uncommitted.
+   Done when the final message is the declaration, the changelog bullet, the progress note, and the body when you wrote it.

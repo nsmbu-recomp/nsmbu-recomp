@@ -18,7 +18,8 @@ When the change is speed or a picture, say what the player waits for or sees.
 
 Decomp work stays out of this file.
 Record each declared or decompiled piece in `vendor/decomp/CHANGELOG.md` under `## YYYY-MM-DD` instead (date-only, no versions).
-The decompile agent owns that file.
+Also update `vendor/decomp/docs/progress.md` per `vendor/decomp/AGENTS.md`.
+The decompile agent owns those decomp tracking files.
 
 Every version block uses this form, including releases that already shipped.
 A release cut writes the new block and leaves the older blocks as they are.
