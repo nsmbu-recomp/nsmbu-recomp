@@ -1,0 +1,5468 @@
+{
+  "version": 1,
+  "source": "vendor/decomp/src/actor/ProfileInfo.cpp",
+  "profile_count": 910,
+  "named_english_count": 263,
+  "profiles": [
+    {
+      "id": 0,
+      "symbol": "000",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 1,
+      "symbol": "001",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 2,
+      "symbol": "002",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 3,
+      "symbol": "003",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 4,
+      "symbol": "004",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 5,
+      "symbol": "005",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 6,
+      "symbol": "006",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 7,
+      "symbol": "007",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 8,
+      "symbol": "008",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 9,
+      "symbol": "009",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 10,
+      "symbol": "00A",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 11,
+      "symbol": "00B",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 12,
+      "symbol": "00C",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 13,
+      "symbol": "00D",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 14,
+      "symbol": "00E",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 15,
+      "symbol": "00F",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 16,
+      "symbol": "010",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 17,
+      "symbol": "011",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 18,
+      "symbol": "012",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 19,
+      "symbol": "013",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 20,
+      "symbol": "014",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 21,
+      "symbol": "015",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 22,
+      "symbol": "016",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 23,
+      "symbol": "017",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 24,
+      "symbol": "MiniGameMgr",
+      "english": "minigame manager",
+      "group": "manager"
+    },
+    {
+      "id": 25,
+      "symbol": "MiniGameMgrRDash",
+      "english": "Luigi U minigame manager",
+      "group": "course"
+    },
+    {
+      "id": 26,
+      "symbol": "ShuffleBlockMgr",
+      "english": "shuffle block manager",
+      "group": "manager"
+    },
+    {
+      "id": 27,
+      "symbol": "SlotMgr",
+      "english": "slot minigame manager",
+      "group": "manager"
+    },
+    {
+      "id": 28,
+      "symbol": "CoinmakiMgr",
+      "english": "Coin Battle manager",
+      "group": "manager"
+    },
+    {
+      "id": 29,
+      "symbol": "01D",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 30,
+      "symbol": "01E",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 31,
+      "symbol": "01F",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 32,
+      "symbol": "020",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 33,
+      "symbol": "ShootingStar",
+      "english": "shooting star",
+      "group": "item"
+    },
+    {
+      "id": 34,
+      "symbol": "StaffRollMgr",
+      "english": "staff roll manager",
+      "group": "manager"
+    },
+    {
+      "id": 35,
+      "symbol": "StaffRollMgrRDash",
+      "english": "Luigi U staff roll manager",
+      "group": "course"
+    },
+    {
+      "id": 36,
+      "symbol": "024",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 37,
+      "symbol": "025",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 38,
+      "symbol": "026",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 39,
+      "symbol": "027",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 40,
+      "symbol": "028",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 41,
+      "symbol": "029",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 42,
+      "symbol": "02A",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 43,
+      "symbol": "02B",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 44,
+      "symbol": "02C",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 45,
+      "symbol": "02D",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 46,
+      "symbol": "02E",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 47,
+      "symbol": "02F",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 48,
+      "symbol": "030",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 49,
+      "symbol": "031",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 50,
+      "symbol": "032",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 51,
+      "symbol": "033",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 52,
+      "symbol": "ElasticKinokoParent",
+      "english": "bounce mushroom parent",
+      "group": "item"
+    },
+    {
+      "id": 53,
+      "symbol": "FloorGyration",
+      "english": "floor spinner",
+      "group": "course"
+    },
+    {
+      "id": 54,
+      "symbol": "036",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 55,
+      "symbol": "037",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 56,
+      "symbol": "038",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 57,
+      "symbol": "039",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 58,
+      "symbol": "03A",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 59,
+      "symbol": "03B",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 60,
+      "symbol": "PairObjChild",
+      "english": "paired object child",
+      "group": "course"
+    },
+    {
+      "id": 61,
+      "symbol": "03D",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 62,
+      "symbol": "03E",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 63,
+      "symbol": "03F",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 64,
+      "symbol": "040",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 65,
+      "symbol": "041",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 66,
+      "symbol": "042",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 67,
+      "symbol": "043",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 68,
+      "symbol": "044",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 69,
+      "symbol": "045",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 70,
+      "symbol": "046",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 71,
+      "symbol": "047",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 72,
+      "symbol": "048",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 73,
+      "symbol": "049",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 74,
+      "symbol": "04A",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 75,
+      "symbol": "04B",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 76,
+      "symbol": "04C",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 77,
+      "symbol": "KinokoLift",
+      "english": "lift mushroom",
+      "group": "item"
+    },
+    {
+      "id": 78,
+      "symbol": "KinokoLiftColor",
+      "english": "colored lift mushroom",
+      "group": "item"
+    },
+    {
+      "id": 79,
+      "symbol": "LiftZenStar",
+      "english": "super star lift",
+      "group": "item"
+    },
+    {
+      "id": 80,
+      "symbol": "050",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 81,
+      "symbol": "051",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 82,
+      "symbol": "052",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 83,
+      "symbol": "053",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 84,
+      "symbol": "054",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 85,
+      "symbol": "055",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 86,
+      "symbol": "056",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 87,
+      "symbol": "057",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 88,
+      "symbol": "058",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 89,
+      "symbol": "059",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 90,
+      "symbol": "BgActorYukaMario",
+      "english": "Mario floor shadow",
+      "group": "course"
+    },
+    {
+      "id": 91,
+      "symbol": "05B",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 92,
+      "symbol": "05C",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 93,
+      "symbol": "05D",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 94,
+      "symbol": "05E",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 95,
+      "symbol": "05F",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 96,
+      "symbol": "060",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 97,
+      "symbol": "061",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 98,
+      "symbol": "062",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 99,
+      "symbol": "063",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 100,
+      "symbol": "064",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 101,
+      "symbol": "KillerHoudai",
+      "english": "Big Bertha",
+      "group": "enemy"
+    },
+    {
+      "id": 102,
+      "symbol": "StretchKillerHoudai",
+      "english": "stretch Big Bertha",
+      "group": "enemy"
+    },
+    {
+      "id": 103,
+      "symbol": "MagnumKillerHoudai",
+      "english": "magnum Big Bertha",
+      "group": "enemy"
+    },
+    {
+      "id": 104,
+      "symbol": "MagnumKillerHoudaiDown",
+      "english": "magnum Big Bertha (down)",
+      "group": "enemy"
+    },
+    {
+      "id": 105,
+      "symbol": "SearchKillerHoudai",
+      "english": "search Big Bertha",
+      "group": "enemy"
+    },
+    {
+      "id": 106,
+      "symbol": "SearchMagnumKillerHoudai",
+      "english": "search magnum Big Bertha",
+      "group": "enemy"
+    },
+    {
+      "id": 107,
+      "symbol": "SearchMagnumKillerHoudaiDown",
+      "english": "search magnum Big Bertha (down)",
+      "group": "enemy"
+    },
+    {
+      "id": 108,
+      "symbol": "MagnumKillerHoudaiRDash",
+      "english": "Luigi U magnum Big Bertha",
+      "group": "enemy"
+    },
+    {
+      "id": 109,
+      "symbol": "MagnumKillerHoudaiDownRDash",
+      "english": "Luigi U magnum Big Bertha (down)",
+      "group": "enemy"
+    },
+    {
+      "id": 110,
+      "symbol": "SearchMagnumKillerHoudaiRDash",
+      "english": "Luigi U search magnum Big Bertha",
+      "group": "enemy"
+    },
+    {
+      "id": 111,
+      "symbol": "SearchMagnumKillerHoudaiDownRDash",
+      "english": "Luigi U search magnum Big Bertha (down)",
+      "group": "enemy"
+    },
+    {
+      "id": 112,
+      "symbol": "070",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 113,
+      "symbol": "071",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 114,
+      "symbol": "072",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 115,
+      "symbol": "073",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 116,
+      "symbol": "074",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 117,
+      "symbol": "075",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 118,
+      "symbol": "076",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 119,
+      "symbol": "077",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 120,
+      "symbol": "078",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 121,
+      "symbol": "Intermittent",
+      "english": "timed platform",
+      "group": "course"
+    },
+    {
+      "id": 122,
+      "symbol": "IntermittentPermanent",
+      "english": "timed platform (permanent)",
+      "group": "course"
+    },
+    {
+      "id": 123,
+      "symbol": "WaterIntermittent",
+      "english": "water timed platform",
+      "group": "course"
+    },
+    {
+      "id": 124,
+      "symbol": "WaterIntermittentPermanent",
+      "english": "water timed platform (permanent)",
+      "group": "course"
+    },
+    {
+      "id": 125,
+      "symbol": "WaterIntermittentPermanentRD3_3",
+      "english": "water timed platform (Luigi 3-3)",
+      "group": "course"
+    },
+    {
+      "id": 126,
+      "symbol": "07E",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 127,
+      "symbol": "WaterIntermittentBossChild",
+      "english": "boss water platform child",
+      "group": "course"
+    },
+    {
+      "id": 128,
+      "symbol": "YoganIntermittent",
+      "english": "lava timed platform",
+      "group": "course"
+    },
+    {
+      "id": 129,
+      "symbol": "081",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 130,
+      "symbol": "082",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 131,
+      "symbol": "083",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 132,
+      "symbol": "084",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 133,
+      "symbol": "085",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 134,
+      "symbol": "ObjPipeDownNG",
+      "english": "vertical pipe (blocked)",
+      "group": "course"
+    },
+    {
+      "id": 135,
+      "symbol": "087",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 136,
+      "symbol": "088",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 137,
+      "symbol": "089",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 138,
+      "symbol": "08A",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 139,
+      "symbol": "08B",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 140,
+      "symbol": "08C",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 141,
+      "symbol": "08D",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 142,
+      "symbol": "08E",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 143,
+      "symbol": "08F",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 144,
+      "symbol": "090",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 145,
+      "symbol": "091",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 146,
+      "symbol": "092",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 147,
+      "symbol": "093",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 148,
+      "symbol": "094",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 149,
+      "symbol": "095",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 150,
+      "symbol": "096",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 151,
+      "symbol": "097",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 152,
+      "symbol": "098",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 153,
+      "symbol": "099",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 154,
+      "symbol": "09A",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 155,
+      "symbol": "09B",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 156,
+      "symbol": "09C",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 157,
+      "symbol": "09D",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 158,
+      "symbol": "09E",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 159,
+      "symbol": "09F",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 160,
+      "symbol": "0A0",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 161,
+      "symbol": "0A1",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 162,
+      "symbol": "0A2",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 163,
+      "symbol": "0A3",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 164,
+      "symbol": "0A4",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 165,
+      "symbol": "0A5",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 166,
+      "symbol": "0A6",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 167,
+      "symbol": "0A7",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 168,
+      "symbol": "0A8",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 169,
+      "symbol": "0A9",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 170,
+      "symbol": "0AA",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 171,
+      "symbol": "0AB",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 172,
+      "symbol": "0AC",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 173,
+      "symbol": "0AD",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 174,
+      "symbol": "0AE",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 175,
+      "symbol": "0AF",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 176,
+      "symbol": "0B0",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 177,
+      "symbol": "0B1",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 178,
+      "symbol": "0B2",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 179,
+      "symbol": "0B3",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 180,
+      "symbol": "0B4",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 181,
+      "symbol": "0B5",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 182,
+      "symbol": "0B6",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 183,
+      "symbol": "0B7",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 184,
+      "symbol": "LineSpinLift",
+      "english": "line spin lift",
+      "group": "course"
+    },
+    {
+      "id": 185,
+      "symbol": "LineSpinLiftParentRDash",
+      "english": "Luigi U line spin lift parent",
+      "group": "course"
+    },
+    {
+      "id": 186,
+      "symbol": "LineSpinLiftChildRDash",
+      "english": "Luigi U line spin lift child",
+      "group": "course"
+    },
+    {
+      "id": 187,
+      "symbol": "0BB",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 188,
+      "symbol": "0BC",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 189,
+      "symbol": "0BD",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 190,
+      "symbol": "0BE",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 191,
+      "symbol": "0BF",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 192,
+      "symbol": "0C0",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 193,
+      "symbol": "0C1",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 194,
+      "symbol": "SnakeBlock",
+      "english": "snake block",
+      "group": "course"
+    },
+    {
+      "id": 195,
+      "symbol": "0C3",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 196,
+      "symbol": "0C4",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 197,
+      "symbol": "0C5",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 198,
+      "symbol": "0C6",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 199,
+      "symbol": "0C7",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 200,
+      "symbol": "0C8",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 201,
+      "symbol": "0C9",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 202,
+      "symbol": "0CA",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 203,
+      "symbol": "0CB",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 204,
+      "symbol": "0CC",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 205,
+      "symbol": "0CD",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 206,
+      "symbol": "0CE",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 207,
+      "symbol": "0CF",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 208,
+      "symbol": "0D0",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 209,
+      "symbol": "0D1",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 210,
+      "symbol": "FloorHoleDokan",
+      "english": "floor pipe hole",
+      "group": "course"
+    },
+    {
+      "id": 211,
+      "symbol": "0D3",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 212,
+      "symbol": "0D4",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 213,
+      "symbol": "0D5",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 214,
+      "symbol": "0D6",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 215,
+      "symbol": "0D7",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 216,
+      "symbol": "0D8",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 217,
+      "symbol": "0D9",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 218,
+      "symbol": "0DA",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 219,
+      "symbol": "0DB",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 220,
+      "symbol": "0DC",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 221,
+      "symbol": "0DD",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 222,
+      "symbol": "Maruta",
+      "english": "log",
+      "group": "course"
+    },
+    {
+      "id": 223,
+      "symbol": "0DF",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 224,
+      "symbol": "Burner",
+      "english": "burner",
+      "group": "course"
+    },
+    {
+      "id": 225,
+      "symbol": "0E1",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 226,
+      "symbol": "0E2",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 227,
+      "symbol": "0E3",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 228,
+      "symbol": "0E4",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 229,
+      "symbol": "0E5",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 230,
+      "symbol": "0E6",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 231,
+      "symbol": "0E7",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 232,
+      "symbol": "0E8",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 233,
+      "symbol": "0E9",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 234,
+      "symbol": "0EA",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 235,
+      "symbol": "0EB",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 236,
+      "symbol": "0EC",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 237,
+      "symbol": "PlayerIce",
+      "english": "player ice block",
+      "group": "course"
+    },
+    {
+      "id": 238,
+      "symbol": "TarzanIvy",
+      "english": "swinging vine",
+      "group": "course"
+    },
+    {
+      "id": 239,
+      "symbol": "0EF",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 240,
+      "symbol": "0F0",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 241,
+      "symbol": "0F1",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 242,
+      "symbol": "0F2",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 243,
+      "symbol": "0F3",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 244,
+      "symbol": "0F4",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 245,
+      "symbol": "0F5",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 246,
+      "symbol": "0F6",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 247,
+      "symbol": "0F7",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 248,
+      "symbol": "0F8",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 249,
+      "symbol": "0F9",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 250,
+      "symbol": "0FA",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 251,
+      "symbol": "0FB",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 252,
+      "symbol": "0FC",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 253,
+      "symbol": "0FD",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 254,
+      "symbol": "0FE",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 255,
+      "symbol": "0FF",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 256,
+      "symbol": "100",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 257,
+      "symbol": "101",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 258,
+      "symbol": "102",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 259,
+      "symbol": "103",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 260,
+      "symbol": "104",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 261,
+      "symbol": "ShuffleBlock",
+      "english": "shuffle block",
+      "group": "course"
+    },
+    {
+      "id": 262,
+      "symbol": "KokoopaShipWarpCannon",
+      "english": "airship warp cannon",
+      "group": "course"
+    },
+    {
+      "id": 263,
+      "symbol": "107",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 264,
+      "symbol": "108",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 265,
+      "symbol": "KoopaShutter",
+      "english": "castle shutter",
+      "group": "boss"
+    },
+    {
+      "id": 266,
+      "symbol": "10A",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 267,
+      "symbol": "10B",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 268,
+      "symbol": "10C",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 269,
+      "symbol": "PeachFinalCastleKoopaJrLift",
+      "english": "Peach castle lift (Koopalings)",
+      "group": "boss"
+    },
+    {
+      "id": 270,
+      "symbol": "PeachFinalCastleKoopaJrLiftHmove",
+      "english": "Peach castle moving lift",
+      "group": "boss"
+    },
+    {
+      "id": 271,
+      "symbol": "PeachFinalCastleKoopaJrLiftPairObj",
+      "english": "Peach castle lift pair",
+      "group": "boss"
+    },
+    {
+      "id": 272,
+      "symbol": "RoyLiftWakiStep",
+      "english": "Roy lift step",
+      "group": "course"
+    },
+    {
+      "id": 273,
+      "symbol": "WendyFloor",
+      "english": "Wendy boss floor",
+      "group": "course"
+    },
+    {
+      "id": 274,
+      "symbol": "IggyRoom",
+      "english": "Iggy boss room",
+      "group": "course"
+    },
+    {
+      "id": 275,
+      "symbol": "113",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 276,
+      "symbol": "114",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 277,
+      "symbol": "115",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 278,
+      "symbol": "116",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 279,
+      "symbol": "117",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 280,
+      "symbol": "118",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 281,
+      "symbol": "119",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 282,
+      "symbol": "11A",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 283,
+      "symbol": "11B",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 284,
+      "symbol": "11C",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 285,
+      "symbol": "11D",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 286,
+      "symbol": "11E",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 287,
+      "symbol": "Block",
+      "english": "generic block",
+      "group": "course"
+    },
+    {
+      "id": 288,
+      "symbol": "120",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 289,
+      "symbol": "121",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 290,
+      "symbol": "122",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 291,
+      "symbol": "ActorBlockRenga",
+      "english": "brick block",
+      "group": "course"
+    },
+    {
+      "id": 292,
+      "symbol": "124",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 293,
+      "symbol": "125",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 294,
+      "symbol": "126",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 295,
+      "symbol": "127",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 296,
+      "symbol": "128",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 297,
+      "symbol": "129",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 298,
+      "symbol": "12A",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 299,
+      "symbol": "12B",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 300,
+      "symbol": "12C",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 301,
+      "symbol": "12D",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 302,
+      "symbol": "12E",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 303,
+      "symbol": "12F",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 304,
+      "symbol": "130",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 305,
+      "symbol": "131",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 306,
+      "symbol": "132",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 307,
+      "symbol": "133",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 308,
+      "symbol": "134",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 309,
+      "symbol": "ActorBlockMakeDRC",
+      "english": "question block (Mario marker)",
+      "group": "course"
+    },
+    {
+      "id": 310,
+      "symbol": "136",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 311,
+      "symbol": "137",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 312,
+      "symbol": "138",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 313,
+      "symbol": "139",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 314,
+      "symbol": "13A",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 315,
+      "symbol": "13B",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 316,
+      "symbol": "13C",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 317,
+      "symbol": "13D",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 318,
+      "symbol": "13E",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 319,
+      "symbol": "13F",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 320,
+      "symbol": "140",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 321,
+      "symbol": "141",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 322,
+      "symbol": "142",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 323,
+      "symbol": "143",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 324,
+      "symbol": "144",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 325,
+      "symbol": "145",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 326,
+      "symbol": "146",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 327,
+      "symbol": "147",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 328,
+      "symbol": "148",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 329,
+      "symbol": "149",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 330,
+      "symbol": "14A",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 331,
+      "symbol": "14B",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 332,
+      "symbol": "14C",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 333,
+      "symbol": "14D",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 334,
+      "symbol": "14E",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 335,
+      "symbol": "14F",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 336,
+      "symbol": "ObjPipeDown",
+      "english": "vertical pipe (enter)",
+      "group": "course"
+    },
+    {
+      "id": 337,
+      "symbol": "151",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 338,
+      "symbol": "152",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 339,
+      "symbol": "153",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 340,
+      "symbol": "ObjPipeDownGroup",
+      "english": "vertical pipe group",
+      "group": "course"
+    },
+    {
+      "id": 341,
+      "symbol": "155",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 342,
+      "symbol": "156",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 343,
+      "symbol": "157",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 344,
+      "symbol": "SwitchHatenaButton",
+      "english": "? switch button",
+      "group": "course"
+    },
+    {
+      "id": 345,
+      "symbol": "SwitchPbutton",
+      "english": "P switch",
+      "group": "course"
+    },
+    {
+      "id": 346,
+      "symbol": "SwitchPbuttonRDash",
+      "english": "Luigi U P switch",
+      "group": "course"
+    },
+    {
+      "id": 347,
+      "symbol": "SwitchPbuttonNoWallKick",
+      "english": "P switch (no wall kick)",
+      "group": "course"
+    },
+    {
+      "id": 348,
+      "symbol": "15C",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 349,
+      "symbol": "15D",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 350,
+      "symbol": "IcicleBig",
+      "english": "large icicle",
+      "group": "course"
+    },
+    {
+      "id": 351,
+      "symbol": "LemmyBall",
+      "english": "Lemmy magic ball",
+      "group": "course"
+    },
+    {
+      "id": 352,
+      "symbol": "LemmyBomb",
+      "english": "Lemmy bomb",
+      "group": "course"
+    },
+    {
+      "id": 353,
+      "symbol": "161",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 354,
+      "symbol": "162",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 355,
+      "symbol": "163",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 356,
+      "symbol": "164",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 357,
+      "symbol": "165",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 358,
+      "symbol": "166",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 359,
+      "symbol": "167",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 360,
+      "symbol": "168",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 361,
+      "symbol": "169",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 362,
+      "symbol": "PentaroIce",
+      "english": "Penguin ice hazard",
+      "group": "item"
+    },
+    {
+      "id": 363,
+      "symbol": "16B",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 364,
+      "symbol": "16C",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 365,
+      "symbol": "16D",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 366,
+      "symbol": "16E",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 367,
+      "symbol": "16F",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 368,
+      "symbol": "KameckIce",
+      "english": "Magikoopa ice block",
+      "group": "enemy"
+    },
+    {
+      "id": 369,
+      "symbol": "WendyIcicle",
+      "english": "Wendy icicle",
+      "group": "course"
+    },
+    {
+      "id": 370,
+      "symbol": "PeachFinalCastleKoopaJrClown",
+      "english": "Peach castle Jr. clown car",
+      "group": "boss"
+    },
+    {
+      "id": 371,
+      "symbol": "BoxingKoopaJrClown",
+      "english": "Roy boxing Jr. clown car",
+      "group": "boss"
+    },
+    {
+      "id": 372,
+      "symbol": "174",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 373,
+      "symbol": "FinalKoopaJrClown",
+      "english": "Bowser Jr. clown car (finale)",
+      "group": "boss"
+    },
+    {
+      "id": 374,
+      "symbol": "FinalKoopa",
+      "english": "Bowser (finale)",
+      "group": "boss"
+    },
+    {
+      "id": 375,
+      "symbol": "FireBar",
+      "english": "fire bar",
+      "group": "course"
+    },
+    {
+      "id": 376,
+      "symbol": "FireBarSync",
+      "english": "synced fire bar",
+      "group": "course"
+    },
+    {
+      "id": 377,
+      "symbol": "179",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 378,
+      "symbol": "17A",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 379,
+      "symbol": "17B",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 380,
+      "symbol": "17C",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 381,
+      "symbol": "17D",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 382,
+      "symbol": "17E",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 383,
+      "symbol": "17F",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 384,
+      "symbol": "180",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 385,
+      "symbol": "181",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 386,
+      "symbol": "182",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 387,
+      "symbol": "183",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 388,
+      "symbol": "184",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 389,
+      "symbol": "185",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 390,
+      "symbol": "186",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 391,
+      "symbol": "187",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 392,
+      "symbol": "188",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 393,
+      "symbol": "189",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 394,
+      "symbol": "18A",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 395,
+      "symbol": "ActorCoin",
+      "english": "coin",
+      "group": "course"
+    },
+    {
+      "id": 396,
+      "symbol": "18C",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 397,
+      "symbol": "18D",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 398,
+      "symbol": "18E",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 399,
+      "symbol": "18F",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 400,
+      "symbol": "190",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 401,
+      "symbol": "191",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 402,
+      "symbol": "192",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 403,
+      "symbol": "193",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 404,
+      "symbol": "194",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 405,
+      "symbol": "195",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 406,
+      "symbol": "196",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 407,
+      "symbol": "197",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 408,
+      "symbol": "198",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 409,
+      "symbol": "199",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 410,
+      "symbol": "19A",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 411,
+      "symbol": "19B",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 412,
+      "symbol": "19C",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 413,
+      "symbol": "19D",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 414,
+      "symbol": "19E",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 415,
+      "symbol": "19F",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 416,
+      "symbol": "1A0",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 417,
+      "symbol": "1A1",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 418,
+      "symbol": "1A2",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 419,
+      "symbol": "1A3",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 420,
+      "symbol": "1A4",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 421,
+      "symbol": "1A5",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 422,
+      "symbol": "1A6",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 423,
+      "symbol": "1A7",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 424,
+      "symbol": "1A8",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 425,
+      "symbol": "BlueCoin",
+      "english": "blue coin",
+      "group": "course"
+    },
+    {
+      "id": 426,
+      "symbol": "1AA",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 427,
+      "symbol": "1AB",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 428,
+      "symbol": "1AC",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 429,
+      "symbol": "1AD",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 430,
+      "symbol": "1AE",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 431,
+      "symbol": "1AF",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 432,
+      "symbol": "1B0",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 433,
+      "symbol": "1B1",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 434,
+      "symbol": "1B2",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 435,
+      "symbol": "1B3",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 436,
+      "symbol": "1B4",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 437,
+      "symbol": "1B5",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 438,
+      "symbol": "CoinmakiCoin",
+      "english": "Coin Battle coin",
+      "group": "course"
+    },
+    {
+      "id": 439,
+      "symbol": "1B7",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 440,
+      "symbol": "1B8",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 441,
+      "symbol": "1B9",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 442,
+      "symbol": "Yoshi",
+      "english": "rideable Yoshi",
+      "group": "player"
+    },
+    {
+      "id": 443,
+      "symbol": "TottenPlayer",
+      "english": "inactive player",
+      "group": "player"
+    },
+    {
+      "id": 444,
+      "symbol": "PlayerObject",
+      "english": "player character",
+      "group": "player"
+    },
+    {
+      "id": 445,
+      "symbol": "1BD",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 446,
+      "symbol": "1BE",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 447,
+      "symbol": "1BF",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 448,
+      "symbol": "1C0",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 449,
+      "symbol": "1C1",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 450,
+      "symbol": "1C2",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 451,
+      "symbol": "1C3",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 452,
+      "symbol": "1C4",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 453,
+      "symbol": "SlotChibiYoshi",
+      "english": "slot minigame baby Yoshi",
+      "group": "course"
+    },
+    {
+      "id": 454,
+      "symbol": "1C6",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 455,
+      "symbol": "1C7",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 456,
+      "symbol": "1C8",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 457,
+      "symbol": "1C9",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 458,
+      "symbol": "1CA",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 459,
+      "symbol": "1CB",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 460,
+      "symbol": "1CC",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 461,
+      "symbol": "1CD",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 462,
+      "symbol": "1CE",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 463,
+      "symbol": "QuestPrizeItem",
+      "english": "challenge prize item",
+      "group": "course"
+    },
+    {
+      "id": 464,
+      "symbol": "1D0",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 465,
+      "symbol": "1D1",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 466,
+      "symbol": "1D2",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 467,
+      "symbol": "Kuribo",
+      "english": "Goomba",
+      "group": "enemy"
+    },
+    {
+      "id": 468,
+      "symbol": "Kakibo",
+      "english": "Galoomba",
+      "group": "enemy"
+    },
+    {
+      "id": 469,
+      "symbol": "PataKuribo",
+      "english": "Paragoomba",
+      "group": "enemy"
+    },
+    {
+      "id": 470,
+      "symbol": "1D6",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 471,
+      "symbol": "1D7",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 472,
+      "symbol": "1D8",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 473,
+      "symbol": "1D9",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 474,
+      "symbol": "IceBall",
+      "english": "ice ball",
+      "group": "projectile"
+    },
+    {
+      "id": 475,
+      "symbol": "IceBallPakkun",
+      "english": "Piranha Plant ice ball",
+      "group": "enemy"
+    },
+    {
+      "id": 476,
+      "symbol": "FireBallPlayer",
+      "english": "player fireball",
+      "group": "projectile"
+    },
+    {
+      "id": 477,
+      "symbol": "FireBallPakkun",
+      "english": "Piranha Plant fireball",
+      "group": "enemy"
+    },
+    {
+      "id": 478,
+      "symbol": "YoshiFire",
+      "english": "Yoshi fireball",
+      "group": "projectile"
+    },
+    {
+      "id": 479,
+      "symbol": "1DF",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 480,
+      "symbol": "1E0",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 481,
+      "symbol": "1E1",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 482,
+      "symbol": "1E2",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 483,
+      "symbol": "1E3",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 484,
+      "symbol": "1E4",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 485,
+      "symbol": "1E5",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 486,
+      "symbol": "1E6",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 487,
+      "symbol": "1E7",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 488,
+      "symbol": "1E8",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 489,
+      "symbol": "1E9",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 490,
+      "symbol": "1EA",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 491,
+      "symbol": "1EB",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 492,
+      "symbol": "1EC",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 493,
+      "symbol": "1ED",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 494,
+      "symbol": "1EE",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 495,
+      "symbol": "1EF",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 496,
+      "symbol": "1F0",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 497,
+      "symbol": "1F1",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 498,
+      "symbol": "1F2",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 499,
+      "symbol": "1F3",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 500,
+      "symbol": "1F4",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 501,
+      "symbol": "1F5",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 502,
+      "symbol": "1F6",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 503,
+      "symbol": "1F7",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 504,
+      "symbol": "1F8",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 505,
+      "symbol": "1F9",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 506,
+      "symbol": "1FA",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 507,
+      "symbol": "1FB",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 508,
+      "symbol": "1FC",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 509,
+      "symbol": "1FD",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 510,
+      "symbol": "1FE",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 511,
+      "symbol": "1FF",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 512,
+      "symbol": "Nokonoko",
+      "english": "Koopa Troopa",
+      "group": "enemy"
+    },
+    {
+      "id": 513,
+      "symbol": "201",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 514,
+      "symbol": "202",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 515,
+      "symbol": "203",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 516,
+      "symbol": "204",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 517,
+      "symbol": "205",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 518,
+      "symbol": "206",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 519,
+      "symbol": "207",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 520,
+      "symbol": "208",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 521,
+      "symbol": "209",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 522,
+      "symbol": "20A",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 523,
+      "symbol": "20B",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 524,
+      "symbol": "MechaKoopa",
+      "english": "Mechakoopa",
+      "group": "enemy"
+    },
+    {
+      "id": 525,
+      "symbol": "20D",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 526,
+      "symbol": "20E",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 527,
+      "symbol": "20F",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 528,
+      "symbol": "210",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 529,
+      "symbol": "211",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 530,
+      "symbol": "212",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 531,
+      "symbol": "213",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 532,
+      "symbol": "214",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 533,
+      "symbol": "215",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 534,
+      "symbol": "216",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 535,
+      "symbol": "217",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 536,
+      "symbol": "218",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 537,
+      "symbol": "219",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 538,
+      "symbol": "21A",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 539,
+      "symbol": "21B",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 540,
+      "symbol": "21C",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 541,
+      "symbol": "21D",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 542,
+      "symbol": "21E",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 543,
+      "symbol": "21F",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 544,
+      "symbol": "220",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 545,
+      "symbol": "221",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 546,
+      "symbol": "222",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 547,
+      "symbol": "223",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 548,
+      "symbol": "224",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 549,
+      "symbol": "225",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 550,
+      "symbol": "226",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 551,
+      "symbol": "227",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 552,
+      "symbol": "228",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 553,
+      "symbol": "229",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 554,
+      "symbol": "22A",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 555,
+      "symbol": "22B",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 556,
+      "symbol": "22C",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 557,
+      "symbol": "22D",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 558,
+      "symbol": "FireBallKeronpa",
+      "english": "Podoboo fireball",
+      "group": "projectile"
+    },
+    {
+      "id": 559,
+      "symbol": "FireBallKeronpaRDash",
+      "english": "Luigi U Podoboo fireball",
+      "group": "projectile"
+    },
+    {
+      "id": 560,
+      "symbol": "230",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 561,
+      "symbol": "FireSnake",
+      "english": "fire snake",
+      "group": "course"
+    },
+    {
+      "id": 562,
+      "symbol": "232",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 563,
+      "symbol": "233",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 564,
+      "symbol": "234",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 565,
+      "symbol": "235",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 566,
+      "symbol": "236",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 567,
+      "symbol": "237",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 568,
+      "symbol": "238",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 569,
+      "symbol": "239",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 570,
+      "symbol": "23A",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 571,
+      "symbol": "23B",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 572,
+      "symbol": "23C",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 573,
+      "symbol": "23D",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 574,
+      "symbol": "Kazandan",
+      "english": "Bob-omb",
+      "group": "enemy"
+    },
+    {
+      "id": 575,
+      "symbol": "23F",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 576,
+      "symbol": "240",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 577,
+      "symbol": "241",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 578,
+      "symbol": "242",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 579,
+      "symbol": "243",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 580,
+      "symbol": "244",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 581,
+      "symbol": "245",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 582,
+      "symbol": "246",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 583,
+      "symbol": "247",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 584,
+      "symbol": "248",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 585,
+      "symbol": "249",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 586,
+      "symbol": "24A",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 587,
+      "symbol": "BgCenter",
+      "english": "background center",
+      "group": "course"
+    },
+    {
+      "id": 588,
+      "symbol": "24C",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 589,
+      "symbol": "24D",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 590,
+      "symbol": "24E",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 591,
+      "symbol": "Kinoko",
+      "english": "Super Mushroom",
+      "group": "item"
+    },
+    {
+      "id": 592,
+      "symbol": "FireFlower",
+      "english": "Fire Flower",
+      "group": "item"
+    },
+    {
+      "id": 593,
+      "symbol": "MameKinoko",
+      "english": "Mini Mushroom",
+      "group": "item"
+    },
+    {
+      "id": 594,
+      "symbol": "IceFlower",
+      "english": "Ice Flower",
+      "group": "item"
+    },
+    {
+      "id": 595,
+      "symbol": "Propeller",
+      "english": "Propeller Mushroom",
+      "group": "item"
+    },
+    {
+      "id": 596,
+      "symbol": "Penguin",
+      "english": "Penguin Suit",
+      "group": "item"
+    },
+    {
+      "id": 597,
+      "symbol": "OneUpKinoko",
+      "english": "1-Up Mushroom",
+      "group": "item"
+    },
+    {
+      "id": 598,
+      "symbol": "Musasabi",
+      "english": "Flying Squirrel power-up (Super Acorn)",
+      "group": "item"
+    },
+    {
+      "id": 599,
+      "symbol": "SuperMoon",
+      "english": "Super Acorn (moon)",
+      "group": "item"
+    },
+    {
+      "id": 600,
+      "symbol": "TitleDemoItem",
+      "english": "title demo item",
+      "group": "demo"
+    },
+    {
+      "id": 601,
+      "symbol": "259",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 602,
+      "symbol": "25A",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 603,
+      "symbol": "25B",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 604,
+      "symbol": "25C",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 605,
+      "symbol": "25D",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 606,
+      "symbol": "25E",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 607,
+      "symbol": "25F",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 608,
+      "symbol": "260",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 609,
+      "symbol": "261",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 610,
+      "symbol": "262",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 611,
+      "symbol": "263",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 612,
+      "symbol": "264",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 613,
+      "symbol": "265",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 614,
+      "symbol": "266",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 615,
+      "symbol": "267",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 616,
+      "symbol": "268",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 617,
+      "symbol": "Spanner",
+      "english": "wrench",
+      "group": "course"
+    },
+    {
+      "id": 618,
+      "symbol": "26A",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 619,
+      "symbol": "26B",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 620,
+      "symbol": "26C",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 621,
+      "symbol": "26D",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 622,
+      "symbol": "26E",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 623,
+      "symbol": "26F",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 624,
+      "symbol": "270",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 625,
+      "symbol": "271",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 626,
+      "symbol": "272",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 627,
+      "symbol": "273",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 628,
+      "symbol": "274",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 629,
+      "symbol": "275",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 630,
+      "symbol": "SearchKiller",
+      "english": "search killer enemy",
+      "group": "course"
+    },
+    {
+      "id": 631,
+      "symbol": "277",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 632,
+      "symbol": "278",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 633,
+      "symbol": "279",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 634,
+      "symbol": "WakiSearchMagKiller",
+      "english": "magnum killer helper",
+      "group": "course"
+    },
+    {
+      "id": 635,
+      "symbol": "27B",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 636,
+      "symbol": "27C",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 637,
+      "symbol": "27D",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 638,
+      "symbol": "27E",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 639,
+      "symbol": "27F",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 640,
+      "symbol": "GabonRock",
+      "english": "rock",
+      "group": "course"
+    },
+    {
+      "id": 641,
+      "symbol": "281",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 642,
+      "symbol": "282",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 643,
+      "symbol": "RockGabonRock",
+      "english": "falling rock",
+      "group": "course"
+    },
+    {
+      "id": 644,
+      "symbol": "284",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 645,
+      "symbol": "SeichanSnowBall",
+      "english": "snowball",
+      "group": "course"
+    },
+    {
+      "id": 646,
+      "symbol": "286",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 647,
+      "symbol": "287",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 648,
+      "symbol": "288",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 649,
+      "symbol": "289",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 650,
+      "symbol": "Woochan",
+      "english": "Wiggler",
+      "group": "enemy"
+    },
+    {
+      "id": 651,
+      "symbol": "28B",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 652,
+      "symbol": "28C",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 653,
+      "symbol": "28D",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 654,
+      "symbol": "Bubble",
+      "english": "bubble",
+      "group": "course"
+    },
+    {
+      "id": 655,
+      "symbol": "BubbleSync",
+      "english": "synced bubble",
+      "group": "course"
+    },
+    {
+      "id": 656,
+      "symbol": "BubbleRDash",
+      "english": "Luigi U bubble",
+      "group": "course"
+    },
+    {
+      "id": 657,
+      "symbol": "BubbleSyncRDash",
+      "english": "Luigi U synced bubble",
+      "group": "course"
+    },
+    {
+      "id": 658,
+      "symbol": "292",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 659,
+      "symbol": "293",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 660,
+      "symbol": "294",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 661,
+      "symbol": "295",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 662,
+      "symbol": "296",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 663,
+      "symbol": "297",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 664,
+      "symbol": "298",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 665,
+      "symbol": "299",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 666,
+      "symbol": "29A",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 667,
+      "symbol": "29B",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 668,
+      "symbol": "29C",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 669,
+      "symbol": "29D",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 670,
+      "symbol": "29E",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 671,
+      "symbol": "29F",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 672,
+      "symbol": "2A0",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 673,
+      "symbol": "2A1",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 674,
+      "symbol": "2A2",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 675,
+      "symbol": "2A3",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 676,
+      "symbol": "2A4",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 677,
+      "symbol": "2A5",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 678,
+      "symbol": "Bun",
+      "english": "Bullies (generic)",
+      "group": "enemy"
+    },
+    {
+      "id": 679,
+      "symbol": "BunW2",
+      "english": "Bullies (world 2)",
+      "group": "enemy"
+    },
+    {
+      "id": 680,
+      "symbol": "BunW3",
+      "english": "Bullies (world 3)",
+      "group": "enemy"
+    },
+    {
+      "id": 681,
+      "symbol": "BunW4",
+      "english": "Bullies (world 4)",
+      "group": "enemy"
+    },
+    {
+      "id": 682,
+      "symbol": "BunW5",
+      "english": "Bullies (world 5)",
+      "group": "enemy"
+    },
+    {
+      "id": 683,
+      "symbol": "BunW6",
+      "english": "Bullies (world 6)",
+      "group": "enemy"
+    },
+    {
+      "id": 684,
+      "symbol": "BunDemo",
+      "english": "Bullying demo",
+      "group": "demo"
+    },
+    {
+      "id": 685,
+      "symbol": "KokoopaDemo",
+      "english": "Koopa demo",
+      "group": "demo"
+    },
+    {
+      "id": 686,
+      "symbol": "KoopaJrDemo",
+      "english": "Bowser Jr. demo",
+      "group": "demo"
+    },
+    {
+      "id": 687,
+      "symbol": "KameckDemo",
+      "english": "Magikoopa demo",
+      "group": "demo"
+    },
+    {
+      "id": 688,
+      "symbol": "BossKKDemo",
+      "english": "Kamek demo",
+      "group": "demo"
+    },
+    {
+      "id": 689,
+      "symbol": "PeachFinalCastleKoopaJrDemo",
+      "english": "Peach castle Jr. demo",
+      "group": "demo"
+    },
+    {
+      "id": 690,
+      "symbol": "KoopaDemo",
+      "english": "Bowser demo",
+      "group": "demo"
+    },
+    {
+      "id": 691,
+      "symbol": "FinalKoopaDemo",
+      "english": "finale Bowser demo",
+      "group": "demo"
+    },
+    {
+      "id": 692,
+      "symbol": "PeachDemo",
+      "english": "Peach demo",
+      "group": "demo"
+    },
+    {
+      "id": 693,
+      "symbol": "Larry",
+      "english": "Larry Koopa",
+      "group": "boss"
+    },
+    {
+      "id": 694,
+      "symbol": "KokoopaSearchFire",
+      "english": "airship search fire",
+      "group": "course"
+    },
+    {
+      "id": 695,
+      "symbol": "Lemmy",
+      "english": "Lemmy Koopa",
+      "group": "boss"
+    },
+    {
+      "id": 696,
+      "symbol": "Morton",
+      "english": "Morton Koopa",
+      "group": "boss"
+    },
+    {
+      "id": 697,
+      "symbol": "MortonSanbo",
+      "english": "Morton pillar stack",
+      "group": "boss"
+    },
+    {
+      "id": 698,
+      "symbol": "MortonSanboParts",
+      "english": "Morton pillar part",
+      "group": "boss"
+    },
+    {
+      "id": 699,
+      "symbol": "Wendy",
+      "english": "Wendy O. Koopa",
+      "group": "boss"
+    },
+    {
+      "id": 700,
+      "symbol": "WendyRing",
+      "english": "Wendy magic ring",
+      "group": "course"
+    },
+    {
+      "id": 701,
+      "symbol": "Ludwig",
+      "english": "Ludwig von Koopa",
+      "group": "boss"
+    },
+    {
+      "id": 702,
+      "symbol": "LudwigAlterEgo",
+      "english": "Ludwig decoy",
+      "group": "boss"
+    },
+    {
+      "id": 703,
+      "symbol": "Iggy",
+      "english": "Iggy Koopa",
+      "group": "course"
+    },
+    {
+      "id": 704,
+      "symbol": "IggyMagic",
+      "english": "Iggy magic",
+      "group": "course"
+    },
+    {
+      "id": 705,
+      "symbol": "Woogan",
+      "english": "Lava Bubble",
+      "group": "course"
+    },
+    {
+      "id": 706,
+      "symbol": "Roy",
+      "english": "Roy Koopa",
+      "group": "course"
+    },
+    {
+      "id": 707,
+      "symbol": "RoyLiftWaki",
+      "english": "Roy lift helper",
+      "group": "course"
+    },
+    {
+      "id": 708,
+      "symbol": "BossKK",
+      "english": "Kamek",
+      "group": "boss"
+    },
+    {
+      "id": 709,
+      "symbol": "BossKKThunder",
+      "english": "Kamek thunder",
+      "group": "boss"
+    },
+    {
+      "id": 710,
+      "symbol": "Kameck",
+      "english": "Magikoopa",
+      "group": "enemy"
+    },
+    {
+      "id": 711,
+      "symbol": "KameckIceConfig",
+      "english": "Magikoopa ice config",
+      "group": "enemy"
+    },
+    {
+      "id": 712,
+      "symbol": "KameckWarpPos",
+      "english": "Magikoopa warp marker",
+      "group": "enemy"
+    },
+    {
+      "id": 713,
+      "symbol": "KameckMagic",
+      "english": "Magikoopa magic",
+      "group": "enemy"
+    },
+    {
+      "id": 714,
+      "symbol": "PeachFinalCastleKoopaJr",
+      "english": "Peach castle Bowser Jr.",
+      "group": "boss"
+    },
+    {
+      "id": 715,
+      "symbol": "Koopa",
+      "english": "Bowser",
+      "group": "boss"
+    },
+    {
+      "id": 716,
+      "symbol": "KoopaFireWaki",
+      "english": "Bowser fire helper",
+      "group": "boss"
+    },
+    {
+      "id": 717,
+      "symbol": "KoopaFire",
+      "english": "Bowser fire breath",
+      "group": "boss"
+    },
+    {
+      "id": 718,
+      "symbol": "DemoKoopaJrClown",
+      "english": "demo Jr. clown car",
+      "group": "demo"
+    },
+    {
+      "id": 719,
+      "symbol": "DemoKoopaJr",
+      "english": "demo Bowser Jr.",
+      "group": "demo"
+    },
+    {
+      "id": 720,
+      "symbol": "BunDemoKameck",
+      "english": "demo Bully Kamek",
+      "group": "demo"
+    },
+    {
+      "id": 721,
+      "symbol": "KoopaDemoKameck",
+      "english": "demo Bowser Kamek",
+      "group": "demo"
+    },
+    {
+      "id": 722,
+      "symbol": "BossKKDemoKameck",
+      "english": "demo Kamek (boss)",
+      "group": "demo"
+    },
+    {
+      "id": 723,
+      "symbol": "BossKKDemoKK",
+      "english": "demo Kamek puppet",
+      "group": "demo"
+    },
+    {
+      "id": 724,
+      "symbol": "FinalKoopaFire",
+      "english": "finale Bowser fire",
+      "group": "boss"
+    },
+    {
+      "id": 725,
+      "symbol": "FinalKoopaJr",
+      "english": "finale Bowser Jr.",
+      "group": "boss"
+    },
+    {
+      "id": 726,
+      "symbol": "FinalKoopaJrFire",
+      "english": "finale Bowser Jr. fire",
+      "group": "boss"
+    },
+    {
+      "id": 727,
+      "symbol": "FinalBomhei",
+      "english": "finale Bob-omb cannon",
+      "group": "enemy"
+    },
+    {
+      "id": 728,
+      "symbol": "KokoopaShipLemmy",
+      "english": "Lemmy airship",
+      "group": "course"
+    },
+    {
+      "id": 729,
+      "symbol": "KokoopaShipMorton",
+      "english": "Morton airship",
+      "group": "boss"
+    },
+    {
+      "id": 730,
+      "symbol": "KokoopaShipLarry",
+      "english": "Larry airship",
+      "group": "course"
+    },
+    {
+      "id": 731,
+      "symbol": "KokoopaShipWendy",
+      "english": "Wendy airship",
+      "group": "course"
+    },
+    {
+      "id": 732,
+      "symbol": "KokoopaShipIggy",
+      "english": "Iggy airship",
+      "group": "course"
+    },
+    {
+      "id": 733,
+      "symbol": "KokoopaShipRoy",
+      "english": "Roy airship",
+      "group": "course"
+    },
+    {
+      "id": 734,
+      "symbol": "KokoopaShipLudwig",
+      "english": "Ludwig airship",
+      "group": "boss"
+    },
+    {
+      "id": 735,
+      "symbol": "Peach",
+      "english": "Peach",
+      "group": "course"
+    },
+    {
+      "id": 736,
+      "symbol": "2E0",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 737,
+      "symbol": "FinalDVPeach",
+      "english": "finale Peach (distant view)",
+      "group": "course"
+    },
+    {
+      "id": 738,
+      "symbol": "FinalDVShutter",
+      "english": "finale shutter",
+      "group": "course"
+    },
+    {
+      "id": 739,
+      "symbol": "2E3",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 740,
+      "symbol": "2E4",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 741,
+      "symbol": "2E5",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 742,
+      "symbol": "2E6",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 743,
+      "symbol": "2E7",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 744,
+      "symbol": "2E8",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 745,
+      "symbol": "2E9",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 746,
+      "symbol": "2EA",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 747,
+      "symbol": "2EB",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 748,
+      "symbol": "2EC",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 749,
+      "symbol": "2ED",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 750,
+      "symbol": "2EE",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 751,
+      "symbol": "2EF",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 752,
+      "symbol": "2F0",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 753,
+      "symbol": "2F1",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 754,
+      "symbol": "2F2",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 755,
+      "symbol": "2F3",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 756,
+      "symbol": "2F4",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 757,
+      "symbol": "2F5",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 758,
+      "symbol": "Hammer",
+      "english": "Hammer Bro",
+      "group": "enemy"
+    },
+    {
+      "id": 759,
+      "symbol": "2F7",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 760,
+      "symbol": "Boomerang",
+      "english": "Boomerang Bro",
+      "group": "course"
+    },
+    {
+      "id": 761,
+      "symbol": "2F9",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 762,
+      "symbol": "FireBallBros",
+      "english": "Fire Bro fireball",
+      "group": "projectile"
+    },
+    {
+      "id": 763,
+      "symbol": "2FB",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 764,
+      "symbol": "IceBallBros",
+      "english": "Ice Bro ice ball",
+      "group": "projectile"
+    },
+    {
+      "id": 765,
+      "symbol": "2FD",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 766,
+      "symbol": "MegaHammer",
+      "english": "Sledge Bro",
+      "group": "enemy"
+    },
+    {
+      "id": 767,
+      "symbol": "2FF",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 768,
+      "symbol": "300",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 769,
+      "symbol": "301",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 770,
+      "symbol": "302",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 771,
+      "symbol": "303",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 772,
+      "symbol": "304",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 773,
+      "symbol": "305",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 774,
+      "symbol": "306",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 775,
+      "symbol": "307",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 776,
+      "symbol": "308",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 777,
+      "symbol": "309",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 778,
+      "symbol": "30A",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 779,
+      "symbol": "30B",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 780,
+      "symbol": "30C",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 781,
+      "symbol": "30D",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 782,
+      "symbol": "30E",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 783,
+      "symbol": "30F",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 784,
+      "symbol": "310",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 785,
+      "symbol": "311",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 786,
+      "symbol": "312",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 787,
+      "symbol": "313",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 788,
+      "symbol": "314",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 789,
+      "symbol": "315",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 790,
+      "symbol": "316",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 791,
+      "symbol": "317",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 792,
+      "symbol": "318",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 793,
+      "symbol": "319",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 794,
+      "symbol": "31A",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 795,
+      "symbol": "31B",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 796,
+      "symbol": "31C",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 797,
+      "symbol": "31D",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 798,
+      "symbol": "31E",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 799,
+      "symbol": "31F",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 800,
+      "symbol": "320",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 801,
+      "symbol": "321",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 802,
+      "symbol": "322",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 803,
+      "symbol": "323",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 804,
+      "symbol": "324",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 805,
+      "symbol": "325",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 806,
+      "symbol": "326",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 807,
+      "symbol": "327",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 808,
+      "symbol": "328",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 809,
+      "symbol": "BattleItem",
+      "english": "battle item",
+      "group": "course"
+    },
+    {
+      "id": 810,
+      "symbol": "32A",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 811,
+      "symbol": "VsBattleItem",
+      "english": "versus battle item",
+      "group": "course"
+    },
+    {
+      "id": 812,
+      "symbol": "32C",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 813,
+      "symbol": "32D",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 814,
+      "symbol": "32E",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 815,
+      "symbol": "32F",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 816,
+      "symbol": "330",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 817,
+      "symbol": "331",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 818,
+      "symbol": "KoopaJrFire",
+      "english": "Bowser Jr. fireball",
+      "group": "projectile"
+    },
+    {
+      "id": 819,
+      "symbol": "KoopaJrBall",
+      "english": "Bowser Jr. ball",
+      "group": "boss"
+    },
+    {
+      "id": 820,
+      "symbol": "UnderwaterKoopaJr",
+      "english": "underwater Bowser Jr.",
+      "group": "boss"
+    },
+    {
+      "id": 821,
+      "symbol": "UnderwaterKoopaJrClown",
+      "english": "underwater Jr. clown car",
+      "group": "boss"
+    },
+    {
+      "id": 822,
+      "symbol": "UnderwaterKoopaJrRetreatPos",
+      "english": "underwater Jr. retreat point",
+      "group": "boss"
+    },
+    {
+      "id": 823,
+      "symbol": "BoxingKoopaJr",
+      "english": "Roy boxing Bowser Jr.",
+      "group": "boss"
+    },
+    {
+      "id": 824,
+      "symbol": "BoxingKoopaJrPostBattleDemo",
+      "english": "Roy boxing Jr. post-battle",
+      "group": "demo"
+    },
+    {
+      "id": 825,
+      "symbol": "BoxingKoopaJrClownPostBattleDemo",
+      "english": "Roy boxing clown post-battle",
+      "group": "demo"
+    },
+    {
+      "id": 826,
+      "symbol": "MiniGamePanelItem",
+      "english": "minigame panel item",
+      "group": "course"
+    },
+    {
+      "id": 827,
+      "symbol": "SlotItem",
+      "english": "slot item",
+      "group": "course"
+    },
+    {
+      "id": 828,
+      "symbol": "CoinmakiCannon",
+      "english": "Coin Battle cannon",
+      "group": "course"
+    },
+    {
+      "id": 829,
+      "symbol": "CoinmakiItem",
+      "english": "Coin Battle item",
+      "group": "course"
+    },
+    {
+      "id": 830,
+      "symbol": "MiniGameKinopio",
+      "english": "minigame Toad",
+      "group": "course"
+    },
+    {
+      "id": 831,
+      "symbol": "33F",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 832,
+      "symbol": "340",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 833,
+      "symbol": "341",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 834,
+      "symbol": "342",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 835,
+      "symbol": "343",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 836,
+      "symbol": "344",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 837,
+      "symbol": "345",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 838,
+      "symbol": "346",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 839,
+      "symbol": "347",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 840,
+      "symbol": "StaffRollChibiYoshiChar",
+      "english": "staff roll baby Yoshi",
+      "group": "course"
+    },
+    {
+      "id": 841,
+      "symbol": "StaffRollChibiYoshiBalloon",
+      "english": "staff roll balloon Yoshi",
+      "group": "course"
+    },
+    {
+      "id": 842,
+      "symbol": "StaffRollChibiYoshiBalloonCheer",
+      "english": "staff roll balloon Yoshi (cheer)",
+      "group": "course"
+    },
+    {
+      "id": 843,
+      "symbol": "StaffRollChibiYoshiLight",
+      "english": "staff roll light Yoshi",
+      "group": "course"
+    },
+    {
+      "id": 844,
+      "symbol": "StaffRollChibiYoshiLightCheer",
+      "english": "staff roll light Yoshi (cheer)",
+      "group": "course"
+    },
+    {
+      "id": 845,
+      "symbol": "StaffRollAwaChar",
+      "english": "staff roll bubble Yoshi",
+      "group": "course"
+    },
+    {
+      "id": 846,
+      "symbol": "StaffRollAwaCoin",
+      "english": "staff roll coin",
+      "group": "course"
+    },
+    {
+      "id": 847,
+      "symbol": "StaffRollTottenKun",
+      "english": "staff roll idle character",
+      "group": "course"
+    },
+    {
+      "id": 848,
+      "symbol": "350",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 849,
+      "symbol": "351",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 850,
+      "symbol": "352",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 851,
+      "symbol": "353",
+      "english": null,
+      "group": "reserved"
+    },
+    {
+      "id": 852,
+      "symbol": "RealizeFeverStar",
+      "english": "fever star",
+      "group": "item"
+    },
+    {
+      "id": 853,
+      "symbol": "Star",
+      "english": "Super Star",
+      "group": "item"
+    },
+    {
+      "id": 854,
+      "symbol": "CourseSelectPlayer",
+      "english": "map player avatar",
+      "group": "map"
+    },
+    {
+      "id": 855,
+      "symbol": "CourseSelectPlayer2PSub",
+      "english": "map second player avatar",
+      "group": "map"
+    },
+    {
+      "id": 856,
+      "symbol": "CourseSelectChibiYoshi",
+      "english": "map baby Yoshi",
+      "group": "map"
+    },
+    {
+      "id": 857,
+      "symbol": "CourseSelectCamera",
+      "english": "map camera",
+      "group": "map"
+    },
+    {
+      "id": 858,
+      "symbol": "CourseSelectCastle",
+      "english": "map castle",
+      "group": "map"
+    },
+    {
+      "id": 859,
+      "symbol": "CourseSelectToride",
+      "english": "map fortress",
+      "group": "map"
+    },
+    {
+      "id": 860,
+      "symbol": "CourseSelectKinokoHouse1up",
+      "english": "map 1-Up house",
+      "group": "map"
+    },
+    {
+      "id": 861,
+      "symbol": "CourseSelectKinokoHouseShuffle",
+      "english": "map shuffle house",
+      "group": "map"
+    },
+    {
+      "id": 862,
+      "symbol": "CourseSelectKinokoHouseSlot",
+      "english": "map slot house",
+      "group": "map"
+    },
+    {
+      "id": 863,
+      "symbol": "CourseSelectPeachGates1st",
+      "english": "map Peach gates (first)",
+      "group": "map"
+    },
+    {
+      "id": 864,
+      "symbol": "CourseSelectPeachGates2nd",
+      "english": "map Peach gates (second)",
+      "group": "map"
+    },
+    {
+      "id": 865,
+      "symbol": "CourseSelectCoursePoint",
+      "english": "map course node",
+      "group": "map"
+    },
+    {
+      "id": 866,
+      "symbol": "CourseSelectWorldMoveDokan",
+      "english": "map world pipe",
+      "group": "map"
+    },
+    {
+      "id": 867,
+      "symbol": "CourseSelectW8Cloud",
+      "english": "map world 8 cloud",
+      "group": "map"
+    },
+    {
+      "id": 868,
+      "symbol": "CourseSelectGhost",
+      "english": "map ghost house",
+      "group": "map"
+    },
+    {
+      "id": 869,
+      "symbol": "CourseSelectW2Bros",
+      "english": "map Hammer Bros",
+      "group": "map"
+    },
+    {
+      "id": 870,
+      "symbol": "CourseSelectShipW1",
+      "english": "map world 1 airship",
+      "group": "map"
+    },
+    {
+      "id": 871,
+      "symbol": "CourseSelectShipW2",
+      "english": "map world 2 airship",
+      "group": "map"
+    },
+    {
+      "id": 872,
+      "symbol": "CourseSelectShipW3",
+      "english": "map world 3 airship",
+      "group": "map"
+    },
+    {
+      "id": 873,
+      "symbol": "CourseSelectShipW4",
+      "english": "map world 4 airship",
+      "group": "map"
+    },
+    {
+      "id": 874,
+      "symbol": "CourseSelectShipW5",
+      "english": "map world 5 airship",
+      "group": "map"
+    },
+    {
+      "id": 875,
+      "symbol": "CourseSelectShipW6",
+      "english": "map world 6 airship",
+      "group": "map"
+    },
+    {
+      "id": 876,
+      "symbol": "CourseSelectShipW7",
+      "english": "map world 7 airship",
+      "group": "map"
+    },
+    {
+      "id": 877,
+      "symbol": "CourseSelectShipW8",
+      "english": "map world 8 airship",
+      "group": "map"
+    },
+    {
+      "id": 878,
+      "symbol": "CourseSelectShipW8Broken",
+      "english": "map broken world 8 airship",
+      "group": "map"
+    },
+    {
+      "id": 879,
+      "symbol": "CourseSelectSurrender",
+      "english": "map Nabbit surrender",
+      "group": "map"
+    },
+    {
+      "id": 880,
+      "symbol": "CourseSelectSwitchA",
+      "english": "map switch A",
+      "group": "map"
+    },
+    {
+      "id": 881,
+      "symbol": "CourseSelectSwitchB",
+      "english": "map switch B",
+      "group": "map"
+    },
+    {
+      "id": 882,
+      "symbol": "CourseSelectTeresa",
+      "english": "map Boo",
+      "group": "map"
+    },
+    {
+      "id": 883,
+      "symbol": "CourseSelectOpeningKameck",
+      "english": "map opening Kamek",
+      "group": "map"
+    },
+    {
+      "id": 884,
+      "symbol": "CourseSelectTorideBoss",
+      "english": "map fortress boss",
+      "group": "map"
+    },
+    {
+      "id": 885,
+      "symbol": "CourseSelectPakkun",
+      "english": "map Piranha Plant",
+      "group": "map"
+    },
+    {
+      "id": 886,
+      "symbol": "CourseSelectShadowFirstDemoKinopio",
+      "english": "map intro Toad",
+      "group": "map"
+    },
+    {
+      "id": 887,
+      "symbol": "CourseSelectTobiPuku",
+      "english": "map Cheep Cheep",
+      "group": "map"
+    },
+    {
+      "id": 888,
+      "symbol": "CourseSelectChorobon",
+      "english": "map Monty Mole",
+      "group": "map"
+    },
+    {
+      "id": 889,
+      "symbol": "CourseSelectW7Item",
+      "english": "map world 7 item",
+      "group": "map"
+    },
+    {
+      "id": 890,
+      "symbol": "CourseSelectW5Teresa",
+      "english": "map world 5 Boo",
+      "group": "map"
+    },
+    {
+      "id": 891,
+      "symbol": "CourseSelectFlag",
+      "english": "map flag",
+      "group": "map"
+    },
+    {
+      "id": 892,
+      "symbol": "CourseSelectMusasabi",
+      "english": "map Super Acorn",
+      "group": "map"
+    },
+    {
+      "id": 893,
+      "symbol": "CourseSelectWPillar",
+      "english": "map pillar",
+      "group": "map"
+    },
+    {
+      "id": 894,
+      "symbol": "CourseSelectW7Bridge",
+      "english": "map world 7 bridge",
+      "group": "map"
+    },
+    {
+      "id": 895,
+      "symbol": "CourseSelectMiiBalloon",
+      "english": "map Mii balloon",
+      "group": "map"
+    },
+    {
+      "id": 896,
+      "symbol": "CourseSelectPenguin",
+      "english": "map penguin",
+      "group": "map"
+    },
+    {
+      "id": 897,
+      "symbol": "CourseSelectW4Item",
+      "english": "map world 4 item",
+      "group": "map"
+    },
+    {
+      "id": 898,
+      "symbol": "CourseSelectW2Kuribo",
+      "english": "map Goomba",
+      "group": "map"
+    },
+    {
+      "id": 899,
+      "symbol": "CourseSelectPakkunBig",
+      "english": "map big Piranha Plant",
+      "group": "map"
+    },
+    {
+      "id": 900,
+      "symbol": "CourseSelectShadowKunIcon",
+      "english": "map Nabbit icon",
+      "group": "map"
+    },
+    {
+      "id": 901,
+      "symbol": "CourseSelectDekaUnira",
+      "english": "map Big Urchin",
+      "group": "map"
+    },
+    {
+      "id": 902,
+      "symbol": "CourseSelectTomb",
+      "english": "map tomb",
+      "group": "map"
+    },
+    {
+      "id": 903,
+      "symbol": "CourseSelectShadowFirstDemoShadowKun",
+      "english": "map Nabbit intro",
+      "group": "map"
+    },
+    {
+      "id": 904,
+      "symbol": "CourseSelectKotsuCoaster",
+      "english": "map roller coaster",
+      "group": "map"
+    },
+    {
+      "id": 905,
+      "symbol": "CourseSelectKoopaJr",
+      "english": "map Bowser Jr.",
+      "group": "map"
+    },
+    {
+      "id": 906,
+      "symbol": "CourseSelectPeach",
+      "english": "map Peach",
+      "group": "map"
+    },
+    {
+      "id": 907,
+      "symbol": "CourseSelectW1Item",
+      "english": "map world 1 item",
+      "group": "map"
+    },
+    {
+      "id": 908,
+      "symbol": "CourseSelectStarGate",
+      "english": "map Superstar Road gate",
+      "group": "map"
+    },
+    {
+      "id": 909,
+      "symbol": "CourseSelectEventAssistant",
+      "english": "map event assistant",
+      "group": "map"
+    }
+  ]
+}

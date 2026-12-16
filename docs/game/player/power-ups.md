@@ -92,9 +92,7 @@ if "profile=442 " in nsmbu.actors(limit=64, radius=3000):
     print("Yoshi present")
 ```
 
-Baby Yoshis use other actor profiles.
-The port does not map every enemy name to `profile` in this doc.
-Use `nsmbu.actors()` after you know the profile from a capture.
+Baby Yoshis and enemies use other profile ids; see [actors.md](actors.md) and `nsmbu.profile_name`.
 
 [Baby Yoshi — Mario Wiki](https://www.mariowiki.com/Baby_Yoshi) lists the three colors and abilities.
 

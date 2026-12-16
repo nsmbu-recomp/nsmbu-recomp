@@ -18,6 +18,7 @@ Full API detail is in the [scripting skill](../../../.cursor/skills/scripting/SK
 | Midway and Star Coins | [progress.md](../modes/progress.md) |
 | Combo / Luigi U dump | [luigi-u.md](../modes/luigi-u.md) |
 | Ultrawide captures | [layouts.md](../presentation/layouts.md) |
+| Actor `profile=` ids | [actors.md](../player/actors.md), `nsmbu.profile_name` |
 
 ## Open a course
 

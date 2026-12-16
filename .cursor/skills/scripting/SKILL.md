@@ -108,6 +108,7 @@ nsmbu.leave()
 nsmbu.goto("1-1")
 nsmbu.ui()
 nsmbu.actors(limit=16, radius=400)
+nsmbu.profile_name(467)  # English name from actor_profiles.json
 nsmbu.overlay()
 nsmbu.overlay_open("cheats")
 nsmbu.overlay_click("Yoshi by player 1")

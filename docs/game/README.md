@@ -27,9 +27,8 @@ These map save files, sticks and buttons, map quit, and named scripts in `tools/
 **Tier 2** — Systems the listener does not open as a single pack token: [modes/](modes/) (challenge and multiplayer), [modes/progress.md](modes/progress.md), [modes/luigi-u.md](modes/luigi-u.md), [presentation/layouts.md](presentation/layouts.md).
 Use them for Boost Rush, Star Coins, Luigi U dumps, and ultrawide playtests.
 
-**Tier 3** — [player/actors.md](player/actors.md): guest **actor profile** ids from `nsmbu.actors()` to enemy and object names (Goomba, Koopa Troopa, Bowser, pipes, and so on).
-Tier 1–2 already cover places, scenes, Mario `power_name`, and UI strings; Tier 3 covers every other entity line scripts grep for `profile=`.
-Today only rideable Yoshi (`442`) is spelled out in [player/power-ups.md](player/power-ups.md); the actors page will grow from captures, Mario Wiki, and modding-wiki profile lists.
+**Tier 3** — [player/actors.md](player/actors.md): all **910** guest profile ids from vendored `ProfileInfo.cpp`, with English names for script-facing symbols in [actor-profiles.json](player/actor-profiles.json).
+Use `nsmbu.profile_name(id)` or `tools/scripting/profile_lookup.py` beside raw `profile=` greps.
 
 ## Pages
 

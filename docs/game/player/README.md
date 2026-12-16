@@ -9,5 +9,4 @@ Tier 1 save-file pages live here; enemy and object names are **Tier 3** (see [Do
 | [power-ups.md](power-ups.md) | `power_name`, cheats tab, Super Star, baby and rideable Yoshi |
 | [actors.md](actors.md) | **Tier 3** — `profile=` ids for enemies and objects (`nsmbu.actors()`) |
 
-Rideable Yoshi (`442`) is in both [power-ups.md](power-ups.md) and [actors.md](actors.md).
-Other profiles are backlog on the actors page.
+Full id list: [actor-profiles.json](actor-profiles.json) (regenerate with `tools/scripting/build_actor_profiles.py`).

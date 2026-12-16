@@ -46,6 +46,7 @@ from .errors import GameError
 from .formatting import Overlay, Status, format_actors, format_ui, status_line
 from .game import close, open
 from .headless import scripted_boot
+from .profiles import profile_name, profile_row, profile_symbol
 from .paths import (
     FULL_SAVE_DIR,
     LAUNCH,
@@ -94,6 +95,9 @@ __all__ = [
     "overlay_open",
     "picture",
     "press",
+    "profile_name",
+    "profile_row",
+    "profile_symbol",
     "rstick",
     "save_from_launch",
     "screenshot",
