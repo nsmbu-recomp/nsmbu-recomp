@@ -55,6 +55,8 @@ bool leave_course(std::string& err);
 bool load_story_course(int32_t world, int32_t course, std::string& err);
 bool open_course_select(std::string& err);
 bool open_place(const std::string& place, std::string& err);
+// area is 1-based courseN.bin (1-4). entrance is the NextGoto id. Pass entrance < 0 to skip.
+bool open_place_at(const std::string& place, int area, int entrance, std::string& err);
 
 struct ActorRow {
     uint32_t profile = 0;

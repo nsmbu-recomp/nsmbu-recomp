@@ -375,15 +375,36 @@ static bool seed_map_return_pose(uint32_t player, bool pack_create_pos) {
     return rail >= 0;
 }
 
+// Directed open can start at a CourseData file + NextGoto instead of course1.
+// file is the 0-based CourseData::getFile index (course3.bin → 2).
+// goto_no is the NextGoto id inside that file (8-43 FinalBoss → 7).
+// setCourse_Story copies these when the checkpoint index is not -1.
+static bool g_story_entrance_set = false;
+static uint8_t g_story_entrance_file = 0;
+static uint8_t g_story_entrance_goto = 0xFF;
+
+extern "C" void nsmbu_set_story_entrance(uint8_t file, uint8_t goto_no) {
+    g_story_entrance_set = true;
+    g_story_entrance_file = file;
+    g_story_entrance_goto = goto_no;
+}
+
 extern "C" void nsmbu_arm_story_checkpoint(uint8_t world, uint8_t course) {
     if (world > 8u) return;
     uint32_t field_game = ld32(kFieldGame);
     if (field_game == 0 || !in_mem2(field_game) || field_game + 0x24u >= mem::kMem2End) return;
     uint32_t data = field_game + 0x10u;
-    int32_t index = (int32_t)ld32(data);
-    if (index >= 0 && index < 2 && ld8(data + 0x04u) == world && ld8(data + 0x05u) == course) return;
     uint8_t banner[3] = {0xFF, 0xFF, 0xFF};
     banner_digits_for_course(course, banner);
+    if (g_story_entrance_set) {
+        // Index 0 makes getCheckPointIndexIfMatches return non -1 so
+        // setCourse_Story applies file/goto and enter type 2.
+        write_checkpoint(data, 0, world, course, g_story_entrance_file, g_story_entrance_goto, banner);
+        g_story_entrance_set = false;
+        return;
+    }
+    int32_t index = (int32_t)ld32(data);
+    if (index >= 0 && index < 2 && ld8(data + 0x04u) == world && ld8(data + 0x05u) == course) return;
     uint8_t file = 0;
     uint32_t save_mgr = ld32(kSaveMgr);
     uint32_t savedata = save_mgr != 0 ? ld32(save_mgr + 0x24u) : 0;

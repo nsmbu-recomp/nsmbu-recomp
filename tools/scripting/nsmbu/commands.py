@@ -94,8 +94,14 @@ def leave():
     exchange({"cmd": "leave"})
 
 
-def goto(place):
-    exchange({"cmd": "goto", "place": place})
+def goto(place, area=None, entrance=None):
+    """Load a place. Optional area (1-4 = courseN.bin) and entrance (NextGoto id)."""
+    payload = {"cmd": "goto", "place": place}
+    if area is not None:
+        payload["area"] = int(area)
+    if entrance is not None:
+        payload["entrance"] = int(entrance)
+    exchange(payload)
 
 
 def teleport(x, y, z=None, player=0):

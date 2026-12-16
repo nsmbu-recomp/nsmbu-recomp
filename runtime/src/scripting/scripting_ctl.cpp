@@ -85,6 +85,8 @@ struct GuestJob {
     float y = 0;
     float z = 0;
     int player = 0;
+    int area = 0;       // 1-based courseN.bin; 0 = default
+    int entrance = -1;  // NextGoto id; -1 = unset
 };
 std::deque<GuestJob> g_jobs;
 thread_local bool g_servicing = false;
@@ -450,8 +452,13 @@ void handle_request(const mods::json::Value& req) {
             queue_line(response_err(id, "missing place"));
             return;
         }
+        GuestJob job{id, GuestOp::Goto, place};
+        const auto& area_v = req.get("area");
+        const auto& entrance_v = req.get("entrance");
+        if (area_v.type == mods::json::Value::Number) job.area = int(area_v.number);
+        if (entrance_v.type == mods::json::Value::Number) job.entrance = int(entrance_v.number);
         std::lock_guard<std::mutex> lk(g_mu);
-        g_jobs.push_back(GuestJob{id, GuestOp::Goto, place});
+        g_jobs.push_back(std::move(job));
         return;
     }
     if (cmd == "ui") {
@@ -688,7 +695,7 @@ void run_leave(const GuestJob& job) {
 
 void run_goto(const GuestJob& job) {
     std::string err;
-    if (!mods::scene::open_place(job.code, err)) {
+    if (!mods::scene::open_place_at(job.code, job.area, job.entrance, err)) {
         queue_line(response_err(job.id, err.empty() ? "goto failed" : err));
         return;
     }

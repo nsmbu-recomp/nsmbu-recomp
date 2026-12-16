@@ -45,14 +45,30 @@ def course_file_pack(arg):
     return f"{match.group(1)}-{pack_no}"
 
 
+# Flags whose next token is a value, not a bare save slot or pack.
+_VALUE_FLAGS = frozenset({
+    "--area",
+    "--entrance",
+    "--open",
+    "--save",
+    "--renderer",
+    "--save-dir",
+})
+
+
 def take_args(args):
     slot = None
     pack = None
     rest = []
     skip_value = False
+    keep_value = False
     for arg in args:
         if skip_value:
             skip_value = False
+            continue
+        if keep_value:
+            rest.append(arg)
+            keep_value = False
             continue
         if arg == "--save-dir":
             skip_value = True
@@ -61,6 +77,9 @@ def take_args(args):
             continue
         if arg.startswith("-"):
             rest.append(arg)
+            # `--area 3` must not treat `3` as a save slot.
+            if arg in _VALUE_FLAGS:
+                keep_value = True
             continue
         if arg.lower().endswith(".szs") or "/" in arg or "\\" in arg:
             found = course_file_pack(arg)

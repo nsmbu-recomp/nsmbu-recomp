@@ -84,6 +84,18 @@ class TakeArgs(unittest.TestCase):
         self.assertEqual(p, "1-5")
         self.assertEqual(rest, [])
 
+    def test_area_entrance_not_slot(self):
+        s, p, rest = slot.take_args(["8-43", "--area", "3", "--entrance", "7"])
+        self.assertIsNone(s)
+        self.assertEqual(p, "8-43")
+        self.assertEqual(rest, ["--area", "3", "--entrance", "7"])
+
+    def test_area_entrance_equals(self):
+        s, p, rest = slot.take_args(["8-43", "--area=3", "--entrance=7"])
+        self.assertIsNone(s)
+        self.assertEqual(p, "8-43")
+        self.assertEqual(rest, ["--area=3", "--entrance=7"])
+
     def test_bad_course_file_name(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "nope.szs")

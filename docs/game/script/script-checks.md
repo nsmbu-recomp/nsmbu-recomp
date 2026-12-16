@@ -15,6 +15,7 @@ Host-only tests (`ctest`, installer) stay in [automation.md](../../developer/aut
 | Pause quit (walked save) | `1-2` | map node **W102**, stick moves | `map_exit_walk.py` | `exitmatch` |
 | Pause quit (`--open`) | `1-2` | same as walk path | `map_exit_open.py` | `exitmatch` |
 | Headless frame dump | env `NSMBU_EXIT_AT_FRAME` | process exits | `headless_boot.py` | name arg |
+| Invisible Bowser ([#77](https://github.com/nsmbu-recomp/nsmbu-recomp/issues/77)) | `8-43` area 3 | profile 374/725 in the final arena (`--area 3 --entrance 11`) | `bowser_bridge.py` | `-s bowser77` |
 | Noclip does not kill | `1-1` | stays in the course below the floor, then rises | `noclip_alive.py` | `-s noclip` |
 
 Run with `-s NAME` unless the script fixes the session (last column).

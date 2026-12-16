@@ -419,6 +419,8 @@ static void print_help(const char* argv0) {
            "  --trace               Log HLE calls\n"
            "  --renderer API        metal or vulkan (also --renderer=API)\n"
            "  --open W-C            Boot into a course pack with the native intro skip (e.g. 1-1)\n"
+           "  --area N              With --open: course file 1-4 (courseN.bin); default 1\n"
+           "  --entrance ID         With --open: NextGoto id inside that course file\n"
            "  --save [N]            Save file for --open (1, 2, or 3; default 1).\n"
 #ifdef NSMBU_HAS_METAL
            "  --warm-shaders        Fill the Metal shader cache and exit\n"
@@ -463,6 +465,20 @@ static bool parse_save_file_num(const char* s, uint32_t& file) {
 }
 
 static void apply_save_file_option(uint32_t file) { mods::packages::set_open_file(file); }
+
+extern "C" void nsmbu_set_story_entrance(uint8_t file, uint8_t goto_no);
+
+// --area is the 1-based courseN.bin number; --entrance is the NextGoto id.
+static int g_open_area = 0;       // 0 = unset (course1)
+static int g_open_entrance = -1;  // -1 = unset
+
+static void apply_story_entrance_options() {
+    if (g_open_entrance < 0) return;
+    int area = g_open_area > 0 ? g_open_area : 1;
+    if (area < 1 || area > 4) return;
+    if (g_open_entrance > 255) return;
+    nsmbu_set_story_entrance(static_cast<uint8_t>(area - 1), static_cast<uint8_t>(g_open_entrance));
+}
 
 #if defined(__ANDROID__) || TARGET_OS_IPHONE
 // env.txt in the working folder: NAME=value lines for the NSMBU_* settings a phone has no shell for
@@ -567,11 +583,48 @@ int main(int argc, char** argv) {
                 return 1;
             }
             mods::packages::set_open_pack(std::move(pack));
+        } else if (!strcmp(argv[i], "--area") && i + 1 < argc) {
+            char* end = nullptr;
+            long area = strtol(argv[++i], &end, 10);
+            if (end == argv[i] || *end || area < 1 || area > 4) {
+                fprintf(stderr, "--area expects 1, 2, 3, or 4 (courseN.bin)\n");
+                print_help(argv[0]);
+                return 1;
+            }
+            g_open_area = static_cast<int>(area);
+        } else if (!strncmp(argv[i], "--area=", 7)) {
+            char* end = nullptr;
+            long area = strtol(argv[i] + 7, &end, 10);
+            if (end == argv[i] + 7 || *end || area < 1 || area > 4) {
+                fprintf(stderr, "--area expects 1, 2, 3, or 4 (courseN.bin)\n");
+                print_help(argv[0]);
+                return 1;
+            }
+            g_open_area = static_cast<int>(area);
+        } else if (!strcmp(argv[i], "--entrance") && i + 1 < argc) {
+            char* end = nullptr;
+            long entrance = strtol(argv[++i], &end, 10);
+            if (end == argv[i] || *end || entrance < 0 || entrance > 255) {
+                fprintf(stderr, "--entrance expects a NextGoto id 0-255\n");
+                print_help(argv[0]);
+                return 1;
+            }
+            g_open_entrance = static_cast<int>(entrance);
+        } else if (!strncmp(argv[i], "--entrance=", 11)) {
+            char* end = nullptr;
+            long entrance = strtol(argv[i] + 11, &end, 10);
+            if (end == argv[i] + 11 || *end || entrance < 0 || entrance > 255) {
+                fprintf(stderr, "--entrance expects a NextGoto id 0-255\n");
+                print_help(argv[0]);
+                return 1;
+            }
+            g_open_entrance = static_cast<int>(entrance);
         }
 #ifdef NSMBU_HAS_VULKAN
         else if (!strcmp(argv[i], "--renderer-smoke")) renderer_smoke = true;
 #endif
     }
+    apply_story_entrance_options();
     crash_context::initialize();
     install_crash_handler();
     start_log_file();

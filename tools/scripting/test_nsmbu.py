@@ -114,6 +114,13 @@ class Calls(unittest.TestCase):
         nsmbu.goto("1-1")
         self.assertEqual(self.seen[0], {"cmd": "goto", "place": "1-1"})
 
+    def test_goto_entrance(self):
+        nsmbu.goto("8-43", area=3, entrance=7)
+        self.assertEqual(
+            self.seen[0],
+            {"cmd": "goto", "place": "8-43", "area": 3, "entrance": 7},
+        )
+
     def test_teleport(self):
         nsmbu.teleport(100, 200, 300)
         self.assertEqual(

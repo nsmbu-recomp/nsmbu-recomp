@@ -17,6 +17,7 @@ extern "C" void nsmbu_banner_entry_arm(void);
 extern "C" void nsmbu_mark_course_left(void);
 extern "C" void nsmbu_directed_open(uint8_t world, uint8_t course);
 extern "C" void nsmbu_arm_story_checkpoint(uint8_t world, uint8_t course);
+extern "C" void nsmbu_set_story_entrance(uint8_t file, uint8_t goto_no);
 extern "C" void nsmbu_map_pose_tick(void);
 
 namespace mods::scene {
@@ -1279,6 +1280,10 @@ bool open_first_save(uint32_t file, std::string& err) {
 }
 
 bool open_place(const std::string& place, std::string& err) {
+    return open_place_at(place, 0, -1, err);
+}
+
+bool open_place_at(const std::string& place, int area, int entrance, std::string& err) {
     if (place == "title") return open_title(err);
     if (place == "file" || place == "fileselect") return open_file_select(err);
     if (place == "map" || place == "courseselect") return open_first_save(mods::packages::open_file_value(), err);
@@ -1287,6 +1292,18 @@ bool open_place(const std::string& place, std::string& err) {
     if (!parse_course_pack(place.c_str(), place.size(), world, course)) {
         err = "unknown place";
         return false;
+    }
+    if (entrance >= 0) {
+        int area_n = area > 0 ? area : 1;
+        if (area_n < 1 || area_n > 4) {
+            err = "area must be 1-4";
+            return false;
+        }
+        if (entrance > 255) {
+            err = "entrance must be 0-255";
+            return false;
+        }
+        nsmbu_set_story_entrance(static_cast<uint8_t>(area_n - 1), static_cast<uint8_t>(entrance));
     }
     return scene_load_story_transition(world, course, err);
 }
