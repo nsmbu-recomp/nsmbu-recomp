@@ -36,9 +36,10 @@ See [scenes.md](scenes.md).
 Scripts normally skip walking the map and use:
 
 ```python
-nsmbu.open("1-1")
+session = nsmbu.session("play")
+session.open("1-1")
 # or
-nsmbu.goto("1-1")
+session.goto("1-1")
 ```
 
 To simulate retail flow, boot to the map (`goto("map")`), read `node_name`, then enter from the node with stick + **A** (not documented step-by-step here; prefer `goto` for checks).
@@ -64,7 +65,7 @@ Toggle with **L** on the map.
 
 | Step | Player action | Script hint |
 | --- | --- | --- |
-| Open zoom | **L** | `nsmbu.press("L")` |
+| Open zoom | **L** | `session.press("L")` |
 | Leave zoom | **B** (on-screen) or second **L** on some binds | `press("L")` again or `press("B")` |
 | Re-open | **L** again | used in `map_view_exit.py` |
 
@@ -83,7 +84,7 @@ When writing new scripts, prefer **B** to leave zoom if a second **L** does not 
 ## Map start menu
 
 The overworld **start** menu (item houses, **Quick Save**, **Number of Players**, optional **Settings**) appears from the map pause sheet.
-`nsmbu.ui()` lists button rows while that guest menu is open.
+`session.ui()` lists button rows while that guest menu is open.
 
 **Quick Save** is a temporary bookmark on the map (manual).
 The port does not expose a dedicated `quick_save` scripting command.

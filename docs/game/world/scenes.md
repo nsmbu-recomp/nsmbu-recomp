@@ -90,7 +90,7 @@ The sentence beside the digits uses world and course tags in the game; see [cour
 | `step` | guest step counter |
 
 Use `player` for movement checks inside a level.
-`nsmbu.teleport(x, y, z)` snaps to those coordinates; see [scripting.md](../script/scripting.md#teleport-in-a-course).
+`session.teleport(x, y, z)` snaps to those coordinates; see [scripting.md](../script/scripting.md#teleport-in-a-course).
 On the map, prefer `map_x` / `map_y` from the full status object.
 
 ## Wait recipes
@@ -106,8 +106,9 @@ python tools/scripting/wait_scene.py -s boot Title
 ```python
 import nsmbu
 
-nsmbu.open("1-1")
-nsmbu.wait(lambda s: s.scene == "CourseTask" and s.pack == "1-1" and s.course)
+session = nsmbu.session("play")
+session.open("1-1")
+session.wait(lambda s: s.scene == "CourseTask" and s.pack == "1-1" and s.course)
 ```
 
 `wait` raises `GameError` when the TV frame and the guest step stop, when the screen stays unchanged off a boot or a course load, or when its budget ends.
@@ -128,7 +129,7 @@ Use [menus.md](../input/menus.md) when you need the same path a player uses.
 ## Pause and start menus (in-game UI)
 
 Course pause is usually `scene=Menu` while the pause sheet is up.
-`nsmbu.ui()` reports layout rows from the guest pause and map menus.
+`session.ui()` reports layout rows from the guest pause and map menus.
 
 | `ui()` field | Meaning |
 | --- | --- |
@@ -146,9 +147,9 @@ Names such as **Settings** appear in `buttons[].name`.
 
 ## Scene vs place keywords
 
-`nsmbu.goto("map")` loads the overworld.
+`session.goto("map")` loads the overworld.
 It does not set `scene` by itself; poll until `map` is true.
-`nsmbu.goto("1-1")` loads a pack like `--open`.
+`session.goto("1-1")` loads a pack like `--open`.
 Pair `goto` with the waits above.
 
 Place keywords are listed in [scripting.md](../script/scripting.md#jump-without-restarting).

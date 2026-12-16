@@ -19,19 +19,20 @@ def main(argv):
     if nsmbu.cli_session():
         if len(argv) > 1:
             raise SystemExit(USAGE)
+        session = nsmbu.session()
         if argv:
-            nsmbu.open(argv[0])
+            session.open(argv[0])
         else:
-            nsmbu.open()
+            session.open()
     else:
         if len(argv) not in (1, 2):
             raise SystemExit(USAGE)
-        nsmbu.session(argv[0])
+        session = nsmbu.session(argv[0])
         if len(argv) == 2:
-            nsmbu.open(argv[1])
+            session.open(argv[1])
         else:
-            nsmbu.open()
-    print(nsmbu.status())
+            session.open()
+    print(session.status())
 
 
 if __name__ == "__main__":

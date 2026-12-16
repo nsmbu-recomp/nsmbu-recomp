@@ -1,15 +1,15 @@
 # Menus and overlay controls
 
-Maps **visible UI text** and **tab ids** to `nsmbu.overlay_*` and `nsmbu.ui()`.
+Maps **visible UI text** and **tab ids** to `session.overlay_*` and `session.ui()`.
 Settings is the port overlay on top of the game.
-Pause and map menus are guest UI read through `nsmbu.ui()`.
+Pause and map menus are guest UI read through `session.ui()`.
 
 API summary: [commands.md](../../developer/commands.md#settings-overlay) and [scripting.md](../script/scripting.md).
 
 ## Settings overlay tabs
 
-`nsmbu.overlay_open(tab)` takes a **tab id** (lowercase).
-`nsmbu.overlay().tab` returns the active id after a draw.
+`session.overlay_open(tab)` takes a **tab id** (lowercase).
+`session.overlay().tab` returns the active id after a draw.
 
 | Tab id | Side tab label (desktop) |
 | --- | --- |
@@ -27,8 +27,8 @@ API summary: [commands.md](../../developer/commands.md#settings-overlay) and [sc
 The **Language** page uses id `about`.
 
 ```python
-nsmbu.overlay_open("cheats")
-state = nsmbu.overlay()
+session.overlay_open("cheats")
+state = session.overlay()
 print(state.tab)       # cheats
 print(state.names())   # visible control names on this tab
 ```
@@ -70,9 +70,9 @@ Labels map to indices in [power-ups.md](../player/power-ups.md#player-forms-chea
 `Small`, `Super`, `Fire`, `Mini`, `Propeller`, `Penguin`, `Ice`, `Squirrel`, `P-Acorn`.
 
 ```python
-nsmbu.overlay_open("cheats")
-nsmbu.overlay_click("Enable cheats")
-nsmbu.overlay_click("Fire")
+session.overlay_open("cheats")
+session.overlay_click("Enable cheats")
+session.overlay_click("Fire")
 ```
 
 ## Other Settings tabs (scripting)
@@ -83,19 +83,19 @@ Do not hardcode long control lists in scripts unless you pin a port version.
 Pattern:
 
 ```python
-nsmbu.overlay_open("debug")
-for name in nsmbu.overlay().names():
+session.overlay_open("debug")
+for name in session.overlay().names():
     print(name)
-nsmbu.overlay_click("Show controls window")  # example; verify with overlay() first
+session.overlay_click("Show controls window")  # example; verify with overlay() first
 ```
 
 Saves and Mods are useful for manual checks.
 Automated tests usually use env flags instead of clicking Debug rows.
 See [env.md](../../developer/env.md).
 
-## Guest menus (`nsmbu.ui()`)
+## Guest menus (`session.ui()`)
 
-`nsmbu.ui()` returns text lines for the **in-game** menu, not Settings.
+`session.ui()` returns text lines for the **in-game** menu, not Settings.
 
 ```
 overlay=0 menu=1 cursor=1
@@ -128,7 +128,7 @@ Opening it focuses the port Settings overlay (same as the Home shortcut in some 
 
 ## Input names for menus
 
-`nsmbu.press` uses gameplay button names, not overlay labels.
+`session.press` uses gameplay button names, not overlay labels.
 
 | Name | Role in saved quit scripts |
 | --- | --- |

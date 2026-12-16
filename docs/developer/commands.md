@@ -2,7 +2,12 @@
 
 There is no TypeScript CLI and no `nsmbu` executable on `PATH`.
 The game binary is the debug or release executable under `build/`.
-A live check is a file in `tools/scripting/` that imports `nsmbu`. Leave the file there. `python tools/scripting/<file>.py -s NAME` runs it on that game. The same `-s` on the next script uses that process. `nsmbu.session(NAME)` in the file selects the game when the command omits `-s`. `python tools/scripting/close.py -s NAME` quits that game.
+A live check is a file in `tools/scripting/` that imports `nsmbu`.
+Leave the file there.
+`python tools/scripting/<file>.py -s NAME` runs it on that game.
+The same `-s` on the next script uses that process.
+`session = nsmbu.session(NAME)` in the file selects the game when the command omits `-s`.
+`python tools/scripting/close.py -s NAME` quits that game.
 
 ## Build and launch
 
@@ -21,7 +26,7 @@ just record door 1-1
 
 `just decomp` starts `build/decomp-debug/nsmbu`.
 `python3 tools/run/launch.py --decomp` is the same command.
-`nsmbu.open()` starts a muted debug game in the background.
+`session.open()` starts a muted debug game in the background.
 
 Headless exit-at-frame boots use `tools/scripting/headless_boot.py` (see [Headless boot](#headless-boot)).
 
@@ -51,24 +56,26 @@ A warm build, same compilers and flags, can run `cmake --build build/debug` only
 ## Live game
 
 The script guide is `.cursor/skills/scripting/SKILL.md`.
-`nsmbu.open()` starts one muted debug game in the background.
-It copies `game/scripting-save/` into that session's save first. The game writes `nsmbu/sessions/` and leaves `game/scripting-save/` alone.
-`nsmbu.close()` quits it.
+`session.open()` starts one muted debug game in the background.
+It copies `game/scripting-save/` into that session's save first.
+The game writes `nsmbu/sessions/` and leaves `game/scripting-save/` alone.
+`session.close()` quits it.
 A debug build listens on `127.0.0.1`.
 The log line `[scripting]` names the URL.
 The listener is not built for Windows.
 
 ## Settings without the overlay
 
-Prefer `nsmbu.setting` / `nsmbu.settings` when a script only needs to change a saved option.
+Prefer `session.setting` / `session.settings` when a script only needs to change a saved option.
 Those calls write the session `settings.ini` key and apply live cheat toggles.
 They do not open Settings.
 
 ```python
 import nsmbu
 
-nsmbu.settings(cheatsEnabled=True, infiniteTime=True, superStar=False, noclip=False)
-nsmbu.setting("noclip", True)
+session = nsmbu.session("play")
+session.settings(cheatsEnabled=True, infiniteTime=True, superStar=False, noclip=False)
+session.setting("noclip", True)
 ```
 
 Keys match the `settings.ini` names (`cheatsEnabled`, `noclip`, `superStar`, `infiniteTime`, and the rest).
@@ -77,23 +84,24 @@ Bools become `"1"` or `"0"`.
 ## Settings overlay
 
 Open Settings only when the script must click a control that has no `setting` key, such as a one-shot cheat button.
-`nsmbu.overlay()` returns the open state, the tab id, and one row for each control in the last drawn frame.
+`session.overlay()` returns the open state, the tab id, and one row for each control in the last drawn frame.
 Each row has `name`, `id`, the normalized rect, and `checked` when the control is a toggle.
 The rect is relative to the TV window, from 0 to 1.
-`nsmbu.overlay_open(tab)` opens Settings and selects a tab such as `cheats`.
-`nsmbu.overlay_close()` closes Settings.
-`nsmbu.overlay_click(name)` clicks a control by its visible name.
+`session.overlay_open(tab)` opens Settings and selects a tab such as `cheats`.
+`session.overlay_close()` closes Settings.
+`session.overlay_click(name)` clicks a control by its visible name.
 It resolves the name against the last drawn frame and retries while the overlay draws.
-`nsmbu.overlay_click(x=..., y=...)` clicks a point in the TV window.
+`session.overlay_click(x=..., y=...)` clicks a point in the TV window.
 The click holds the left button one frame, then releases it.
 
 ```python
 import nsmbu
 
-nsmbu.overlay_open("cheats")
-nsmbu.overlay_click("Yoshi by player 1")
-print(nsmbu.overlay())
-nsmbu.overlay_close()
+session = nsmbu.session("play")
+session.overlay_open("cheats")
+session.overlay_click("Yoshi by player 1")
+print(session.overlay())
+session.overlay_close()
 ```
 
 The overlay must be open before a click.
@@ -111,11 +119,11 @@ python tools/scripting/map_exit_open.py
 Run the walk script first.
 Wait until that game is closed.
 Then run the open script.
-A second `nsmbu.open()` in the same script can fail while the first process still holds the listen port.
-Each script calls `nsmbu.session("exitmatch")`.
+A second `session.open()` in the same script can fail while the first process still holds the listen port.
+Each script calls `session = nsmbu.session("exitmatch")`.
 
-`nsmbu.status()` omits the map fields.
-Each script calls `nsmbu.exchange({"cmd": "status"})` and reads `node_name`, `map_lock`, `map_x`, and `node_x`.
+`session.status()` omits the map fields.
+Each script calls `session.exchange({"cmd": "status"})` and reads `node_name`, `map_lock`, `map_x`, and `node_x`.
 File reads use the builtin `open`.
 
 The 100% save starts on node `W1M0` at map x `-5440`.
@@ -167,7 +175,7 @@ Other words go to `tools/run/launch.py`, as in `just record door 1-1 -- --trace`
 `python3 tools/scripting/headless_boot.py NAME` runs one hidden boot.
 Set `NSMBU_EXIT_AT_FRAME` or the script refuses.
 `NSMBU_PRESS` and `NSMBU_STICK` are the pad timeline.
-Custom checks belong in their own file under `tools/scripting/` and import `nsmbu` (live checks use `nsmbu.open()` and `-s NAME`; see the scripting skill).
+Custom checks belong in their own file under `tools/scripting/` and import `nsmbu` (live checks use `session.open()` and `-s NAME`; see the scripting skill).
 Course pad logs live in `tools/replay/`.
 `just replay` plays one of those files.
 

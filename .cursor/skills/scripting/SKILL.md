@@ -47,22 +47,24 @@ python tools/scripting/close.py -s play
 ```python
 import nsmbu
 
-nsmbu.open()
-nsmbu.open("8-43", area=3, entrance=11)  # course file + NextGoto
-nsmbu.press("A")
-print(nsmbu.status())
+session = nsmbu.session("play")
+session.open()
+session.open("8-43", area=3, entrance=11)  # course file + NextGoto
+session.press("A")
+print(session.status())
 ```
 
-`-s NAME` is the game for that run, including when the file calls `nsmbu.session`.
-Importing `nsmbu` removes that flag from the arguments.
-With no `-s`, `nsmbu.session(NAME)` in the file selects the game.
+Bind the handle as `session`, not a name that echoes the string.
+`nsmbu.session(NAME)` parses `-s` / `--session` and strips them from `sys.argv`.
+`-s` wins over the string argument.
+With no `-s`, the string is the script default.
 
 ## Stop
 
 The game process stays up until you stop it.
 Leave the game open between scripts on the same `-s`.
-The last script calls `nsmbu.close()`, or you run `close.py` with that `-s`.
-After `nsmbu.close()`, the next `nsmbu.open()` starts a new process and copies the save again.
+The last script calls `session.close()`, or you run `close.py` with that `-s`.
+After `session.close()`, the next `session.open()` starts a new process and copies the save again.
 
 A launch that waits on the game process sets `NSMBU_EXIT_AT_FRAME` before it starts, or runs under `timeout`.
 `tools/run/launch.py` and the just recipes that call it wait on that process.
@@ -72,7 +74,7 @@ Set `NSMBU_EXIT_AT_FRAME` first.
 That path copies `nsmbu/save` into a temp run dir and does not start the scripting listener.
 
 The save is `nsmbu/sessions/NAME/`.
-Each `nsmbu.open()` that starts the game copies `game/scripting-save/` (`common/rp_savedata.dat` and `user/rp_personal_savedata.dat`) into that directory before launch.
+Each `session.open()` that starts the game copies `game/scripting-save/` (`common/rp_savedata.dat` and `user/rp_personal_savedata.dat`) into that directory before launch.
 `game/scripting-save/` is gitignored and the game does not write it.
 The TV window title ends with `[NAME]`.
 
@@ -104,21 +106,21 @@ On these three scripts, the first argument is the session when the command omits
 ## Fail fast
 
 A wait ends when the goal is met, the game freezes, or the screen stops changing.
-`nsmbu.wait(ready)` polls `status()` until `ready` returns true.
+`session.wait(ready)` polls `status()` until `ready` returns true.
 It raises `GameError` with `stalled` when `frame` and `step` stay still for 20 seconds.
 It raises `GameError` with `no progress` when scene, pack, entering, course, and map stay still for 12 seconds.
 Boot, Flow, an empty scene, a set `entering` value, and Map or CourseSelect with `course` set keep that 12 second timer paused.
 `timeout` is the backstop.
 It is 90 seconds unless the call sets another one.
 `wait_scene.py` uses 180 seconds because a course load can sit on Map.
-`nsmbu.check(ready)` reads `status()` once and raises `GameError` when the goal is already missed.
+`session.check(ready)` reads `status()` once and raises `GameError` when the goal is already missed.
 End the script on `wait` or `check` for the goal.
 Exit 0 means that goal happened.
 
 Pass `progress` when the goal is a map node or an actor and those screen fields stay still.
 `progress` is a function of the status object.
 Pass `quiet=None` when a load is supposed to sit on one screen until `timeout`.
-Call `nsmbu.pulse(status)` inside that loop so a frozen frame still raises.
+Call `session.pulse(status)` inside that loop so a frozen frame still raises.
 `still=True` also raises when the screen stays still, with the same boot and course-load pause as `wait`.
 Let that `GameError` leave the loop.
 
@@ -134,20 +136,20 @@ A new line means the run is moving: wait another 20 seconds, until `timeout` sto
 Fifteen seconds with no new line means the run is stuck: stop that process.
 Report that exit status and stop.
 
-`nsmbu.open` starts the game with no audio when no game is listening.
+`session.open` starts the game with no audio when no game is listening.
 The TV window opens on the primary display and does not take focus.
 A course token such as `1-1` is a launch argument.
 Extra words go to `tools/run/launch.py`.
-If the game is already open, `nsmbu.open` with arguments fails.
-Call `nsmbu.goto` to change place.
-If a listener is already up, `nsmbu.open()` with no arguments attaches to that process.
+If the game is already open, `session.open` with arguments fails.
+Call `session.goto` to change place.
+If a listener is already up, `session.open()` with no arguments attaches to that process.
 A hidden scripted run is that process.
-Call `nsmbu.close()`, then `nsmbu.open()` again, when you need the TV window.
-`nsmbu.close` quits the game.
+Call `session.close()`, then `session.open()` again, when you need the TV window.
+`session.close` quits the game.
 
-Read `nsmbu.status()` after each action.
+Read `session.status()` after each action.
 Read `scene`, `course`, and `map` before you read a screenshot.
-`print(nsmbu.status())` looks like:
+`print(session.status())` looks like:
 
 ```text
 frame=120 step=118 scene=CourseTask course=1 map=0 pack=1-1 player=(0, 0, 0)
@@ -156,41 +158,42 @@ frame=120 step=118 scene=CourseTask course=1 map=0 pack=1-1 player=(0, 0, 0)
 ## Calls
 
 ```python
-nsmbu.status()
-nsmbu.debug_dump()  # same as pressing L; writes debug.txt
-nsmbu.wait(lambda s: s.scene == "CourseTask" and s.pack == "1-1")
-nsmbu.check(lambda s: s.scene == "Title")
-nsmbu.press("A", frames=20)
-nsmbu.stick(0, 1, frames=20)
-nsmbu.rstick(0, -1)
-nsmbu.teleport(1000, -200)
-nsmbu.screenshot("shot.png")
-nsmbu.log(tag="scripting", lines=40)
-nsmbu.leave()
-nsmbu.goto("1-1")
-nsmbu.ui()
-nsmbu.actors(limit=16, radius=400)
+session = nsmbu.session("play")
+session.status()
+session.debug_dump()  # same as pressing L; writes logs/debug.txt
+session.wait(lambda s: s.scene == "CourseTask" and s.pack == "1-1")
+session.check(lambda s: s.scene == "Title")
+session.press("A", frames=20)
+session.stick(0, 1, frames=20)
+session.rstick(0, -1)
+session.teleport(1000, -200)
+session.screenshot("shot.png")
+session.log(tag="scripting", lines=40)
+session.leave()
+session.goto("1-1")
+session.ui()
+session.actors(limit=16, radius=400)
 nsmbu.profile_name(467)  # English name from actor_profiles.json
-nsmbu.settings(cheatsEnabled=True, noclip=True, superStar=False)
-nsmbu.setting("infiniteTime", True)
-nsmbu.overlay()
-nsmbu.overlay_open("cheats")
-nsmbu.overlay_click("Yoshi by player 1")
-nsmbu.overlay_close()
-nsmbu.picture("a.png", "b.png")
-nsmbu.close()
+session.settings(cheatsEnabled=True, noclip=True, superStar=False)
+session.setting("infiniteTime", True)
+session.overlay()
+session.overlay_open("cheats")
+session.overlay_click("Yoshi by player 1")
+session.overlay_close()
+session.picture("a.png", "b.png")
+session.close()
 ```
 
-`nsmbu.settings` / `nsmbu.setting` write `settings.ini` keys and apply live cheats without opening Settings.
+`session.settings` / `session.setting` write `settings.ini` keys and apply live cheats without opening Settings.
 Use the overlay only for one-shot controls such as **Yoshi by player 1**.
 
-`nsmbu.press` takes a button name or a hex value. `frames` defaults to 20.
+`session.press` takes a button name or a hex value. `frames` defaults to 20.
 Button names: `A` `B` `X` `Y` `L` `R` `ZL` `ZR` `Plus` `Minus` `Home` `Up` `Down` `Left` `Right`.
-`nsmbu.stick` and `nsmbu.rstick` take `x` and `y` from -1 to 1.
+`session.stick` and `session.rstick` take `x` and `y` from -1 to 1.
 
 ## Teleport
 
-`nsmbu.teleport(x, y, z=None, player=0)` snaps the player to those world coordinates.
+`session.teleport(x, y, z=None, player=0)` snaps the player to those world coordinates.
 Omit `z` to keep the current height.
 The values match `status().player`.
 Raise when there is no player actor yet.
@@ -202,43 +205,43 @@ A stick fly still works, teleport is the fast path when you already know the goa
 
 Cross a course with **Noclip**.
 Gravity, collision, hits, and pits stay off, so the stick is the whole path.
-Prefer `nsmbu.teleport` when the goal coordinates are known, use the stick for a short crawl or a watch loop.
+Prefer `session.teleport` when the goal coordinates are known, use the stick for a short crawl or a watch loop.
 Leave **Super Star** off unless the check is the star itself.
 That cheat plays the star music and paints the rainbow.
 `tools/scripting/noclip_alive.py` is the pattern.
 
 Turn **Noclip** on after Mario is standing in the course.
 A saved `noclip=1` in `nsmbu/sessions/NAME/settings.ini` starts the next launch already flying, before he spawns.
-Write `noclip=0` and `superStar=0` in that file before `nsmbu.open` when this session flew last time.
-Prefer `nsmbu.settings(cheatsEnabled=True, noclip=True, superStar=False)` so Settings never flashes on screen.
+Write `noclip=0` and `superStar=0` in that file before `session.open` when this session flew last time.
+Prefer `session.settings(cheatsEnabled=True, noclip=True, superStar=False)` so Settings never flashes on screen.
 Turn on **Infinite time** when the path is longer than the course timer.
 
-Positive `x` on `nsmbu.stick` is right and positive `y` is up.
+Positive `x` on `session.stick` is right and positive `y` is up.
 Read `status().player` after the hold and hold again until `x` or `y` has reached the goal.
 `actors()` omits that player.
 A directed open can keep `scene=Map` and player `z` at 3000 while he is already on the floor.
 He is standing when `abs(x) > 50` and `y < -200`.
-The course is still up when `nsmbu.exchange({"cmd": "status"})` reports `area` and `course`.
+The course is still up when `session.exchange({"cmd": "status"})` reports `area` and `course`.
 Turn **Noclip** off when a later check needs gravity or damage.
 
-`nsmbu.screenshot` writes a PNG and returns the path.
+`session.screenshot` writes a PNG and returns the path.
 With no path, the file is `game-shot-NAME.png` under the system temp `nsmbu-recomp` directory.
-`nsmbu.log` returns the newest lines. `tag` keeps lines that contain that log tag. `lines` defaults to 40.
-`nsmbu.picture` writes one TV frame to each path.
-`nsmbu.ui` returns overlay, menu, and button rows.
+`session.log` returns the newest lines. `tag` keeps lines that contain that log tag. `lines` defaults to 40.
+`session.picture` writes one TV frame to each path.
+`session.ui` returns overlay, menu, and button rows.
 A selected row starts with `*`.
-`nsmbu.overlay` returns the settings state and one row for each control in the last drawn frame.
+`session.overlay` returns the settings state and one row for each control in the last drawn frame.
 `tab` is the open tab id.
 Each item has `name`, `id`, the normalized rect, and `checked` when it is a toggle.
-`nsmbu.overlay_open(tab)` opens Settings and selects that tab.
-`nsmbu.overlay_close()` closes it.
-`nsmbu.overlay_click(name)` clicks a control by its visible name.
+`session.overlay_open(tab)` opens Settings and selects that tab.
+`session.overlay_close()` closes it.
+`session.overlay_click(name)` clicks a control by its visible name.
 It retries while the overlay or a tab is still drawing.
-`nsmbu.overlay_click(x=..., y=...)` clicks a point in the TV window from 0 to 1.
+`session.overlay_click(x=..., y=...)` clicks a point in the TV window from 0 to 1.
 The click holds the button one frame, then releases it.
-`nsmbu.actors` returns one actor on each line.
-`nsmbu.status` returns an object with `frame`, `step`, `scene`, `course`, `map`, `pack`, and `player`.
-That object drops map fields. `nsmbu.exchange({"cmd": "status"})` returns `node_name`, `map_lock`, `map_x`, `node_x`, and `map_players`.
+`session.actors` returns one actor on each line.
+`session.status` returns an object with `frame`, `step`, `scene`, `course`, `map`, `pack`, and `player`.
+That object drops map fields. `session.exchange({"cmd": "status"})` returns `node_name`, `map_lock`, `map_x`, `node_x`, and `map_players`.
 File reads use the builtin `open`.
 Saved map-exit scripts are `tools/scripting/map_exit_walk.py` and `tools/scripting/map_exit_open.py`.
 Run the walk script first.
@@ -254,8 +257,8 @@ Both quit from the pause menu.
 Plus is pressed once.
 The stick moves onto Quit.
 The map prompt starts on Cancel, and Right selects OK.
-`nsmbu.leave()` skips that menu.
-Each script calls `nsmbu.session("exitmatch")`.
+`session.leave()` skips that menu.
+Each script calls `session = nsmbu.session("exitmatch")`.
 The notes are in `docs/developer/commands.md`.
 
 A call that fails raises `nsmbu.GameError`.

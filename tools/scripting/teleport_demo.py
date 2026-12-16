@@ -1,4 +1,4 @@
-"""Show nsmbu.teleport with before/after screenshots in 1-1.
+"""Show session.teleport with before/after screenshots in 1-1.
 
     python tools/scripting/teleport_demo.py -s teleport
 """
@@ -7,12 +7,12 @@ import time
 
 import nsmbu
 
-nsmbu.session("teleport")
+session = nsmbu.session("teleport")
 SHOT_DIR = "/tmp/nsmbu-recomp"
 
 
 def quiet_cheats():
-    path = os.path.join(nsmbu.ROOT, "nsmbu", "sessions", nsmbu.session_name(), "settings.ini")
+    path = os.path.join(nsmbu.ROOT, "nsmbu", "sessions", session.name, "settings.ini")
     if not os.path.isfile(path):
         return
     lines = []
@@ -27,7 +27,7 @@ def quiet_cheats():
 
 
 def full_status():
-    return nsmbu.exchange({"cmd": "status"})
+    return session.exchange({"cmd": "status"})
 
 
 def course_up(status, full):
@@ -49,9 +49,9 @@ def wait_ready(timeout=180):
     deadline = time.monotonic() + timeout
     last_print = 0.0
     while True:
-        status = nsmbu.status()
+        status = session.status()
         full = full_status()
-        nsmbu.pulse(status)
+        session.pulse(status)
         pos = player_xy(status)
         now = time.monotonic()
         if now - last_print >= 2.0:
@@ -67,49 +67,49 @@ def wait_ready(timeout=180):
 def set_checked(name, on, timeout=8):
     deadline = time.monotonic() + timeout
     while True:
-        nsmbu.overlay_open("cheats")
-        item = nsmbu.overlay().find(name)
+        session.overlay_open("cheats")
+        item = session.overlay().find(name)
         checked = item is not None and item.get("checked") == 1
         if item is not None and checked == on:
             print(f"{name}={int(on)}", flush=True)
             return
         if item is not None:
-            nsmbu.overlay_click(name)
+            session.overlay_click(name)
         if time.monotonic() >= deadline:
             raise SystemExit(f"timeout setting {name}={int(on)}")
         time.sleep(0.15)
 
 
 def settle(frames=45):
-    before = float(nsmbu.status().step)
+    before = float(session.status().step)
     deadline = time.monotonic() + max(4.0, frames / 20.0)
     while time.monotonic() < deadline:
-        if float(nsmbu.status().step) >= before + frames:
+        if float(session.status().step) >= before + frames:
             return
         time.sleep(0.05)
 
 
 quiet_cheats()
-print(nsmbu.open("1-1"), flush=True)
+print(session.open("1-1"), flush=True)
 start = wait_ready()
 print(f"ready {start}", flush=True)
 set_checked("Enable cheats", True)
 set_checked("Noclip", True)
-nsmbu.overlay_close()
+session.overlay_close()
 settle(30)
 
-p = nsmbu.status().player
+p = session.status().player
 before_path = os.path.join(SHOT_DIR, "teleport-before.png")
-nsmbu.screenshot(before_path)
+session.screenshot(before_path)
 print(f"before=({p['x']:.1f},{p['y']:.1f},{p['z']:.1f}) shot={before_path}", flush=True)
 
 goal_x = float(p["x"]) + 1200
 goal_y = float(p["y"]) + 400
-nsmbu.teleport(goal_x, goal_y)
+session.teleport(goal_x, goal_y)
 settle(60)
-after = nsmbu.status().player
+after = session.status().player
 after_path = os.path.join(SHOT_DIR, "teleport-after.png")
-nsmbu.screenshot(after_path)
+session.screenshot(after_path)
 print(f"after=({after['x']:.1f},{after['y']:.1f},{after['z']:.1f}) shot={after_path}", flush=True)
 
 dx = after["x"] - p["x"]
@@ -117,5 +117,5 @@ dy = after["y"] - p["y"]
 print(f"delta=({dx:.1f},{dy:.1f})", flush=True)
 if abs(after["x"] - goal_x) > 16 or abs(after["y"] - goal_y) > 16:
     raise SystemExit("teleport missed the goal")
-nsmbu.close()
+session.close()
 print("ok", flush=True)

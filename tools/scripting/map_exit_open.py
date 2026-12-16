@@ -4,7 +4,7 @@ Run tools/scripting/map_exit_walk.py first, and wait until that game is closed.
 
     python tools/scripting/map_exit_open.py
 
-nsmbu.status() omits map fields. raw_status uses nsmbu.exchange for node_name, map_lock, map_x, and node_x.
+session.status() omits map fields. raw_status uses session.exchange for node_name, map_lock, map_x, and node_x.
 The course can be up while scene stays Map.
 Wait 90 frames after the map node appears. The first frame can be black.
 """
@@ -18,7 +18,7 @@ import nsmbu
 import tmpdir
 
 SESSION = "exitmatch"
-nsmbu.session(SESSION)
+session = nsmbu.session(SESSION)
 OUT = tmpdir.path("exit-match")
 PACK = "1-2"
 
@@ -42,7 +42,7 @@ def log(msg):
 
 
 def raw_status():
-    return nsmbu.exchange({"cmd": "status"})
+    return session.exchange({"cmd": "status"})
 
 
 def read_status():
@@ -155,20 +155,20 @@ def menu_quit(label):
     wait_frames(90)
     before = player_xy(read_status())
     log("pause {}".format(label))
-    nsmbu.press("Plus", frames=10)
+    session.press("Plus", frames=10)
     wait_frames(90)
     if moved_far(before, player_xy(read_status())):
         raise TimeoutError("plus did not open the pause menu")
     shot(os.path.join(OUT, "{}-pause.png".format(label)), read_status())
-    nsmbu.stick(0, -1, frames=12)
+    session.stick(0, -1, frames=12)
     wait_frames(30)
     shot(os.path.join(OUT, "{}-quit.png".format(label)), read_status())
-    nsmbu.press("A", frames=16)
+    session.press("A", frames=16)
     wait_frames(70)
     shot(os.path.join(OUT, "{}-prompt.png".format(label)), read_status())
-    nsmbu.press("Right", frames=12)
+    session.press("Right", frames=12)
     wait_frames(25)
-    nsmbu.press("A", frames=16)
+    session.press("A", frames=16)
     log("menu confirm {}".format(label))
     return poll(20, label + "-menu", lambda row: map_settled(row) and not course_still(row))
 
@@ -187,8 +187,8 @@ def shot(path, st):
             st.get("scene"), st.get("course"), st.get("map"), path
         )
     )
-    print(nsmbu.status(), flush=True)
-    saved = nsmbu.screenshot(path)
+    print(session.status(), flush=True)
+    saved = session.screenshot(path)
     log("wrote {}".format(saved))
     return saved
 
@@ -202,7 +202,7 @@ def save_results():
 
 def main():
     log("open({})".format(PACK))
-    print(nsmbu.open(PACK), flush=True)
+    print(session.open(PACK), flush=True)
     first = read_status()
     results["open_pid"] = first.get("pid")
     try:
@@ -213,11 +213,11 @@ def main():
     opened = poll(120, "open-course", course_up)
     results["open_course"] = opened
     log("open course {}".format(brief(opened)))
-    print(nsmbu.status(), flush=True)
+    print(session.status(), flush=True)
 
     menu_quit("open")
     log("menu open")
-    print(nsmbu.status(), flush=True)
+    print(session.status(), flush=True)
     st = poll(75, "open-exit", map_settled)
     st = wait_frames(90)
     if not map_settled(st):
@@ -229,7 +229,7 @@ def main():
     results["open_exit"] = st
     log("open settled {}".format(brief(st)))
 
-    nsmbu.stick(1, 0, frames=90)
+    session.stick(1, 0, frames=90)
     log("stick open")
     st = wait_frames(100)
     shot(os.path.join(OUT, "open-moved.png"), st)
@@ -237,7 +237,7 @@ def main():
     results["open_moved"] = st
     log("open moved {}".format(brief(st)))
     save_results()
-    nsmbu.close()
+    session.close()
     log("closed after open")
     results["open_closed"] = True
 
@@ -255,7 +255,7 @@ except Exception as exc:
 finally:
     save_results()
     try:
-        nsmbu.close()
+        session.close()
         log("final close")
     except Exception as exc:
         log("final close: {}".format(exc))

@@ -18,14 +18,13 @@ import nsmbu
 TIMEOUT = 180
 
 
-def wait_for(scene, timeout=TIMEOUT, pause=time.sleep, clock=None):
+def wait_for(session, scene, timeout=TIMEOUT, pause=time.sleep, clock=None):
     try:
-        return nsmbu.wait(
+        return session.wait(
             lambda sample: sample.scene == scene,
             timeout=timeout,
             pause=pause,
             clock=clock,
-            read=lambda: nsmbu.status(),
         )
     except nsmbu.GameError as error:
         raise SystemExit(f"{error} (wanted {scene})")
@@ -38,20 +37,21 @@ def main(argv):
     if nsmbu.cli_session():
         if len(argv) not in (1, 2) or not argv[0].strip():
             raise SystemExit(USAGE)
+        session = nsmbu.session()
         if len(argv) == 2:
-            nsmbu.open(argv[1])
+            session.open(argv[1])
         else:
-            nsmbu.open()
-        wait_for(argv[0])
+            session.open()
+        wait_for(session, argv[0])
         return
     if len(argv) not in (2, 3) or not argv[1].strip():
         raise SystemExit(USAGE)
-    nsmbu.session(argv[0])
+    session = nsmbu.session(argv[0])
     if len(argv) == 3:
-        nsmbu.open(argv[2])
+        session.open(argv[2])
     else:
-        nsmbu.open()
-    wait_for(argv[1])
+        session.open()
+    wait_for(session, argv[1])
 
 
 if __name__ == "__main__":

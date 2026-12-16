@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import nsmbu
 import tmpdir
 
-nsmbu.session("mapview")
+session = nsmbu.session("mapview")
 OUT = tmpdir.path("map-view-exit")
 os.makedirs(OUT, exist_ok=True)
 
@@ -24,12 +24,12 @@ def log(msg):
 
 
 def raw_status():
-    return nsmbu.exchange({"cmd": "status"})
+    return session.exchange({"cmd": "status"})
 
 
 def reach_map():
     log("open")
-    print(nsmbu.open(), flush=True)
+    print(session.open(), flush=True)
     presses = 0
     deadline = time.time() + 150
     last_press = 0.0
@@ -37,7 +37,7 @@ def reach_map():
     seen = ""
     while time.time() < deadline:
         st = raw_status()
-        nsmbu.pulse(st)
+        session.pulse(st)
         scene = st.get("scene") or ""
         node = st.get("node_name") or ""
         now = time.time()
@@ -53,7 +53,7 @@ def reach_map():
         # Boot, the title, and file select do not always report a scene name.
         # Keep confirming until a course node exists.
         if scene != "Boot" and presses < 40 and now - last_press > 1.4:
-            nsmbu.press("A", frames=12)
+            session.press("A", frames=12)
             presses += 1
             last_press = now
             if presses in (1, 8, 16):
@@ -65,30 +65,30 @@ def reach_map():
 
 def shot(name):
     path = os.path.join(OUT, name)
-    nsmbu.screenshot(path)
-    log("shot {} {}".format(name, nsmbu.status()))
+    session.screenshot(path)
+    log("shot {} {}".format(name, session.status()))
     return path
 
 
 def main():
     reach_map()
     shot("01-map.png")
-    nsmbu.press("L", frames=25)
+    session.press("L", frames=25)
     time.sleep(1.5)
     shot("02-zoom.png")
     time.sleep(0.4)
-    nsmbu.press("L", frames=25)
+    session.press("L", frames=25)
     time.sleep(1.5)
     shot("03-after-l.png")
     time.sleep(0.4)
-    nsmbu.press("L", frames=25)
+    session.press("L", frames=25)
     time.sleep(1.5)
     shot("04-reopen.png")
-    text = nsmbu.log(tag="mapview", lines=30)
+    text = session.log(tag="mapview", lines=30)
     print(text, flush=True)
     with open(os.path.join(OUT, "mapview.log"), "w", encoding="utf-8") as handle:
         handle.write(text + "\n")
-    nsmbu.close()
+    session.close()
     log("closed")
 
 
@@ -98,7 +98,7 @@ if __name__ == "__main__":
     except Exception as exc:
         log("FAIL {}".format(exc))
         try:
-            nsmbu.close()
+            session.close()
         except Exception:
             pass
         raise

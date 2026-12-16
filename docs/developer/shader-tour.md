@@ -16,7 +16,7 @@ SHADER_TOUR_PROGRESS=/tmp/nsmbu-shader-tour/progress.json \
   python tools/scripting/shader_tour.py
 ```
 
-The script calls `nsmbu.session("shadertour")`.
+The script calls `session = nsmbu.session("shadertour")`.
 
 The script exits if `NSMBU_HEADSTART`, `NSMBU_SHADER_WARM`, or `NSMBU_BG_SHADERS` is set. A head start fills the in-memory shader list before play, and a later draw of that shader is not recorded. The warm step quits before any course. Fast shader compile can drop a draw before its pipeline is recorded.
 
@@ -30,7 +30,8 @@ The script presses A on the file select until the world map is the scene. Early 
 
 A shader that the entrance does not draw stays off the list. A later room, a boss, or an effect you have not seen yet still compiles on first use.
 
-`nsmbu.close()` writes the recording. The game also rewrites the file about every 2 seconds while the tour runs.
+`session.close()` writes the recording.
+The game also rewrites the file about every 2 seconds while the tour runs.
 
 The run is done when the log prints `tour done` and `progress.json` has `"phase": "done"`.
 

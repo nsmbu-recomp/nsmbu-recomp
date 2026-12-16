@@ -1,17 +1,14 @@
-"""Start and quit the live game."""
+"""Start and quit the live game for one Session."""
 import os
 import subprocess
 import sys
 import time
 
-from . import commands, paths, sessions, transport
-
-sys.path.insert(0, os.path.join(paths.ROOT, "tools", "lib"))
-import devdata
+from . import paths, transport
 from .errors import GameError
 from .formatting import Status
 
-# The package exports open(), so keep the builtin one for the error file here.
+# The package exports Session.open, so keep the builtin for the error file here.
 _open_file = open
 
 # A launch that never logs and never listens is stuck. Stop at this silence
@@ -47,38 +44,41 @@ def _entrance_flags(area, entrance):
     return flags
 
 
-def open(*launch, area=None, entrance=None):
+def open(session, *launch, area=None, entrance=None):
     """Start one muted debug game, or attach when one is already listening.
 
     Optional area (1-4 = courseN.bin) and entrance (NextGoto id) select where
-    a directed course open starts. Example: open("8-43", area=3, entrance=11).
+    a directed course open starts. Example: session.open("8-43", area=3, entrance=11).
     """
+    sys.path.insert(0, os.path.join(paths.ROOT, "tools", "lib"))
+    import devdata
+
     launch = [str(arg) for arg in launch]
     if launch and launch[0] == "--":
         launch = launch[1:]
     entrance_argv = _entrance_flags(area, entrance)
     deadline = time.time() + LAUNCH_LIMIT
-    if transport.listener_accepts():
-        reply = transport.wait_reply(time.time() + ATTACH_LIMIT)
+    if transport.listener_accepts(session):
+        reply = transport.wait_reply(session, time.time() + ATTACH_LIMIT)
         if reply is None:
             raise GameError("game did not answer")
         if launch or entrance_argv:
             raise GameError("game already open; use goto")
         return Status(reply)
-    os.makedirs(os.path.dirname(sessions.scripting_url_path()), exist_ok=True)
-    started = transport.url_mtime()
-    name = sessions.session_name()
+    os.makedirs(os.path.dirname(session.url_path()), exist_ok=True)
+    started = transport.url_mtime(session)
+    name = session.name
     err_name = "game-open.err" if name == "default" else f"game-open-{name}.err"
     err_path = paths._temp(err_name)
     env = os.environ.copy()
     env["NSMBU_NO_AUDIO"] = "1"
-    user = sessions.session_user_dir()
+    user = session.user_dir()
     if user:
         os.makedirs(user, exist_ok=True)
         env["NSMBU_USER_DIR"] = user
         env["NSMBU_SESSION"] = name
     save_override, launch = devdata.pop_save_arg(launch)
-    save = save_override or sessions.session_save_dir()
+    save = save_override or session.save_dir()
     paths.install_full_save(save)
     env["NSMBU_SAVE_DIR"] = save
     launch = [*launch, *entrance_argv]
@@ -104,8 +104,8 @@ def open(*launch, area=None, entrance=None):
                 pass
             raise GameError(tail or f"game exited {code}")
         heard = False
-        if transport.url_mtime() != started:
-            reply = transport.probe_reply()
+        if transport.url_mtime(session) != started:
+            reply = transport.probe_reply(session)
             if reply is not None:
                 return Status(reply)
             heard = True
@@ -122,6 +122,8 @@ def open(*launch, area=None, entrance=None):
     raise GameError("game did not listen")
 
 
-def close():
-    commands.exchange({"cmd": "quit"})
+def close(session):
+    from . import commands
+
+    commands.exchange(session, {"cmd": "quit"})
     return "closed"

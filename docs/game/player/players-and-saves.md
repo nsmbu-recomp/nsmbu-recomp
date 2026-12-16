@@ -26,7 +26,7 @@ nsmbu run -- --open 1-2 --save 2
 python tools/scripting/status.py -s play 1-2   # still uses save file 1 unless the launch passed --save
 ```
 
-`nsmbu.goto("map")` loads the overworld for the **current** open-file index the game already selected (default file 1).
+`session.goto("map")` loads the overworld for the **current** open-file index the game already selected (default file 1).
 
 The scripting seed save under `game/scripting-save/` is one fixed progress snapshot.
 It is not a substitute for naming which of the three profile files you intended unless you copy a different save into that folder first.

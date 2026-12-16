@@ -7,16 +7,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from . import sessions
 from .errors import GameError
-
-
-def read_url():
-    try:
-        with open(sessions.scripting_url_path(), "r", encoding="utf-8") as f:
-            return f.read().strip()
-    except OSError:
-        return ""
 
 
 def timeout_for(cmd):
@@ -25,8 +16,16 @@ def timeout_for(cmd):
     return 15
 
 
-def post(payload, timeout):
-    url = read_url()
+def read_url(session):
+    try:
+        with open(session.url_path(), "r", encoding="utf-8") as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def post(session, payload, timeout):
+    url = read_url(session)
     if not url:
         raise GameError("game is not open")
     data = json.dumps(payload).encode()
@@ -44,12 +43,12 @@ def post(payload, timeout):
         raise GameError(f"game is not open: {e.reason}")
 
 
-def probe_reply():
+def probe_reply(session):
     """Return a status reply when the game answers, otherwise None."""
-    if not read_url():
+    if not read_url(session):
         return None
     try:
-        reply = post({"cmd": "status"}, 2)
+        reply = post(session, {"cmd": "status"}, 2)
     except (GameError, TimeoutError, OSError):
         return None
     if reply.get("ok") is False:
@@ -57,8 +56,8 @@ def probe_reply():
     return reply
 
 
-def listener_accepts():
-    url = read_url()
+def listener_accepts(session):
+    url = read_url(session)
     if not url:
         return False
     parsed = urllib.parse.urlparse(url)
@@ -71,19 +70,19 @@ def listener_accepts():
         return False
 
 
-def url_mtime():
+def url_mtime(session):
     try:
-        return os.stat(sessions.scripting_url_path()).st_mtime_ns
+        return os.stat(session.url_path()).st_mtime_ns
     except OSError:
         return None
 
 
-def wait_reply(deadline, since=None):
+def wait_reply(session, deadline, since=None):
     while time.time() < deadline:
-        if since is not None and url_mtime() == since:
+        if since is not None and url_mtime(session) == since:
             time.sleep(0.2)
             continue
-        reply = probe_reply()
+        reply = probe_reply(session)
         if reply is not None:
             return reply
         time.sleep(0.2)

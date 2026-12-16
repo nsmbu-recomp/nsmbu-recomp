@@ -22,7 +22,7 @@ import time
 import nsmbu
 
 SESSION = "shadertour"
-nsmbu.session(SESSION)
+session = nsmbu.session(SESSION)
 SIT_S = 5
 MAP_SIT_S = 5
 
@@ -108,7 +108,7 @@ def call_status():
     last = None
     for _ in range(8):
         try:
-            return nsmbu.status()
+            return session.status()
         except nsmbu.GameError as exc:
             last = exc
             time.sleep(0.4)
@@ -144,7 +144,7 @@ def sit(seconds):
 def reach_map():
     """Confirm the save until the world map is the scene. Early A presses are dropped."""
     log("open")
-    print(nsmbu.open(), flush=True)
+    print(session.open(), flush=True)
     presses = 0
     deadline = time.time() + 150
     last_print = 0.0
@@ -159,7 +159,7 @@ def reach_map():
             sit(MAP_SIT_S)
             return st
         if scene in ("FileSelect", "CourseSelect", "SaveSelect") and presses < 20:
-            nsmbu.press("A", frames=20)
+            session.press("A", frames=20)
             presses += 1
             log("menu A {} {}".format(presses, scene))
             time.sleep(0.5)
@@ -173,7 +173,7 @@ def enter_pack(pack):
     deadline = time.time() + 120
     while time.time() < deadline:
         try:
-            nsmbu.goto(pack)
+            session.goto(pack)
         except nsmbu.GameError as exc:
             text = str(exc)
             log("goto {} {}".format(pack, text))
@@ -383,7 +383,7 @@ def main():
             except Exception as exc:
                 log("game stopped {}".format(exc))
                 try:
-                    nsmbu.close()
+                    session.close()
                 except Exception as close_exc:
                     log("close: {}".format(close_exc))
                 path = save_part(record)
@@ -412,14 +412,14 @@ def main():
                     log("resume {}".format(start))
                 time.sleep(2)
         try:
-            nsmbu.close()
+            session.close()
         except Exception as exc:
             log("close: {}".format(exc))
         join_parts(record, kept)
         log("tour done skipped={} record={}".format(",".join(skipped) if skipped else "0", record))
     finally:
         try:
-            nsmbu.close()
+            session.close()
         except Exception as exc:
             log("close: {}".format(exc))
 

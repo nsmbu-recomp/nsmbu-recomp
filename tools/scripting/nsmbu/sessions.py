@@ -1,4 +1,4 @@
-"""The game a script talks to: the default session, or one named by `-s NAME`."""
+"""A live debug game: create one with `nsmbu.session(NAME)`, then call methods on it."""
 import os
 import re
 import sys
@@ -6,47 +6,34 @@ import sys
 from . import paths
 from .errors import GameError
 
-_session = "default"
 _cli_session = None
+_cli_parsed = False
 _SESSION_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,31}")
 _SESSION_FLAGS = ("-s", "--session")
 
 
-def session_name():
-    return _session
+def _validate_name(name):
+    if name is None or name == "" or name == "default":
+        return "default"
+    if not _SESSION_RE.fullmatch(name):
+        raise GameError(f"bad session name: {name}")
+    return name
 
 
 def cli_session():
-    """Session selected by `-s`, or None when the command omitted it."""
+    """Session name from `-s`, or None when the command omitted it.
+
+    Call `session()` first so argv is parsed.
+    """
+    _ensure_cli_parsed()
     return _cli_session
 
 
-def _assign_session(name):
-    global _session
-    if name is None or name == "" or name == "default":
-        _session = "default"
-        return _session
-    if not _SESSION_RE.fullmatch(name):
-        raise GameError(f"bad session name: {name}")
-    _session = name
-    return _session
-
-
-def session(name=None):
-    """Select the game this process talks to. `default` is the unnamed session.
-
-    `-s NAME` on the command keeps that game. A later call does not change it.
-    """
-    if _cli_session is not None:
-        return _assign_session(_cli_session)
-    return _assign_session(name)
-
-
 def reset():
-    """Go back to the default session and forget the `-s NAME` lock."""
-    global _session, _cli_session
-    _session = "default"
+    """Forget the `-s NAME` parse for tests."""
+    global _cli_session, _cli_parsed
     _cli_session = None
+    _cli_parsed = False
 
 
 def _owns_session_flag(argv0):
@@ -58,8 +45,8 @@ def _owns_session_flag(argv0):
 
 
 def _take_session_args(argv):
-    """Remove `-s NAME` from argv and select that game."""
-    global _cli_session
+    """Remove `-s NAME` from argv. When present, lock that name for `session()`."""
+    global _cli_session, _cli_parsed
     out = []
     chosen = None
     i = 0
@@ -77,34 +64,182 @@ def _take_session_args(argv):
         i += 1
     if chosen is not None:
         try:
-            _assign_session(chosen)
+            chosen = _validate_name(chosen)
         except GameError as exc:
             raise SystemExit(str(exc)) from exc
-        _cli_session = _session
+        _cli_session = chosen
+        _cli_parsed = True
     return out
 
 
-def _install_cli_session():
+def _ensure_cli_parsed():
+    """Parse `-s` from sys.argv once when this process is a tools/scripting script."""
+    global _cli_parsed
+    if _cli_parsed:
+        return
+    _cli_parsed = True
     if sys.argv and _owns_session_flag(sys.argv[0]):
         sys.argv[:] = _take_session_args(sys.argv)
 
 
-def scripting_url_path():
-    if _session == "default":
-        return paths._temp("scripting.url")
-    return paths._temp(f"scripting-{_session}.url")
+class Session:
+    """One live debug game. Create with `nsmbu.session(NAME)`."""
+
+    def __init__(self, name="default"):
+        self.name = _validate_name(name)
+        self._pulse_watch = None
+
+    def url_path(self):
+        if self.name == "default":
+            return paths._temp("scripting.url")
+        return paths._temp(f"scripting-{self.name}.url")
+
+    def user_dir(self):
+        """Save and log directory for a named session. Default uses the normal tree."""
+        if self.name == "default":
+            return None
+        return os.path.join(paths.ROOT, "nsmbu", "sessions", self.name)
+
+    def save_dir(self):
+        """Directory passed as NSMBU_SAVE_DIR."""
+        user = self.user_dir()
+        if user:
+            return os.path.join(user, "save")
+        return os.path.join(paths.ROOT, "nsmbu", "sessions", "default", "save")
+
+    def exchange(self, payload):
+        from . import commands
+
+        return commands.exchange(self, payload)
+
+    def status(self):
+        from . import commands
+
+        return commands.status(self)
+
+    def debug_dump(self):
+        from . import commands
+
+        return commands.debug_dump(self)
+
+    def press(self, button, frames=20):
+        from . import commands
+
+        return commands.press(self, button, frames=frames)
+
+    def stick(self, x, y, frames=20):
+        from . import commands
+
+        return commands.stick(self, x, y, frames=frames)
+
+    def rstick(self, x, y, frames=20):
+        from . import commands
+
+        return commands.rstick(self, x, y, frames=frames)
+
+    def screenshot(self, path=None):
+        from . import commands
+
+        return commands.screenshot(self, path=path)
+
+    def log(self, tag=None, lines=40):
+        from . import commands
+
+        return commands.log(self, tag=tag, lines=lines)
+
+    def leave(self):
+        from . import commands
+
+        return commands.leave(self)
+
+    def goto(self, place, area=None, entrance=None):
+        from . import commands
+
+        return commands.goto(self, place, area=area, entrance=entrance)
+
+    def teleport(self, x, y, z=None, player=0):
+        from . import commands
+
+        return commands.teleport(self, x, y, z=z, player=player)
+
+    def ui(self):
+        from . import commands
+
+        return commands.ui(self)
+
+    def overlay(self):
+        from . import commands
+
+        return commands.overlay(self)
+
+    def overlay_open(self, tab=None):
+        from . import commands
+
+        return commands.overlay_open(self, tab=tab)
+
+    def overlay_close(self):
+        from . import commands
+
+        return commands.overlay_close(self)
+
+    def overlay_click(self, name=None, x=None, y=None, timeout=5):
+        from . import commands
+
+        return commands.overlay_click(self, name=name, x=x, y=y, timeout=timeout)
+
+    def setting(self, key, value):
+        from . import commands
+
+        return commands.setting(self, key, value)
+
+    def settings(self, **values):
+        from . import commands
+
+        return commands.settings(self, **values)
+
+    def actors(self, limit=None, radius=None):
+        from . import commands
+
+        return commands.actors(self, limit=limit, radius=radius)
+
+    def picture(self, *paths_):
+        from . import commands
+
+        return commands.picture(self, *paths_)
+
+    def open(self, *launch, area=None, entrance=None):
+        from . import game
+
+        return game.open(self, *launch, area=area, entrance=entrance)
+
+    def close(self):
+        from . import game
+
+        return game.close(self)
+
+    def wait(self, ready, **kwargs):
+        from . import wait as wait_mod
+
+        return wait_mod.wait(self, ready, **kwargs)
+
+    def check(self, ready, message="goal not met", read=None):
+        from . import wait as wait_mod
+
+        return wait_mod.check(self, ready, message=message, read=read)
+
+    def pulse(self, sample=None, **kwargs):
+        from . import wait as wait_mod
+
+        return wait_mod.pulse(self, sample, **kwargs)
 
 
-def session_user_dir():
-    """Save and log directory for a named session. The default session uses the normal tree."""
-    if _session == "default":
-        return None
-    return os.path.join(paths.ROOT, "nsmbu", "sessions", _session)
+def session(name="default"):
+    """Return a Session for this process.
 
-
-def session_save_dir():
-    """Directory passed as NSMBU_SAVE_DIR. Named sessions keep it under their user tree."""
-    user = session_user_dir()
-    if user:
-        return os.path.join(user, "save")
-    return os.path.join(paths.ROOT, "nsmbu", "sessions", "default", "save")
+    `-s NAME` / `--session NAME` on the command wins over `name`.
+    The string argument is the script default when the flag is omitted.
+    """
+    _ensure_cli_parsed()
+    if _cli_session is not None:
+        return Session(_cli_session)
+    return Session(name)

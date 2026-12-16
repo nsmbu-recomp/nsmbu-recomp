@@ -19,8 +19,9 @@ Pack tokens and map names stay in [levels.md](levels.md).
 | `entrance` | NextGoto **id** inside that file (required whenever `area` is set) |
 
 ```python
-nsmbu.open("8-43", area=3, entrance=11)
-nsmbu.goto("8-43", area=3, entrance=11)
+session = nsmbu.session("play")
+session.open("8-43", area=3, entrance=11)
+session.goto("8-43", area=3, entrance=11)
 ```
 
 ```bash
@@ -115,7 +116,8 @@ Other profiles watched in `bowser_bridge.py`: 714, 715, 689, 690, 691, 716, 265.
 Recommended scripted entry (skips bridge Bowser):
 
 ```python
-nsmbu.open("8-43", area=3, entrance=11)
+session = nsmbu.session("bowser77")
+session.open("8-43", area=3, entrance=11)
 ```
 
 Spawn is near bin (384, 976) after the checkpoint places Mario on the arena floor (live **y** ≈ −976).

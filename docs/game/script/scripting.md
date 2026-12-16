@@ -26,9 +26,10 @@ Full API detail is in the [scripting skill](../../../.cursor/skills/scripting/SK
 ```python
 import nsmbu
 
-nsmbu.open("1-1")
+session = nsmbu.session("play")
+session.open("1-1")
 # Or: python tools/scripting/wait_scene.py -s play CourseTask 1-1
-print(nsmbu.status().pack)  # 1-1
+print(session.status().pack)  # 1-1
 ```
 
 Launch from the shell with the same token:
@@ -47,8 +48,8 @@ A pack can ship up to four area files (`course1.bin` … `course4.bin`) and many
 Pass `area` (1–4) and `entrance` (NextGoto id) to start inside one of them:
 
 ```python
-nsmbu.open("8-43", area=3, entrance=11)   # cold boot
-nsmbu.goto("8-43", area=3, entrance=11)   # already listening
+session.open("8-43", area=3, entrance=11)   # cold boot
+session.goto("8-43", area=3, entrance=11)   # already listening
 ```
 
 Shell form for the game binary:
@@ -66,9 +67,9 @@ Full tables (including every `8-43` area and entrance), status-field naming, and
 When the debug game is already listening on a session, move in place:
 
 ```python
-nsmbu.goto("2-1")   # Stone-Eye Zone
-nsmbu.goto("map")   # overworld for the current save file
-nsmbu.goto("title")
+session.goto("2-1")   # Stone-Eye Zone
+session.goto("map")   # overworld for the current save file
+session.goto("title")
 ```
 
 `goto` accepts:
@@ -91,8 +92,8 @@ World is `1` through `9` for story archives.
 Snap Mario to world coordinates from `status().player`:
 
 ```python
-nsmbu.teleport(1000, -200)       # keep current z
-nsmbu.teleport(1000, -200, 0)    # set x, y, z
+session.teleport(1000, -200)       # keep current z
+session.teleport(1000, -200, 0)    # set x, y, z
 ```
 
 Turn on **Noclip** before a mid-air snap so gravity does not drop him.

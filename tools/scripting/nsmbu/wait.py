@@ -1,13 +1,12 @@
 """Stop a live wait when the game freezes or the screen stops changing.
 
-`wait` polls status until the goal is true.
+`session.wait` polls status until the goal is true.
 A frozen TV frame and guest step raise `stalled` after 20 seconds.
 A screen that is not a boot or a course load raises `no progress` after 12 seconds.
 `timeout` is only the backstop.
 """
 import time
 
-from .commands import status as read_status
 from .errors import GameError
 
 STALL = 20
@@ -81,6 +80,7 @@ class Watch:
 
 
 def wait(
+    session,
     ready,
     timeout=TIMEOUT,
     stall=STALL,
@@ -101,7 +101,7 @@ def wait(
     or a freeze. Pass `progress` when the goal is a map node or an actor.
     """
     clock = clock or time.monotonic
-    read = read or read_status
+    read = read or session.status
     progress = progress or screen_key
     loading = loading or screen_loading
     watch = Watch(stall=stall, quiet=quiet)
@@ -130,16 +130,16 @@ def wait(
         pause(POLL)
 
 
-def check(ready, message="goal not met", read=None):
+def check(session, ready, message="goal not met", read=None):
     """Read status once and raise GameError when `ready(status)` is false."""
-    sample = (read or read_status)()
+    sample = (read or session.status)()
     print(sample, flush=True)
     if not ready(sample):
         raise GameError(f"{message}; last={sample}")
     return sample
 
 
-def pulse(sample=None, stall=STALL, clock=None, read=None, still=False):
+def pulse(session, sample=None, stall=STALL, clock=None, read=None, still=False):
     """Raise GameError when frame and step have not moved for `stall` seconds.
 
     Pass the status just read, either the status object or the raw reply dict.
@@ -149,14 +149,12 @@ def pulse(sample=None, stall=STALL, clock=None, read=None, still=False):
     Let GameError leave the loop.
     """
     quiet = QUIET if still else None
-    watch = pulse.watch
+    watch = session._pulse_watch
     if watch is None or watch.stall != stall or watch.quiet != quiet:
-        pulse.watch = watch = Watch(stall=stall, quiet=quiet)
+        watch = Watch(stall=stall, quiet=quiet)
+        session._pulse_watch = watch
     if sample is None:
-        sample = (read or read_status)()
+        sample = (read or session.status)()
     now = (clock or time.monotonic)()
     loading = screen_loading if still else (lambda _sample: True)
     return watch.tick(sample, now, loading=loading)
-
-
-pulse.watch = None

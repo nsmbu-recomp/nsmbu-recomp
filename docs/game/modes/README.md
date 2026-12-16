@@ -17,7 +17,7 @@ Sources: [NSMBU manual — Story, Challenges, Boost Rush, Coin Battle](https://c
 
 ## What `open` and `goto` accept
 
-`nsmbu.open("W-C")`, `nsmbu.goto("W-C")`, and `--open W-C` parse **one-digit world** `1`–`9` and course `1`–`256`.
+`session.open("W-C")`, `session.goto("W-C")`, and `--open W-C` parse **one-digit world** `1`–`9` and course `1`–`256`.
 
 | Token shape | Scripting |
 | --- | --- |

@@ -15,12 +15,12 @@ import time
 
 import nsmbu
 
-nsmbu.session("noclip")
+session = nsmbu.session("noclip")
 
 
 def quiet_cheats():
     """Start with Noclip off so the course can spawn Mario before we fly."""
-    path = os.path.join(nsmbu.ROOT, "nsmbu", "sessions", nsmbu.session_name(), "settings.ini")
+    path = os.path.join(nsmbu.ROOT, "nsmbu", "sessions", session.name, "settings.ini")
     if not os.path.isfile(path):
         return
     lines = []
@@ -35,7 +35,7 @@ def quiet_cheats():
 
 
 def full_status():
-    return nsmbu.exchange({"cmd": "status"})
+    return session.exchange({"cmd": "status"})
 
 
 def course_up(status, full):
@@ -47,9 +47,9 @@ def wait_course(timeout=180):
     last_print = 0.0
     stable = 0.0
     while True:
-        status = nsmbu.status()
+        status = session.status()
         full = full_status()
-        nsmbu.pulse(status)
+        session.pulse(status)
         now = time.monotonic()
         if now - last_print >= 2.0:
             print(f"{status} area={full.get('area')} course={full.get('course')}", flush=True)
@@ -69,14 +69,14 @@ def wait_course(timeout=180):
 def set_checked(name, on, timeout=8):
     deadline = time.monotonic() + timeout
     while True:
-        nsmbu.overlay_open("cheats")
-        item = nsmbu.overlay().find(name)
+        session.overlay_open("cheats")
+        item = session.overlay().find(name)
         checked = item is not None and item.get("checked") == 1
         if item is not None and checked == on:
             print(f"{name}={int(on)}", flush=True)
             return
         if item is not None:
-            nsmbu.overlay_click(name)
+            session.overlay_click(name)
         if time.monotonic() >= deadline:
             raise SystemExit(f"timeout setting {name}={int(on)}")
         time.sleep(0.15)
@@ -95,12 +95,12 @@ def player_xy(status):
 
 
 def hold(x, y, frames):
-    before = float(nsmbu.status().step)
-    nsmbu.stick(x, y, frames=frames)
+    before = float(session.status().step)
+    session.stick(x, y, frames=frames)
     deadline = time.monotonic() + max(8.0, frames / 30.0)
     target = before + frames
     while time.monotonic() < deadline:
-        if float(nsmbu.status().step) >= target - 1:
+        if float(session.status().step) >= target - 1:
             return
         time.sleep(0.05)
 
@@ -110,9 +110,9 @@ def wait_player(timeout=30):
     deadline = time.monotonic() + timeout
     last_print = 0.0
     while True:
-        status = nsmbu.status()
+        status = session.status()
         full = full_status()
-        nsmbu.pulse(status)
+        session.pulse(status)
         pos = player_xy(status)
         now = time.monotonic()
         if now - last_print >= 2.0:
@@ -122,7 +122,7 @@ def wait_player(timeout=30):
             return status, pos[1]
         if now >= deadline:
             try:
-                print("shot", nsmbu.screenshot(), flush=True)
+                print("shot", session.screenshot(), flush=True)
             except nsmbu.GameError as error:
                 print(f"shot: {error}", flush=True)
             raise SystemExit(f"Mario is not standing in the course: {status}")
@@ -131,18 +131,18 @@ def wait_player(timeout=30):
 
 def main():
     quiet_cheats()
-    print(nsmbu.open("1-1"), flush=True)
+    print(session.open("1-1"), flush=True)
     wait_course()
     status, start_y = wait_player()
     print(f"course mario {status}", flush=True)
     set_checked("Enable cheats", True)
     set_checked("Super Star", False)
     set_checked("Noclip", True)
-    nsmbu.overlay_close()
+    session.overlay_close()
     time.sleep(0.3)
     print(f"start mario y={start_y:.1f}", flush=True)
     hold(0, -1, 120)
-    status = nsmbu.status()
+    status = session.status()
     low = player_xy(status)
     full = full_status()
     print(f"low {status} area={full.get('area')}", flush=True)
@@ -150,11 +150,11 @@ def main():
         raise SystemExit("left the course while flying down")
     if low[1] > start_y - 400:
         raise SystemExit(f"did not fly below the floor: start={start_y:.1f} low={low[1]:.1f}")
-    shot_low = nsmbu.screenshot("/tmp/nsmbu-recomp/noclip-low.png")
+    shot_low = session.screenshot("/tmp/nsmbu-recomp/noclip-low.png")
     print("shot", shot_low, flush=True)
 
     hold(0, 1, 40)
-    status = nsmbu.status()
+    status = session.status()
     risen = player_xy(status)
     full = full_status()
     print(f"risen {status} area={full.get('area')}", flush=True)
@@ -162,20 +162,20 @@ def main():
         raise SystemExit("left the course while flying up")
     if risen[1] < low[1] + 100:
         raise SystemExit(f"stick up did not raise Mario: low={low[1]:.1f} risen={risen[1]:.1f}")
-    shot_up = nsmbu.screenshot("/tmp/nsmbu-recomp/noclip-up.png")
+    shot_up = session.screenshot("/tmp/nsmbu-recomp/noclip-up.png")
     print("shot", shot_up, flush=True)
 
     deadline = time.monotonic() + 8
     star = None
     while True:
-        nsmbu.overlay_open("cheats")
-        star = nsmbu.overlay().find("Super Star")
+        session.overlay_open("cheats")
+        star = session.overlay().find("Super Star")
         if star is not None:
             break
         if time.monotonic() >= deadline:
             break
         time.sleep(0.15)
-    nsmbu.overlay_close()
+    session.overlay_close()
     if star is None or star.get("checked") == 1:
         raise SystemExit(f"Super Star is not off: {star}")
     print("pass", flush=True)
@@ -186,6 +186,6 @@ if __name__ == "__main__":
         main()
     finally:
         try:
-            nsmbu.close()
+            session.close()
         except nsmbu.GameError:
             pass

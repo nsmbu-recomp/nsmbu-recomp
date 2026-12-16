@@ -15,11 +15,12 @@ def main(argv):
     if nsmbu.cli_session():
         if argv:
             raise SystemExit(USAGE)
+        session = nsmbu.session()
     else:
         if len(argv) != 1:
             raise SystemExit(USAGE)
-        nsmbu.session(argv[0])
-    nsmbu.close()
+        session = nsmbu.session(argv[0])
+    session.close()
 
 
 if __name__ == "__main__":

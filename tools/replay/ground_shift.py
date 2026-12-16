@@ -25,14 +25,14 @@ import os
 import time
 import nsmbu
 
-nsmbu.session(os.environ["GROUND_SHIFT_SESSION"])
+session = nsmbu.session(os.environ["GROUND_SHIFT_SESSION"])
 paths = os.environ["GROUND_SHIFT_FRAMES"].split("|")
-nsmbu.open("1-1")
+session.open("1-1")
 try:
     seen = None
     hit = None
     for _ in range(160):
-        st = nsmbu.status()
+        st = session.status()
         player = st.player
         if player and st.pack == "1-1":
             x = player.get("x") or 0
@@ -44,9 +44,9 @@ try:
         time.sleep(0.15)
     if hit is None:
         raise SystemExit("camera not scrolling")
-    print(nsmbu.picture(*paths), flush=True)
+    print(session.picture(*paths), flush=True)
 finally:
-    nsmbu.close()
+    session.close()
 """
 
 

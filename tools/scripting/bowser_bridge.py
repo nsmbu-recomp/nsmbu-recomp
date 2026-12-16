@@ -16,6 +16,8 @@ from pathlib import Path
 
 import nsmbu
 
+session = nsmbu.session("bowser77")
+
 PACK = "8-43"
 # Area 3 = course3.bin. Entrance 11 (checkpoint) uses normal player create so
 # Mario draws. Entrance 7 is FinalBoss: retail initialFinalBoss is empty, and a
@@ -30,7 +32,7 @@ USAGE = "usage: python tools/scripting/bowser_bridge.py -s NAME"
 
 
 def out_dir():
-    path = Path(nsmbu.ROOT) / ".tmp" / "game-verify" / nsmbu.session_name()
+    path = Path(nsmbu.ROOT) / ".tmp" / "game-verify" / session.name
     path.mkdir(parents=True, exist_ok=True)
     return path
 
@@ -41,7 +43,7 @@ def player_xy(status):
 
 
 def full_status():
-    return nsmbu.exchange({"cmd": "status"})
+    return session.exchange({"cmd": "status"})
 
 
 def place_line(full):
@@ -65,14 +67,14 @@ def wait_course(timeout=120):
     deadline = time.monotonic() + timeout
     # area/entrance arm a story checkpoint so setCourse_Story starts in
     # course3.bin at the checkpoint NextGoto (Mario draws; FinalBoss does not).
-    print(nsmbu.open(PACK, area=AREA, entrance=ENTRANCE), flush=True)
+    print(session.open(PACK, area=AREA, entrance=ENTRANCE), flush=True)
     last = None
     stable = 0.0
     last_print = 0.0
     while True:
-        last = nsmbu.status()
+        last = session.status()
         full = full_status()
-        nsmbu.pulse(last)
+        session.pulse(last)
         now = time.monotonic()
         if now - last_print >= 2.0:
             print(f"{last} {place_line(full)}", flush=True)
@@ -91,8 +93,8 @@ def wait_course(timeout=120):
             except nsmbu.GameError as error:
                 print(f"shot: {error}", flush=True)
             try:
-                print(nsmbu.log(tag="open", lines=40), flush=True)
-                print(nsmbu.log(tag="scene", lines=20), flush=True)
+                print(session.log(tag="open", lines=40), flush=True)
+                print(session.log(tag="scene", lines=20), flush=True)
             except nsmbu.GameError as error:
                 print(f"log: {error}", flush=True)
             raise SystemExit(f"timeout waiting for {PACK} area {AREA}, last={last}")
@@ -100,13 +102,13 @@ def wait_course(timeout=120):
 
 
 def hold_stick(x, y, frames):
-    before = float(nsmbu.status().step)
-    nsmbu.stick(x, y, frames=frames)
+    before = float(session.status().step)
+    session.stick(x, y, frames=frames)
     deadline = time.monotonic() + max(8.0, frames / 30.0)
     target = before + frames
     last = None
     while True:
-        last = nsmbu.status()
+        last = session.status()
         if float(last.step) >= target - 1:
             return last
         if time.monotonic() >= deadline:
@@ -115,7 +117,7 @@ def hold_stick(x, y, frames):
 
 
 def actor_rows(radius=8000):
-    text = nsmbu.actors(limit=64, radius=radius)
+    text = session.actors(limit=64, radius=radius)
     rows = []
     for line in text.splitlines():
         if not line.startswith("profile="):
@@ -142,7 +144,7 @@ def watch_line(rows):
 
 def prep_cheats():
     """Infinite time on, Super Star and Noclip off. No overlay flash."""
-    nsmbu.settings(
+    session.settings(
         cheatsEnabled=True,
         infiniteTime=True,
         superStar=False,
@@ -152,7 +154,7 @@ def prep_cheats():
 
 def shot(name):
     path = out_dir() / name
-    written = nsmbu.screenshot(str(path))
+    written = session.screenshot(str(path))
     print(f"shot {written}", flush=True)
     return written
 
@@ -177,7 +179,7 @@ def find_profile(rows, profile):
 
 
 def still_in_course():
-    status = nsmbu.status()
+    status = session.status()
     try:
         full = full_status()
     except nsmbu.GameError:
@@ -193,7 +195,7 @@ def walk_right(steps=24, frames=40):
     for i in range(steps):
         if not still_in_course():
             return False
-        x, y = player_xy(nsmbu.status())
+        x, y = player_xy(session.status())
         print(f"walk i={i} x={x:.0f} y={y:.0f}", flush=True)
         hold_stick(1.0, 0.0, frames)
     hold_stick(0, 0, 10)
@@ -211,7 +213,7 @@ def wait_boss(timeout=45):
         boss = find_profile(rows, FINAL_KOOPA) or find_profile(rows, FINAL_JR)
         now = time.monotonic()
         if now - last_print >= 1.5:
-            x, y = player_xy(nsmbu.status())
+            x, y = player_xy(session.status())
             print(f"arena wait x={x:.0f} y={y:.0f} watch={watch_line(rows)}", flush=True)
             last_print = now
         if boss is not None:
@@ -223,15 +225,13 @@ def wait_boss(timeout=45):
 def main(argv):
     if argv:
         raise SystemExit(USAGE)
-    if not nsmbu.cli_session():
-        nsmbu.session("bowser77")
     folder = out_dir()
     for child in folder.iterdir():
         if child.is_file():
             child.unlink()
-    print(f"session={nsmbu.session_name()} out={folder}", flush=True)
+    print(f"session={session.name} out={folder}", flush=True)
     # Clear a leftover noclip/star from an older session settings.ini.
-    settings = Path(nsmbu.ROOT) / "nsmbu" / "sessions" / nsmbu.session_name() / "settings.ini"
+    settings = Path(nsmbu.ROOT) / "nsmbu" / "sessions" / session.name / "settings.ini"
     if settings.is_file():
         text = settings.read_text()
         for key in ("noclip=1", "superStar=1"):
@@ -244,7 +244,7 @@ def main(argv):
     floor_y = None
     deadline = time.monotonic() + 15
     while time.monotonic() < deadline:
-        x, y = player_xy(nsmbu.status())
+        x, y = player_xy(session.status())
         print(f"spawn x={x:.0f} y={y:.0f}", flush=True)
         # Area 3 FinalBoss spawn is near bin (384, 976) → live y ≈ -976.
         if abs(x) > 50 and y < -200:
@@ -252,7 +252,7 @@ def main(argv):
             break
         time.sleep(0.3)
     if floor_y is None:
-        x, y = player_xy(nsmbu.status())
+        x, y = player_xy(session.status())
         raise SystemExit(f"no standing player after open, last=({x:.0f},{y:.0f})")
     print(f"floor y={floor_y:.0f}", flush=True)
 
@@ -270,7 +270,7 @@ def main(argv):
     shot("arena.png")
     rows = actor_rows(radius=0)
     dump_actors("actors-arena.txt", rows)
-    print(nsmbu.status(), flush=True)
+    print(session.status(), flush=True)
     if boss is None:
         print("RESULT route-miss arena", flush=True)
         return 2
@@ -289,7 +289,7 @@ if __name__ == "__main__":
         code = main(sys.argv[1:])
     finally:
         try:
-            nsmbu.close()
+            session.close()
         except nsmbu.GameError as error:
             print(f"close: {error}", flush=True)
     raise SystemExit(code)

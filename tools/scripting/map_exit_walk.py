@@ -4,7 +4,7 @@ Run this before tools/scripting/map_exit_open.py.
 
     python tools/scripting/map_exit_walk.py
 
-nsmbu.status() omits map fields. raw_status uses nsmbu.exchange for node_name, map_lock, map_x, and node_x.
+session.status() omits map fields. raw_status uses session.exchange for node_name, map_lock, map_x, and node_x.
 A 90-frame stick from W1M0 walks past W102 and stops on W1K1. This script uses short steps.
 """
 import json
@@ -18,7 +18,7 @@ import nsmbu
 import tmpdir
 
 SESSION = "exitmatch"
-nsmbu.session(SESSION)
+session = nsmbu.session(SESSION)
 OUT = tmpdir.path("exit-match")
 COURSE_NODE = re.compile(r"W(\d)(\d{2})\Z")
 os.makedirs(OUT, exist_ok=True)
@@ -34,7 +34,7 @@ def log(msg):
 
 
 def raw_status():
-    return nsmbu.exchange({"cmd": "status"})
+    return session.exchange({"cmd": "status"})
 
 
 def read_status():
@@ -156,8 +156,8 @@ def shot(path, st):
             st.get("scene"), st.get("course"), st.get("map"), path
         )
     )
-    print(nsmbu.status(), flush=True)
-    saved = nsmbu.screenshot(path)
+    print(session.status(), flush=True)
+    saved = session.screenshot(path)
     log("wrote {}".format(saved))
     return saved
 
@@ -192,7 +192,7 @@ def creep(x, y, steps, frames, label):
     for index in range(steps):
         before_x = num(last.get("map_x"))
         before_y = num(last.get("map_y"))
-        nsmbu.stick(x, y, frames=frames)
+        session.stick(x, y, frames=frames)
         last = wait_frames(frames + 6)
         pack = note_step("{} {}".format(label, index + 1), last)
         if pack:
@@ -223,7 +223,7 @@ def creep(x, y, steps, frames, label):
 
 def reach_map():
     log("open()")
-    print(nsmbu.open(), flush=True)
+    print(session.open(), flush=True)
     first = read_status()
     results["boot_pid"] = first.get("pid")
     try:
@@ -241,18 +241,18 @@ def reach_map():
         scene = st.get("scene") or ""
         log("boot {}".format(brief(st)))
         if scene == "FileSelect" and a_presses < 4:
-            nsmbu.press("A", frames=20)
+            session.press("A", frames=20)
             a_presses += 1
             log("file select A {}".format(a_presses))
-            print(nsmbu.status(), flush=True)
+            print(session.status(), flush=True)
             wait_frames(40)
             continue
         if scene and scene != "Boot":
             try:
-                nsmbu.goto("map")
+                session.goto("map")
                 reached = True
                 log("goto map ok")
-                print(nsmbu.status(), flush=True)
+                print(session.status(), flush=True)
                 break
             except nsmbu.GameError as exc:
                 goto_tries += 1
@@ -260,7 +260,7 @@ def reach_map():
                 if goto_tries >= 4:
                     results["stop"] = "goto map failed: {} {}".format(exc, brief(st))
                     return None
-                nsmbu.press("A", frames=20)
+                session.press("A", frames=20)
                 wait_frames(40)
             continue
         time.sleep(0.3)
@@ -304,10 +304,10 @@ def enter_course():
     entered = None
     deadline = time.time() + 90
     while time.time() < deadline and presses < 6:
-        nsmbu.press("A", frames=20)
+        session.press("A", frames=20)
         presses += 1
         log("enter A {}".format(presses))
-        print(nsmbu.status(), flush=True)
+        print(session.status(), flush=True)
         slice_end = time.time() + 2.0
         while time.time() < slice_end:
             st = read_status()
@@ -323,7 +323,7 @@ def enter_course():
     results["manual_a_presses"] = presses
     results["manual_course"] = entered
     log("manual course {}".format(brief(entered)))
-    print(nsmbu.status(), flush=True)
+    print(session.status(), flush=True)
     return entered
 
 
@@ -366,20 +366,20 @@ def menu_quit(label):
     wait_frames(90)
     before = player_xy(read_status())
     log("pause {}".format(label))
-    nsmbu.press("Plus", frames=10)
+    session.press("Plus", frames=10)
     wait_frames(90)
     if moved_far(before, player_xy(read_status())):
         raise TimeoutError("plus did not open the pause menu")
     shot(os.path.join(OUT, "{}-pause.png".format(label)), read_status())
-    nsmbu.stick(0, -1, frames=12)
+    session.stick(0, -1, frames=12)
     wait_frames(30)
     shot(os.path.join(OUT, "{}-quit.png".format(label)), read_status())
-    nsmbu.press("A", frames=16)
+    session.press("A", frames=16)
     wait_frames(70)
     shot(os.path.join(OUT, "{}-prompt.png".format(label)), read_status())
-    nsmbu.press("Right", frames=12)
+    session.press("Right", frames=12)
     wait_frames(25)
-    nsmbu.press("A", frames=16)
+    session.press("A", frames=16)
     log("menu confirm {}".format(label))
     return poll(20, label + "-menu", lambda row: map_settled(row) and not course_still(row))
 
@@ -387,7 +387,7 @@ def menu_quit(label):
 def capture_exit(label, png):
     st = menu_quit(label)
     log("menu {}".format(label))
-    print(nsmbu.status(), flush=True)
+    print(session.status(), flush=True)
     st = settle_exit(label + "-exit")
     path = os.path.join(OUT, png)
     shot(path, st)
@@ -397,7 +397,7 @@ def capture_exit(label, png):
 
 
 def capture_moved(label, png):
-    nsmbu.stick(1, 0, frames=90)
+    session.stick(1, 0, frames=90)
     log("stick {}".format(label))
     st = wait_frames(100)
     path = os.path.join(OUT, png)
@@ -427,7 +427,7 @@ def main():
     results["manual_moved"] = capture_moved("manual", "manual-moved.png")
     save_results()
 
-    nsmbu.close()
+    session.close()
     log("closed after manual")
     results["manual_closed"] = True
     log("next script is map_exit_open.py for pack {}".format(pack))
@@ -446,7 +446,7 @@ except Exception as exc:
 finally:
     save_results()
     try:
-        nsmbu.close()
+        session.close()
         log("final close")
     except Exception as exc:
         log("final close: {}".format(exc))
