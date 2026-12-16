@@ -13,6 +13,7 @@ import glob
 import hashlib
 import os
 import re
+import sys
 
 ADDR_RE = re.compile(r"^\s*// Address:\s*0x([0-9A-Fa-f]{8})\b")
 HOOK_RE = re.compile(r"^(?:@)?([0-9A-Fa-f]+)\b")
@@ -892,15 +893,45 @@ def _widen_narrow_casts(text):
     return "".join(out)
 
 
+def _autoglue_transform(text, path):
+    """Phase B: same rewrite verify.py uses, so decomp wraps include glued bodies."""
+    verify_dir = os.path.join(repo_root(), "tools", "verify")
+    if verify_dir not in sys.path:
+        sys.path.insert(0, verify_dir)
+    import autoglue  # noqa: E402
+
+    if not autoglue.has_glue(text):
+        return text, False
+    try:
+        return autoglue.transform(text, path), True
+    except autoglue.GlueError as e:
+        raise SystemExit("autoglue: %s: %s" % (path, e))
+
+
 def _include_path(out, path, defined):
     with open(path, encoding="utf-8", errors="replace") as handle:
         text = handle.read()
-    widened = _prepare_source(text, defined)
-    if widened == text:
+    glued_text, glued = _autoglue_transform(text, path)
+    widened = _prepare_source(glued_text, defined)
+    if not glued and widened == text:
         return path.replace("\\", "/")
-    filt = os.path.join(out, "filt")
-    os.makedirs(filt, exist_ok=True)
-    dest = os.path.join(filt, hashlib.md5(path.encode()).hexdigest()[:12] + ".cpp")
+    if glued:
+        glue_dir = os.path.join(out, "glue")
+        os.makedirs(glue_dir, exist_ok=True)
+        base = os.path.basename(path)
+        dest = os.path.join(glue_dir, base)
+        if os.path.isfile(dest):
+            try:
+                with open(dest, encoding="utf-8") as handle:
+                    prior = handle.read()
+            except OSError:
+                prior = None
+            if prior is not None and prior != widened:
+                dest = os.path.join(glue_dir, hashlib.md5(path.encode()).hexdigest()[:12] + "_" + base)
+    else:
+        filt = os.path.join(out, "filt")
+        os.makedirs(filt, exist_ok=True)
+        dest = os.path.join(filt, hashlib.md5(path.encode()).hexdigest()[:12] + ".cpp")
     _write_if_changed(dest, widened)
     return os.path.abspath(dest).replace("\\", "/")
 

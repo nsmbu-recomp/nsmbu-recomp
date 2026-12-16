@@ -122,13 +122,19 @@ Self-test: `python3 tools/verify/test_autoglue.py`.
 **Next Phase A follow-up:** pick the smallest `drop.txt` file whose failure is a host static (not the frame loop), add `data`/`str` lines, score one address, then leave `drop.txt` only after a decomp-build boot.
 `seadGameFrameworkCafeFrameLoop.cpp` stays out until guest fn-pointer trampolines are designed.
 
-### Phase B — Decomp build consumer
+### Phase B — Decomp build consumer — done (gen path)
 
 **Goal:** The same glued translation unit can feed `tools/decomp_build/gen.py` instead of raw `#include`.
 
-1. Share glue output path or reglue in `nsmbu_decomp_prepare`.
-2. Remove a source from `drop.txt` only after Phase A `ok` **and** decomp-build boots for that address (`decomp-build` skill).
-3. Align `host_prefix.h` / `decomp_guest.h` between verify and decomp wrappers so one glued file compiles in both contexts.
+1. [x] `gen.py` `_include_path` runs `tools/verify/autoglue.py` and writes `OUT/glue/<basename>.cpp` (cmake `nsmbu_decomp_prepare` already calls `gen.py`).
+2. [ ] Remove a source from `drop.txt` only after Phase A `ok` and a decomp-build boot for that address (`decomp-build` skill).
+   Still open for the next `drop.txt` graduate.
+3. [x] `decomp::object_at` / `local_static` / `guest_cstr` live in both `tools/verify/include/decomp_guest.h` and `tools/decomp_build/include/decomp_guest.h`.
+
+**Proof:** `CourseInfo.cpp` wrap includes `build/.../decomp/glue/CourseInfo.cpp` with `decomp::call` rewrites.
+`python3 tools/decomp_build/test_gen.py` covers the glue path.
+The glued TU compiles with decomp host flags.
+A full `build/decomp-debug` link is currently blocked by unrelated sketch stubs (missing symbols in other wraps), not by glue.
 
 ### Phase C — Parity with WWHD bar
 

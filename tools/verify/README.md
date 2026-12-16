@@ -60,6 +60,7 @@ python3 tools/verify/test_autoglue.py
 python3 tools/verify/autoglue.py vendor/decomp/src/game_info/CourseInfo.cpp | less
 ```
 
+`tools/decomp_build/gen.py` runs the same glue step and includes `OUT/glue/` copies in decomp wraps (Phase B).
 Design and later phases: [decomp-autoglue.md](../../docs/plans/decomp-autoglue.md).
 Reference: `vendor/ZeldaWWHDRecomp/decomp/tools/verify/autoglue.py`.
 

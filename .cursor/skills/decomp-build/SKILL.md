@@ -13,6 +13,7 @@ The normal link omits `vendor/decomp`.
 
 The build is in the tree.
 `tools/decomp_build/gen.py` writes the function list.
+Opted-in `/* NSMBU glue` sources are rewritten into `OUT/glue/` before a wrap `#include`s them (same `tools/verify/autoglue.py` as verify).
 `tools/decomp_build/drop.txt` names sources that stay recompiled.
 `cmake/Decomp.cmake` compiles the wrappers.
 `recomp/recomp.py --decomp-hooks` writes `build/gen-decomp`.

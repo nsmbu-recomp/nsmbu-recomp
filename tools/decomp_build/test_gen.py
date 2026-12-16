@@ -155,5 +155,37 @@ u32 call(void* obj)
         self.assertIn("decomp::make_fn<u32, void*, u32>(decomp::fn_addr(obj))", out)
 
 
+class Glue(unittest.TestCase):
+    def test_opted_in_source_is_written_under_glue(self):
+        with tempfile.TemporaryDirectory() as root:
+            src = os.path.join(root, "src", "course.cpp")
+            os.makedirs(os.path.dirname(src), exist_ok=True)
+            with open(src, "w", encoding="utf-8") as handle:
+                handle.write("""
+// Address: 0x024D3918
+bool sub_024D3918(u32 course_no)
+{
+    return course_no == 0x28u;
+}
+
+// Address: 0x024D3928
+bool isStaffCredit(u32 course_no)
+{
+    return sub_024D3918(course_no);
+}
+
+/* NSMBU glue (tools/verify/autoglue.py)
+*/
+""")
+            out = os.path.join(root, "out")
+            os.makedirs(out, exist_ok=True)
+            path = gen._include_path(out, src, set())
+            self.assertIn(os.path.join("out", "glue"), path.replace("\\", "/"))
+            with open(path, encoding="utf-8") as handle:
+                text = handle.read()
+            self.assertIn("decomp::call<bool>(0x024D3918u", text)
+            self.assertIn("bool sub_024D3918(u32 course_no)", text)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -158,8 +158,8 @@ Library units are larger, and a bad sead slot faults earlier than a bad course-s
 
 ## First slice
 
-Phase A of [decomp-autoglue.md](decomp-autoglue.md) is in tree: `tools/verify/autoglue.py`, wired from `verify.py`.
-`CourseInfo.cpp` is the first opted-in proof (`sub_*` call rewrite, harness `ok`).
+Phase A and Phase B (gen consumer) of [decomp-autoglue.md](decomp-autoglue.md) are in tree: `tools/verify/autoglue.py`, wired from `verify.py` and `tools/decomp_build/gen.py`.
+`CourseInfo.cpp` is the first opted-in proof (`sub_*` call rewrite, harness `ok`, decomp wrap includes `OUT/glue/CourseInfo.cpp`).
 
 Remaining first-slice work:
 
