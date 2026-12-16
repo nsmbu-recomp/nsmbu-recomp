@@ -101,20 +101,14 @@ python tools/scripting/wait_scene.py -s boot Title
 
 ```python
 import nsmbu
-import time
 
 nsmbu.open("1-1")
-deadline = time.monotonic() + 180
-while time.monotonic() < deadline:
-    s = nsmbu.status()
-    if s.scene == "CourseTask" and s.pack == "1-1" and s.course:
-        break
-    time.sleep(0.25)
-else:
-    raise SystemExit(f"timeout, last={s}")
+nsmbu.wait(lambda s: s.scene == "CourseTask" and s.pack == "1-1" and s.course)
 ```
 
-Or use `wait_scene.py` with `CourseTask` after `open` already passed `1-1`.
+`wait` raises `GameError` when the TV frame and the guest step stop, when the screen stays unchanged off a boot or a course load, or when its budget ends.
+The budget is 90 seconds unless the call passes `timeout`.
+`wait_scene.py` uses a 180 second budget for the same check after `open` already passed `1-1`.
 
 ### On the overworld after quit
 

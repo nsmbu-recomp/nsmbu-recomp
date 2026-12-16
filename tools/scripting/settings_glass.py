@@ -4,23 +4,16 @@
 """
 
 import os
-import time
 
 import nsmbu
 
 os.environ["NSMBU_TEST_OVERLAY"] = "open"
 nsmbu.open()
 
-deadline = time.monotonic() + 180
-last = None
-while True:
-    last = nsmbu.status()
-    if last.scene == "Title":
-        break
-    if time.monotonic() >= deadline:
-        print(last)
-        raise SystemExit("timeout waiting for scene Title")
-    time.sleep(0.25)
+try:
+    last = nsmbu.wait(lambda status: status.scene == "Title", timeout=180)
+except nsmbu.GameError as error:
+    raise SystemExit(f"timeout waiting for scene Title: {error}")
 
 print(last)
 print(nsmbu.ui())

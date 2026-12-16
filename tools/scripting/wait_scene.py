@@ -4,7 +4,7 @@
     python tools/scripting/wait_scene.py -s NAME SCENE 1-1
 
 SCENE is the status scene, such as Title, FileSelect, CourseSelect, Menu,
-CourseTask, or Map. The wait is 180 seconds. No course token attaches to a
+CourseTask, or Map. The backstop is 180 seconds. A frozen frame, or a screen that is not a boot or a course load, fails sooner. No course token attaches to a
 game that is already listening, or boots to the title. A course token is a
 launch argument and fails when that game is already open.
 The first argument is the session when the command omits -s.
@@ -18,18 +18,17 @@ import nsmbu
 TIMEOUT = 180
 
 
-def wait_for(scene, timeout=TIMEOUT, pause=time.sleep):
-    deadline = time.monotonic() + timeout
-    last = None
-    while True:
-        last = nsmbu.status()
-        if last.scene == scene:
-            print(last)
-            return last
-        if time.monotonic() >= deadline:
-            print(last)
-            raise SystemExit(f"timeout waiting for scene {scene}")
-        pause(0.25)
+def wait_for(scene, timeout=TIMEOUT, pause=time.sleep, clock=None):
+    try:
+        return nsmbu.wait(
+            lambda sample: sample.scene == scene,
+            timeout=timeout,
+            pause=pause,
+            clock=clock,
+            read=lambda: nsmbu.status(),
+        )
+    except nsmbu.GameError as error:
+        raise SystemExit(f"{error} (wanted {scene})")
 
 
 USAGE = "usage: python tools/scripting/wait_scene.py -s NAME SCENE [COURSE]"

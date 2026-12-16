@@ -5,7 +5,10 @@ description: "Drive the live NSMBU debug game from a file in tools/scripting/ th
 
 # scripting
 
-Write each live check as a file in `tools/scripting/`, next to the `nsmbu/` package. Leave that file when the run finishes. Run an existing file when it already does this check. Name the file for the check.
+Write each live check as a file in `tools/scripting/`, next to the `nsmbu/` package.
+Leave that file when the run finishes.
+Run an existing file when it already does this check.
+Name the file for the check.
 
 ## Gameplay names
 
@@ -29,7 +32,10 @@ That folder maps player language to the strings this API accepts.
 | 21:9 or ultrawide screenshots | `docs/game/presentation/layouts.md` |
 | `open`, `goto`, and `--open` | `docs/game/script/scripting.md` |
 
-Pass `-s NAME` on the command. `--session NAME` is the same flag. The same `-s` on the next script uses that game. Each name is its own process, save, and log.
+Pass `-s NAME` on the command.
+`--session NAME` is the same flag.
+The same `-s` on the next script uses that game.
+Each name is its own process, save, and log.
 
 ```bash
 python tools/scripting/press_a.py -s play
@@ -45,7 +51,9 @@ nsmbu.press("A")
 print(nsmbu.status())
 ```
 
-`-s NAME` is the game for that run, including when the file calls `nsmbu.session`. Importing `nsmbu` removes that flag from the arguments. With no `-s`, `nsmbu.session(NAME)` in the file selects the game.
+`-s NAME` is the game for that run, including when the file calls `nsmbu.session`.
+Importing `nsmbu` removes that flag from the arguments.
+With no `-s`, `nsmbu.session(NAME)` in the file selects the game.
 
 ## Stop
 
@@ -61,7 +69,10 @@ Headless exit-at-frame boots use `python3 tools/scripting/headless_boot.py NAME`
 Set `NSMBU_EXIT_AT_FRAME` first.
 That path copies `nsmbu/save` into a temp run dir and does not start the scripting listener.
 
-The save is `nsmbu/sessions/NAME/`. Each `nsmbu.open()` that starts the game copies `game/scripting-save/` (`common/rp_savedata.dat` and `user/rp_personal_savedata.dat`) into that directory before launch. `game/scripting-save/` is gitignored and the game does not write it. The TV window title ends with `[NAME]`.
+The save is `nsmbu/sessions/NAME/`.
+Each `nsmbu.open()` that starts the game copies `game/scripting-save/` (`common/rp_savedata.dat` and `user/rp_personal_savedata.dat`) into that directory before launch.
+`game/scripting-save/` is gitignored and the game does not write it.
+The TV window title ends with `[NAME]`.
 
 Quit a session that is already open with the saved close script:
 
@@ -69,14 +80,17 @@ Quit a session that is already open with the saved close script:
 python tools/scripting/close.py -s play
 ```
 
-Open a game and print status with the saved status script. A course token boots that course. Omit the token to attach to a game that is already listening, or to boot to the title.
+Open a game and print status with the saved status script.
+A course token boots that course.
+Omit the token to attach to a game that is already listening, or to boot to the title.
 
 ```bash
 python tools/scripting/status.py -s play
 python tools/scripting/status.py -s play 1-1
 ```
 
-Wait until the status scene matches with the saved wait script. Omit the course token when that game is already listening.
+Wait until the status scene matches with the saved wait script.
+Omit the course token when that game is already listening.
 
 ```bash
 python tools/scripting/wait_scene.py -s play Title
@@ -85,11 +99,53 @@ python tools/scripting/wait_scene.py -s play CourseTask 1-1
 
 On these three scripts, the first argument is the session when the command omits `-s`.
 
-`nsmbu.open` starts the game with no audio when no game is listening. The TV window opens on the primary display and does not take focus. A course token such as `1-1` is a launch argument. Extra words go to `tools/run/launch.py`. If the game is already open, `nsmbu.open` with arguments fails. Call `nsmbu.goto` to change place.
-If a listener is already up, `nsmbu.open()` with no arguments attaches to that process. A hidden scripted run is that process. Call `nsmbu.close()`, then `nsmbu.open()` again, when you need the TV window.
+## Fail fast
+
+A wait ends when the goal is met, the game freezes, or the screen stops changing.
+`nsmbu.wait(ready)` polls `status()` until `ready` returns true.
+It raises `GameError` with `stalled` when `frame` and `step` stay still for 20 seconds.
+It raises `GameError` with `no progress` when scene, pack, entering, course, and map stay still for 12 seconds.
+Boot, Flow, an empty scene, a set `entering` value, and Map or CourseSelect with `course` set keep that 12 second timer paused.
+`timeout` is the backstop.
+It is 90 seconds unless the call sets another one.
+`wait_scene.py` uses 180 seconds because a course load can sit on Map.
+`nsmbu.check(ready)` reads `status()` once and raises `GameError` when the goal is already missed.
+End the script on `wait` or `check` for the goal.
+Exit 0 means that goal happened.
+
+Pass `progress` when the goal is a map node or an actor and those screen fields stay still.
+`progress` is a function of the status object.
+Pass `quiet=None` when a load is supposed to sit on one screen until `timeout`.
+Call `nsmbu.pulse(status)` inside that loop so a frozen frame still raises.
+`still=True` also raises when the screen stays still, with the same boot and course-load pause as `wait`.
+Let that `GameError` leave the loop.
+
+Run the file under `timeout` set to that budget plus 15 seconds.
+
+```bash
+timeout 105 python tools/scripting/check.py -s play
+```
+
+`wait_scene.py` uses `timeout 195`.
+Ask the tool to wait 20 seconds, then read the output.
+A new line means the run is moving: wait another 20 seconds, until `timeout` stops it.
+Fifteen seconds with no new line means the run is stuck: stop that process.
+Report that exit status and stop.
+
+`nsmbu.open` starts the game with no audio when no game is listening.
+The TV window opens on the primary display and does not take focus.
+A course token such as `1-1` is a launch argument.
+Extra words go to `tools/run/launch.py`.
+If the game is already open, `nsmbu.open` with arguments fails.
+Call `nsmbu.goto` to change place.
+If a listener is already up, `nsmbu.open()` with no arguments attaches to that process.
+A hidden scripted run is that process.
+Call `nsmbu.close()`, then `nsmbu.open()` again, when you need the TV window.
 `nsmbu.close` quits the game.
 
-Read `nsmbu.status()` after each action. Read `scene`, `course`, and `map` before you read a screenshot. `print(nsmbu.status())` looks like:
+Read `nsmbu.status()` after each action.
+Read `scene`, `course`, and `map` before you read a screenshot.
+`print(nsmbu.status())` looks like:
 
 ```text
 frame=120 step=118 scene=CourseTask course=1 map=0 pack=1-1 player=(0, 0, 0)
@@ -99,6 +155,8 @@ frame=120 step=118 scene=CourseTask course=1 map=0 pack=1-1 player=(0, 0, 0)
 
 ```python
 nsmbu.status()
+nsmbu.wait(lambda s: s.scene == "CourseTask" and s.pack == "1-1")
+nsmbu.check(lambda s: s.scene == "Title")
 nsmbu.press("A", frames=20)
 nsmbu.stick(0, 1, frames=20)
 nsmbu.rstick(0, -1)
@@ -120,10 +178,12 @@ nsmbu.close()
 `nsmbu.press` takes a button name or a hex value. `frames` defaults to 20.
 Button names: `A` `B` `X` `Y` `L` `R` `ZL` `ZR` `Plus` `Minus` `Home` `Up` `Down` `Left` `Right`.
 `nsmbu.stick` and `nsmbu.rstick` take `x` and `y` from -1 to 1.
-`nsmbu.screenshot` writes a PNG and returns the path. With no path, the file is `game-shot-NAME.png` under the system temp `nsmbu-recomp` directory.
+`nsmbu.screenshot` writes a PNG and returns the path.
+With no path, the file is `game-shot-NAME.png` under the system temp `nsmbu-recomp` directory.
 `nsmbu.log` returns the newest lines. `tag` keeps lines that contain that log tag. `lines` defaults to 40.
 `nsmbu.picture` writes one TV frame to each path.
-`nsmbu.ui` returns overlay, menu, and button rows. A selected row starts with `*`.
+`nsmbu.ui` returns overlay, menu, and button rows.
+A selected row starts with `*`.
 `nsmbu.overlay` returns the settings state and one row for each control in the last drawn frame.
 `tab` is the open tab id.
 Each item has `name`, `id`, the normalized rect, and `checked` when it is a toggle.
@@ -148,13 +208,19 @@ python tools/scripting/map_exit_open.py
 ```
 
 Both quit from the pause menu.
-Plus is pressed once. The stick moves onto Quit. The map prompt starts on Cancel, and Right selects OK.
+Plus is pressed once.
+The stick moves onto Quit.
+The map prompt starts on Cancel, and Right selects OK.
 `nsmbu.leave()` skips that menu.
-Each script calls `nsmbu.session("exitmatch")`. The notes are in `docs/developer/commands.md`.
+Each script calls `nsmbu.session("exitmatch")`.
+The notes are in `docs/developer/commands.md`.
 
-A call that fails raises `nsmbu.GameError`. An uncaught error exits non-zero.
-Rebuild the debug game after this listener changes. The log line `[scripting]` names the URL.
-The listener is local to this machine. It is not built for Windows.
+A call that fails raises `nsmbu.GameError`.
+An uncaught error exits non-zero.
+Rebuild the debug game after this listener changes.
+The log line `[scripting]` names the URL.
+The listener is local to this machine.
+It is not built for Windows.
 
 For a delegated live check, launch the **`game-verify`** subagent with the Task tool (`subagent_type` `game-verify`).
 Pass the goal and pass criteria in the prompt instead of driving a long script in the parent turn.

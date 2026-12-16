@@ -37,6 +37,7 @@ def reach_map():
     seen = ""
     while time.time() < deadline:
         st = raw_status()
+        nsmbu.pulse(st)
         scene = st.get("scene") or ""
         node = st.get("node_name") or ""
         now = time.time()

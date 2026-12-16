@@ -16,7 +16,8 @@ When the parent omits a session name, name the file for the check and use that n
 
 Before any command, read `.cursor/skills/scripting/SKILL.md` and follow it.
 When the check names a level, a screen, a power-up, or a menu, read `docs/game/README.md` and use those tokens.
-Pass `-s NAME` on every script command for this run. Run those commands from the repo root.
+Pass `-s NAME` on every script command for this run.
+Run those commands from the repo root.
 
 ## Artifacts
 
@@ -55,15 +56,30 @@ Done when you can write the script and the pass/fail rules.
 
 ### 2. Run the scripted check
 
-Look in `tools/scripting/` for a file that already does this check. Run that file when it does. Otherwise write one file, or several short files, in `tools/scripting/` and leave them there. Name each file for the check.
+Look in `tools/scripting/` for a file that already does this check.
+Run that file when it does.
+Otherwise write one file, or several short files, in `tools/scripting/` and leave them there.
+Name each file for the check.
 
-Pass `-s NAME` on every command. When the parent omits a session name, use the file name. `-s NAME` is the game for that run, including when the file calls `nsmbu.session`.
+Pass `-s NAME` on every command.
+When the parent omits a session name, use the file name.
+`-s NAME` is the game for that run, including when the file calls `nsmbu.session`.
+
+The script ends on `nsmbu.wait` or `nsmbu.check` for the pass condition.
+Those calls raise when the frame freezes or the screen stops changing, so a stuck or wrong run exits on its own.
+Run the file under `timeout` set to that wait budget plus 15 seconds.
+The default budget is 90 seconds.
+`wait_scene.py` uses 180.
 
 ```bash
-timeout 300 python tools/scripting/<check>.py -s NAME
+timeout 105 python tools/scripting/<check>.py -s NAME
 ```
 
-Raise that limit when the waits in the script are longer.
+Ask the tool to wait 20 seconds, then read the output.
+A new line means the run is moving: wait another 20 seconds, until `timeout` stops it.
+Fifteen seconds with no new line means the run is stuck: stop that process.
+The exit status is the result.
+Report it.
 The game stays up until step 4 closes it.
 
 Rules:
@@ -78,7 +94,7 @@ Rules:
 Match the parent’s requested timing with `nsmbu.press(..., frames=...)` and `nsmbu.stick(..., frames=...)`.
 Read `scene`, `course`, and `map` from `nsmbu.status()` before you judge a screenshot.
 
-Done when the script finished or failed in a way you can report.
+Done when the script has exited, or you stopped it after 15 seconds without a new output line.
 
 ### 3. Collect evidence
 
@@ -99,7 +115,8 @@ Always end the session:
 python tools/scripting/close.py -s NAME
 ```
 
-`NAME` is the `-s` name for this run. Ignore errors from `close.py` when the process already exited.
+`NAME` is the `-s` name for this run.
+Ignore errors from `close.py` when the process already exited.
 
 Done when no listener remains for this NAME, or you recorded that close failed.
 

@@ -456,7 +456,8 @@ class WaitSceneScript(unittest.TestCase):
         self.scenes = ["Title"]
         with self.assertRaises(SystemExit) as caught:
             self.script.wait_for("Map", timeout=0, pause=lambda _seconds: None)
-        self.assertIn("Map", str(caught.exception))
+        self.assertIn("wanted Map", str(caught.exception))
+        self.assertIn("timeout", str(caught.exception))
 
     def test_wait_opens_a_course(self):
         self.scenes = ["CourseTask"]
@@ -490,6 +491,167 @@ class WaitSceneScript(unittest.TestCase):
         nsmbu.sessions._take_session_args(["wait.py", "-s", "play"])
         with self.assertRaises(SystemExit):
             self.script.main([])
+
+
+class _Sample:
+    def __init__(self, scene="Title", frame=1, step=1, pack="", entering="", course=False, map=False):
+        self.scene = scene
+        self.frame = frame
+        self.step = step
+        self.pack = pack
+        self.entering = entering
+        self.course = course
+        self.map = map
+
+    def __str__(self):
+        return f"scene={self.scene} frame={self.frame}"
+
+
+class WaitFailsFast(unittest.TestCase):
+    def setUp(self):
+        nsmbu.pulse.watch = None
+        self.now = [0.0]
+        self.sample = _Sample()
+
+    def clock(self):
+        return self.now[0]
+
+    def test_ready_returns(self):
+        self.sample = _Sample(scene="CourseTask", pack="1-1", course=True)
+        found = nsmbu.wait(
+            lambda sample: sample.scene == "CourseTask",
+            clock=self.clock,
+            read=lambda: self.sample,
+            pause=lambda _seconds: None,
+        )
+        self.assertEqual(found.scene, "CourseTask")
+
+    def test_timeout_is_the_backstop(self):
+        with self.assertRaises(nsmbu.GameError) as caught:
+            nsmbu.wait(
+                lambda sample: False,
+                timeout=0,
+                clock=self.clock,
+                read=lambda: self.sample,
+                pause=lambda _seconds: None,
+            )
+        self.assertIn("timeout", str(caught.exception))
+
+    def test_still_screen_fails(self):
+        def pause(_seconds):
+            self.now[0] += 6
+
+        with self.assertRaises(nsmbu.GameError) as caught:
+            nsmbu.wait(
+                lambda sample: False,
+                timeout=100,
+                quiet=12,
+                stall=100,
+                clock=self.clock,
+                read=lambda: self.sample,
+                pause=pause,
+            )
+        self.assertIn("no progress", str(caught.exception))
+        self.assertLess(self.now[0], 30)
+
+    def test_screen_change_resets_the_still_timer(self):
+        def read():
+            self.sample.frame += 1
+            self.sample.step += 1
+            if self.now[0] >= 8:
+                self.sample.scene = "FileSelect"
+            return self.sample
+
+        def pause(_seconds):
+            self.now[0] += 4
+
+        with self.assertRaises(nsmbu.GameError) as caught:
+            nsmbu.wait(
+                lambda sample: False,
+                timeout=100,
+                quiet=12,
+                stall=100,
+                clock=self.clock,
+                read=read,
+                pause=pause,
+            )
+        self.assertIn("no progress", str(caught.exception))
+        self.assertGreaterEqual(self.now[0], 20)
+
+    def test_course_load_uses_the_timeout(self):
+        self.sample = _Sample(scene="Map", course=True, pack="1-1")
+
+        def read():
+            self.sample.frame += 1
+            self.sample.step += 1
+            return self.sample
+
+        def pause(_seconds):
+            self.now[0] += 5
+
+        with self.assertRaises(nsmbu.GameError) as caught:
+            nsmbu.wait(
+                lambda sample: False,
+                timeout=20,
+                quiet=12,
+                stall=100,
+                clock=self.clock,
+                read=read,
+                pause=pause,
+            )
+        self.assertIn("timeout", str(caught.exception))
+        self.assertNotIn("no progress", str(caught.exception))
+
+    def test_frozen_frame_fails(self):
+        def pause(_seconds):
+            self.now[0] += 10
+
+        with self.assertRaises(nsmbu.GameError) as caught:
+            nsmbu.wait(
+                lambda sample: False,
+                timeout=100,
+                quiet=100,
+                stall=20,
+                clock=self.clock,
+                read=lambda: self.sample,
+                pause=pause,
+            )
+        self.assertIn("stalled", str(caught.exception))
+
+    def test_check_fails_without_waiting(self):
+        with self.assertRaises(nsmbu.GameError) as caught:
+            nsmbu.check(lambda sample: sample.scene == "CourseTask", read=lambda: self.sample)
+        self.assertIn("goal not met", str(caught.exception))
+        self.assertEqual(self.now[0], 0.0)
+
+    def test_pulse_fails_when_the_frame_freezes(self):
+        nsmbu.pulse(self.sample, clock=self.clock)
+        self.now[0] += 20
+        with self.assertRaises(nsmbu.GameError) as caught:
+            nsmbu.pulse(self.sample, clock=self.clock)
+        self.assertIn("stalled", str(caught.exception))
+
+    def test_pulse_allows_a_moving_frame(self):
+        nsmbu.pulse(self.sample, clock=self.clock)
+        self.now[0] += 20
+        self.sample.frame += 1
+        nsmbu.pulse(self.sample, clock=self.clock)
+
+    def test_pulse_still_screen_fails(self):
+        nsmbu.pulse(self.sample, clock=self.clock, still=True)
+        self.sample.frame += 1
+        self.sample.step += 1
+        self.now[0] += 12
+        with self.assertRaises(nsmbu.GameError) as caught:
+            nsmbu.pulse(self.sample, clock=self.clock, still=True)
+        self.assertIn("no progress", str(caught.exception))
+
+    def test_pulse_reads_a_status_dict(self):
+        sample = {"frame": 1, "step": 1, "scene": "Title"}
+        nsmbu.pulse(sample, clock=self.clock)
+        self.now[0] += 20
+        sample["frame"] = 2
+        nsmbu.pulse(sample, clock=self.clock)
 
 
 class CloseScript(unittest.TestCase):

@@ -18,6 +18,7 @@ sessions.py    the game a script talks to, its URL file, and its save
 transport.py   the loopback HTTP call to the listener
 formatting.py  the objects and text a script prints
 commands.py    one command, and the calls a script makes most
+wait.py        wait, check, and pulse; a stuck screen fails here
 game.py        open() and close()
 headless.py    scripted_boot() for exit-at-frame runs
 """
@@ -45,6 +46,7 @@ from .commands import (
 from .errors import GameError
 from .formatting import Overlay, Status, format_actors, format_ui, status_line
 from .game import close, open
+from .wait import check, pulse, wait
 from .headless import scripted_boot
 from .profiles import profile_name, profile_row, profile_symbol
 from .paths import (
@@ -79,6 +81,7 @@ __all__ = [
     "Status",
     "actors",
     "button_bits",
+    "check",
     "cli_session",
     "close",
     "exchange",
@@ -98,6 +101,7 @@ __all__ = [
     "profile_name",
     "profile_row",
     "profile_symbol",
+    "pulse",
     "rstick",
     "save_from_launch",
     "screenshot",
@@ -111,6 +115,7 @@ __all__ = [
     "status_line",
     "stick",
     "ui",
+    "wait",
 ]
 
 # `-s NAME` on a script command selects that game before the script body runs.

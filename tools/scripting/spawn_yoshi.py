@@ -16,15 +16,13 @@ YOSHI_PROFILE = 442
 
 
 def wait_course(timeout=180):
-    deadline = time.monotonic() + timeout
-    last = None
-    while True:
-        last = nsmbu.status()
-        if last.course and last.scene in ("Map", "CourseTask") and last.player is not None:
-            return last
-        if time.monotonic() >= deadline:
-            raise SystemExit(f"timeout waiting for a course, last={last}")
-        time.sleep(0.25)
+    try:
+        return nsmbu.wait(
+            lambda last: last.course and last.scene in ("Map", "CourseTask") and last.player is not None,
+            timeout=timeout,
+        )
+    except nsmbu.GameError as error:
+        raise SystemExit(f"timeout waiting for a course: {error}")
 
 
 def wait_control(name, timeout=10):
