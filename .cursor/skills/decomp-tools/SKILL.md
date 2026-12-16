@@ -18,7 +18,7 @@ python3 tools/decomp/inventory.py
 ```
 
 Read `hook slots`, `drop.txt entries`, and `would compile`.
-Cross-check [docs/plans/full-decomp-build.md](../../docs/plans/full-decomp-build.md).
+Cross-check `docs/plans/full-decomp-build.md`.
 
 ## Upstream sync
 
@@ -29,7 +29,8 @@ python3 tools/decomp/sync_upstream.py --preset port
 python3 tools/decomp/test_sync_upstream.py
 ```
 
-Commit in `vendor/decomp`, then bump the parent gitlink.
+Leave the diff for the user to review.
+The user commits in `vendor/decomp`, then bumps the parent gitlink.
 Full preset table: `decomp-sync` skill.
 
 ## Assert and string index
@@ -61,7 +62,7 @@ Given existing `// Address` bodies, suggest more addresses that share callee pat
 python3 tools/decomp/callgraph.py vendor/decomp
 ```
 
-Output is conservative; confirm each address with `ppcdis` and verify.
+Output is conservative, confirm each address with `ppcdis` and verify.
 
 ## Lift from plain recompile
 
@@ -81,7 +82,7 @@ flock /tmp/nsmbu-verify.lock python3 tools/verify/verify.py \
 ```
 
 Unit files: `tools/verify/units/*.txt`.
-Details: [tools/verify/README.md](../../tools/verify/README.md).
+Details: `tools/verify/README.md`.
 
 ## Automated checks
 
@@ -94,5 +95,5 @@ python3 tools/decomp/test_decomp_tools.py
 
 Heavy verify pieces (autoglue, mutate, 10k inputs) live in `vendor/ZeldaWWHDRecomp/decomp/tools/verify/`.
 NSMBU ports analysis scripts only until glue is integrated.
-Glue design: [docs/plans/decomp-autoglue.md](../../docs/plans/decomp-autoglue.md).
-Do not copy thousands of WWHD unit files wholesale.
+Glue design: `docs/plans/decomp-autoglue.md`.
+Leave the WWHD unit files in that tree.

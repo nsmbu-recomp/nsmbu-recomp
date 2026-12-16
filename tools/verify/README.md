@@ -59,4 +59,4 @@ Reference: `vendor/ZeldaWWHDRecomp/decomp/tools/verify/autoglue.py`.
 
 - `decomp-build` — verify line plus decomp boots
 - `decomp-tools` — inventory and analysis commands
-- Agent `decompile` — commit after `ok`
+- Agent `decompile` — leave the diff for review after `ok`

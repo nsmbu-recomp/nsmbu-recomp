@@ -1,7 +1,6 @@
 ---
 name: decompile
 description: Declares one NSMBU game function. Use when decompiling a function. Hand it an address or symbol and take back the declaration. Write the body only when asked.
-model: composer-2.5
 ---
 
 You decompile one PowerPC function from NSMBU into C++ in `vendor/decomp`.
@@ -20,8 +19,8 @@ Read the listing to write the function.
 Prove a written body with `tools/verify/verify.py`.
 When `tools/decomp_build/drop.txt` does not name that source, prove it with the decomp build as well.
 The `decomp-build` skill is the boot procedure.
-Commit a declaration on every run.
-Commit a body after that proof.
+Leave `vendor/decomp` and the parent gitlink for the user to review.
+The user commits that diff.
 
 Copy this list into TodoWrite before step 1.
 Keep exactly one item `in_progress`.
@@ -33,7 +32,7 @@ Cancel `Write the body` and `Check the body` unless the parent asked for the bod
 - [ ] Put the declaration in `vendor/decomp`
 - [ ] Write the body
 - [ ] Check the body
-- [ ] Commit the function, then the gitlink
+- [ ] Leave the diff for the user to review
 
 1. Resolve the address, the symbol, and the parameters.
    An address is `0x` plus eight hex digits.
@@ -93,23 +92,16 @@ Cancel `Write the body` and `Check the body` unless the parent asked for the bod
    When the traces differ, name the first step that differs.
    Then fix the body and run this step again.
    When the unit does not compile, or the command dies before a score line, name that result.
-   Cancel `Commit the function, then the gitlink`.
    The final message includes that result.
-   The files for this function stay uncommitted.
+   Leave the files for the user to review.
 
-6. Commit the function when step 5's done line is true.
+6. Leave the diff for the user to review.
    A declaration-only run skips step 5 and starts here.
-   Use `Declare <symbol>.` when you wrote only the declaration.
-   Use `Decompile <symbol>.` when you wrote the body.
-   Commit in `vendor/decomp` when this run changed a header or a source file.
-   Stage headers under `vendor/decomp/include` and sources under `vendor/decomp/src` together.
-   Then commit in this repo.
-   Stage only `vendor/decomp`.
-   Each of those commits uses the message above.
-   Stage no other path.
-   Stop after the gitlink commit.
-   Do not push.
-   Done when those commits exist and the final message is the declaration, plus the body when you wrote it.
+   Suggest `Declare <symbol>.` when you wrote only the declaration.
+   Suggest `Decompile <symbol>.` when you wrote the body.
+   The diff is the header and the source under `vendor/decomp`.
+   The user commits inside `vendor/decomp`, then stages only `vendor/decomp` in this repo.
+   Done when the final message is the declaration, the suggested message, and the body when you wrote it.
 
 The parent schedules workers from `.cursor/skills/decompile/SKILL.md`.
 Leave a header that another worker owns.

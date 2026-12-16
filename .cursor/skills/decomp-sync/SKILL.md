@@ -60,10 +60,11 @@ python3 recomp/names.py
 python3 tools/decomp/test_sync_upstream.py
 ```
 
-6. Commit inside `vendor/decomp` when the diff is what you want.
-Bump the parent gitlink with **only** `vendor/decomp` staged unless the user also asked for parent-repo files.
+6. Leave the diff for the user to review.
+The user commits inside `vendor/decomp`.
+The user then bumps the parent gitlink with only `vendor/decomp` staged, unless they also asked for parent-repo files.
 
-Done when `vendor/decomp` is committed (or cleanly reverted) and `recomp/headers_names.txt` matches any `include/` update you kept.
+Done when the diff is ready for review and `recomp/headers_names.txt` matches any `include/` update you kept.
 
 ## Presets and remotes
 
@@ -72,7 +73,7 @@ Done when `vendor/decomp` is committed (or cleanly reverted) and `recomp/headers
 | `port` | `headers` + all `lib.*` + `lib_nintex` | Default port maintenance |
 | `libs` | Same libs as `port`, no `headers` | Library-only refresh |
 | `headers` | `include/` only | Name and declaration updates |
-| `game` | `src/` and `include/` from fork | Rare; can overwrite port decomp |
+| `game` | `src/` and `include/` from fork | Rare, can overwrite port decomp |
 
 ```bash
 python3 tools/decomp/sync_upstream.py --list
@@ -96,7 +97,7 @@ python3 tools/decomp/decomp_index.py vendor/decomp
 ```
 
 Run the `decomp-build` skill on any body you touched or that moved under `tools/decomp_build/drop.txt`.
-More analysis commands: `decomp-tools` skill and [tools/decomp/README.md](../../tools/decomp/README.md).
+More analysis commands: `decomp-tools` skill and `tools/decomp/README.md`.
 
 ## Nested submodules (recovery)
 
@@ -107,4 +108,5 @@ git submodule update --init vendor/decomp
 python3 tools/decomp/inline_vendor_libs.py
 ```
 
-Commit in `vendor/decomp`, then update the parent gitlink.
+Leave that diff for the user to review.
+The user commits in `vendor/decomp`, then updates the parent gitlink.

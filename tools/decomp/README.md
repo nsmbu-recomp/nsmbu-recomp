@@ -53,6 +53,8 @@ python3 tools/decomp/lift_from_gen.py ADDR
 
 Reads `build/gen-verify` and prints a sketch using `decomp::call`.
 Use after a plain recompile exists.
+The sketch is not a decompiled body.
+`CourseTask::prepare` in `vendor/decomp` is handwritten.
 
 ## Verify harness
 

@@ -33,6 +33,20 @@ class DecompToolsTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("hook slots", r.stdout)
 
+    def test_course_task_prepare_no_ppc_comments(self):
+        course_task = os.path.join(DECOMP, "src", "game", "CourseTask.cpp")
+        with open(course_task, encoding="utf-8") as fh:
+            text = fh.read()
+        self.assertNotRegex(
+            text,
+            r"/\* 02[0-9A-F]{6}: [0-9A-F]{8} \*/",
+            "CourseTask::prepare still embeds lifted PPC instruction words",
+        )
+        self.assertNotIn("kStep_024B", text)
+        self.assertNotIn("call_object_if_set", text)
+        self.assertNotRegex(text, r"\buint32_t v0\b")
+        self.assertNotRegex(text, r"\bcr_set_s\b")
+
     def test_xref_optional_rpx(self):
         script = os.path.join(TOOLS, "xref.py")
         rpx = os.path.join(ROOT, "game", "usa-1.3.0", "code", "red-pro2.rpx")

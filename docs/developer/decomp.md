@@ -5,6 +5,9 @@ Pull upstream headers and vendored libraries with the user-invoked `decomp-sync`
 Inventory, xref, and verify commands are in the model-invoked `decomp-tools` skill (`.cursor/skills/decomp-tools/SKILL.md`) and [tools/decomp/README.md](../../tools/decomp/README.md).
 One run writes one function.
 The parent follows [`.cursor/skills/decompile/SKILL.md`](../../.cursor/skills/decompile/SKILL.md) and launches one **`decompile`** subagent through Task (`subagent_type` `decompile`).
+Pass `model` on that call.
+Prefer a composer model when the function is short and the control flow is straight.
+Use a grok model when the function is long or the control flow is hard to follow.
 The subagent writes the function.
 The disassembler is [`tools/rpx/ppcdis.py`](../../tools/rpx/ppcdis.py).
 Run `python3 tools/rpx/ppcdis.py ADDR [COUNT] [RPX]`.
@@ -21,9 +24,9 @@ Write the body only when the parent asks for the body.
 Take the body from that listing: the instructions, each call, each load and store, and each data address.
 Name each call target.
 When no name exists, write `sub_` plus the address.
-When you wrote the body, the check and the commit are steps 5 and 6 of the agent file.
-A body is committed after that check's done line is true.
-The commit covers the headers repo, `vendor/decomp`, and the gitlink in this repo.
+When you wrote the body, the check is step 5 of the agent file.
+Step 6 leaves the diff for the user to review.
+The user commits inside `vendor/decomp`, then stages only `vendor/decomp` in this repo.
 
 ## Check
 
