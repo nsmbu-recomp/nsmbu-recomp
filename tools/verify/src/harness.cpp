@@ -431,6 +431,24 @@ static bool one_input(const VerifyRow& row, uint32_t n, int verbose, char* why, 
             materialize(task_ea + off);
         in.r[3] = task_ea;
     }
+    /* Stock image.bin has 0 at CourseInfo::sInstance; pin a guest object so
+     * bodies that lbz through that singleton can score (e.g. sub_024C2230).
+     * Write into Page::initial so restore_all between orig and cand keeps it. */
+    if (strstr(row.name, "sub_024C2230") != nullptr ||
+        strstr(row.name, "FieldGameData::sub_024C2230") != nullptr) {
+        constexpr uint32_t course_info_ea = 0x7E100000u;
+        constexpr uint32_t course_info_slot = 0x101D18ECu;
+        materialize(course_info_ea);
+        Page* slot = materialize(course_info_slot);
+        const uint32_t off = course_info_slot & 0xFFFu;
+        const uint8_t be[4] = {
+            (uint8_t)(course_info_ea >> 24), (uint8_t)(course_info_ea >> 16),
+            (uint8_t)(course_info_ea >> 8), (uint8_t)course_info_ea};
+        for (int i = 0; i < 4; i++) {
+            slot->mem[off + (uint32_t)i] = be[i];
+            slot->initial[off + (uint32_t)i] = be[i];
+        }
+    }
     Cpu left = in, right = in;
     g_calls.clear();
     g_candidate = 0;
@@ -460,6 +478,17 @@ static bool one_input(const VerifyRow& row, uint32_t n, int verbose, char* why, 
         snprintf(why, why_n, "call");
         if (verbose) {
             fprintf(stderr, "  calls %zu vs %zu\n", oc.size(), g_calls.size());
+            size_t ncall = oc.size() > g_calls.size() ? oc.size() : g_calls.size();
+            for (size_t i = 0; i < ncall; i++) {
+                fprintf(stderr, "  [%zu] orig %08X r3=%08X r4=%08X | cand %08X r3=%08X r4=%08X%s\n", i,
+                        i < oc.size() ? oc[i].target : 0, i < oc.size() ? oc[i].gpr[0] : 0,
+                        i < oc.size() ? oc[i].gpr[1] : 0, i < g_calls.size() ? g_calls[i].target : 0,
+                        i < g_calls.size() ? g_calls[i].gpr[0] : 0, i < g_calls.size() ? g_calls[i].gpr[1] : 0,
+                        (i < oc.size() && i < g_calls.size() && oc[i].target == g_calls[i].target &&
+                         oc[i].gpr[0] == g_calls[i].gpr[0] && oc[i].gpr[1] == g_calls[i].gpr[1])
+                            ? ""
+                            : "  <--");
+            }
         }
         return false;
     }

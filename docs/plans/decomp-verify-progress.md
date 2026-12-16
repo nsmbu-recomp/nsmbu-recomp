@@ -48,8 +48,7 @@ Header-only inlines are listed at the end as unchecked unless they fail a later 
 
 ## `src/` bodies
 
-Harness batch 2026-12-16, plus follow-up fixes: **31 ok**, 1 mismatch, 3 error, 6 blocked (41 rows).
-Raw TSV on this machine: `/tmp/nsmbu-verify-progress/results.tsv` (pre-follow-up).
+Harness status 2026-12-16 after fix pass: **35 ok**, 6 blocked (41 rows).
 Boot column still unchecked for non-drop sources.
 
 | Address | Symbol | Source | drop | Harness | Boot | Notes |
@@ -60,14 +59,14 @@ Boot column still unchecked for non-drop sources.
 | `024BADCC` | `FieldGameData::getCheckPointIndexIfMatches` | `src/game/FieldGame.cpp` | no | ok | unchecked |  |
 | `024BADF4` | `FieldGameData::setCheckPoint` | `src/game/FieldGame.cpp` | no | ok | unchecked |  |
 | `024BD86C` | `CourseTask::prepare` | `src/game/CourseTask.cpp` | yes | blocked | n/a | Guest null fault before score |
-| `024C1B04` | `FieldGameData::FieldGameData` | `src/game/FieldGame.cpp` | no | mismatch | unchecked | 0/100 mem mismatch (host Bitfield/SafeArray ctor noise) |
+| `024C1B04` | `FieldGameData::FieldGameData` | `src/game/FieldGame.cpp` | no | ok | unchecked | Guest no-op Bitfield/SlotID ctors |
 | `024C1DF0` | `FieldGameData::sub_024C1DF0` | `src/game/FieldGame.cpp` | no | ok | unchecked |  |
 | `024C1E8C` | `FieldGameData::sub_024C1E8C` | `src/game/FieldGame.cpp` | no | ok | unchecked |  |
 | `024C1F50` | `FieldGameData::sub_024C1F50` | `src/game/FieldGame.cpp` | no | ok | unchecked |  |
 | `024C1FC4` | `FieldGameData::sub_024C1FC4` | `src/game/FieldGame.cpp` | no | ok | unchecked |  |
 | `024C203C` | `FieldGameData::setCoinNum` | `src/game/FieldGame.cpp` | no | ok | unchecked |  |
 | `024C2044` | `FieldGameData::clearAllPlayerCoinNums` | `src/game/FieldGame.cpp` | no | ok | unchecked |  |
-| `024C2230` | `FieldGameData::sub_024C2230` | `src/game/FieldGame.cpp` | no | error | unchecked | Guest fault at 0x1d (null CourseInfo path) |
+| `024C2230` | `FieldGameData::sub_024C2230` | `src/game/FieldGame.cpp` | no | ok | unchecked | CourseInfo pin + r3 fallthrough after void mock |
 | `024C27B8` | `sub_024C27B8` | `src/game/FieldPlayerData.cpp` | no | ok | unchecked |  |
 | `024C41B4` | `sub_024C41B4` | `src/game/InfoStats.cpp` | no | ok | unchecked |  |
 | `024D281C` | `CourseInfo::CourseInfo` | `src/game_info/CourseInfo.cpp` | no | ok | unchecked |  |
@@ -92,8 +91,8 @@ Boot column still unchecked for non-drop sources.
 | `029CF2D0` | `resetMainGameRunState` | `src/system/MainGame.cpp` | yes | blocked | n/a | Null MainGame unless image patched |
 | `029CF590` | `copySaveRecordIntoMainGame` | `src/system/MainGame.cpp` | yes | blocked | n/a | Null MainGame |
 | `029D3150` | `ResMgr::loadCourseResPack` | `src/system/ResMgr.cpp` | yes | blocked | n/a | Host compile fails (sead headers) |
-| `029D7200` | `SaveMgr::writeDefaultPlayerCharacterTables` | `src/system/SaveMgr.cpp` | yes | error | n/a | FFL incomplete type + missing decls |
-| `029D727C` | `SaveMgr::sanitizeRecord` | `src/system/SaveMgr.cpp` | yes | error | n/a | FFL incomplete type + missing decls |
+| `029D7200` | `SaveMgr::writeDefaultPlayerCharacterTables` | `src/system/SaveMgr.cpp` | yes | ok | n/a | |
+| `029D727C` | `SaveMgr::sanitizeRecord` | `src/system/SaveMgr.cpp` | yes | ok | n/a | |
 | `029D7648` | `SaveMgr::applySaveFile` | `src/system/SaveMgr.cpp` | yes | blocked | n/a | Unmappable guest page 0 |
 
 ## Unblock work done this pass
@@ -107,20 +106,22 @@ Verify could not compile several units until these landed in `vendor/decomp`:
 - Declared `sub_024C27B8` and `sub_024C41B4` on their headers.
 - Stubbed `OSBlockSet` / `OSBlockMove` in `tools/verify/src/harness.cpp` so FieldGame links (sead `MemUtil` via `Bitfield`).
 - Matched `Scene::setNextScene` header to the pointer parameter in the cpp body.
-- Added FFL and vendored sead include paths in `tools/verify/verify.py` (SaveMgr still blocked on incomplete FFL types).
+- Added FFL and vendored sead include paths in `tools/verify/verify.py`.
+- Guest no-op `Bitfield` / `Mii::SlotID` ctors under `NSMBU_DECOMP_GUEST_CTORS` so host member ctors do not dirty guest memory before the body.
+- Defined `FFLStoreData` (0x60) and restored `SaveMgr` method decls.
+- Harness pins a CourseInfo object at `0x101D18EC` for `sub_024C2230`.
+- `sub_024C2230` matches PPC r3 fallthrough into `clearAllPlayerCoinNums` after the void `setCoinNum` mock.
 
 ## Open harness failures
 
-- `FieldGameData::FieldGameData` (`024C1B04`): host `SafeArray` / `Bitfield` runs `OSBlockSet` before the guest body, so mem diffs.
-- `FieldGameData::sub_024C2230` (`024C2230`): guest fault at `0x1d` on a null CourseInfo path.
-- `SaveMgr` helpers (`029D7200`, `029D727C`): FFL `FFLStoreData` incomplete under verify includes, and method decls drifted out of `SaveMgr.h`.
+None of the previous mismatch/error rows remain.
+Six bodies stay **blocked** (null singletons or host compile): `CourseTask::prepare`, `Scene::setCourse_Story`, `resetMainGameRunState`, `copySaveRecordIntoMainGame`, `ResMgr::loadCourseResPack`, `SaveMgr::applySaveFile`.
 
 ## Next
 
-1. Fix or isolate the three open harness failures above.
-2. For each harness-ok row whose source is not in `drop.txt`, run paired boots.
-3. Score or document header inlines.
-4. Keep `drop.txt` bodies blocked until autoglue or a stronger harness can score them ([decomp-autoglue.md](decomp-autoglue.md)).
+1. For each harness-ok row whose source is not in `drop.txt`, run paired boots.
+2. Score or document header inlines.
+3. Strengthen the harness or autoglue for the six blocked `drop.txt` bodies ([decomp-autoglue.md](decomp-autoglue.md)).
 
 ## Header inlines (49)
 
