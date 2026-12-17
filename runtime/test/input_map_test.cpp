@@ -198,8 +198,8 @@ static void test_json_partial_and_bad() {
     CHECK(r.pad[kB] == Mapping::defaults().pad[kB]);
     CHECK(from_json(R"({"keyboard": {"B": ["J"]}})", r, &err) && err.empty());
     CHECK(r.keys[kB][0] == kVK_ANSI_J && r.keys[kB][1] == kVK_Escape);
-    CHECK(from_json(R"({"keyboard": {"B": "L"}})", r, &err) && err.empty());
-    CHECK(r.keys[kB][0] == kVK_ANSI_L && r.keys[kB][1] == kVK_Escape);
+    CHECK(from_json(R"({"keyboard": {"B": "H"}})", r, &err) && err.empty());
+    CHECK(r.keys[kB][0] == kVK_ANSI_H && r.keys[kB][1] == kVK_Escape);
     CHECK(from_json(R"({"keyboard": {"B": ["K", "Space"]}})", r, &err) && err.empty());
     CHECK(r.keys[kB][0] == kVK_ANSI_K && r.keys[kB][1] == kVK_Space);
     // syntax errors fail and leave the output alone

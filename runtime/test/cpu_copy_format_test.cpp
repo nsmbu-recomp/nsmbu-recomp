@@ -33,8 +33,8 @@ int main() {
     assert(gfx::tv_color_depth(0x001, 1280, 720, 1, 2.f) == TvColorDepth::Native);
     assert(gfx::tv_color_depth(0x01a, 1280, 720, 1, 3.f) == TvColorDepth::RGBA8ToRGBA16);
     assert(gfx::tv_color_depth(0x01a, 1280, 720, 4, 1.f) == TvColorDepth::Native);
-    assert(gfx::tv_color_depth(0x41a, 1280, 720, 4, 2.f) == TvColorDepth::Native);
-    assert(gfx::tv_color_depth(0x01a, 854, 480, 4, 2.f) == TvColorDepth::Native);
+    assert(gfx::tv_color_depth(0x41a, 1280, 720, 4, 2.f) == TvColorDepth::RGBA8ToRGBA16);
+    assert(gfx::tv_color_depth(0x01a, 854, 480, 4, 2.f) == TvColorDepth::RGBA8ToRGBA16);
     std::vector<uint8_t> src(4), mid(8), back(4);
     src[0] = 0;
     src[1] = 1;

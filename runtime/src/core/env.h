@@ -216,6 +216,14 @@ struct Row {
     M(SYNC_STATS, "NSMBU_SYNC_STATS", Flag, Shaders, "Sync stats", none) \
     M(COPYDBG, "NSMBU_COPYDBG", Flag, Shaders, "Log graphics copies", none) \
     M(NO_RT_MIPS, "NSMBU_NO_RT_MIPS", Flag, Shaders, "No render-target mipmaps", none) \
+    M(CLOUD69_PROBE_PS, "NSMBU_CLOUD69_PROBE_PS", Value, Shaders, "", none) \
+    M(CLOUD69_PROBE_HASH, "NSMBU_CLOUD69_PROBE_HASH", Value, Shaders, "", none) \
+    M(CLOUD69_DISABLE, "NSMBU_CLOUD69_DISABLE", Value, Shaders, "", none) \
+    M(CLOUD69_FLAT_RGB, "NSMBU_CLOUD69_FLAT_RGB", Value, Shaders, "", none) \
+    M(CLOUD69_BLUR_MODE, "NSMBU_CLOUD69_BLUR_MODE", Value, Shaders, "", none) \
+    M(CLOUD69_BIAS_MUL, "NSMBU_CLOUD69_BIAS_MUL", Value, Shaders, "", none) \
+    M(CLOUD69_TAP, "NSMBU_CLOUD69_TAP", Value, Shaders, "", none) \
+    M(CLOUD69_DUMP, "NSMBU_CLOUD69_DUMP", Value, Shaders, "", none) \
     M(HEADSTART, "NSMBU_HEADSTART", Value, Shaders, "", none) \
     M(SHADER_RECORD, "NSMBU_SHADER_RECORD", Value, Shaders, "", none) \
     M(MTL_SHADER_KEY_VERIFY, "NSMBU_MTL_SHADER_KEY_VERIFY", Flag, Shaders, "Verify Metal shader keys", none) \

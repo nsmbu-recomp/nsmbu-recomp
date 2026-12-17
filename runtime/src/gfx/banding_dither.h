@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/env.h"
+
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -20,12 +22,12 @@ namespace gfx::banding_dither {
 // NSMBU_CLOUD69_BLUR_MODE: grad (default) | rgb | alpha | rgba | ps1 | ps1rgb
 
 inline bool probe_all_ps() {
-    const char* e = std::getenv("NSMBU_CLOUD69_PROBE_PS");
+    const char* e = env::CLOUD69_PROBE_PS();
     return e && e[0] == '1';
 }
 
 inline bool probe_hash_match(uint64_t packBase) {
-    const char* e = std::getenv("NSMBU_CLOUD69_PROBE_HASH");
+    const char* e = env::CLOUD69_PROBE_HASH();
     if (!e || !*e) return false;
     char buf[512];
     std::snprintf(buf, sizeof buf, "%s", e);
@@ -64,7 +66,7 @@ inline bool wants_aa_scale(uint64_t packBase) {
 
 inline bool wants_cloud_lod(uint64_t packBase) {
     if (probing(packBase)) return false;
-    const char* off = std::getenv("NSMBU_CLOUD69_DISABLE");
+    const char* off = env::CLOUD69_DISABLE();
     if (off && off[0] == '1') return false;
     return packBase == 0x0cb14f0a62ebc460ull;
 }
@@ -114,24 +116,24 @@ inline int rewrite_cloud_lod(std::string& src, float resScale) {
     if (src.find(ps0) == std::string::npos) return 0;
 
     const bool flatRgb = [] {
-        const char* e = std::getenv("NSMBU_CLOUD69_FLAT_RGB");
+        const char* e = env::CLOUD69_FLAT_RGB();
         return e && e[0] == '1';
     }();
     const char* blurMode = [] {
-        const char* e = std::getenv("NSMBU_CLOUD69_BLUR_MODE");
+        const char* e = env::CLOUD69_BLUR_MODE();
         if (e && e[0]) return e;
         return "grad";
     }();
 
     const float scale = resScale > 1.01f ? resScale : 1.f;
     float biasMul = 2.f;
-    if (const char* e = std::getenv("NSMBU_CLOUD69_BIAS_MUL")) {
+    if (const char* e = env::CLOUD69_BIAS_MUL()) {
         const float v = std::strtof(e, nullptr);
         if (v > 0.f) biasMul = v;
     }
     const float bias = scale > 1.01f ? biasMul * std::log2(scale) : 0.f;
     float tap = scale > 1.01f ? 4.f * scale : 1.f;
-    if (const char* e = std::getenv("NSMBU_CLOUD69_TAP")) {
+    if (const char* e = env::CLOUD69_TAP()) {
         const float v = std::strtof(e, nullptr);
         if (v > 0.f) tap = v;
     }
@@ -298,7 +300,7 @@ inline int rewrite_cloud_lod(std::string& src, float resScale) {
             count++;
         }
     }
-    if (const char* dump = std::getenv("NSMBU_CLOUD69_DUMP")) {
+    if (const char* dump = env::CLOUD69_DUMP()) {
         if (dump[0] == '1') {
             if (FILE* f = std::fopen("/tmp/nsmbu-recomp/cloud69_soft_ps.glsl", "w")) {
                 std::fwrite(src.data(), 1, src.size(), f);

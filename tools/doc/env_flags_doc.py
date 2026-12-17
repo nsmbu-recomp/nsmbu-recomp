@@ -52,7 +52,7 @@ DESCRIPTIONS: dict[str, str] = {
     "NSMBU_SYNC_SHADERS": "Compiles shaders on the calling thread instead of in the background.",
     "NSMBU_SYNC_STATS": "Prints frame sync statistics from the GX2 thread.",
     "NSMBU_COPYDBG": "Logs graphics memory copies and surface updates to nsmbu.log.",
-    "NSMBU_NO_RT_MIPS": "Does not generate mipmaps for render-target textures.",
+    "NSMBU_NO_RT_MIPS": "Does not generate mipmaps for render-target textures. On Mali this is the default; set NSMBU_NO_RT_MIPS=0 to force them on.",
     "NSMBU_MTL_SHADER_KEY_VERIFY": "On Metal, recomputes the wide shader key on every lookup and asserts it matches.",
     "NSMBU_MTL_WIDE_SHADER_KEYS": "On Metal, uses wider shader lookup keys (compatibility testing).",
     "NSMBU_SHADER_WARM": "Shader warm pass: hidden windows, no audio, records pipelines for setup (do not set by hand unless you know the warm flow).",
