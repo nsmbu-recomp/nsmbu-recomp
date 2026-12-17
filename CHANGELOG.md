@@ -8,7 +8,9 @@ Each update opens with a short summary, then New, Changed, and Fixed.
 
 ## [Unreleased]
 
-Press <kbd>L</kbd> for a debug dump, the Peach's Castle finale intro starts when you walk in, directed course boots use `--open` with `--save` only, the game no longer crashes mid-course on some actor updates, Mali phones skip render-target mip chains that corrupted backgrounds after pipes (#137), and high-resolution course clouds keep smooth shadows (#77, #69).
+## [0.16.0] - 2026-12-17
+
+Press <kbd>L</kbd> for a debug dump, the Peach's Castle finale intro starts when you walk in, directed course boots use `--open` with `--save` only, the game no longer crashes mid-course on some actor updates, and Mali phones skip render-target mip chains that corrupted backgrounds after pipes (#77, #137).
 
 ### New
 
@@ -42,11 +44,6 @@ Press <kbd>L</kbd> for a debug dump, the Peach's Castle finale intro starts when
   On Mali GPUs, the game skips render-target mip chains that left backgrounds and terrain corrupted after a pipe exit or a level finish.
   Set `NSMBU_NO_RT_MIPS=0` only when you need those chains for debugging.
   A Mali phone retest is still open.
-
-- **Course cloud sampling above 720p (#69).**
-  At Internal resolution above 720p, soft-cloud BC samples use a stronger mip bias so atlas steps do not thicken into banding.
-  Scaled render targets report guest size to lighting math.
-  Those surfaces keep more color detail.
 
 ## [0.15.1] - 2026-12-15
 
@@ -759,7 +756,8 @@ The download is the program and the installer. The first start builds the game f
 
 - **The TV and the GamePad show their pictures together,** on one refresh of the screen.
 
-[Unreleased]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.15.1...HEAD
+[Unreleased]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.15.1...v0.16.0
 [0.15.1]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.13.3...v0.14.0
