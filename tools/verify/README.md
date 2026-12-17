@@ -69,7 +69,8 @@ python3 tools/verify/autoglue.py vendor/decomp/src/game_info/CourseInfo.cpp | le
 ```
 
 `tools/decomp_build/gen.py` runs the same glue step and includes `OUT/glue/` copies in decomp wraps (Phase B).
-Design and later phases: [decomp-autoglue.md](../../docs/plans/decomp-autoglue.md).
+`gen.py` also collects Address bodies under `vendor/decomp/lib` (Phase C); only those lib files get wraps.
+Design: [decomp-autoglue.md](../../docs/plans/decomp-autoglue.md).
 Reference: `vendor/ZeldaWWHDRecomp/decomp/tools/verify/autoglue.py`.
 
 ## Scripts

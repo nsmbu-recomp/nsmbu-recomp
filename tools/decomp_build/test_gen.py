@@ -272,6 +272,80 @@ bool isStaffCredit(u32 course_no)
             self.assertIn("decomp::call<bool>(0x024D3918u", text)
             self.assertIn("bool sub_024D3918(u32 course_no)", text)
 
+    def test_if0_sketch_is_not_a_slot(self):
+        with tempfile.TemporaryDirectory() as root:
+            write_tree(root, {
+                "src/a.cpp": """
+// Address: 0x02000010
+void live()
+{
+}
+
+#if 0 // not a decomp slot until verified
+// Address: 0x02000020
+void sketched()
+{
+    /* Sketch:
+     * return;
+     */
+}
+#endif
+""",
+            })
+            funcs, skipped = gen.collect(root, os.path.join(root, "hooks"))
+            self.assertEqual([f.addr for f in funcs], [0x02000010])
+            self.assertFalse(any(addr == 0x02000020 for addr, _w, _why in skipped))
+
+    def test_lib_address_body_is_collected(self):
+        with tempfile.TemporaryDirectory() as root:
+            write_tree(root, {
+                "lib/sead/modules/src/codec/Hash.cpp": """
+// Address: 0x02A00010
+u32 calc(u32 value)
+{
+    return value ^ 1u;
+}
+""",
+            })
+            funcs, skipped = gen.collect(root, os.path.join(root, "hooks"))
+            self.assertEqual([f.addr for f in funcs], [0x02A00010])
+            self.assertTrue(any("lib" in f.path.replace("\\", "/") for f in funcs))
+            self.assertEqual(skipped, [])
+
+    def test_lib_opted_in_source_is_written_under_glue(self):
+        with tempfile.TemporaryDirectory() as root:
+            src = os.path.join(root, "lib", "sead", "modules", "src", "codec", "Hash.cpp")
+            os.makedirs(os.path.dirname(src), exist_ok=True)
+            with open(src, "w", encoding="utf-8") as handle:
+                handle.write("""
+static u32 sTable[4];
+
+// Address: 0x02A00020
+u32 calc(u32 value)
+{
+    return sTable[value & 3u];
+}
+
+/* NSMBU glue (tools/verify/autoglue.py)
+data sTable 10001000
+*/
+""")
+            out = os.path.join(root, "out")
+            os.makedirs(out, exist_ok=True)
+            # Avoid RPX image for this unit test: inject a tiny fake image region.
+            import sys
+            verify = os.path.join(os.path.dirname(__file__), "..", "verify")
+            sys.path.insert(0, verify)
+            import autoglue
+            autoglue._image = [(0x10001000, b"\x00" * 16)]
+            autoglue._bss = []
+            path = gen._include_path(out, src, set())
+            self.assertIn(os.path.join("out", "glue"), path.replace("\\", "/"))
+            with open(path, encoding="utf-8") as handle:
+                text = handle.read()
+            self.assertIn("decomp::object_at", text)
+            self.assertIn("sTable", text)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -17,6 +17,9 @@ import sys
 
 ADDR_RE = re.compile(r"^\s*// Address:\s*0x([0-9A-Fa-f]{8})\b")
 HOOK_RE = re.compile(r"^(?:@)?([0-9A-Fa-f]+)\b")
+IF0_RE = re.compile(r"^\s*#\s*if\s+0\b")
+IF_RE = re.compile(r"^\s*#\s*if(?:n?def)?\b")
+ENDIF_RE = re.compile(r"^\s*#\s*endif\b")
 # class/struct templates cannot be named bare in wraps (e.g. FState<>).
 TEMPLATE_CLASS_RE = re.compile(
     r"template\s*<[^;{}]*>\s*(?:class|struct)\s+([A-Za-z_]\w*)"
@@ -537,22 +540,47 @@ def template_class_names(text):
     return set(TEMPLATE_CLASS_RE.findall(text))
 
 
+def mask_if0_lines(lines):
+    """Blank lines under `#if 0` … `#endif` so sketches are not decomp slots."""
+    out = list(lines)
+    i = 0
+    while i < len(out):
+        if not IF0_RE.match(out[i]):
+            i += 1
+            continue
+        depth = 1
+        out[i] = ""
+        i += 1
+        while i < len(out) and depth:
+            if IF_RE.match(out[i]) or IF0_RE.match(out[i]):
+                depth += 1
+            elif ENDIF_RE.match(out[i]):
+                depth -= 1
+            out[i] = ""
+            i += 1
+    return out
+
+
 def collect(root, hooks_dir):
     hooked = hook_addresses(hooks_dir)
     funcs = []
     skipped = []
     for dirpath, dirnames, files in os.walk(root):
         if os.path.abspath(dirpath) == os.path.abspath(root):
-            dirnames[:] = [name for name in dirnames if name not in ("lib", ".git")]
+            # Walk lib/ so Address bodies under vendor/decomp/lib can become slots
+            # (wraps only appear via by_path; write() does not compile every lib .cpp).
+            dirnames[:] = [name for name in dirnames if name not in (".git",)]
         for name in files:
             if not name.endswith((".h", ".hpp", ".cpp")):
                 continue
             path = os.path.join(dirpath, name)
             with open(path, encoding="utf-8", errors="replace") as handle:
                 text = handle.read()
-            lines = text.splitlines()
-            classes = line_classes(text)
-            templates = template_class_names(text)
+            raw_lines = text.splitlines()
+            lines = mask_if0_lines(raw_lines)
+            active = "\n".join(lines)
+            classes = line_classes(active)
+            templates = template_class_names(active)
             # Header inline Address bodies pull Cafe/audio/effect symbols the
             # decomp link does not provide. Keep collecting decls for skips;
             # only .cpp definitions become slots until those deps compile.

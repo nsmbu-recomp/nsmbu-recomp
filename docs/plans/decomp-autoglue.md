@@ -1,8 +1,7 @@
 # Adding verify and decomp glue
 
 This page is the plan to port Wind Waker–style **autoglue** so more of `vendor/decomp` can compile in the verify harness and, later, in the decomp build.
-Phases A and B are landed (`tools/verify/autoglue.py`, `tools/decomp_build/gen.py` glue path).
-Phase C raises the verify bar for glued units and is in progress.
+Phases A, B, and C are landed (`tools/verify/autoglue.py`, `tools/decomp_build/gen.py` glue path, glued-unit `-n`/`-seeds`, multi-file units, lib collect).
 Current behavior is in [Decompile one function](../developer/decomp.md), [tools/verify/README.md](../../tools/verify/README.md), and the broader roadmap in [A fuller decomp build](full-decomp-build.md).
 
 ## What glue is
@@ -16,7 +15,7 @@ The rewrite output lives under `build/` (verify tree or `gen-decomp` filt dir).
 The repo copy stays the authority for humans and diffs.
 
 Wind Waker HD implements this as `autoglue.py` in [ZeldaWWHDDecomp/wwhd](https://github.com/ZeldaWWHDDecomp/wwhd) and in this tree’s vendor copy at `vendor/ZeldaWWHDRecomp/decomp/tools/verify/autoglue.py`.
-NSMBU does not run that step today.
+NSMBU runs that step from `tools/verify/autoglue.py` for opted-in sources.
 
 ## What glue changes in a file
 
@@ -42,12 +41,12 @@ That gap is why 102 of 135 `src` files remain on `tools/decomp_build/drop.txt` a
 
 ## NSMBU today vs the target
 
-| Piece | Today | With glue |
+| Piece | Without glue | With glue (landed) |
 | --- | --- | --- |
 | Verify candidate | `mkunit.py` wraps signatures; compiles listed `src` files raw | Glued copy under `build/verify/...` is compiled instead |
 | Callees in body | C++ name must resolve or link fails | Address call via `decomp::call` / harness `vm_call` |
 | File-scope statics | Host `static` (often wrong or non-compiling) | Guest view at address from glue block |
-| Decomp build | `#include` raw `vendor/decomp` in `wrap_*.cpp` | Include glued output from build dir (WWHD `gen.py` pattern) |
+| Decomp build | `#include` raw `vendor/decomp` in `wrap_*.cpp` | Opted-in files include glued output from build dir |
 | Plain recompile | `build/gen-verify` | Unchanged; still the oracle for verify |
 
 The verify harness already mocks callees (`vm_call`, `decomp::call` in `tools/verify/include/decomp_guest.h`).
@@ -127,8 +126,10 @@ Self-test: `python3 tools/verify/test_autoglue.py`.
 **Goal:** The same glued translation unit can feed `tools/decomp_build/gen.py` instead of raw `#include`.
 
 1. [x] `gen.py` `_include_path` runs `tools/verify/autoglue.py` and writes `OUT/glue/<basename>.cpp` (cmake `nsmbu_decomp_prepare` already calls `gen.py`).
-2. [ ] Remove a source from `drop.txt` only after Phase A `ok` and a decomp-build boot for that address (`decomp-build` skill).
-   Still open for the next `drop.txt` graduate.
+2. [x] Remove a source from `drop.txt` only after Phase A `ok` and a decomp-build boot for that address (`decomp-build` skill).
+   First graduate: `src/system/SaveMgr.cpp`.
+   Harness `ok` on `029D727C` / `029D7200`.
+   Paired boot with `NSMBU_DECOMP_FUNCS=029D727C`.
 3. [x] `decomp::object_at` / `local_static` / `guest_cstr` live in both `tools/verify/include/decomp_guest.h` and `tools/decomp_build/include/decomp_guest.h`.
 
 **Proof:** `CourseInfo.cpp` wrap includes `build/.../decomp/glue/CourseInfo.cpp` with `decomp::call` rewrites.
@@ -136,7 +137,7 @@ Self-test: `python3 tools/verify/test_autoglue.py`.
 The glued TU compiles with decomp host flags.
 Host link hardening for sketch wraps (newline/`//` scope, skip header-inline Address slots, Cafe `(u32)ptr` shims, `GX2FetchShader` stub fields, drop non-host `src` files) lives in `tools/decomp_build/` and is separate from glue.
 
-### Phase C — Parity with WWHD bar — partial
+### Phase C — Parity with WWHD bar — done
 
 **Goal:** Confidence comparable to WWHD for shipped slots.
 
@@ -145,7 +146,9 @@ Host link hardening for sketch wraps (newline/`//` scope, skip header-inline Add
    Coverage and mutation stay deferred until a unit needs them.
 2. [x] Expand unit specs under `tools/verify/units/` for multi-file glue (`course_info.txt`: `CourseInfo.cpp` + `CourseInfo_guest_mem.cpp`).
    Helpers in the same unit stay C++ calls; opted-in `sub_*` sites still become `decomp::call`.
-3. [ ] Library units under `vendor/decomp/lib` use the same glue path after game `src` slices are stable.
+3. [x] Library units under `vendor/decomp/lib` use the same glue path after game `src` slices are stable.
+   `gen.py` `collect()` walks `lib/` (wraps only for Address bodies via `by_path`).
+   `test_gen.py` covers lib collect and lib glue `data` rewrite.
 
 **Phase C proof:** `python3 tools/verify/verify.py course_info -only 024D3928 -n 1000 -seeds 1,2` (and `024D3940` / `024D3888`) ends in `ok` on both seeds.
 

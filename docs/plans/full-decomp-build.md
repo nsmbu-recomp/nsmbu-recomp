@@ -161,23 +161,15 @@ Library units are larger, and a bad sead slot faults earlier than a bad course-s
 Phase A and Phase B (gen consumer) of [decomp-autoglue.md](decomp-autoglue.md) are in tree: `tools/verify/autoglue.py`, wired from `verify.py` and `tools/decomp_build/gen.py`.
 `CourseInfo.cpp` is the first opted-in proof (`sub_*` call rewrite, harness `ok`, decomp wrap includes `OUT/glue/CourseInfo.cpp`).
 
-Remaining first-slice work:
+First-slice gates from [decomp-autoglue.md](decomp-autoglue.md) are done:
 
-1. Glue the smallest `.cpp` in `drop.txt` whose failure is a host compile error (statics / unresolved calls, not the frame loop).
-   Leave the readable file in `vendor/decomp`.
-   Write the glue under the build directory.
-   Take that path off `drop.txt` only when the wrapper compiles.
-2. Run `python3 tools/verify/verify.py --src SOURCE -only ADDR -n 100 -seed 1` on one address in that file.
-   The line ends in `ok`, or the path goes back on `drop.txt`.
-   That 100-input run is the gate for the slice.
-   The wwhd bar (two seeds, 10,000 inputs, coverage, mutation) is the bar to grow into, not the gate for this slice.
-3. Boot once with `NSMBU_DECOMP_FUNCS` set to that address, on the same `NSMBU_TEST_ORIGIN` input as a normal build, and stop at the first step where the traces differ.
-   The `decomp-build` skill already describes that pair of boots.
-4. Inventory ratios stay on `python3 tools/decomp/inventory.py`.
+1. `CourseInfo.cpp` opted into glue; verify and decomp wrap consume `OUT/glue/`.
+2. `src/system/SaveMgr.cpp` left `drop.txt` after harness `ok` on `029D727C` / `029D7200` and a paired `decomp_compare` boot with `NSMBU_DECOMP_FUNCS=029D727C`.
+3. `gen.py` collects Address bodies under `vendor/decomp/lib` (same glue path as `src`); wraps appear only for those bodies.
 
-Repeat the slice.
+Repeat the slice for the next `drop.txt` file.
 When `drop.txt` no longer names a file, that file's verified bodies are slots on the next decomp configure.
-When a library file in `lib/` is the next unit, it uses the same glue and the same gate.
+A library file with an Address body uses the same glue and the same gate.
 The inventory numbers are the record of progress.
 
 ## Recount

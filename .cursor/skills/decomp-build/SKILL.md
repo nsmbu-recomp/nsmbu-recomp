@@ -73,6 +73,8 @@ A value other than `all` turns every slot off.
 
 A source in `drop.txt` stays recompiled.
 A declaration with an address and no body calls the recompiled function at that address.
+An Address body under `#if 0` is not a slot (`gen.py` skips those regions).
+Keep every unverified sketch in place under `#if 0 // not a decomp slot until verified`; do not delete it.
 A guest word load or store in a compiled body is a 4-byte big-endian access.
 A call with no address still prints `decomp: missing` and returns 0.
 Name that function before you add a different trampoline.

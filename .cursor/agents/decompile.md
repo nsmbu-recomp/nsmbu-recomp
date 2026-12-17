@@ -44,6 +44,9 @@ Use the `decomp-tools` skill when you need an assert index or an RPX xref.
 4. On **sketch**, write a replaceable body that is only a `/* Sketch: ... */` comment of readable C-like pseudocode (named fields, calls, branches).
    No verified C++ statements.
    No PowerPC assembly (mnemonics, register names, or instruction listings) in the sketch, changelog, progress, or docs — see `vendor/decomp/AGENTS.md`.
+   Wrap the whole sketch (the `// Address:` line and the function) in `#if 0 // not a decomp slot until verified` … `#endif`.
+   Leave the sketch in place; do not delete it.
+   `gen.py` skips `#if 0` regions so sketch braces do not become decomp slots.
    No verify run.
    Changelog heading is `### Sketched`.
    Done when the stub body and tracking files are in place.
@@ -56,6 +59,7 @@ Use the `decomp-tools` skill when you need an assert index or an RPX xref.
    Read each call, each load, each store, and each data address in the listing.
    Name each call target, or use `sub_` plus its address.
    Replace any existing sketch comment body with the verified C++.
+   If the sketch sat under `#if 0`, remove that `#if 0` / `#endif` when the real body lands.
    Put the definition beside the neighbor, with the same address comment.
    Done when the full function is in `vendor/decomp`.
 

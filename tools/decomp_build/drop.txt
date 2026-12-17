@@ -146,4 +146,3 @@ src/system/MainGame.cpp
 src/system/RDashMgr.cpp
 src/system/ResMgr.cpp
 src/system/RootTask.cpp
-src/system/SaveMgr.cpp
