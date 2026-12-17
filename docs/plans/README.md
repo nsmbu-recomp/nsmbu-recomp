@@ -10,3 +10,4 @@ Current behavior stays in [developer](../developer/README.md) and [features](../
 | [decomp-autoglue.md](decomp-autoglue.md) | How to add verify/decomp autoglue (guest statics, strings, address calls) |
 | [opengl-backend.md](opengl-backend.md) | What an OpenGL backend would share with Vulkan |
 | [level-hot-reload.md](level-hot-reload.md) | How to reload edited level packs without quitting |
+| [issue-69-cloud-banding.md](issue-69-cloud-banding.md) | Soft-cloud UV hatch above 720p: full chronological trial log |

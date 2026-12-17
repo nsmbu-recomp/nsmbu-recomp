@@ -605,6 +605,7 @@ bool decompile(Shader& shader, const uint32_t* regs, bool vertex, LatteFetchShad
     static const bool strictMul = !env::STRICT_MUL() || strcmp(env::STRICT_MUL(), "0");
     options.strictMul = strictMul;
     uint64_t packBase=cemu_pack_hash::base(data,size,regs,vertex,fetch);
+    shader.packBase = packBase;
     if(mods::cemu::has_shaders()) {
         options.legacyGraphicPackUniforms=!vertex&&mods::cemu::legacy_pixel_uniforms(packBase);
     }
@@ -637,8 +638,27 @@ bool decompile(Shader& shader, const uint32_t* regs, bool vertex, LatteFetchShad
     if (options.areaSampledTextures && ::gfx::area_sample::rewrite(shader.glsl, options.areaSampledTextures, false) <= 0)
         log_msg("[vulkan] pixel shader %08X: area-sampled taps not applied", address);
     if (!vertex && ::gfx::banding_dither::wants(packBase)) {
-        if (::gfx::banding_dither::rewrite(shader.glsl, false) > 0)
-            log_msg("[vulkan] pixel shader %08X: cloud banding UV dither (#69)", address);
+        // Bake global res scale — soft-cloud draws often use an sx=1 target, so
+        // fragCoordScale.z is not the Internal resolution scale (#69).
+        if (::gfx::banding_dither::rewrite(shader.glsl, false, ::gfxvk::res_scale(), packBase) > 0) {
+            const char* kind = ::gfx::banding_dither::probing(packBase)
+                                   ? " probe-magenta"
+                                   : (::gfx::banding_dither::wants_aa_scale(packBase)
+                                          ? " aa-scale"
+                                          : (::gfx::banding_dither::wants_cloud_lod(packBase)
+                                                 ? " cloud-lod"
+                                                 : ""));
+            if (::gfx::banding_dither::wants_cloud_lod(packBase)) {
+                log_msg("[vulkan] pixel shader %08X pack %016llX: cloud banding rewrite (#69)%s res=%g bias=%g tap=%g mode=%s",
+                        address, (unsigned long long)packBase, kind, double(::gfxvk::res_scale()),
+                        double(::gfx::banding_dither::g_last_cloud_bias),
+                        double(::gfx::banding_dither::g_last_cloud_tap),
+                        ::gfx::banding_dither::g_last_cloud_mode);
+            } else {
+                log_msg("[vulkan] pixel shader %08X pack %016llX: cloud banding rewrite (#69)%s res=%g", address,
+                        (unsigned long long)packBase, kind, double(::gfxvk::res_scale()));
+            }
+        }
     }
     if (vertex) {
 
@@ -1325,11 +1345,14 @@ void pack_uniforms_into(const uint32_t* regs, const Shader& shader,
         put(offsets.offset_windowSpaceToClipSpaceTransform + 4, height != 0 ? 2.0f / height : 0);
     }
     if (offsets.offset_fragCoordScale >= 0) {
-        // Host framebuffer pixels (aspect only). Dividing by full sx/sy mapped dither
-        // back onto the guest 720p grid and ribbed cloud shadows above 1x (#69).
+        // .xy: host framebuffer pixels (aspect only). Dividing by full sx/sy mapped
+        // dither onto the guest 720p grid and ribbed cloud shadows above 1x (#69).
+        // .zw: global Internal resolution scale (not the current draw target's sx —
+        // soft-cloud often draws to an sx=1 buffer while res_scale is 2+) (#69).
         float hx = orthoKx != 0.f ? orthoKx : 1.f;
         float hy = orthoKy != 0.f ? orthoKy : 1.f;
-        float scale[] = {1.f / hx, 1.f / hy, 0, 0};
+        float gs = ::gfxvk::res_scale();
+        float scale[] = {1.f / hx, 1.f / hy, gs, gs};
         copy(offsets.offset_fragCoordScale, scale, sizeof scale);
     }
     for (int unit = 0; unit < LATTE_NUM_MAX_TEX_UNITS; ++unit) {

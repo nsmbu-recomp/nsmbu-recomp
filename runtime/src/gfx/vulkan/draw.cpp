@@ -2697,6 +2697,15 @@ void draw(const uint32_t *r, uint32_t prim, uint32_t count, uint32_t indexType,
     return;
   uint32_t width = target->extent.width, height = target->extent.height;
   float sx = target->sx, sy = target->sy;
+  // One-shot: soft-cloud pack draw target size (#69).
+  if (ps && ps->packBase == 0x0cb14f0a62ebc460ull) {
+    static bool loggedCloudTarget = false;
+    if (!loggedCloudTarget) {
+      loggedCloudTarget = true;
+      LOG("[gfx] soft-cloud draw target %ux%u guest %ux%u sx=%.3f sy=%.3f scale=%.3f fmt=%X",
+          width, height, target->width, target->height, sx, sy, target->scale, target->format);
+    }
+  }
   resolve_color_target_sizes(colors, width, height);
   if (depth && (depth->extent.width < width || depth->extent.height < height))
     depth = nullptr;

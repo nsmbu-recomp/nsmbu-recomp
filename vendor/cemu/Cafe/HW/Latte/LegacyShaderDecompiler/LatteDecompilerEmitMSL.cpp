@@ -2518,24 +2518,46 @@ static void _emitTEXGetTextureResInfoCode(LatteDecompilerShaderContext* shaderCo
 	StringBuf* src = shaderContext->shaderSource;
 	const sint32 textureIndex = texInstruction->textureFetch.textureIndex;
 	const auto dim = shaderContext->shader->textureUnitDim[textureIndex];
+	const bool rescale = shaderContext->analyzer.texUnitUsesTexelCoordinates.test(textureIndex);
 	src->add("{" _CRLF);
 	if (static_cast<MetalRenderer*>(g_renderer.get())->SupportsFramebufferFetch() && shaderContext->shader->textureRenderTargetIndex[textureIndex] != 255)
 	{
 		src->addFmt("int4 info = int4(supportBuffer.framebufferFetchSize{}, 0, 1);" _CRLF, textureIndex);
 	}
 	else if (dim == Latte::E_DIM::DIM_1D)
-		src->addFmt("int4 info = int4(tex{}.get_width(), 0, 0, 1);" _CRLF, textureIndex);
+	{
+		if (rescale)
+			src->addFmt("int4 info = int4(int(round(float(tex{}.get_width()) / max(supportBuffer.tex{}Scale.x, 1e-6))), 0, 0, 1);" _CRLF, textureIndex, textureIndex);
+		else
+			src->addFmt("int4 info = int4(tex{}.get_width(), 0, 0, 1);" _CRLF, textureIndex);
+	}
 	else if (dim == Latte::E_DIM::DIM_1D_ARRAY)
-		src->addFmt("int4 info = int4(tex{}.get_width(), tex{}.get_array_size(), 0, 1);" _CRLF, textureIndex, textureIndex);
+	{
+		if (rescale)
+			src->addFmt("int4 info = int4(int(round(float(tex{}.get_width()) / max(supportBuffer.tex{}Scale.x, 1e-6))), tex{}.get_array_size(), 0, 1);" _CRLF, textureIndex, textureIndex, textureIndex);
+		else
+			src->addFmt("int4 info = int4(tex{}.get_width(), tex{}.get_array_size(), 0, 1);" _CRLF, textureIndex, textureIndex);
+	}
 	else if (dim == Latte::E_DIM::DIM_2D_MSAA)
-		src->addFmt("int4 info = int4(tex{}.get_width(), tex{}.get_height(), 0, 1);" _CRLF, textureIndex, textureIndex);
+	{
+		if (rescale)
+			src->addFmt("int4 info = int4(int2(round(float2(tex{}.get_width(), tex{}.get_height()) / max(supportBuffer.tex{}Scale, float2(1e-6)))), 0, 1);" _CRLF, textureIndex, textureIndex, textureIndex);
+		else
+			src->addFmt("int4 info = int4(tex{}.get_width(), tex{}.get_height(), 0, 1);" _CRLF, textureIndex, textureIndex);
+	}
 	else
 	{
 		src->addFmt("int levels = int(tex{}.get_num_mip_levels());" _CRLF, textureIndex);
 		src->add("int mip = clamp(");
 		_emitTEXSampleCoordInputComponent(shaderContext, texInstruction, 3, LATTE_DECOMPILER_DTYPE_SIGNED_INT);
 		src->add(", 0, levels - 1);" _CRLF);
-		src->addFmt("int4 info = int4(tex{}.get_width(mip), tex{}.get_height(mip), ", textureIndex, textureIndex);
+		// Guest size under resolution scale (#69).
+		if (rescale)
+		{
+			src->addFmt("int4 info = int4(int2(round(float2(tex{}.get_width(mip), tex{}.get_height(mip)) / max(supportBuffer.tex{}Scale, float2(1e-6)))), ", textureIndex, textureIndex, textureIndex);
+		}
+		else
+			src->addFmt("int4 info = int4(tex{}.get_width(mip), tex{}.get_height(mip), ", textureIndex, textureIndex);
 		if (dim == Latte::E_DIM::DIM_3D)
 			src->addFmt("tex{}.get_depth(mip)", textureIndex);
 		else if (dim == Latte::E_DIM::DIM_2D_ARRAY)

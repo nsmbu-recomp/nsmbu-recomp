@@ -40,9 +40,10 @@ Press <kbd>L</kbd> for a debug dump, the Peach's Castle finale intro starts when
 
 - **Backgrounds after a pipe or a level finish.** The background and terrain no longer glitch or turn black when you leave a pipe or finish a level on Android (#137).
 
-- **Course cloud shadows above 720p (#69).**
-  At Internal resolution above 720p, course clouds no longer show stepped bands.
-  The port keeps more color detail on those surfaces and dithers the cloud sample the way the Cemu graphics pack does.
+- **Course cloud sampling above 720p (#69).**
+  At Internal resolution above 720p, soft-cloud BC samples use a stronger mip bias so atlas steps do not thicken into banding.
+  Scaled render targets report guest size to lighting math.
+  Those surfaces keep more color detail.
 
 ## [0.15.1] - 2026-12-15
 

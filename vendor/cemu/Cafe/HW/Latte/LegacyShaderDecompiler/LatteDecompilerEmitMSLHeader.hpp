@@ -90,9 +90,11 @@ namespace LatteDecompiler
 				continue;
 			if (compatNeedFragCoordScalePadding)
 			{
-				uniformCurrentOffset = (uniformCurrentOffset + 7)&~7;
-				src->add("float2 fragCoordScaleCompatPadding;" _CRLF);
-				uniformCurrentOffset += 8;
+				// float4 so .zw can carry target resolution scale for soft-cloud LOD (#69).
+				uniformCurrentOffset = (uniformCurrentOffset + 15)&~15;
+				uniformOffsets.offset_fragCoordScale = uniformCurrentOffset;
+				src->add("float4 fragCoordScaleCompatPadding;" _CRLF);
+				uniformCurrentOffset += 16;
 				compatNeedFragCoordScalePadding = false;
 			}
 			uniformCurrentOffset = (uniformCurrentOffset + 7) & ~7;

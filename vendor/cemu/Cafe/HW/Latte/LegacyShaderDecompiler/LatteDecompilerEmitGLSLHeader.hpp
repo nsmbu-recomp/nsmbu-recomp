@@ -114,14 +114,19 @@ namespace LatteDecompilerGLSL
 				continue;
 			if (compatNeedFragCoordScalePadding)
 			{
+				// Padding keeps texScale alignment when the PS has no fragCoord reads.
+				// Still assign offset_fragCoordScale so the host can write target scale into
+				// .zw for soft-cloud mip LOD bias (#69).
 				if (rendererType == RendererAPI::OpenGL)
 				{
 					uniformCurrentOffset = (uniformCurrentOffset + 7)&~7;
+					uniformOffsets.offset_fragCoordScale = uniformCurrentOffset;
 					shaderSrc->add("uniform vec2 uf_fragCoordScaleCompatPadding;" _CRLF); uniformCurrentOffset += 8;
 				}
 				else
 				{
 					uniformCurrentOffset = (uniformCurrentOffset + 15)&~15;
+					uniformOffsets.offset_fragCoordScale = uniformCurrentOffset;
 					shaderSrc->add("uniform vec4 uf_fragCoordScaleCompatPadding;" _CRLF); uniformCurrentOffset += 16;
 				}
 				compatNeedFragCoordScalePadding = false;

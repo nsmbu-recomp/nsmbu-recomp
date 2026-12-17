@@ -35,4 +35,5 @@ Install steps are in the [Install](../../README.md#install) section of the READM
 | Question | Page |
 | --- | --- |
 | How this port differs from Cemu | [how-it-works.md](how-it-works.md) |
+| Soft-cloud hatch above 720p (#69) | [issue-69-cloud-banding.md](../plans/issue-69-cloud-banding.md) |
 | Planned changes that are not in the port yet | [plans](../plans/README.md) |

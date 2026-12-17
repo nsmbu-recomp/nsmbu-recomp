@@ -329,6 +329,10 @@ void LatteDecompiler_analyzeTEXClause(LatteDecompilerShaderContext* shaderContex
 			if( texInstruction.textureFetch.samplerIndex != 0 )
 				debugBreakpoint();
 			shaderContext->output->textureUnitMask[texInstruction.textureFetch.textureIndex] = true;
+			// RESINFO must report guest (logical) size. Host textures may be larger under
+			// resolution scale; uf_texNScale (= host/guest) converts textureSize back (#69).
+			if (texInstruction.opcode == GPU7_TEX_INST_GET_TEXTURE_RESINFO)
+				shaderContext->analyzer.texUnitUsesTexelCoordinates.set(texInstruction.textureFetch.textureIndex);
 		}
 		else if( texInstruction.opcode == GPU7_TEX_INST_SET_CUBEMAP_INDEX )
 		{

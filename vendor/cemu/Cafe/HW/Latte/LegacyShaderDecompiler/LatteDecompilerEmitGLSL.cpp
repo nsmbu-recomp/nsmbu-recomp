@@ -2576,21 +2576,45 @@ void _emitTEXSampleTextureCode(LatteDecompilerShaderContext* shaderContext, Latt
 void _emitTEXGetTextureResInfoCode(LatteDecompilerShaderContext* shaderContext, LatteDecompilerTEXInstruction* texInstruction)
 {
 	StringBuf* src = shaderContext->shaderSource;
-	const auto texture = fmt::format("{}{}", _getTextureUnitVariablePrefixName(shaderContext->shaderType), texInstruction->textureFetch.textureIndex);
-	const auto dim = shaderContext->shader->textureUnitDim[texInstruction->textureFetch.textureIndex];
+	const sint32 texIndex = texInstruction->textureFetch.textureIndex;
+	const auto texture = fmt::format("{}{}", _getTextureUnitVariablePrefixName(shaderContext->shaderType), texIndex);
+	const auto dim = shaderContext->shader->textureUnitDim[texIndex];
+	const bool rescale = shaderContext->analyzer.texUnitUsesTexelCoordinates.test(texIndex);
 	src->add("{" _CRLF);
 	src->addFmt("int levels = textureQueryLevels({});" _CRLF, texture);
 	src->add("int mip = clamp(");
 	_emitTEXSampleCoordInputComponent(shaderContext, texInstruction, 3, LATTE_DECOMPILER_DTYPE_SIGNED_INT);
 	src->add(", 0, levels - 1);" _CRLF);
+	// Divide host textureSize by uf_texNScale so RESINFO matches guest dimensions under
+	// resolution scale (offset/size UV math stays correct above 1x; #69).
 	if (dim == Latte::E_DIM::DIM_1D)
-		src->addFmt("ivec4 info = ivec4(textureSize({}, mip), 0, 0, levels);" _CRLF, texture);
+	{
+		if (rescale)
+			src->addFmt("ivec4 info = ivec4(int(round(float(textureSize({}, mip)) / max(uf_tex{}Scale.x, 1e-6))), 0, 0, levels);" _CRLF, texture, texIndex);
+		else
+			src->addFmt("ivec4 info = ivec4(textureSize({}, mip), 0, 0, levels);" _CRLF, texture);
+	}
 	else if (dim == Latte::E_DIM::DIM_1D_ARRAY || dim == Latte::E_DIM::DIM_2D || dim == Latte::E_DIM::DIM_2D_MSAA)
-		src->addFmt("ivec4 info = ivec4(textureSize({}, mip), 0, levels);" _CRLF, texture);
+	{
+		if (rescale)
+			src->addFmt("ivec4 info = ivec4(ivec2(round(vec2(textureSize({}, mip)) / max(uf_tex{}Scale, vec2(1e-6)))), 0, levels);" _CRLF, texture, texIndex);
+		else
+			src->addFmt("ivec4 info = ivec4(textureSize({}, mip), 0, levels);" _CRLF, texture);
+	}
 	else if (dim == Latte::E_DIM::DIM_CUBEMAP)
-		src->addFmt("ivec4 info = ivec4(textureSize({}, mip).xy, 0, levels);" _CRLF, texture);
+	{
+		if (rescale)
+			src->addFmt("ivec4 info = ivec4(ivec2(round(vec2(textureSize({}, mip).xy) / max(uf_tex{}Scale, vec2(1e-6)))), 0, levels);" _CRLF, texture, texIndex);
+		else
+			src->addFmt("ivec4 info = ivec4(textureSize({}, mip).xy, 0, levels);" _CRLF, texture);
+	}
 	else
-		src->addFmt("ivec4 info = ivec4(textureSize({}, mip), levels);" _CRLF, texture);
+	{
+		if (rescale)
+			src->addFmt("ivec4 info = ivec4(ivec3(round(vec3(textureSize({}, mip).xyz) / max(vec3(uf_tex{}Scale, 1.0), vec3(1e-6)))), levels);" _CRLF, texture, texIndex);
+		else
+			src->addFmt("ivec4 info = ivec4(textureSize({}, mip), levels);" _CRLF, texture);
+	}
 
 	for (sint32 i = 0; i < 4; ++i)
 	{
