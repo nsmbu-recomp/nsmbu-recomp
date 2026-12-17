@@ -4,8 +4,9 @@
 usage: verify.py UNIT [options]
        verify.py --src vendor/decomp/src/file.cpp -only ADDR [options]
 
-Options: -n N  -seed S  -only ADDR  -v
+Options: -n N  -seed S  -seeds S,S2  -only ADDR  -v
 The first run writes build/gen-verify (plain recompile) and build/verify/image.bin.
+-seeds runs the harness once per seed (Phase C glued-unit bar: -n 1000 -seeds 1,2).
 """
 import argparse
 import os
@@ -38,6 +39,20 @@ def sh(cmd, env=None):
         sys.exit(r.returncode)
 
 
+def parse_seeds(seed, seeds):
+    if seeds:
+        out = []
+        for part in seeds.split(","):
+            part = part.strip()
+            if not part:
+                continue
+            out.append(int(part, 0))
+        if not out:
+            sys.exit("verify: -seeds needs at least one integer")
+        return out
+    return [seed]
+
+
 def rpx_path():
     env = os.environ.get("NSMBU_RPX")
     if env:
@@ -56,6 +71,7 @@ def main():
     ap.add_argument("--src", action="append")
     ap.add_argument("-n", type=int, default=100)
     ap.add_argument("-seed", type=int, default=1)
+    ap.add_argument("-seeds", default="")
     ap.add_argument("-only", default="")
     ap.add_argument("-v", action="count", default=0)
     ap.add_argument("-h", "--help", action="store_true")
@@ -63,6 +79,7 @@ def main():
     if a.help or (not a.unit and not a.src):
         print(__doc__.strip())
         return 0 if a.help else 2
+    seed_list = parse_seeds(a.seed, a.seeds)
 
     os.chdir(ROOT)
     rpx = rpx_path()
@@ -129,11 +146,12 @@ def main():
         cc(src, "c++", os.path.join(out, os.path.basename(src) + ".o"), guest=True)
     binary = os.path.join(out, "verify")
     sh(["c++", "-o", binary] + objs)
-    run = [binary, "-n", str(a.n), "-seed", str(a.seed), "-image", image]
-    if a.only:
-        run += ["-only", a.only]
-    run += ["-v"] * a.v
-    sh(run)
+    for seed in seed_list:
+        run = [binary, "-n", str(a.n), "-seed", str(seed), "-image", image]
+        if a.only:
+            run += ["-only", a.only]
+        run += ["-v"] * a.v
+        sh(run)
     return 0
 
 

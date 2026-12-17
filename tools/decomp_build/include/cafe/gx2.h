@@ -68,7 +68,15 @@ struct GX2Surface {
 };
 struct GX2Texture { GX2Surface surface; u32 compSel; unsigned char raw[0x20]; };
 struct GX2Sampler { unsigned char raw[0x20]; };
-struct GX2FetchShader { u32 numAttribs; void* data; u32 size; unsigned char raw[0x20]; };
+struct GX2FetchShader {
+    u32 numAttribs;
+    void* data;
+    u32 size;
+    u32 shaderSize;
+    void* shaderPtr;
+    u32 _divisors[2];
+    unsigned char raw[0x20];
+};
 struct GX2AttribStream { unsigned char raw[0x20]; };
 struct GX2ColorBuffer { GX2Surface surface; void* auxPtr; u32 auxSize; unsigned char raw[0x20]; };
 struct GX2DepthBuffer { GX2Surface surface; void* hiZPtr; u32 hiZSize; unsigned char raw[0x20]; };

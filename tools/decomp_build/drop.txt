@@ -1,10 +1,20 @@
 # Sources that do not compile as host C++. Their functions stay recompiled.
 src/actor/Actor.cpp
+src/actor/ActorBase.cpp
+src/actor/ActorAdditionalHeap.cpp
 src/actor/ActorCollision.cpp
+src/actor/ActorFindFunc.cpp
 src/actor/ActorMgr.cpp
+src/actor/ActorPtrCache.cpp
 src/actor/ActorState.cpp
+src/actor/MapActor.cpp
+src/actor/Prof_24A.cpp
 src/actor/Profile.cpp
+src/actor/ProfileInfo.cpp
 src/boss/Boss.cpp
+src/boss/BossDemo.cpp
+src/boss/FinalKoopaDemo.cpp
+src/boss/FinalKoopaStoryGate.cpp
 src/course_select/CourseSelectCacheMgr.cpp
 src/course_select/CourseSelectCamera.cpp
 src/course_select/CourseSelectCoursePoint.cpp

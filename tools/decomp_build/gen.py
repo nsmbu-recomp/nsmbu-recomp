@@ -17,9 +17,19 @@ import sys
 
 ADDR_RE = re.compile(r"^\s*// Address:\s*0x([0-9A-Fa-f]{8})\b")
 HOOK_RE = re.compile(r"^(?:@)?([0-9A-Fa-f]+)\b")
+# class/struct templates cannot be named bare in wraps (e.g. FState<>).
+TEMPLATE_CLASS_RE = re.compile(
+    r"template\s*<[^;{}]*>\s*(?:class|struct)\s+([A-Za-z_]\w*)"
+)
 FLOAT_TYPES = {"float", "double", "f32", "f64"}
 INT64_TYPES = {"u64", "s64", "uint64_t", "int64_t", "unsigned long long", "long long"}
 LEAD_WORDS = ("static", "virtual", "inline", "explicit", "constexpr", "friend", "extern")
+# Cafe NW headers cast guest pointers through u32. Host is 64-bit.
+_CAFE_U32_PTR_HEADERS = (
+    ("lib/Eft/include/nw/eft/eft_Shader.h", "nw/eft/eft_Shader.h"),
+    ("lib/Eft/include/nw/eft/eft_Emitter.h", "nw/eft/eft_Emitter.h"),
+)
+_CAFE_U32_PTR_RE = re.compile(r"\(u32\)([A-Za-z_][\w]*)")
 
 
 def repo_root():
@@ -522,6 +532,11 @@ class Func(object):
         self.kind = kind
 
 
+def template_class_names(text):
+    """Names of class/struct templates in text (wrap cannot use the bare name)."""
+    return set(TEMPLATE_CLASS_RE.findall(text))
+
+
 def collect(root, hooks_dir):
     hooked = hook_addresses(hooks_dir)
     funcs = []
@@ -537,6 +552,11 @@ def collect(root, hooks_dir):
                 text = handle.read()
             lines = text.splitlines()
             classes = line_classes(text)
+            templates = template_class_names(text)
+            # Header inline Address bodies pull Cafe/audio/effect symbols the
+            # decomp link does not provide. Keep collecting decls for skips;
+            # only .cpp definitions become slots until those deps compile.
+            header_only = name.endswith((".h", ".hpp"))
             i = 0
             while i < len(lines):
                 m = ADDR_RE.match(lines[i])
@@ -553,11 +573,20 @@ def collect(root, hooks_dir):
                         skipped.append((addr, where, "no function body"))
                     i = max(nxt, i + 1)
                     continue
+                if header_only:
+                    skipped.append((addr, where, "header inline body"))
+                    i = max(nxt, i + 1)
+                    continue
                 if addr in hooked:
                     skipped.append((addr, where, "port hook"))
                     i = max(nxt, i + 1)
                     continue
                 scope = classes[i] if i < len(classes) else ""
+                leaf = scope.split("::")[-1] if scope else ""
+                if leaf in templates:
+                    skipped.append((addr, where, "template class method"))
+                    i = max(nxt, i + 1)
+                    continue
                 try:
                     call, ckind = build_call(sig, scope)
                 except ValueError as exc:
@@ -890,7 +919,32 @@ def _widen_narrow_casts(text):
         out.append(text[i:j])
         out.append("static_cast<%s>(reinterpret_cast<uintptr_t>(%s))" % (text[j + len(key):k], expr))
         i = p + 1
-    return "".join(out)
+    text = "".join(out)
+    # Cafe style: (u32)ptr + offset
+    return _CAFE_U32_PTR_RE.sub(
+        r"static_cast<u32>(reinterpret_cast<uintptr_t>(\1))", text
+    )
+
+
+def write_cafe_shims(out, root):
+    """Widen (u32)ptr in Cafe NW headers under OUT/cafe_shim for the host include path."""
+    written = []
+    for rel_src, rel_dst in _CAFE_U32_PTR_HEADERS:
+        src = os.path.join(root, rel_src)
+        if not os.path.isfile(src):
+            continue
+        with open(src, encoding="utf-8", errors="replace") as handle:
+            text = handle.read()
+        widened = _CAFE_U32_PTR_RE.sub(
+            r"static_cast<u32>(reinterpret_cast<uintptr_t>(\1))", text
+        )
+        if widened == text:
+            continue
+        dest = os.path.join(out, "cafe_shim", rel_dst)
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        _write_if_changed(dest, widened)
+        written.append(dest)
+    return written
 
 
 def _autoglue_transform(text, path):
@@ -963,6 +1017,7 @@ def _wrap_text(out, path, funcs, defined):
 
 def write(out, funcs, skipped, src_root, drop):
     os.makedirs(out, exist_ok=True)
+    write_cafe_shims(out, src_root)
     by_path = {}
     for i, func in enumerate(funcs):
         func.index = i

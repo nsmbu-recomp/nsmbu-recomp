@@ -1,8 +1,8 @@
 # Adding verify and decomp glue
 
 This page is the plan to port Wind Waker–style **autoglue** so more of `vendor/decomp` can compile in the verify harness and, later, in the decomp build.
-Phase A is landed in `tools/verify/autoglue.py` (verify only).
-Phases B and C are still open.
+Phases A and B are landed (`tools/verify/autoglue.py`, `tools/decomp_build/gen.py` glue path).
+Phase C raises the verify bar for glued units and is in progress.
 Current behavior is in [Decompile one function](../developer/decomp.md), [tools/verify/README.md](../../tools/verify/README.md), and the broader roadmap in [A fuller decomp build](full-decomp-build.md).
 
 ## What glue is
@@ -134,22 +134,28 @@ Self-test: `python3 tools/verify/test_autoglue.py`.
 **Proof:** `CourseInfo.cpp` wrap includes `build/.../decomp/glue/CourseInfo.cpp` with `decomp::call` rewrites.
 `python3 tools/decomp_build/test_gen.py` covers the glue path.
 The glued TU compiles with decomp host flags.
-A full `build/decomp-debug` link is currently blocked by unrelated sketch stubs (missing symbols in other wraps), not by glue.
+Host link hardening for sketch wraps (newline/`//` scope, skip header-inline Address slots, Cafe `(u32)ptr` shims, `GX2FetchShader` stub fields, drop non-host `src` files) lives in `tools/decomp_build/` and is separate from glue.
 
-### Phase C — Parity with WWHD bar
+### Phase C — Parity with WWHD bar — partial
 
 **Goal:** Confidence comparable to WWHD for shipped slots.
 
-1. Raise `-n` and second seed; add coverage and mutation tools only where they pay off on NSMBU units.
-2. Expand unit specs under `tools/verify/units/` for multi-file glue (helpers in the same unit stay C++ calls).
-3. Library units under `vendor/decomp/lib` use the same glue path after game `src` slices are stable.
+1. [x] Raise `-n` and a second seed for glued units (`verify.py -n 1000 -seeds 1,2`).
+   Day-to-day decompile checks stay at `-n 100 -seed 1`.
+   Coverage and mutation stay deferred until a unit needs them.
+2. [x] Expand unit specs under `tools/verify/units/` for multi-file glue (`course_info.txt`: `CourseInfo.cpp` + `CourseInfo_guest_mem.cpp`).
+   Helpers in the same unit stay C++ calls; opted-in `sub_*` sites still become `decomp::call`.
+3. [ ] Library units under `vendor/decomp/lib` use the same glue path after game `src` slices are stable.
+
+**Phase C proof:** `python3 tools/verify/verify.py course_info -only 024D3928 -n 1000 -seeds 1,2` (and `024D3940` / `024D3888`) ends in `ok` on both seeds.
 
 ## Success criteria
 
 | Gate | Command or check |
 | --- | --- |
 | Glue compiles | Verify unit link succeeds with glued sources |
-| Behavioral match | `python3 tools/verify/verify.py …` ends with `ok` (100 inputs, seed 1) |
+| Behavioral match (daily) | `python3 tools/verify/verify.py …` ends with `ok` (100 inputs, seed 1) |
+| Behavioral match (glued / Phase C) | Same with `-n 1000 -seeds 1,2` |
 | Inventory | `python3 tools/decomp/inventory.py` shows one fewer `drop.txt` entry when a whole file graduates |
 | In-game | `NSMBU_DECOMP_FUNCS` boot matches normal trace on shared input (`decomp-build` skill) |
 

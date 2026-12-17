@@ -71,7 +71,8 @@ The procedure is the `decomp-build` skill (`.cursor/skills/decomp-build/SKILL.md
 `NSMBU_DECOMP_EXCLUDE` is a comma-separated address list, and those functions stay off.
 
 The plan to compile more of `vendor/decomp` than this build does today is [A fuller decomp build](../plans/full-decomp-build.md).
-Autoglue (Phase A: guest statics, strings, and `sub_*` address calls inside bodies) is in `tools/verify/autoglue.py`; see [Adding verify and decomp glue](../plans/decomp-autoglue.md) and [tools/verify/README.md](../../tools/verify/README.md).
+Autoglue (Phases A–C: guest statics, strings, and `sub_*` address calls inside bodies; decomp-build glue path; higher `-n` / `-seeds` for glued units) is in `tools/verify/autoglue.py`; see [Adding verify and decomp glue](../plans/decomp-autoglue.md) and [tools/verify/README.md](../../tools/verify/README.md).
+Glued CourseInfo checks use `python3 tools/verify/verify.py course_info -only ADDR -n 1000 -seeds 1,2`.
 Harness and boot status for written bodies is [Decomp verify progress](../../vendor/decomp/docs/verify-progress.md).
 
 ## Parallel workers

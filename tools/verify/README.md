@@ -18,6 +18,13 @@ Or use a unit file under `units/`:
 python3 tools/verify/verify.py course_select_node -only 024D37A0 -n 100 -seed 1
 ```
 
+Glued multi-file units (Phase C) use a higher bar and more than one seed:
+
+```bash
+flock /tmp/nsmbu-verify.lock python3 tools/verify/verify.py course_info \
+  -only 024D3928 -n 1000 -seeds 1,2
+```
+
 ADDR has no `0x`.
 An `ok` line means return value, guest memory writes, and recorded calls match.
 The harness uses `build/gen-verify` (`NSMBU_RECOMP_PLAIN=1`) and `build/verify/image.bin` from the active RPX.
@@ -30,6 +37,7 @@ Each `units/NAME.txt` lists sources to compile with the candidate:
 src vendor/decomp/src/course_select/CourseSelectNodeType.cpp
 ```
 
+`course_info.txt` lists `CourseInfo.cpp` plus `CourseInfo_guest_mem.cpp` so guest loads link with the glued body.
 `include OTHER.txt` is supported via `specfile.py` (Wind Waker-style shared snippets).
 
 ```bash

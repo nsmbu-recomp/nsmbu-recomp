@@ -55,7 +55,7 @@ void hooked()
     def test_method_reads_r3_and_r4(self):
         with tempfile.TemporaryDirectory() as root:
             write_tree(root, {
-                "include/a.h": """
+                "src/a.cpp": """
 class Boot {
 public:
     // Address: 0x02000040
@@ -173,7 +173,7 @@ class FireBallBase : public ActorState
             if "changeZpos" in line or "02171854" in line:
                 self.assertEqual(scopes[i], "FireBallBase", msg="line %d %r scope=%r" % (i + 1, line, scopes[i]))
 
-    def test_header_method_wrap_uses_self(self):
+    def test_header_inline_address_is_skipped(self):
         with tempfile.TemporaryDirectory() as root:
             write_tree(root, {
                 "include/bullet/Toy.h": """
@@ -187,12 +187,58 @@ public:
     }
 };
 """,
+                "src/bullet/Toy.cpp": """
+// Address: 0x02171860
+void Toy::other()
+{
+}
+""",
             })
-            funcs, _skipped = gen.collect(root, os.path.join(root, "hooks"))
+            funcs, skipped = gen.collect(root, os.path.join(root, "hooks"))
+            self.assertTrue(any(why == "header inline body" for _a, _w, why in skipped))
             self.assertEqual(len(funcs), 1)
             text = "\n".join(funcs[0].call)
             self.assertIn("auto* self = reinterpret_cast<Toy*>", text)
-            self.assertIn("self->Toy::changeZpos()", text)
+            self.assertIn("self->Toy::other()", text)
+
+    def test_template_class_address_is_skipped(self):
+        with tempfile.TemporaryDirectory() as root:
+            write_tree(root, {
+                "src/state/FState.cpp": """
+template <typename T>
+class FState
+{
+public:
+    // Address: 0x0200AF48
+    const StateID* getStateID() const { return mStateID; }
+};
+""",
+            })
+            funcs, skipped = gen.collect(root, os.path.join(root, "hooks"))
+            self.assertEqual(funcs, [])
+            self.assertTrue(any(why == "template class method" for _a, _w, why in skipped))
+
+    def test_cafe_shim_widens_u32_ptr_casts(self):
+        with tempfile.TemporaryDirectory() as root:
+            write_tree(root, {
+                "lib/Eft/include/nw/eft/eft_Shader.h": """
+inline void f(const Res* res) {
+    const StripeData* p = reinterpret_cast<const StripeData*>((u32)res + res->off);
+}
+""",
+                "lib/Eft/include/nw/eft/eft_Emitter.h": """
+inline const void* g(const Res* res) {
+    return reinterpret_cast<const void*>((u32)res + res->off);
+}
+""",
+            })
+            out = os.path.join(root, "out")
+            written = gen.write_cafe_shims(out, root)
+            self.assertEqual(len(written), 2)
+            with open(written[0], encoding="utf-8") as handle:
+                text = handle.read()
+            self.assertIn("static_cast<u32>(reinterpret_cast<uintptr_t>(res))", text)
+            self.assertNotIn("(u32)res", text)
 
 
 class Glue(unittest.TestCase):

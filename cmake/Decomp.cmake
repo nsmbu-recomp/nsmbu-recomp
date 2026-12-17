@@ -121,6 +121,7 @@ function(nsmbu_decomp_link target)
   set(ffl "${NSMBU_DECOMP_FFL}")
   target_include_directories(${target} PRIVATE
     "${CMAKE_SOURCE_DIR}/tools/decomp_build/include"
+    "${NSMBU_DECOMP_OUT}/cafe_shim"
     "${CMAKE_SOURCE_DIR}/vendor/decomp/include"
     "${sead}/engine/library/include"
     "${sead}/packages/agl/include"
