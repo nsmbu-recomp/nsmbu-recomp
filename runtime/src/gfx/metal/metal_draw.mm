@@ -1265,9 +1265,13 @@ static void bind_stage(id<MTLRenderCommandEncoder> enc, const uint32_t* regs, Sh
             v[1] = vh != 0 ? 2.0f / vh : 0;
         }
         if (dec->uniform.loc_fragCoordScale >= 0) {
-
-            at(dec->uniform.loc_fragCoordScale)[0] = 1.0f / g_target_kx;
-            at(dec->uniform.loc_fragCoordScale)[1] = 1.0f / g_target_ky;
+            // Host framebuffer pixels. Dividing by full sx/sy mapped dither onto the
+            // guest 720p grid and ribbed cloud shadows above 1x (#69).
+            float hx = 1.0f, hy = 1.0f;
+            if (aspect::edge_hud())
+                target_aspect_factors(regs[mmCB_COLOR0_TILE] & 0xFFFF, regs[mmCB_COLOR0_FRAG], hx, hy);
+            at(dec->uniform.loc_fragCoordScale)[0] = hx != 0.0f ? 1.0f / hx : 1.0f;
+            at(dec->uniform.loc_fragCoordScale)[1] = hy != 0.0f ? 1.0f / hy : 1.0f;
         }
         if (aspect::edge_hud()) {
             float hkx = 1.0f, hky = 1.0f;

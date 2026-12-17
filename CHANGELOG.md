@@ -8,7 +8,7 @@ Each update opens with a short summary, then New, Changed, and Fixed.
 
 ## [Unreleased]
 
-Press <kbd>L</kbd> for a debug dump, the Peach's Castle finale intro starts when you walk in, directed course boots use `--open` with `--save` only, the game no longer crashes mid-course on some actor updates, and backgrounds stay correct after pipes and level finishes on strict Android GPUs (#77, #137).
+Press <kbd>L</kbd> for a debug dump, the Peach's Castle finale intro starts when you walk in, directed course boots use `--open` with `--save` only, the game no longer crashes mid-course on some actor updates, backgrounds stay correct after pipes and level finishes on strict Android GPUs, and high-resolution course clouds keep smooth shadows (#77, #137, #69).
 
 ### New
 
@@ -39,6 +39,10 @@ Press <kbd>L</kbd> for a debug dump, the Peach's Castle finale intro starts when
   That includes a long finale session and chaining courses.
 
 - **Backgrounds after a pipe or a level finish.** The background and terrain no longer glitch or turn black when you leave a pipe or finish a level on Android (#137).
+
+- **Course cloud shadows above 720p (#69).**
+  At Internal resolution above 720p, course clouds no longer show stepped bands.
+  The port keeps more color detail on those surfaces and dithers the cloud sample the way the Cemu graphics pack does.
 
 ## [0.15.1] - 2026-12-15
 

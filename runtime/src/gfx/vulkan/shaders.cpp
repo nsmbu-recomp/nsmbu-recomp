@@ -10,6 +10,7 @@
 #include "mods/shader_interface.h"
 #include "graphic_pack_hash.h"
 #include "gfx/area_sample.h"
+#include "gfx/banding_dither.h"
 #include "exact_state_memo.h"
 #include "gfx/render_prof.h"
 #include "Cafe/HW/Latte/Core/FetchShader.h"
@@ -603,9 +604,8 @@ bool decompile(Shader& shader, const uint32_t* regs, bool vertex, LatteFetchShad
 
     static const bool strictMul = !env::STRICT_MUL() || strcmp(env::STRICT_MUL(), "0");
     options.strictMul = strictMul;
-    uint64_t packBase=0;
+    uint64_t packBase=cemu_pack_hash::base(data,size,regs,vertex,fetch);
     if(mods::cemu::has_shaders()) {
-        packBase=cemu_pack_hash::base(data,size,regs,vertex,fetch);
         options.legacyGraphicPackUniforms=!vertex&&mods::cemu::legacy_pixel_uniforms(packBase);
     }
     const uint64_t decompilerBase=mods::cemu::has_shaders()?packBase:base;
@@ -636,6 +636,10 @@ bool decompile(Shader& shader, const uint32_t* regs, bool vertex, LatteFetchShad
     shader.glsl = shader.dec->strBuf_shaderSource->c_str();
     if (options.areaSampledTextures && ::gfx::area_sample::rewrite(shader.glsl, options.areaSampledTextures, false) <= 0)
         log_msg("[vulkan] pixel shader %08X: area-sampled taps not applied", address);
+    if (!vertex && ::gfx::banding_dither::wants(packBase)) {
+        if (::gfx::banding_dither::rewrite(shader.glsl, false) > 0)
+            log_msg("[vulkan] pixel shader %08X: cloud banding UV dither (#69)", address);
+    }
     if (vertex) {
 
         auto main = shader.glsl.find("void main(");
@@ -1321,7 +1325,11 @@ void pack_uniforms_into(const uint32_t* regs, const Shader& shader,
         put(offsets.offset_windowSpaceToClipSpaceTransform + 4, height != 0 ? 2.0f / height : 0);
     }
     if (offsets.offset_fragCoordScale >= 0) {
-        float scale[] = {scaleX != 0 ? 1.0f / scaleX : 1.0f, scaleY != 0 ? 1.0f / scaleY : 1.0f, 0, 0};
+        // Host framebuffer pixels (aspect only). Dividing by full sx/sy mapped dither
+        // back onto the guest 720p grid and ribbed cloud shadows above 1x (#69).
+        float hx = orthoKx != 0.f ? orthoKx : 1.f;
+        float hy = orthoKy != 0.f ? orthoKy : 1.f;
+        float scale[] = {1.f / hx, 1.f / hy, 0, 0};
         copy(offsets.offset_fragCoordScale, scale, sizeof scale);
     }
     for (int unit = 0; unit < LATTE_NUM_MAX_TEX_UNITS; ++unit) {

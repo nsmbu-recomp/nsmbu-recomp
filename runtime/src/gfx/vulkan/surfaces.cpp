@@ -20,6 +20,7 @@
 #include "core/log_detail.h"
 #define XXH_INLINE_ALL
 #include "xxhash.h"
+#include <unordered_set>
 #include "Cafe/HW/Latte/ISA/LatteReg.h"
 #include "Cafe/HW/Latte/ISA/RegDefines.h"
 #include "Cafe/HW/Latte/LatteAddrLib/LatteAddrLib.h"
@@ -833,9 +834,10 @@ void create_surface_image(Surface* s, bool forRendering, VkExtent3D explicitExte
         const bool sign = (s->format & 0x200) && (s->format & 0x3f) >= 0x34;
         s->fmt.pixel = sign ? VK_FORMAT_R8G8B8A8_SNORM : (s->format & 0x400) ? VK_FORMAT_R8G8B8A8_SRGB : VK_FORMAT_R8G8B8A8_UNORM;
     }
-    const bool guestTarget = forRendering && s->addr && !s->isDepth && !explicitExtent.width && !explicitExtent.height &&
-                             !explicitExtent.depth && (s->format == 0x001 || s->format == 0x01a);
-    if (guestTarget) {
+    const uint32_t colorHw = s->format & 0x3f;
+    const bool guestColor8 = forRendering && s->addr && !s->isDepth && !explicitExtent.width && !explicitExtent.height &&
+                             !explicitExtent.depth && (colorHw == 0x01 || colorHw == 0x1a);
+    if (guestColor8) {
         FormatInfo native = format_info(s->format, false);
         s->fmt = native;
         const auto depth = gfx::tv_color_depth(s->format, s->width, s->height, s->tileMode, s->scale);
@@ -854,7 +856,15 @@ void create_surface_image(Surface* s, bool forRendering, VkExtent3D explicitExte
         vkGetPhysicalDeviceFormatProperties(R.physicalDevice, s->fmt.pixel, &trial);
         const VkFormatFeatureFlags need = VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT | VK_FORMAT_FEATURE_TRANSFER_SRC_BIT |
                                           VK_FORMAT_FEATURE_TRANSFER_DST_BIT | VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT;
-        if ((trial.optimalTilingFeatures & need) != need) s->fmt = native;
+        const bool unsupported = (trial.optimalTilingFeatures & need) != need;
+        if (unsupported) s->fmt = native;
+        static std::unordered_set<uint64_t> logged;
+        const uint64_t key = (uint64_t(s->format) << 32) ^ (uint64_t(s->width) << 16) ^ uint64_t(s->height) ^
+                             (uint64_t(s->tileMode) << 8) ^ uint64_t(depth) ^ (unsupported ? 0x80ull : 0);
+        if (logged.insert(key).second)
+            LOG("[gfx] tv color %ux%u fmt %X tile %u scale %.2f depth %u convert %u%s",
+                s->width, s->height, s->format, s->tileMode, s->scale, unsigned(depth),
+                unsigned(s->fmt.convert), unsupported ? " (fallback native)" : "");
     }
     VkFormatProperties properties{}; vkGetPhysicalDeviceFormatProperties(R.physicalDevice,s->fmt.pixel,&properties);
     auto features=properties.optimalTilingFeatures;
