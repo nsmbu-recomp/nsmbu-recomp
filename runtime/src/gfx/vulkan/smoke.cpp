@@ -33,6 +33,7 @@
 
 #include "core/env.h"
 #include "gfx/aspect.h"
+#include "gfx/tv_color_depth.h"
 namespace gfxvk {
 extern uint64_t g_stat_full_checks, g_stat_uploads, g_stat_upload_bytes;
 void request_tv_dump(const std::string&,int);
@@ -845,7 +846,15 @@ int renderer_smoke_test() {
     auto* scaled=find_or_create_surface(d,true);
     require(scaled&&scaled->extent.width==64&&scaled->extent.height==64,"2x render target was not created at twice the guest size");
     upload_surface(scaled);
-    rgba_is(read_image(*scaled,VK_IMAGE_ASPECT_COLOR_BIT,4),rgba,"guest upload into a target created at 2x did not fill the image");
+    const uint32_t hostBpp=scaled->fmt.hostBytesPerBlock?scaled->fmt.hostBytesPerBlock:scaled->fmt.bytesPerBlock;
+    auto host=read_image(*scaled,VK_IMAGE_ASPECT_COLOR_BIT,hostBpp);
+    if(scaled->fmt.convert==Convert::RGBA8_RGBA16){
+     std::vector<uint8_t> guest(host.size()/2);
+     gfx::quantize_unorm16(host.data(),guest.data(),uint32_t(guest.size()));
+     rgba_is(guest,rgba,"guest upload into a target created at 2x did not fill the image");
+    }else{
+     rgba_is(host,rgba,"guest upload into a target created at 2x did not fill the image");
+    }
     set_res_scale(1);latch_res_scale();
     fprintf(stderr,"[renderer smoke] guest upload into a render target created at 2x passed\n");
    }
