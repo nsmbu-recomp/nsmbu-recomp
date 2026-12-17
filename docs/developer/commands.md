@@ -143,6 +143,11 @@ Right selects OK, then A.
 It skips that menu, so it is not this quit.
 `session.reload_pack()` leaves the live course and `goto`s the same pack again (Phase 1 level hot reload).
 Smoke: `python tools/scripting/reload_pack_smoke.py -s reload`.
+`session.soft_reload()` does the same re-enter, then teleports Mario back to the pre-reload pose (Phase 2a).
+Smoke: `python tools/scripting/soft_reload_smoke.py -s softreload`.
+`session.soft_reload(inplace=True)` keeps `CourseTask`, host-injects `courseN.bin` from the live `course_res_pack/<pack>.szs`, tears down non-player actors, rebuilds Bg tables, and re-enters MapActors (Phase 2b).
+Smoke: `python tools/scripting/soft_reload_inplace_smoke.py -s softreload2b`.
+Modified-pack demo: `python tools/scripting/soft_reload_modified_demo.py -s reloadmod`.
 Wait until the map has a node name, then wait 90 more frames before the screenshot.
 The first named frame can be black.
 

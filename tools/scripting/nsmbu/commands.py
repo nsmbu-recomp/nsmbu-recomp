@@ -174,6 +174,63 @@ def _field_pack(sample):
     return getattr(sample, "pack", None) or ""
 
 
+def soft_reload(
+    session,
+    pack=None,
+    area=None,
+    entrance=None,
+    restore_pose=True,
+    timeout=180,
+    inplace=False,
+):
+    """Soft reload a live course.
+
+    Phase 2a (default): leave/re-enter like reload_pack, then teleport Mario
+    back to the pre-reload pose.
+
+    Phase 2b (`inplace=True`): keep CourseTask, host-inject courseN.bin from the
+    live course_res_pack/<pack>.szs, rebuild Bg, and MapActor area-enter.
+    Nested archive tree holders may stay stale; course geometry comes from the
+    refreshed mpCourseArchiveRes.
+    """
+    import time
+
+    from .errors import GameError
+    from .formatting import Status
+    from .wait import POLL
+
+    if inplace:
+        exchange(session, {"cmd": "soft_reload_inplace"})
+        return Status(exchange(session, {"cmd": "status"}))
+
+    snap = Status(exchange(session, {"cmd": "status"}))
+    pose = None
+    if restore_pose and snap.player:
+        pose = (
+            float(snap.player.get("x", 0)),
+            float(snap.player.get("y", 0)),
+            float(snap.player.get("z", 0)),
+        )
+
+    after = reload_pack(
+        session, pack=pack, area=area, entrance=entrance, wait=True, timeout=timeout
+    )
+    if pose is None:
+        return after
+
+    deadline = time.monotonic() + float(timeout)
+    while True:
+        cur = Status(exchange(session, {"cmd": "status"}))
+        if cur.player and cur.course:
+            break
+        if time.monotonic() >= deadline:
+            raise GameError("soft_reload: no player after re-enter")
+        time.sleep(POLL)
+
+    teleport(session, pose[0], pose[1], pose[2])
+    return Status(exchange(session, {"cmd": "status"}))
+
+
 def teleport(session, x, y, z=None, player=0):
     """Snap the player to world coordinates. Omit z to keep the current height."""
     if z is None:

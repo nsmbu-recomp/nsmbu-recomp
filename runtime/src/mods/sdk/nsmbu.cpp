@@ -10,8 +10,10 @@
 #include <atomic>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <mutex>
 #include <string>
+#include <vector>
 
 extern "C" void nsmbu_fill_course_banner_digits(void);
 extern "C" void nsmbu_banner_entry_arm(void);
@@ -30,8 +32,13 @@ const uint32_t kCourseTimerSingleton = GD(0x101D15F4);
 const uint32_t kFieldGameSingleton = GD(0x101D1604);
 const uint32_t kPlayerMgrSingleton = GD(0x101E6994);
 const uint32_t kActorMgrSingleton = GD(0x101C30C8);
+const uint32_t kActorCreateMgrSingleton = GD(0x101C30C0);
 const uint32_t kProfileList = GD(0x101ED8DC);
 const uint32_t kActorMgrCreateLater = GC(0x02009954);
+const uint32_t kActorMgrDestroy = GC(0x020098A8);
+const uint32_t kActorCreateForAreaEnter = GC(0x0200684C);
+const uint32_t kActorCreateForAreaEnterB = GC(0x02006F18);
+constexpr uint32_t kCourseInfoEnterPathOff = 0x18u;
 const uint32_t kBossStartBattleEdDemo = GC(0x0202BFBC);
 const uint32_t kActorStatus = GD(0x101C30D0);
 const uint32_t kTypeInfoActor = GD(0x101E9CC0);
@@ -69,6 +76,21 @@ const uint32_t kSubjectMgr = GD(0x101D1874);
 const uint32_t kAreaTaskInstance = GD(0x101D1598);
 const uint32_t kCourseSelectMgr = GD(0x101CBE14);
 const uint32_t kRequestCourseOut = GC(0x024B77DC);
+const uint32_t kCourseDataInstance = GD(0x101DB048);
+const uint32_t kBgUnitTableMgrInstance = GD(0x101DAFC0);
+const uint32_t kCourseDataFileParse = GC(0x0269972C);
+const uint32_t kAreaTaskSetLoopType = GC(0x024B5B20);
+const uint32_t kBgUnitTableMgrInitialize = GC(0x0268E888);
+const uint32_t kHeapFree = GC(0x029F1748);
+const uint32_t kHeapFindContain = GC(0x02A0D45C);
+const uint32_t kHeapMgrInstance = GD(0x101E8040);
+const uint32_t kHeapAlloc = GC(0x029F1858);
+constexpr uint32_t kCourseDataFileBaseOff = 0x10u;
+constexpr uint32_t kCourseDataFileStride = 0x3B8u;
+constexpr uint32_t kBgUnitTableMgrFlatOff = 0x3B0u;
+constexpr uint32_t kBgUnitTableMgrGridOff = 0x40u;
+constexpr uint32_t kBgUnitTableMgrFileStride = 0xCu;
+constexpr uint32_t kBgUnitTableMgrLayerStride = 0x4u;
 constexpr uint32_t kMapPlayerProfile = 854u;
 constexpr uint32_t kPathNodeSize = 0x68u;
 const uint32_t kFlowVtbl = GD(0x10177E4C);
@@ -1098,6 +1120,327 @@ void fill_map_place(SceneReport& out) {
 
 bool leave_course(std::string& err) {
     return leave_course_impl(err);
+}
+
+// clearTables_ / buildLayerGrids_ overwrite slot pointers without freeing.
+bool free_bg_unit_table_mgr_slots_(uint32_t mgr, uint32_t table_off, std::string& err) {
+    for (uint32_t layer = 0; layer < 3u; ++layer) {
+        for (uint32_t file = 0; file < 4u; ++file) {
+            const uint32_t slot =
+                mgr + table_off + file * kBgUnitTableMgrFileStride + layer * kBgUnitTableMgrLayerStride;
+            uint32_t ptr = 0;
+            if (!guest::read_u32(slot, ptr, err)) return false;
+            if (ptr == 0) continue;
+            guest_call(t_guest_cpu, kHeapFree, {ptr});
+            if (!guest::write_u32(slot, 0, err)) return false;
+        }
+    }
+    return true;
+}
+
+// clearTables_ with param==0 uses HeapMgr current-heap (0x02A0D554). That is
+// often null on the scripting guest_call thread, so alloc returns 0 and the
+// zero-loop stores to EA 0. Pass the heap that owns a live flat mirror instead.
+bool bg_unit_table_mgr_heap_(uint32_t mgr, uint32_t& heap, std::string& err) {
+    heap = 0;
+    uint32_t heap_mgr = 0;
+    if (!guest::read_u32(kHeapMgrInstance, heap_mgr, err) || heap_mgr == 0) {
+        err = "no heap mgr";
+        return false;
+    }
+    for (uint32_t layer = 0; layer < 3u; ++layer) {
+        for (uint32_t file = 0; file < 4u; ++file) {
+            const uint32_t slot =
+                mgr + kBgUnitTableMgrFlatOff + file * kBgUnitTableMgrFileStride +
+                layer * kBgUnitTableMgrLayerStride;
+            uint32_t ptr = 0;
+            if (!guest::read_u32(slot, ptr, err)) return false;
+            if (ptr == 0) continue;
+            const uint32_t found = guest_call(t_guest_cpu, kHeapFindContain, {heap_mgr, ptr});
+            if (found == 0) continue;
+            heap = found;
+            return true;
+        }
+    }
+    err = "no bg flat heap";
+    return false;
+}
+
+// Mid-session loadCourseResPack needs ~48 MiB free on the course heap (outer
+// SZS still resident). Host-inject courseN.bin instead: read the live .szs,
+// Yaz0+SARC extract, guest_alloc + CourseDataFile::parse. Pa*/actor tree
+// holders stay (isArchiveResLoaded); bgdat layers stay until ResMgr unload.
+std::vector<uint8_t> yaz0_decode_(const std::vector<uint8_t>& in) {
+    if (in.size() < 16 || std::memcmp(in.data(), "Yaz0", 4) != 0) return in;
+    const size_t size =
+        (size_t)in[4] << 24 | (size_t)in[5] << 16 | (size_t)in[6] << 8 | (size_t)in[7];
+    std::vector<uint8_t> out;
+    out.reserve(size);
+    size_t i = 16;
+    while (out.size() < size && i < in.size()) {
+        const uint8_t code = in[i++];
+        for (int b = 0; b < 8 && out.size() < size; ++b) {
+            if (code & (0x80 >> b)) {
+                if (i >= in.size()) return {};
+                out.push_back(in[i++]);
+                continue;
+            }
+            if (i + 1 >= in.size()) return {};
+            const size_t dist = ((in[i] & 15) << 8 | in[i + 1]) + 1;
+            size_t len = in[i] >> 4;
+            i += 2;
+            if (!len) {
+                if (i >= in.size()) return {};
+                len = in[i++] + 0x12;
+            } else {
+                len += 2;
+            }
+            if (dist > out.size()) return {};
+            for (size_t k = 0; k < len && out.size() < size; ++k)
+                out.push_back(out[out.size() - dist]);
+        }
+    }
+    return out;
+}
+
+bool sarc_read_be_(const uint8_t* h, size_t n) {
+    return n >= 8 && h[6] == 0xFE;
+}
+
+uint16_t sarc_u16_(const uint8_t* h, size_t n, size_t at, bool be) {
+    if (at + 2 > n) return 0;
+    return be ? (uint16_t)(h[at] << 8 | h[at + 1]) : (uint16_t)(h[at + 1] << 8 | h[at]);
+}
+
+uint32_t sarc_u32_(const uint8_t* h, size_t n, size_t at, bool be) {
+    if (at + 4 > n) return 0;
+    return be ? (uint32_t)h[at] << 24 | (uint32_t)h[at + 1] << 16 | (uint32_t)h[at + 2] << 8 |
+                    (uint32_t)h[at + 3]
+              : (uint32_t)h[at + 3] << 24 | (uint32_t)h[at + 2] << 16 | (uint32_t)h[at + 1] << 8 |
+                    (uint32_t)h[at];
+}
+
+bool sarc_find_(const uint8_t* h, size_t n, const char* name, size_t* off, size_t* len) {
+    if (n < 0x20 || std::memcmp(h, "SARC", 4) != 0) return false;
+    const bool be = sarc_read_be_(h, n);
+    const uint32_t data = sarc_u32_(h, n, 0x0C, be);
+    const uint16_t count = sarc_u16_(h, n, 0x1A, be);
+    const size_t names = 0x20 + (size_t)count * 16 + 8;
+    const size_t name_len = std::strlen(name);
+    for (uint16_t k = 0; k < count; ++k) {
+        const size_t e = 0x20 + (size_t)k * 16;
+        const uint32_t attr = sarc_u32_(h, n, e + 4, be);
+        const uint32_t begin = sarc_u32_(h, n, e + 8, be);
+        const uint32_t end = sarc_u32_(h, n, e + 12, be);
+        const size_t at = names + (attr & 0xFFFFu) * 4;
+        if (at + name_len + 1 > n || std::memcmp(h + at, name, name_len + 1) != 0) continue;
+        if (end < begin) return false;
+        *off = (size_t)data + begin;
+        *len = end - begin;
+        return true;
+    }
+    return false;
+}
+
+bool read_file_bytes_(const std::string& path, std::vector<uint8_t>& out, std::string& err) {
+    FILE* f = std::fopen(path.c_str(), "rb");
+    if (!f) {
+        err = "can't open " + path;
+        return false;
+    }
+    if (std::fseek(f, 0, SEEK_END) != 0) {
+        std::fclose(f);
+        err = "seek failed " + path;
+        return false;
+    }
+    const long sz = std::ftell(f);
+    if (sz < 0 || sz > (64L << 20)) {
+        std::fclose(f);
+        err = "bad size " + path;
+        return false;
+    }
+    if (std::fseek(f, 0, SEEK_SET) != 0) {
+        std::fclose(f);
+        err = "rewind failed " + path;
+        return false;
+    }
+    out.resize((size_t)sz);
+    if (sz > 0 && std::fread(out.data(), 1, (size_t)sz, f) != (size_t)sz) {
+        std::fclose(f);
+        err = "read failed " + path;
+        return false;
+    }
+    std::fclose(f);
+    return true;
+}
+
+// Retail packs nest courseN.bin under a pack-named inner SARC; some edited
+// packs put course/courseN.bin at the outer SARC root.
+bool course_sarc_bytes_(const std::vector<uint8_t>& outer, const std::string& pack,
+                        std::vector<uint8_t>& course_sarc, std::string& err) {
+    if (outer.size() < 0x20 || std::memcmp(outer.data(), "SARC", 4) != 0) {
+        err = "pack is not SARC";
+        return false;
+    }
+    size_t off = 0, len = 0;
+    if (sarc_find_(outer.data(), outer.size(), "course/course1.bin", &off, &len)) {
+        course_sarc = outer;
+        return true;
+    }
+    if (!sarc_find_(outer.data(), outer.size(), pack.c_str(), &off, &len) ||
+        off > outer.size() || len > outer.size() - off) {
+        err = "no course archive in pack";
+        return false;
+    }
+    std::vector<uint8_t> nested(outer.begin() + (std::ptrdiff_t)off,
+                                outer.begin() + (std::ptrdiff_t)(off + len));
+    nested = yaz0_decode_(nested);
+    if (nested.size() < 0x20 || std::memcmp(nested.data(), "SARC", 4) != 0) {
+        err = "nested course archive is not SARC";
+        return false;
+    }
+    course_sarc = std::move(nested);
+    return true;
+}
+
+bool inject_course_bins_from_disk_(uint32_t heap, uint32_t course_data, uint32_t course_info,
+                                   std::string& err) {
+    if (heap == 0) {
+        err = "course bin inject needs heap";
+        return false;
+    }
+    uint8_t world = 0;
+    uint8_t course = 0;
+    if (!guest::read_u8(course_info + 0x10u, world, err)) return false;
+    if (!guest::read_u8(course_info + 0x11u, course, err)) return false;
+    if (!pack_bytes(world, course)) {
+        err = "bad pack";
+        return false;
+    }
+    std::string pack;
+    format_pack(world, course, pack);
+    const std::string path =
+        config::game_dir + "/content/Common/course_res_pack/" + pack + ".szs";
+
+    std::vector<uint8_t> raw;
+    if (!read_file_bytes_(path, raw, err)) return false;
+    std::vector<uint8_t> outer = yaz0_decode_(raw);
+    if (outer.empty()) {
+        err = "yaz0 decode failed";
+        return false;
+    }
+    std::vector<uint8_t> course_sarc;
+    if (!course_sarc_bytes_(outer, pack, course_sarc, err)) return false;
+
+    uint32_t parsed = 0;
+    for (uint32_t i = 0; i < 4u; ++i) {
+        char name[32];
+        std::snprintf(name, sizeof(name), "course/course%u.bin", i + 1u);
+        size_t off = 0, len = 0;
+        if (!sarc_find_(course_sarc.data(), course_sarc.size(), name, &off, &len)) continue;
+        if (off > course_sarc.size() || len == 0 || len > course_sarc.size() - off) {
+            err = std::string(name) + " bounds";
+            return false;
+        }
+        if (len > (4u << 20)) {
+            err = std::string(name) + " too large";
+            return false;
+        }
+        const uint32_t image_ea =
+            guest_call(t_guest_cpu, kHeapAlloc, {(uint32_t)len, heap, 4u});
+        if (image_ea == 0) {
+            err = std::string(name) + " alloc failed";
+            return false;
+        }
+        if (!guest::write_bytes(image_ea, course_sarc.data() + off, len, err)) {
+            guest_call(t_guest_cpu, kHeapFree, {image_ea});
+            return false;
+        }
+        const uint32_t file_ea = course_data + kCourseDataFileBaseOff + i * kCourseDataFileStride;
+        // loadCourseBin stores mIndex then parse; match that so getFile stays sane.
+        if (!guest::write_u32(file_ea, i, err)) {
+            guest_call(t_guest_cpu, kHeapFree, {image_ea});
+            return false;
+        }
+        guest_call(t_guest_cpu, kCourseDataFileParse, {file_ea, image_ea});
+        ++parsed;
+        std::fprintf(stderr, "[soft_reload] inject %s ea=%08x len=%zu\n", name, image_ea, len);
+    }
+    if (parsed == 0) {
+        err = "no courseN.bin in pack";
+        return false;
+    }
+    std::fprintf(stderr, "[soft_reload] pack=%s path=%s parsed=%u\n", pack.c_str(), path.c_str(),
+                 parsed);
+    return true;
+}
+
+bool soft_reload_inplace(std::string& err) {
+    if (!t_guest_cpu) {
+        err = "no guest cpu";
+        return false;
+    }
+    uint32_t area = 0;
+    if (!guest::read_u32(kAreaTaskInstance, area, err)) return false;
+    if (area == 0) {
+        err = "no course";
+        return false;
+    }
+    uint32_t course = 0;
+    if (!guest::read_u32(kCourseTaskInstance, course, err)) return false;
+    if (course == 0) {
+        err = "no course task";
+        return false;
+    }
+    uint32_t course_data = 0;
+    if (!guest::read_u32(kCourseDataInstance, course_data, err)) return false;
+    if (course_data == 0) {
+        err = "no course data";
+        return false;
+    }
+    uint32_t bg_mgr = 0;
+    if (!guest::read_u32(kBgUnitTableMgrInstance, bg_mgr, err)) return false;
+    if (bg_mgr == 0) {
+        err = "no bg unit table mgr";
+        return false;
+    }
+    uint32_t bg_heap = 0;
+    if (!bg_unit_table_mgr_heap_(bg_mgr, bg_heap, err)) return false;
+    uint32_t actor_mgr = 0;
+    if (!guest::read_u32(kActorMgrSingleton, actor_mgr, err) || actor_mgr == 0) {
+        err = "no actor mgr";
+        return false;
+    }
+    uint32_t actor_create = 0;
+    if (!guest::read_u32(kActorCreateMgrSingleton, actor_create, err) || actor_create == 0) {
+        err = "no actor create mgr";
+        return false;
+    }
+    uint32_t course_info = 0;
+    if (!guest::read_u32(kCourseInfo, course_info, err) || course_info == 0) {
+        err = "no course info";
+        return false;
+    }
+    uint32_t enter_path = 0;
+    if (!guest::read_u32(course_info + kCourseInfoEnterPathOff, enter_path, err)) return false;
+
+    // Host-read disk .szs → inject courseN.bin + parse (skips mid-session
+    // loadCourseResPack OOM). Then drop non-player actors, rebuild Bg, MapActor.
+    if (!inject_course_bins_from_disk_(bg_heap, course_data, course_info, err)) return false;
+    guest_call(t_guest_cpu, kActorMgrDestroy, {actor_mgr});
+    guest_call(t_guest_cpu, kAreaTaskSetLoopType, {area});
+    // Free live flats (+0x3B0) and grid roots (+0x40), then initialize with the
+    // owning heap so clearTables_ does not take the null current-heap path.
+    // Nested grid block buffers still leak until a proper grid dtor exists.
+    if (!free_bg_unit_table_mgr_slots_(bg_mgr, kBgUnitTableMgrFlatOff, err)) return false;
+    if (!free_bg_unit_table_mgr_slots_(bg_mgr, kBgUnitTableMgrGridOff, err)) return false;
+    guest_call(t_guest_cpu, kBgUnitTableMgrInitialize, {bg_mgr, bg_heap});
+    // Retail AreaTask prepare picks B when CourseInfo+0x18 == 3, else A.
+    if (enter_path == 3u)
+        guest_call(t_guest_cpu, kActorCreateForAreaEnterB, {actor_create});
+    else
+        guest_call(t_guest_cpu, kActorCreateForAreaEnter, {actor_create});
+    return true;
 }
 
 void scene_report(SceneReport& out) {

@@ -171,6 +171,27 @@ class Session:
             self, pack=pack, area=area, entrance=entrance, wait=wait, timeout=timeout
         )
 
+    def soft_reload(
+        self,
+        pack=None,
+        area=None,
+        entrance=None,
+        restore_pose=True,
+        timeout=180,
+        inplace=False,
+    ):
+        from . import commands
+
+        return commands.soft_reload(
+            self,
+            pack=pack,
+            area=area,
+            entrance=entrance,
+            restore_pose=restore_pose,
+            timeout=timeout,
+            inplace=inplace,
+        )
+
     def teleport(self, x, y, z=None, player=0):
         from . import commands
 

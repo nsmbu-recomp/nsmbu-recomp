@@ -181,7 +181,13 @@ grep -rn "setNextScene" vendor/decomp/include
 | `0x0269A244` | `CourseData::loadRecordCourseFiles` loop the four save-device slots | per world-course |
 | `0x0269A2DC` | `CourseData::getFile(index)`: null-safe pure getter, index clamp < 4 | used by map boot |
 | `0x029CB390` | world-map boot: pack name, mgr record lookup, `CourseData` fill | custom-courses consumers |
-| `0x024BDEF0` | map actor/area feed from `CourseData` slots | consumers |
+| `0x024BDEF0` | mid-`CourseTask::prepare` pack/file load (not MapActor spawn) | consumers |
+| `0x101C30C0` | `ActorCreateMgr::sInstance` (beside `ActorMgr` `0x101C30C8`) | MapActor spawn |
+| `0x02007A5C` | `ActorCreateMgr` per-frame / update (AreaTask calc) | MapActor spawn |
+| `0x0200684C` | `ActorCreateMgr` area-enter spawn path A | MapActor spawn |
+| `0x02006F18` | `ActorCreateMgr` area-enter spawn path B | MapActor spawn |
+| `0x02004C84` | spawn one actor from `MapActorData` | MapActor spawn |
+| `0x02004EC4` | MapActor box/region walk → spawn-one | MapActor spawn |
 | `f_029D3150` | pack loader keyed by `world-course` name through the personal savedata mgr | course open (`load_pack`) |
 | `0x029E2924` | verify a `SaveData` block CRC trailer | all loads |
 | `0x029E2994` | recompute and store a `SaveData` block CRC trailer | all saves |

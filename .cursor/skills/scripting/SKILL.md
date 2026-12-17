@@ -189,6 +189,8 @@ session.log(tag="scripting", lines=40)
 session.leave()
 session.goto("1-1")
 session.reload_pack()  # leave + re-enter current pack (Phase 1 hot reload)
+session.soft_reload()  # same, then teleport back to the old pose (Phase 2a)
+session.soft_reload(inplace=True)  # keep CourseTask; inject courseN.bin + Bg (Phase 2b)
 session.ui()
 session.actors(limit=16, radius=400)
 nsmbu.profile_name(467)  # English name from actor_profiles.json

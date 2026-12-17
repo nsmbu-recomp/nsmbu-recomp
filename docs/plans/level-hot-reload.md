@@ -49,18 +49,44 @@ Challenge mode and `ChallengeResCacheMgr` stay out of scope for v1.
 
 ## Phase 2: soft reload
 
-Soft reload is decomp-gated.
 Goal: reload inner `courseN.bin` / bgdat layers into live `CourseDataFile` slots, then rebuild Bg and MapActors without destroying `CourseTask`.
 
-Required symbols before coding Phase 2:
+### Phase 2a (shipped)
 
+`session.soft_reload()` re-enters the pack like `reload_pack`, then teleports Mario back to the pre-reload pose.
+It still destroys `CourseTask` through leave/re-enter.
+Use it when an edited `.szs` must load and Mario should stay near the edit point.
+Smoke: `python tools/scripting/soft_reload_smoke.py -s softreload`.
+
+### Phase 2b (in-place, decomp-gated)
+
+Host path: `session.soft_reload(inplace=True)` / guest cmd `soft_reload_inplace`.
+It keeps `CourseTask` / `AreaTask` and runs:
+
+1. Host-read `course_res_pack/<pack>.szs`, Yaz0+SARC extract `course/courseN.bin`, `guest_alloc` on the Bg flat-owning heap, `CourseDataFile::parse` (`0x0269972C`) per slot
+2. `ActorMgr::destroy` (`0x020098A8`) on `0x101C30C8` (keeps players / mounted Yoshi)
+3. `AreaTask::setLoopType` (`0x024B5B20`)
+4. Free live `BgUnitTableMgr` flat mirrors (`+0x3B0`) and grid roots (`+0x40`) via heap free `0x029F1748`
+5. `BgUnitTableMgr::initialize` (`0x0268E888`) with the heap that owned a live flat (`0x02A0D45C`)
+6. `ActorCreateMgr::createForAreaEnter_` (`0x0200684C`) or `createForAreaEnterB_` (`0x02006F18`) when `CourseInfo+0x18 == 3`
+
+Mid-session `ResMgr::loadCourseResPack` needs ~48 MiB free (outer SZS still resident) and fails on the live course heap, so Phase 2b injects `courseN.bin` from disk instead.
+Retail packs nest those bins under a pack-named inner SARC; some edited packs put `course/courseN.bin` at the outer root.
+`clearTables_` / `buildLayerGrids_` overwrite slot pointers without freeing.
+With `param == 0`, `clearTables_` resolves the current heap via `0x02A0D554` on HeapMgr `0x101E8040`; that is often null on the scripting `guest_call` thread, so alloc returns 0 and the zero-loop stores to EA 0.
+Nested grid block buffers still leak until a grid dtor exists.
+Nested ResMgr tree holders and bgdat layers may stay stale when `isArchiveResLoaded` is true.
+Smoke: `python tools/scripting/soft_reload_inplace_smoke.py -s softreload2b`.
+Modified-pack demo: `python tools/scripting/soft_reload_modified_demo.py -s reloadmod`.
+
+Still open before a finished in-place product:
+
+- Nested `BgUnitGrid` block-buffer free (top-level slots are freed; inner `0x200` cells still leak)
 - `AreaTask` area reset or recreate paths
-- Bg unit rebuild from course blocks
-- MapActor spawn from `CourseDataFile::cBlock_MapActor`
-- Explicit `ResMgr::unload` for pack keys that survive a partial reload
+- Explicit `ResMgr::unload` (`0x029D3D48`) / `remove` (`0x029D3FE4`) for nested pack keys / bgdat that stay in the tree
+- Full mid-session `loadCourseResPack` when a large free heap is available
 - `ChallengeResCacheMgr` behavior when a course archive stays on a cache heap
 
-Until those bodies exist, treat soft reload as research only.
 Do not call `ResMgr::loadCourseResPack` from a mod without the `setCourse_Story` → `CourseTask` path.
 
 ## Failure modes

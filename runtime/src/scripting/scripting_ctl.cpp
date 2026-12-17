@@ -76,7 +76,18 @@ std::deque<PictureWait> g_pictures;
 std::deque<std::string> g_out_lines;
 std::atomic<bool> g_quit{false};
 
-enum class GuestOp { Status, Leave, Goto, Ui, Actors, Teleport, DebugDump, ForceDamage, BossDemo };
+enum class GuestOp {
+    Status,
+    Leave,
+    Goto,
+    Ui,
+    Actors,
+    Teleport,
+    DebugDump,
+    ForceDamage,
+    BossDemo,
+    SoftReloadInplace,
+};
 
 struct GuestJob {
     int id = 0;
@@ -434,6 +445,11 @@ void handle_request(const mods::json::Value& req) {
     if (cmd == "leave") {
         std::lock_guard<std::mutex> lk(g_mu);
         g_jobs.push_back(GuestJob{id, GuestOp::Leave, {}});
+        return;
+    }
+    if (cmd == "soft_reload_inplace") {
+        std::lock_guard<std::mutex> lk(g_mu);
+        g_jobs.push_back(GuestJob{id, GuestOp::SoftReloadInplace, {}});
         return;
     }
     if (cmd == "press") {
@@ -819,6 +835,15 @@ void run_leave(const GuestJob& job) {
     queue_line(response_ok(job.id));
 }
 
+void run_soft_reload_inplace(const GuestJob& job) {
+    std::string err;
+    if (!mods::scene::soft_reload_inplace(err)) {
+        queue_line(response_err(job.id, err.empty() ? "soft_reload_inplace failed" : err));
+        return;
+    }
+    queue_line(response_ok(job.id));
+}
+
 void run_goto(const GuestJob& job) {
     std::string err;
     if (!mods::scene::open_place_at(job.code, job.area, job.entrance, err)) {
@@ -903,6 +928,8 @@ void guest_service() {
             }
         } else if (job.op == GuestOp::Leave)
             run_leave(job);
+        else if (job.op == GuestOp::SoftReloadInplace)
+            run_soft_reload_inplace(job);
         else if (job.op == GuestOp::Goto)
             run_goto(job);
         else if (job.op == GuestOp::Teleport)

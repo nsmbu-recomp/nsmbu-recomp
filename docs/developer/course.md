@@ -592,13 +592,24 @@ save device, not from the pack:
 Consumers read the slots through `CourseData::getFile(index)`
 (`0x0269A2DC`; null-safe pure read that returns the slot whose
 `cBlock_AreaData` block pointer at `+0x28` is set).
-Two consumers are known today:
 
-- `0x024BDEF0` — feeds map actor/area setup from the slots,
-- `0x029CB390` — world-map boot does the same dance: build the
-  `world-course` pack name, ask the personal savedata manager for the
-  record, instance `CourseData`, load the four files, then register
-  the map actors of every loaded slot against the map.
+`CourseDataFile::getMapActor` (`0x02699C08`) only serves the MapActor type
+`0x1E6` area-hook path in `AreaTask` (`setupMapActorAreaHook_1E6` /
+`findMapActorAreaHook_1E6ForCurrentArea`).
+It is not the level sprite spawn path.
+Level MapActor spawn goes through singleton `0x101C30C0`
+(`ActorCreateMgr`, beside `ActorMgr::sInstance` at `0x101C30C8`):
+
+- Area enter (~`0x024B5D30`): `0x0200684C` or `0x02006F18`.
+- AreaTask calc (`0x024B75A8`): per-frame `0x02007A5C` (walks parse-built
+  MapActor tables at CourseDataFile `+0xb8` / `+0x1b8`).
+- Spawn one from `MapActorData`: `0x02004C84` → `ActorMgr::createImmediately`
+  (`0x02009A58`), profile via `MapActor::cProfileID` (`0x101ECD8C`).
+- Box / region walk that calls spawn-one: `0x02004EC4`.
+
+`0x024BDEF0` is mid-`CourseTask::prepare` pack/file load, not MapActor spawn.
+World-map boot at `0x029CB390` still loads the four course files and registers
+map actors for every loaded slot against the map.
 
 ## What this means for a modified level file
 
@@ -727,8 +738,9 @@ not just the `actor/` file.
 
 The useful next targets are:
 
-- `CourseTask` constructor, destructor, and `f_024BD86C` in full.
-- `AreaTask` constructor, destructor, and area reset paths.
+- `ActorCreateMgr` MapActor spawn chain (`0x02007A5C`, `0x0200684C` /
+  `0x02006F18`, spawn-one `0x02004C84`, box walk `0x02004EC4`).
+- `AreaTask` area reset or recreate paths for in-place soft reload.
 - Course heap ownership for the archive holders.
 - The challenge cache path through `ChallengeResCacheMgr`.
 - Whether any persistent heap keeps a `ResHolder` for an actor or tileset.

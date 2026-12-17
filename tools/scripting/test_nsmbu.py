@@ -190,6 +190,99 @@ class Calls(unittest.TestCase):
         self.assertEqual(after.pack, "1-1")
         self.assertTrue(after.course)
 
+    def test_soft_reload_restores_pose(self):
+        phase = {"name": "course"}
+
+        def fake(session, payload):
+            self.seen.append(payload)
+            cmd = payload["cmd"]
+            if cmd == "status":
+                if phase["name"] == "course":
+                    return {
+                        "ok": True,
+                        "frame": 10,
+                        "step": 10,
+                        "scene": "CourseTask",
+                        "course": True,
+                        "map": False,
+                        "pack": "1-1",
+                        "course_file": 1,
+                        "entrance": 0,
+                        "player": {"x": 600.0, "y": -848.0, "z": 3000.0},
+                    }
+                if phase["name"] == "left":
+                    return {
+                        "ok": True,
+                        "frame": 20,
+                        "step": 20,
+                        "scene": "CourseSelect",
+                        "course": False,
+                        "map": True,
+                        "pack": "1-1",
+                        "player": None,
+                    }
+                return {
+                    "ok": True,
+                    "frame": 30,
+                    "step": 30,
+                    "scene": "CourseTask",
+                    "course": True,
+                    "map": False,
+                    "pack": "1-1",
+                    "course_file": 1,
+                    "entrance": 0,
+                    "player": {"x": 100.0, "y": -200.0, "z": 3000.0},
+                }
+            if cmd == "leave":
+                phase["name"] = "left"
+                return {"ok": True}
+            if cmd == "goto":
+                phase["name"] = "back"
+                return {"ok": True}
+            if cmd == "teleport":
+                return {"ok": True}
+            return {"ok": True}
+
+        nsmbu.commands.exchange = fake
+        after = self.session.soft_reload(timeout=5)
+        tele = next(p for p in self.seen if p["cmd"] == "teleport")
+        self.assertEqual(tele["x"], 600.0)
+        self.assertEqual(tele["y"], -848.0)
+        self.assertEqual(tele["z"], 3000.0)
+        self.assertEqual(after.pack, "1-1")
+
+    def test_soft_reload_inplace(self):
+        def fake(session, payload):
+            self.seen.append(payload)
+            cmd = payload["cmd"]
+            if cmd == "status":
+                return {
+                    "ok": True,
+                    "frame": 10,
+                    "step": 10,
+                    "scene": "CourseTask",
+                    "course": True,
+                    "map": False,
+                    "pack": "1-1",
+                    "course_file": 1,
+                    "entrance": 0,
+                    "player": {"x": 600.0, "y": -848.0, "z": 3000.0},
+                }
+            if cmd == "soft_reload_inplace":
+                return {"ok": True}
+            return {"ok": True}
+
+        nsmbu.commands.exchange = fake
+        after = self.session.soft_reload(inplace=True)
+        self.assertEqual(
+            self.seen[0],
+            {"cmd": "soft_reload_inplace"},
+        )
+        self.assertEqual(after.pack, "1-1")
+        self.assertTrue(after.course)
+        self.assertFalse(any(p.get("cmd") == "leave" for p in self.seen))
+        self.assertFalse(any(p.get("cmd") == "goto" for p in self.seen))
+
     def test_open_entrance_flags(self):
         from nsmbu import game
 

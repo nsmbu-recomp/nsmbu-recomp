@@ -102,6 +102,23 @@ Host file opens see the new bytes.
 Course-heap teardown drops archive holders.
 When `area` / `entrance` are omitted, the call keeps `course_file` and `entrance` from status.
 Smoke: `python tools/scripting/reload_pack_smoke.py -s reload`.
+
+Phase 2a restores Mario's world pose after that re-enter:
+
+```python
+session.soft_reload()
+```
+
+Phase 2b keeps `CourseTask` and reloads the live course pack in place:
+
+```python
+session.soft_reload(inplace=True)
+```
+
+It host-injects `courseN.bin` from the live `course_res_pack/<pack>.szs`, destroys non-player actors, rebuilds Bg tables, and re-runs MapActor area-enter.
+Nested ResMgr tree holders and bgdat layers may stay stale.
+Smoke: `python tools/scripting/soft_reload_inplace_smoke.py -s softreload2b`.
+Modified-pack demo: `python tools/scripting/soft_reload_modified_demo.py -s reloadmod`.
 Design notes: [level hot reload](../../plans/level-hot-reload.md).
 
 ## Teleport in a course
