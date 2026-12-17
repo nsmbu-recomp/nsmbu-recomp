@@ -684,6 +684,8 @@ int renderer_smoke_test() {
     const float changedColor[4]={1,0,0,1};const uint8_t changedBytes[4]={255,0,0,255};
     clear_image(*mipTarget,changedColor);
     auto* rebuilt=sampled_texture(words,false);
+    require(rebuilt->layout==VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+            "mip-only rebuild left the assembled chain in a transfer layout");
     rgba_is(read_image(*rebuilt,VK_IMAGE_ASPECT_COLOR_BIT,4,1),changedBytes,"mip-only write did not rebuild the sampled chain");
     fprintf(stderr,"[renderer smoke] GPU-rendered mip chain/base preservation/mip-only refresh passed\n");
    }

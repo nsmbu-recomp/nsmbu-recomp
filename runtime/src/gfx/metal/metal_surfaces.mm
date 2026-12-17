@@ -529,9 +529,14 @@ uint64_t g_stat_full_checks, g_stat_uploads, g_stat_invalidates, g_stat_invalida
 
 // Companion mip chains: preserve AGL's own blurred levels instead of sampling only level 0.
 // Based on GreenNaugahyde/ZeldaWWHDRecompAndroid commit 73b54e1, adapted to Metal.
+// NSMBU_NO_RT_MIPS presence turns them off; NSMBU_NO_RT_MIPS=0 forces them on (same as Vulkan).
+static bool rt_mips_off() {
+    if (const char* e = env::NO_RT_MIPS()) return std::strcmp(e, "0") != 0;
+    return false;
+}
+
 static Surface* with_mip_chain(Surface* s, const SurfaceDesc& d) {
-    static const bool off = env::NO_RT_MIPS() != nullptr;
-    if (off || !s || !s->tex || s->mips != 1 || d.mips <= 1 || s->fmt.depth || s->fmt.compressed ||
+    if (rt_mips_off() || !s || !s->tex || s->mips != 1 || d.mips <= 1 || s->fmt.depth || s->fmt.compressed ||
         s->fmt.kind != FormatInfo::FLOAT || s->tex.textureType != MTLTextureType2D || s->slices != 1) return s;
     uint32_t w = (uint32_t)s->tex.width, h = (uint32_t)s->tex.height, full = 1;
     while ((std::max(w, h) >> full) > 0) full++;
