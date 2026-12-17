@@ -9,6 +9,48 @@ import re
 
 FUNC_RE = re.compile(r"^void (f_[0-9A-F]{8}(?:_orig)?)\(Cpu\* __restrict c\) \{$")
 
+# Decomp // Address: markers that begin after a stray insn merged into the prior recomp slot.
+VERIFY_GEN_REMAP = {
+    0x024B5B84: (0x024B5B80, 1),
+}
+
+
+def _skip_leading_stmts(body, count):
+    if count <= 0:
+        return body
+    lines = body.splitlines(keepends=True)
+    out = []
+    skipped = 0
+    past_brace = False
+    for line in lines:
+        if not past_brace:
+            out.append(line)
+            if line.rstrip().endswith("{"):
+                past_brace = True
+            continue
+        if skipped < count and line.strip():
+            skipped += 1
+            continue
+        out.append(line)
+    return "".join(out)
+
+
+def _remap_body(body, gen_addr, addr, skip_stmts):
+    body = _skip_leading_stmts(body, skip_stmts)
+    body = re.sub(
+        r"^void f_%08X\(" % gen_addr,
+        "void f_%08X(" % addr,
+        body,
+        count=1,
+        flags=re.M,
+    )
+    body = body.replace(
+        "PPC_ENTER(0x%08Xu)" % gen_addr,
+        "PPC_ENTER(0x%08Xu)" % addr,
+        1,
+    )
+    return body
+
 
 class GenIndex:
     def __init__(self, gen_dir):
@@ -42,8 +84,16 @@ class GenIndex:
             os.makedirs(os.path.dirname(cache), exist_ok=True)
             pickle.dump(self.loc, open(cache, "wb"))
 
+    def has(self, addr):
+        gen_addr, _skip = VERIFY_GEN_REMAP.get(addr, (addr, 0))
+        return gen_addr in self.loc
+
     def text(self, addr):
-        fn, a, b, _orig = self.loc[addr]
+        gen_addr, skip = VERIFY_GEN_REMAP.get(addr, (addr, 0))
+        fn, a, b, _orig = self.loc[gen_addr]
         with open(os.path.join(self.gen_dir, fn)) as f:
             f.seek(a)
-            return f.read(b - a)
+            body = f.read(b - a)
+        if gen_addr != addr:
+            body = _remap_body(body, gen_addr, addr, skip)
+        return body

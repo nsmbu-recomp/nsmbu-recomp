@@ -58,6 +58,10 @@ static float g_last_f;
 static uint32_t g_trap;
 static int g_candidate;
 static volatile sig_atomic_t g_in_fault;
+// Runaway decomp bodies can fault across guest space or record forever; cap
+// so a single -n 100 trial cannot grow into multi-GB RSS.
+static constexpr size_t kMaxGuestPages = 1u << 15; // 32k pages ≈ 256MB mapped
+static constexpr size_t kMaxCallRecs = 1u << 20;    // ~1M call records
 
 static uint64_t mix(uint64_t x) {
     x += 0x9E3779B97F4A7C15ull;
@@ -98,6 +102,13 @@ static Page* materialize(uint32_t ea) {
     uint32_t page = ea & ~0xFFFu;
     auto it = g_pages.find(page);
     if (it != g_pages.end()) return &it->second;
+    if (g_pages.size() >= kMaxGuestPages) {
+        fprintf(stderr,
+                "verify: guest page budget exceeded (%zu pages) at %08X — "
+                "runaway body?\n",
+                g_pages.size(), page);
+        exit(1);
+    }
     void* mem = mmap((void*)(uintptr_t)page, 4096, PROT_READ | PROT_WRITE,
                      MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
     if (mem != (void*)(uintptr_t)page) {
@@ -216,6 +227,13 @@ extern "C" void vm_dcbz(uint32_t ea) {
 }
 
 static void record(Cpu* c, uint32_t target) {
+    if (g_calls.size() >= kMaxCallRecs) {
+        fprintf(stderr,
+                "verify: call-record budget exceeded (%zu) target %08X — "
+                "runaway body?\n",
+                g_calls.size(), target);
+        exit(1);
+    }
     CallRec rec{};
     rec.target = target;
     for (int i = 0; i < 8; i++) {
@@ -242,6 +260,16 @@ extern "C" void vm_import(Cpu* c, const char* name) {
             vm_st8(dst + i, val);
         c->r[3] = dst;
         record(c, 0xF0D46869u);
+        return;
+    }
+    if (strcmp(name, "imp_coreinit_OSBlockMove") == 0) {
+        const uint32_t dst = c->r[3];
+        const uint32_t src = c->r[4];
+        const uint32_t size = c->r[5];
+        for (uint32_t i = 0; i < size; ++i)
+            vm_st8(dst + i, vm_ld8(src + i));
+        c->r[3] = dst;
+        record(c, 0xC0D0F722u);
         return;
     }
     uint32_t h = 2166136261u;
@@ -402,6 +430,12 @@ static void write_guest_be32(uint32_t ea, uint32_t value) {
     }
 }
 
+static void write_guest_f32(uint32_t ea, float value) {
+    uint32_t bits;
+    memcpy(&bits, &value, 4);
+    write_guest_be32(ea, bits);
+}
+
 static bool same_calls(const std::vector<CallRec>& a, const std::vector<CallRec>& b) {
     if (a.size() != b.size()) return false;
     for (size_t i = 0; i < a.size(); i++) {
@@ -431,6 +465,9 @@ static Cpu make_cpu(const VerifyRow& row, uint32_t n) {
 
 static bool returns_match(const VerifyRow& row, const Cpu& a, const Cpu& b) {
     if (row.ret_bits == 0) return true;
+    if (row.ret_bits == -4) {
+        return a.r[3] == b.r[3] && a.r[4] == b.r[4];
+    }
     if (row.ret_bits < 0) {
         float x = (float)a.f[1].ps0, y = (float)b.f[1].ps0;
         uint32_t bx, by;
@@ -504,13 +541,133 @@ static bool one_input(const VerifyRow& row, uint32_t n, int verbose, char* why, 
             slot->initial[off + (uint32_t)i] = be[i];
         }
     }
+    if (strstr(row.name, "loadCourseGridMeta") != nullptr) {
+        constexpr uint32_t mgr_ea = 0x7E600000u;
+        constexpr uint32_t kGetFile = 0x0269A2DCu;
+        constexpr uint32_t kCallsPerFile = 13u; /* getFile + 4 * (noop + prepare + OSBlockMove) */
+
+        for (uint32_t off = 0; off < 0x500u; off += 0x1000u)
+            materialize(mgr_ea + off);
+        in.r[3] = mgr_ea;
+
+        for (uint32_t file = 0; file < 4u; ++file) {
+            const uint32_t call_idx = file * kCallsPerFile;
+            const uint32_t file_ea = (uint32_t)hash3(g_seed, call_idx, kGetFile);
+            const uint32_t image_base = 0x7E800000u + file * 0x200u;
+            for (uint32_t page_off = 0; page_off < 0x200u; page_off += 0x1000u)
+                materialize(image_base + page_off);
+            write_guest_be32(file_ea + 4u, image_base);
+
+            for (uint32_t layer = 0; layer < 4u; ++layer) {
+                const uint32_t str_ea = image_base + layer * 0x20u;
+                Page* str_page = materialize(str_ea);
+                const uint32_t str_off = str_ea & 0xFFFu;
+                const char fill = static_cast<char>('a' + (layer & 3u));
+                str_page->mem[str_off] = (uint8_t)fill;
+                str_page->initial[str_off] = (uint8_t)fill;
+                str_page->mem[str_off + 1u] = 0u;
+                str_page->initial[str_off + 1u] = 0u;
+
+                const uint32_t slot_ea = mgr_ea + 0xf0u + file * 0xb0u + layer * 0x2cu;
+                const uint32_t dest_ea = 0x7EA00000u + (file * 4u + layer) * 0x40u;
+                materialize(dest_ea + 0x3fu);
+                write_guest_be32(slot_ea + 0u, dest_ea);
+                write_guest_be32(slot_ea + 8u, 0x40u);
+            }
+        }
+
+        write_guest_be32(0x101DB048u, 0x7E610000u);
+        materialize(0x7E610000u);
+    }
+    if (strstr(row.name, "AreaTask::setLoopType") != nullptr) {
+        constexpr uint32_t area_task_ea = 0x7E000000u;
+        constexpr uint32_t course_info_ea = 0x7E100000u;
+        constexpr uint32_t course_data_ea = 0x7E300000u;
+        constexpr uint32_t options_ea = 0x7E400000u;
+        constexpr uint32_t area_block_ea = 0x7E410000u;
+
+        for (uint32_t off = 0; off < 0xC00u; off += 0x1000u)
+            materialize(area_task_ea + off);
+        materialize(course_info_ea);
+        for (uint32_t off = 0; off < 0xF00u; off += 0x1000u)
+            materialize(course_data_ea + off);
+        materialize(options_ea);
+        materialize(area_block_ea);
+        in.r[3] = area_task_ea;
+
+        write_guest_be32(0x101D18ECu, course_info_ea);
+        const uint32_t file_index = (uint32_t)(hash3(g_seed, n, 88ull) % 4u);
+        {
+            const uint32_t file_no_ea = course_info_ea + 0x12u;
+            Page* info = materialize(file_no_ea);
+            const uint32_t file_off = file_no_ea & 0xFFFu;
+            const uint8_t file_byte = (uint8_t)file_index;
+            info->mem[file_off] = file_byte;
+            info->initial[file_off] = file_byte;
+        }
+
+        write_guest_be32(0x101DB048u, course_data_ea);
+
+        const uint32_t file_ea = course_data_ea + 0x10u + file_index * 0x3B8u;
+        materialize(file_ea + 0x28u);
+        write_guest_be32(file_ea + 0x28u, area_block_ea);
+        write_guest_be32(file_ea + 0x8u, options_ea);
+
+        const uint16_t loop_val =
+            (uint16_t)((hash3(g_seed, n, 89ull) & 1u) ? 0x0001u : 0x0000u);
+        {
+            const uint32_t loop_ea = options_ea + 8u;
+            Page* opt = materialize(loop_ea);
+            const uint32_t loop_off = loop_ea & 0xFFFu;
+            opt->mem[loop_off] = (uint8_t)(loop_val >> 8);
+            opt->mem[loop_off + 1u] = (uint8_t)loop_val;
+            opt->initial[loop_off] = (uint8_t)(loop_val >> 8);
+            opt->initial[loop_off + 1u] = (uint8_t)loop_val;
+        }
+    }
+    if (strstr(row.name, "AreaTask::getLoopPosX") != nullptr) {
+        constexpr uint32_t area_task_ea = 0x7E000000u;
+        for (uint32_t off = 0; off < 0x800u; off += 0x1000u)
+            materialize(area_task_ea + off);
+        in.r[3] = area_task_ea;
+
+        const uint32_t loop_type = (uint32_t)(hash3(g_seed, n, 90ull) % 2u);
+        write_guest_be32(area_task_ea + 0x72Cu, loop_type);
+        if (loop_type != 0u) {
+            const float min_x =
+                (float)((int32_t)(hash3(g_seed, n, 91ull) % 200u) - 100);
+            const float span =
+                10.0f + (float)(hash3(g_seed, n, 92ull) % 100u);
+            write_guest_f32(area_task_ea + 0x71Cu, min_x);
+            write_guest_f32(area_task_ea + 0x724u, min_x + span);
+        }
+    }
     Cpu left = in, right = in;
     g_calls.clear();
     g_candidate = 0;
+    if (row.addr == 0x0269972Cu && n == 0 && g_seed == 1) {
+        const uint32_t img = in.r[4];
+        fprintf(stderr, "parse debug (before orig): pair1=%08X/%08X\n", vm_ld32(img + 8),
+                vm_ld32(img + 12));
+    }
     row.orig(&left);
     if (g_trap) {
         snprintf(why, why_n, "trap %08X", g_trap);
         return false;
+    }
+    if (row.addr == 0x0269972Cu && n == 0 && g_seed == 1) {
+        const uint32_t self = in.r[3];
+        const uint32_t img = in.r[4];
+        fprintf(stderr, "parse debug (orig): blk0=%08X blk1=%08X b8_0=%08X b8_1=%08X\n",
+                vm_ld32(self + 4u), vm_ld32(self + 8u), vm_ld32(self + 0xb8u),
+                vm_ld32(self + 0xbcu));
+    }
+    const uint32_t orig_block1 =
+        row.addr == 0x0269972Cu ? vm_ld32(left.r[3] + 0x8u) : 0u;
+    uint8_t orig_bytes[4] = {};
+    if (row.addr == 0x0269972Cu) {
+        for (int b = 0; b < 4; b++)
+            orig_bytes[b] = vm_ld8(left.r[3] + 0x8u + (uint32_t)b);
     }
     auto od = diff_of(false, in.r[1]);
     auto oc = g_calls;
@@ -524,6 +681,22 @@ static bool one_input(const VerifyRow& row, uint32_t n, int verbose, char* why, 
     row.cand(&right);
     g_candidate = 0;
     unprotect();
+    if (row.addr == 0x0269972Cu && n == 0 && g_seed == 1) {
+        const uint32_t self = in.r[3];
+        fprintf(stderr, "parse debug (cand): blk1=%08X b8_0=%08X b8_1=%08X\n", vm_ld32(self + 8u),
+                vm_ld32(self + 0xb8u), vm_ld32(self + 0xbcu));
+    }
+    const uint32_t self_ea = in.r[3];
+    const uint32_t cand_block1 =
+        row.addr == 0x0269972Cu ? vm_ld32(self_ea + 0x8u) : 0u;
+    if (verbose && row.addr == 0x0269972Cu) {
+        const uint32_t ea = self_ea + 0x0Bu;
+        Page* pg = materialize(ea);
+        const uint32_t off = ea & 0xFFFu;
+        fprintf(stderr, "  mBlock[1] @self %08X word orig %08X cand %08X byte@%08X init %02X orig %02X cand %02X\n",
+                self_ea, orig_block1, cand_block1, ea, (unsigned)pg->initial[off],
+                (unsigned)orig_bytes[3], (unsigned)vm_ld8(ea));
+    }
     if (g_trap) {
         snprintf(why, why_n, "trap %08X", g_trap);
         return false;
@@ -557,6 +730,23 @@ static bool one_input(const VerifyRow& row, uint32_t n, int verbose, char* why, 
     if (od != cd) {
         uint32_t ea = od.empty() ? (cd.empty() ? 0 : cd[0].first) : od[0].first;
         snprintf(why, why_n, "mem %08X", ea);
+        if (verbose) {
+            auto find = [](const std::vector<std::pair<uint32_t, uint8_t>>& v, uint32_t ea) {
+                for (const auto& p : v)
+                    if (p.first == ea) return p.second;
+                return (uint8_t)0xFF;
+            };
+            fprintf(stderr, "  mem od %zu cd %zu ea %08X byte orig %02X cand %02X\n", od.size(),
+                    cd.size(), ea, find(od, ea), find(cd, ea));
+            size_t i = 0;
+            while (i < od.size() && i < cd.size() && od[i] == cd[i]) i++;
+            if (i < od.size() || i < cd.size()) {
+                uint32_t oea = i < od.size() ? od[i].first : 0;
+                uint32_t cea = i < cd.size() ? cd[i].first : 0;
+                fprintf(stderr, "  mem first mismatch @%zu orig %08X:%02X cand %08X:%02X\n", i, oea,
+                        i < od.size() ? od[i].second : 0, cea, i < cd.size() ? cd[i].second : 0);
+            }
+        }
         return false;
     }
     return true;

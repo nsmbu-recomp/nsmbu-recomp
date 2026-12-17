@@ -6,6 +6,7 @@
 
 #include "harness_api.h"
 
+extern "C" uint8_t vm_ld8(uint32_t ea);
 extern "C" void vm_st8(uint32_t ea, uint8_t v);
 
 /* Harness stand-in for tools/decomp_build/include/decomp_guest.h.
@@ -67,6 +68,16 @@ inline void apply_import_side_effect(uint32_t fn) {
         const uint32_t size = c->r[5];
         for (uint32_t i = 0; i < size; ++i)
             vm_st8(dst + i, val);
+        c->r[3] = dst;
+        return;
+    }
+    /* coreinit OSBlockMove import; BgUnitTableMgr::loadCourseGridMeta_ (`0x0268E224`). */
+    if (fn == 0xC0D0F722u) {
+        const uint32_t dst = c->r[3];
+        const uint32_t src = c->r[4];
+        const uint32_t size = c->r[5];
+        for (uint32_t i = 0; i < size; ++i)
+            vm_st8(dst + i, vm_ld8(src + i));
         c->r[3] = dst;
     }
 }

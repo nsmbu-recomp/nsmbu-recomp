@@ -27,6 +27,7 @@ INC = [
     "-I" + os.path.join(_third, "sead/packages/agl/include"),
     "-I" + os.path.join(_third, "sead/packages/nw_ptcl/library/include"),
     "-Ivendor/decomp/include",
+    "-Ivendor/decomp/lib/G3d/include",
     "-Ivendor/decomp/lib/ffl/include",
     "-Ivendor/decomp/lib/sead/engine/library/include",
 ]
@@ -132,7 +133,7 @@ def main():
         else:
             line = ["c++", "-std=c++20", "-O2", "-Wno-unused-function"] + FP + INC
             if guest:
-                line += GUEST
+                line += GUEST + ["-fno-exceptions", "-fno-rtti"]
             line += ["-c", src, "-o", obj]
         sh(line)
         objs.append(obj)

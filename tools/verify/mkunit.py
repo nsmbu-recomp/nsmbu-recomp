@@ -33,6 +33,8 @@ WIDTH = {
     "f64": ("f64", 64, "f64"),
     "double": ("f64", 64, "double"),
     "void": ("void", 0, "void"),
+    "u64": ("u64", 64, "u64"),
+    "s64": ("s64", 64, "s64"),
 }
 
 
@@ -69,7 +71,27 @@ def ret_bits(kind, bits):
         return -3
     if kind == "bool":
         return 8
+    if kind == "u64":
+        return -4
     return 32 if bits >= 32 else bits
+
+
+def strip_ctor_initializer(head):
+    depth = 0
+    i = 0
+    while i < len(head):
+        ch = head[i]
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+        elif ch == ":" and depth == 0:
+            if i + 1 < len(head) and head[i + 1] == ":":
+                i += 2
+                continue
+            return head[:i].strip()
+        i += 1
+    return head
 
 
 def parse_funcs(path):
@@ -97,14 +119,15 @@ def parse_funcs(path):
         i = j + 1
         if "{" not in text or ";" in text.split("{", 1)[0]:
             continue
-        head = text.split("{", 1)[0].strip()
+        head = strip_ctor_initializer(text.split("{", 1)[0].strip())
         sig = SIG_RE.match(head)
         if not sig:
             raise SystemExit("mkunit: cannot parse %s at %08X: %s" % (path, addr, head))
+        is_static = bool(re.search(r"\bstatic\b", head))
         ret_s = (sig.group(1) or "").strip()
         name, params = sig.group(2).strip(), sig.group(3).strip()
         ret_s = ret_s.replace("static", "").replace("inline", "").replace("virtual", "").strip()
-        found.append((addr, ret_s, name, params, path))
+        found.append((addr, ret_s, name, params, path, is_static))
     return found
 
 
@@ -181,12 +204,12 @@ def param_type(part):
     return m.group(1).strip()
 
 
-def wrapper(ret_s, name, params):
+def wrapper(ret_s, name, params, is_static=False):
     kind, bits, _ctype = classify(ret_s)
     cls, method = (name.rsplit("::", 1) if "::" in name else (None, name))
     exprs = []
     masks = [0] * 8
-    islot = 1 if cls else 0
+    islot = 0 if (cls and is_static) else (1 if cls else 0)
     fslot = 1
     for part in split_params(params):
         raw = drop_default(part)
@@ -209,12 +232,14 @@ def wrapper(ret_s, name, params):
         islot += 1
     call_args = ", ".join(exprs)
     lines = ["    vm_bind(c);"]
-    if cls:
+    if cls and not is_static:
         lines.append("    auto* self = reinterpret_cast<%s*>((uintptr_t)c->r[3]);" % cls)
         if method == cls.split("::")[-1]:
             call = "new (self) %s(%s)" % (method, call_args)
         else:
             call = "self->%s(%s)" % (method, call_args)
+    elif cls:
+        call = "%s(%s)" % (name, call_args)
     else:
         call = "%s(%s)" % (method, call_args)
     if kind == "void":
@@ -228,6 +253,17 @@ def wrapper(ret_s, name, params):
         lines.append("    bool result = (%s);" % call)
         lines.append("    if (c->r[3] == r3_in)")
         lines.append("        c->r[3] = (uint32_t)result;")
+    elif kind == "ptr":
+        lines.append(
+            "    c->r[3] = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(%s));"
+            % call
+        )
+    elif kind == "u64":
+        lines.append("    {")
+        lines.append("        const u64 result = (%s);" % call)
+        lines.append("        c->r[3] = static_cast<uint32_t>(result >> 32);")
+        lines.append("        c->r[4] = static_cast<uint32_t>(result);")
+        lines.append("    }")
     else:
         lines.append("    c->r[3] = (uint32_t)(%s);" % call)
     return "\n".join(lines), masks, ret_bits(kind, bits)
@@ -236,6 +272,39 @@ def wrapper(ret_s, name, params):
 def bank_of(ptype):
     kind, _bits, _c = classify(ptype)
     return "f" if kind in ("f32", "f64") else "i"
+
+
+def resolve_include(inc_line):
+    m = re.match(r'#include\s*[<"]([^>"]+)[>"]', inc_line.strip())
+    if not m:
+        return None
+    rel = m.group(1)
+    for base in (
+        os.path.join(ROOT, "vendor", "decomp", "include"),
+        os.path.join(ROOT, "runtime", "include"),
+    ):
+        path = os.path.join(base, rel)
+        if os.path.isfile(path):
+            return path
+    return None
+
+
+def static_from_headers(includes, addr):
+    for inc in includes:
+        path = resolve_include(inc)
+        if not path:
+            continue
+        lines = open(path).read().splitlines()
+        for i, line in enumerate(lines):
+            m = ADDR_RE.match(line.strip())
+            if not m or int(m.group(1), 16) != addr:
+                continue
+            for j in range(i + 1, min(i + 6, len(lines))):
+                s = lines[j].strip()
+                if not s or s.startswith("//"):
+                    continue
+                return bool(re.search(r"\bstatic\b", s))
+    return False
 
 
 def read_unit(path):
@@ -291,8 +360,8 @@ def main():
     )
     rows = []
     sites = []
-    for addr, ret_s, name, params, _path in funcs:
-        if addr not in gen.loc:
+    for addr, ret_s, name, params, _path, is_static in funcs:
+        if not gen.has(addr):
             raise SystemExit("mkunit: %08X is not in %s" % (addr, a.gen))
         body = rewrite(gen.text(addr), addr)
         body = body.replace("f_%08X_orig" % addr, "f_%08X" % addr, 1)
@@ -301,7 +370,9 @@ def main():
                 sites.append(site)
         orig.append(body)
         orig.append("")
-        body, masks, rbits = wrapper(ret_s, name, params)
+        if not is_static and "::" in name:
+            is_static = static_from_headers(includes, addr)
+        body, masks, rbits = wrapper(ret_s, name, params, is_static)
         cand.append("extern \"C\" void cand_%08X(Cpu* c) {" % addr)
         cand.append(body)
         cand.append("}")
@@ -316,7 +387,7 @@ def main():
         orig.insert(3, "static void %s(Cpu* c) { (void)c; }" % site)
     # f_ declarations belong with the table, which is C++ and calls the C originals.
     table = ['#include "harness_api.h"', ""]
-    for addr, _r, _n, _p, _path in funcs:
+    for addr, _r, _n, _p, _path, _static in funcs:
         table.append("extern \"C\" void f_%08X(Cpu*);" % addr)
         table.append("extern \"C\" void cand_%08X(Cpu*);" % addr)
     table.append("VerifyRow g_verify_rows[] = {")

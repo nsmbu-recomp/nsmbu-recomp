@@ -50,6 +50,7 @@ src/game/CourseCameraProjectionCtrl.cpp
 src/game/CourseFieldGameApply.cpp
 src/game/CourseOwnerSingleton.cpp
 src/game/CourseTask.cpp
+src/game/CourseTaskRegisterCourseArchiveFile.cpp
 src/game/CourseTimer.cpp
 src/game/FieldGameData.cpp
 src/game/PlayerCourseHud.cpp
