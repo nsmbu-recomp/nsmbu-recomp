@@ -8,7 +8,7 @@ Each update opens with a short summary, then New, Changed, and Fixed.
 
 ## [Unreleased]
 
-Press <kbd>L</kbd> for a debug dump, the Peach's Castle finale intro starts when you walk in, directed course boots use `--open` with `--save` only, the game no longer crashes mid-course on some actor updates, backgrounds stay correct after pipes and level finishes on strict Android GPUs, and high-resolution course clouds keep smooth shadows (#77, #137, #69).
+Press <kbd>L</kbd> for a debug dump, the Peach's Castle finale intro starts when you walk in, directed course boots use `--open` with `--save` only, the game no longer crashes mid-course on some actor updates, Mali phones skip render-target mip chains that corrupted backgrounds after pipes (#137), and high-resolution course clouds keep smooth shadows (#77, #69).
 
 ### New
 
@@ -38,7 +38,10 @@ Press <kbd>L</kbd> for a debug dump, the Peach's Castle finale intro starts when
   The game no longer stops with a crash while actors update during a course.
   That includes a long finale session and chaining courses.
 
-- **Backgrounds after a pipe or a level finish.** The background and terrain no longer glitch or turn black when you leave a pipe or finish a level on Android (#137).
+- **Backgrounds after a pipe or a level finish on Mali (#137).**
+  On Mali GPUs, the game skips render-target mip chains that left backgrounds and terrain corrupted after a pipe exit or a level finish.
+  Set `NSMBU_NO_RT_MIPS=0` only when you need those chains for debugging.
+  A Mali phone retest is still open.
 
 - **Course cloud sampling above 720p (#69).**
   At Internal resolution above 720p, soft-cloud BC samples use a stronger mip bias so atlas steps do not thicken into banding.

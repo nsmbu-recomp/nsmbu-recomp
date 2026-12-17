@@ -265,11 +265,22 @@ Surface* surface_from_depth_buffer(uint32_t addr, uint32_t* firstSlice, uint32_t
 static uint64_t sparse_hash(Surface* s);
 uint64_t g_stat_full_checks, g_stat_uploads, g_stat_invalidates, g_stat_invalidated_surfaces, g_stat_upload_bytes;
 
+// Mid-draw RT mip assembly still corrupts on Mali (#137). Default off there; NSMBU_NO_RT_MIPS=0 forces on.
+static bool rt_mips_off() {
+    if (const char* e = env::NO_RT_MIPS()) return std::strcmp(e, "0") != 0;
+    if (R.properties.vendorID != 0x13B5u) return false;
+    static bool logged = false;
+    if (!logged) {
+        logged = true;
+        LOG("[gfx] render-target mip chains off on Mali (NSMBU_NO_RT_MIPS=0 forces them on)");
+    }
+    return true;
+}
+
 static Surface* with_mip_chain(Surface* s, const SurfaceDesc& d) {
-    static const bool off = env::NO_RT_MIPS() != nullptr;
     uint32_t mips = d.mips;
-    if (off || mips <= 1 || s->fmt.depth || s->fmt.compressed || s->fmt.kind != FormatInfo::FLOAT || s->imageType != VK_IMAGE_TYPE_2D || s->arrayLayers != 1 ||
-        s->mips != 1 || !s->image)
+    if (rt_mips_off() || mips <= 1 || s->fmt.depth || s->fmt.compressed || s->fmt.kind != FormatInfo::FLOAT ||
+        s->imageType != VK_IMAGE_TYPE_2D || s->arrayLayers != 1 || s->mips != 1 || !s->image)
         return s;
     const uint32_t w = s->extent.width, h = s->extent.height;
     uint32_t full = 1;
@@ -310,7 +321,12 @@ static Surface* with_mip_chain(Surface* s, const SurfaceDesc& d) {
         s->mipChain = std::move(chain);
         s->mipChainSeq = ~0ull;
     }
-    if (s->mipChainSeq == key) return c;
+    constexpr auto shaderStages = VK_PIPELINE_STAGE_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+    if (s->mipChainSeq == key) {
+        if (c->layout != VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL)
+            transition_image(c, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, shaderStages, VK_ACCESS_SHADER_READ_BIT);
+        return c;
+    }
     transition_image(s, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_READ_BIT);
     for (uint32_t l = 1; l < mips && l < 16; l++)
         if (levels[l]) transition_image(levels[l], VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_READ_BIT);
@@ -357,12 +373,12 @@ static Surface* with_mip_chain(Surface* s, const SurfaceDesc& d) {
     derive_dependency(c->use, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_READ_BIT, true);
     c->layout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
     // Another unit (or the vertex stage) may already have bound a source for sampling in this draw.
-    constexpr auto shaderStages = VK_PIPELINE_STAGE_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
     transition_image(s, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, shaderStages, VK_ACCESS_SHADER_READ_BIT);
     for (uint32_t l = 1; l < mips && l < 16; l++)
         if (levels[l])
             transition_image(levels[l], VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, shaderStages,
                              VK_ACCESS_SHADER_READ_BIT);
+    transition_image(c, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, shaderStages, VK_ACCESS_SHADER_READ_BIT);
     s->mipChainSeq = key;
     static int logged = 0;
     if (logged++ < 8) LOG("[gfx] mip chain for %08X %ux%u: %u levels, %u of them the game's own", s->addr, w, h, mips, fromGame);

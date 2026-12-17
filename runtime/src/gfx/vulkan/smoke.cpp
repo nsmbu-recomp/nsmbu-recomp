@@ -673,6 +673,8 @@ int renderer_smoke_test() {
             "mip chain left the render target in a transfer layout");
     require(mipTarget->layout==VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
             "mip chain left the game mip surface in a transfer layout");
+    require(sampledMip->layout==VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+            "mip chain left the assembled chain in a transfer layout");
     const uint8_t mipBytes[4]={0,255,0,255};
     rgba_is(read_image(*sampledMip,VK_IMAGE_ASPECT_COLOR_BIT,4,1),mipBytes,
         "fixed-LOD rendered mip readback differs");
