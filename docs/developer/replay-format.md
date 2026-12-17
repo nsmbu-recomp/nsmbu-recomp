@@ -1,11 +1,12 @@
 # Replay file format
 
-A `.replay` file in this repo is a plain text input log, not the game's binary `RPRH` replay.
-The course playtests point `NSMBU_REPLAY_INPUT` at the files under `tools/replay/`.
-`NSMBU_RECORD_INPUT` still writes the same format when that variable is set.
-`just replay PATH` plays a file and opens its `course=` pack.
+A `.replay` file is a plain text input log, not the game's binary `RPRH` replay.
+Checked-in course timelines live as Python modules under `tools/scripting/replays/`.
+`just replay 1-1` materializes that module to a temp `.replay` and sets `NSMBU_REPLAY_INPUT`.
+`NSMBU_RECORD_INPUT` still writes the same text format when that variable is set.
+`just replay PATH` plays an ad-hoc file and opens its `course=` pack.
 `--uncapped` sets `NSMBU_UNCAPPED=1`.
-`just record NAME` starts the debug game and sets `NSMBU_RECORD_INPUT` to `tools/replay/NAME.replay`.
+`just record NAME` starts the debug game and sets `NSMBU_RECORD_INPUT` to `.tmp/replay/NAME.replay`.
 A course token such as `1-1` opens that course and sets `NSMBU_RECORD_COURSE`.
 
 The file holds initial config lines, then one line for each change of the pad state in a course.

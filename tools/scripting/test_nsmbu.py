@@ -910,6 +910,7 @@ class SessionFlag(unittest.TestCase):
         here = nsmbu.SCRIPTS_DIR
         self.assertTrue(nsmbu.sessions._owns_session_flag(os.path.join(here, "status.py")))
         self.assertFalse(nsmbu.sessions._owns_session_flag(os.path.join(here, "test_nsmbu.py")))
+        self.assertFalse(nsmbu.sessions._owns_session_flag(os.path.join(here, "test_ground_shift.py")))
         self.assertFalse(nsmbu.sessions._owns_session_flag(os.path.join(here, "nsmbu", "__init__.py")))
         self.assertFalse(nsmbu.sessions._owns_session_flag("/tmp/status.py"))
 

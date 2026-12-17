@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Play a .replay file in the debug game."""
+"""Play a course pad timeline in the debug game."""
 import os
 import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 LAUNCH = os.path.join(ROOT, "tools", "run", "launch.py")
+SCRIPTS = os.path.join(ROOT, "tools", "scripting")
 sys.path.insert(0, os.path.join(ROOT, "tools", "lib"))
+sys.path.insert(0, SCRIPTS)
 import slot
 
 _COURSE_EQ = re.compile(r"^course=(\S+)")
@@ -40,17 +42,39 @@ def course_from_replay(path):
     return None
 
 
-def resolve_replay(token):
+def resolve_file(token):
+    """Return an existing .replay path, or None when the token is not a file."""
     names = [token]
     if not os.path.isabs(token):
         names.append(os.path.join(ROOT, token))
-        names.append(os.path.join(ROOT, "tools", "replay", token))
-        if not token.endswith(".replay"):
-            names.append(os.path.join(ROOT, "tools", "replay", token + ".replay"))
     for name in names:
         if os.path.isfile(name):
             return os.path.abspath(name)
-    sys.exit(f"missing replay file {token}")
+    return None
+
+
+def resolve_catalog(token):
+    """Materialize a checked-in Python timeline, or None when unknown."""
+    import replays
+
+    key = token
+    if key.endswith(".replay"):
+        key = os.path.splitext(os.path.basename(key))[0]
+    if key not in replays.CATALOG:
+        return None
+    path = replays.materialize(replays.load(key))
+    return path, key
+
+
+def resolve_replay(token):
+    """Return (path, course_hint). course_hint is set for catalog names."""
+    path = resolve_file(token)
+    if path is not None:
+        return path, None
+    catalog = resolve_catalog(token)
+    if catalog is not None:
+        return catalog
+    sys.exit(f"missing replay {token}")
 
 
 def split_tail(args):
@@ -102,14 +126,14 @@ def parse_args(argv):
             rest.append(arg)
         i += 1
     if replay is None:
-        sys.exit("usage: just replay FILE [--uncapped]")
+        sys.exit("usage: just replay NAME|FILE [--uncapped]")
     return replay, uncapped, rest
 
 
 def plan(argv):
     replay, uncapped, rest = parse_args(argv)
-    path = resolve_replay(replay)
-    file_course = course_from_replay(path)
+    path, catalog_course = resolve_replay(replay)
+    file_course = catalog_course or course_from_replay(path)
     implied = file_course if file_course and valid_pack(file_course) else None
     launch_args, chosen = launch_command(rest, implied)
     if not chosen:

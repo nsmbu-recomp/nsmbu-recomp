@@ -42,7 +42,10 @@ def _owns_session_flag(argv0):
     main = os.path.abspath(argv0)
     if os.path.dirname(main) != paths.SCRIPTS_DIR:
         return False
-    return os.path.basename(main) not in ("test_nsmbu.py", "__init__.py")
+    name = os.path.basename(main)
+    if name == "__init__.py" or name.startswith("test_"):
+        return False
+    return True
 
 
 def _take_session_args(argv):

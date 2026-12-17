@@ -342,8 +342,10 @@ These are separate from scripted headless boots and appear in benches and device
 
 ## Course replay playtests
 
-`replay-1-1` and `replay-2-1` play the pad logs in `tools/replay/`.
-Each of those cases opens the `course=` pack, sets `NSMBU_REPLAY_INPUT` to that file, and copies `nsmbu/shadercache` into the case user folder when it exists.
+`replay-1-1` and `replay-2-1` play the pad timelines in `tools/scripting/replays/`.
+Each of those cases opens the `course=` pack.
+It materializes a temp `.replay` for `NSMBU_REPLAY_INPUT`.
+It copies `nsmbu/shadercache` into the case user folder when that cache exists.
 `replay-bug-1` opens `2-1` with the intro skip, quits with `leave`, and requires the map player to stand on `W201`.
 The run passes when the log reports `player state matched`.
 `[prof]` lines in the case log are the course measurement.
@@ -352,7 +354,7 @@ The window stays off screen unless you pass `--show`.
 
 The `.replay` format is a text input log; [replay-format.md](replay-format.md) lists each line, key, and field.
 `NSMBU_RECORD_INPUT` still writes one line each time the pad changes when that variable is set.
-`just record NAME` sets that variable to `tools/replay/NAME.replay` and starts the debug game.
+`just record NAME` sets that variable to `.tmp/replay/NAME.replay` and starts the debug game.
 The step count starts when in-level play begins (`AreaTask` is live), then follows guest logic steps (one per simulation tick, not per rendered frame).
 Metadata lines are `key=value`; `#` starts a comment.
 `course=` names the course the playtest opens.

@@ -1,53 +1,30 @@
 #!/usr/bin/env python3
 """Measure the 1-1 ground step at 120 fps from the course replay.
 
-The script plays tools/replay/1-1.replay. It captures six TV frames after
+    python tools/scripting/ground_shift.py -s ground
+
+Plays the checked-in 1-1 pad timeline. Captures six TV frames after
 player x passes 1500, then prints the yellow ? block's min-x deltas.
 
 class: sample      about 4 px on each present
 class: logic-step  about 8 px (one logic step)
 class: split       about 32 px (blend box and logic step disagree)
 """
+
 import argparse
 import os
-import subprocess
 import sys
 import tempfile
+import time
 
 from PIL import Image
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-REPLAY = os.path.join(ROOT, "tools", "replay", "1-1.replay")
-FRAME_COUNT = 6
-
-GAME_SCRIPT = """
-import os
-import time
 import nsmbu
+import replays
 
-session = nsmbu.session(os.environ["GROUND_SHIFT_SESSION"])
-paths = os.environ["GROUND_SHIFT_FRAMES"].split("|")
-session.open("1-1")
-try:
-    seen = None
-    hit = None
-    for _ in range(160):
-        st = session.status()
-        player = st.player
-        if player and st.pack == "1-1":
-            x = player.get("x") or 0
-            if seen is not None and x > 1500 and x > seen + 4:
-                hit = st
-                print("HIT", st, flush=True)
-                break
-            seen = x
-        time.sleep(0.15)
-    if hit is None:
-        raise SystemExit("camera not scrolling")
-    print(session.picture(*paths), flush=True)
-finally:
-    session.close()
-"""
+session = nsmbu.session("ground")
+
+FRAME_COUNT = 6
 
 
 def yellow_min_x(image):
@@ -103,39 +80,53 @@ def frame_paths():
     return [os.path.join(directory, f"p{index}.png") for index in range(FRAME_COUNT)]
 
 
-def capture(session):
-    paths = frame_paths()
-    env = os.environ.copy()
-    env["NSMBU_REPLAY_INPUT"] = REPLAY
-    env["NSMBU_INTERP_FPS"] = "120"
-    env["NSMBU_UNCAPPED"] = "0"
-    env["GROUND_SHIFT_FRAMES"] = "|".join(paths)
-    env["GROUND_SHIFT_SESSION"] = session
-    scripting = os.path.join(ROOT, "tools", "scripting")
-    env["PYTHONPATH"] = scripting + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
-    completed = subprocess.run(
-        [sys.executable, "-"],
-        input=GAME_SCRIPT,
-        text=True,
-        env=env,
-        cwd=ROOT,
-    )
-    if completed.returncode != 0:
-        return completed.returncode
-    return report(paths)
+def capture(paths):
+    os.environ["NSMBU_REPLAY_INPUT"] = replays.materialize(replays.load("1-1"))
+    os.environ["NSMBU_INTERP_FPS"] = "120"
+    os.environ["NSMBU_UNCAPPED"] = "0"
+    session.open("1-1")
+    try:
+        session.fail_when(nsmbu.left_course, "mario died")
+        session.fail_when(nsmbu.left_pack("1-1"), "left 1-1")
+        session.watch(quiet=5)
+        seen = None
+        hit = None
+        deadline = time.monotonic() + 90
+        while time.monotonic() < deadline:
+            st = session.status()
+            session.pulse(st)
+            player = st.player
+            if player and st.pack == "1-1":
+                x = player.get("x") or 0
+                if seen is not None and x > 1500 and x > seen + 4:
+                    hit = st
+                    print("HIT", st, flush=True)
+                    break
+                seen = x
+            time.sleep(0.15)
+        if hit is None:
+            raise SystemExit("camera not scrolling")
+        print(session.picture(*paths), flush=True)
+    finally:
+        session.close()
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Measure the 1-1 ground step at 120 fps.")
-    parser.add_argument("--measure", nargs="+", metavar="PNG", help="measure these frames and skip the game")
-    parser.add_argument("--session", default="ground")
+    parser = argparse.ArgumentParser(
+        description="Measure the 1-1 ground step at 120 fps."
+    )
+    parser.add_argument(
+        "--measure",
+        nargs="+",
+        metavar="PNG",
+        help="measure these frames and skip the game",
+    )
     args = parser.parse_args(argv)
     if args.measure:
         return report(args.measure)
-    if not os.path.isfile(REPLAY):
-        print(f"missing replay file {REPLAY}", file=sys.stderr)
-        return 1
-    return capture(args.session)
+    paths = frame_paths()
+    capture(paths)
+    return report(paths)
 
 
 if __name__ == "__main__":

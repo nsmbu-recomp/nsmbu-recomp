@@ -30,12 +30,12 @@ launch *args:
     python3 tools/run/launch.py {{ args }}
 
 [group('run')]
-[doc('Play tools/replay/….replay; add --uncapped for no frame cap')]
+[doc('Play a course pad timeline (1-1, 2-1, or a .replay file); --uncapped skips the frame cap')]
 replay *args:
     python3 tools/run/replay.py {{ args }}
 
 [group('run')]
-[doc('Save inputs to tools/replay/NAME.replay')]
+[doc('Save inputs to .tmp/replay/NAME.replay')]
 record name *args:
     python3 tools/run/record.py {{ name }} {{ args }}
 

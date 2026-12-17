@@ -15,7 +15,7 @@ def output_path(token):
     if os.path.isabs(token) or "/" in token or "\\" in token:
         path = os.path.abspath(token)
     else:
-        path = os.path.join(ROOT, "tools", "replay", token)
+        path = os.path.join(ROOT, ".tmp", "replay", token)
     if not path.endswith(".replay"):
         path += ".replay"
     return path

@@ -19,8 +19,8 @@ just run
 just launch
 just launch -- --open 1-1
 just launch -- --open 1-2 --save 2
-just replay tools/replay/1-1.replay
-just replay tools/replay/1-1.replay --uncapped
+just replay 1-1
+just replay 1-1 --uncapped
 just record door 1-1
 ```
 
@@ -149,26 +149,28 @@ The 2026-12-12 quit is in [Native boot skip](../modding/intro-skip.md#map-return
 
 ## Replay
 
-`just replay tools/replay/1-1.replay` plays that file in the debug game.
-The same command with a bare name, `just replay 1-1`, uses `tools/replay/1-1.replay`.
-It sets `NSMBU_REPLAY_INPUT` to the file and opens the `course=` pack with `--open`.
-`--uncapped` sets `NSMBU_UNCAPPED=1`: one game step per picture and no frame cap.
+`just replay 1-1` plays the checked-in pad timeline in [tools/scripting/replays/](../../tools/scripting/replays/).
+Launch materializes a temp `.replay` text file.
+It sets `NSMBU_REPLAY_INPUT` and opens the `course=` pack.
+`--uncapped` sets `NSMBU_UNCAPPED=1`.
+That run takes one game step per picture and drops the frame cap.
+Pass a path to play an ad-hoc `.replay` file instead of a catalog name.
 Other words go to `tools/run/launch.py`, as in `just replay 1-1 -- --trace`.
 A file with no `course=` line needs a course token such as `1-1`.
 
-`tools/replay/ground_shift.py` captures the 1-1 camera unlock at 120 fps.
-It plays `tools/replay/1-1.replay` and prints the yellow-block deltas from that unlock.
+`python tools/scripting/ground_shift.py -s ground` captures the 1-1 camera unlock at 120 fps.
+It plays the 1-1 timeline and prints the yellow-block deltas from that unlock.
 The steady camera step is in [Frame rate](framerate.md#measured-ground-step).
 
 ## Record
 
-`just record NAME` starts the debug game and writes pad input to `tools/replay/NAME.replay`.
+`just record NAME` starts the debug game and writes pad input to `.tmp/replay/NAME.replay`.
 `just record door 1-1` opens course `1-1` and stores that name in the file's `course=` line.
-`just record 1-1` writes `tools/replay/1-1.replay` and opens course `1-1`.
+`just record 1-1` writes `.tmp/replay/1-1.replay` and opens course `1-1`.
 The game replaces that file when the course starts.
 A path that contains a directory writes that path.
 Other words go to `tools/run/launch.py`, as in `just record door 1-1 -- --trace`.
-`just replay NAME` plays the file.
+`just replay NAME` plays a catalog timeline or an ad-hoc file.
 
 ## Headless boot
 
@@ -176,8 +178,8 @@ Other words go to `tools/run/launch.py`, as in `just record door 1-1 -- --trace`
 Set `NSMBU_EXIT_AT_FRAME` or the script refuses.
 `NSMBU_PRESS` and `NSMBU_STICK` are the pad timeline.
 Custom checks belong in their own file under `tools/scripting/` and import `nsmbu` (live checks use `session.open()` and `-s NAME`; see the scripting skill).
-Course pad logs live in `tools/replay/`.
-`just replay` plays one of those files.
+Course pad timelines live in `tools/scripting/replays/`.
+`just replay 1-1` plays one of those.
 
 ## Decomp compare
 

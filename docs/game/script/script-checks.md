@@ -17,6 +17,7 @@ Host-only tests (`ctest`, installer) stay in [automation.md](../../developer/aut
 | Headless frame dump | env `NSMBU_EXIT_AT_FRAME` | process exits | `headless_boot.py` | name arg |
 | Invisible Bowser ([#77](https://github.com/nsmbu-recomp/nsmbu-recomp/issues/77)) | `8-43` area 3 entrance 11 | profile 374/725 in the final arena; do not use entrance 7 on directed open | `bowser_bridge.py` | `-s bowser77` |
 | Noclip does not kill | `1-1` | stays in the course below the floor, then rises | `noclip_alive.py` | `-s noclip` |
+| 1-1 ground step at 120 fps | `1-1` | yellow-block deltas / `class:` line | `ground_shift.py` | `-s ground` |
 
 Run with `-s NAME` unless the script fixes the session (last column).
 
@@ -52,13 +53,14 @@ Environment variables for headless timelines: [automation.md](../../developer/au
 
 ## Replays and measurements
 
-| File | Course | Use |
+| Source | Course | Use |
 | --- | --- | --- |
-| `tools/replay/1-1.replay` | `1-1` | scroll camera / `[prof]` course measure |
-| `tools/replay/2-1.replay` | `2-1` | second world replay |
-| `tools/replay/ground_shift.py` | `1-1` | camera unlock / yellow-block deltas |
+| `tools/scripting/replays/course_1_1.py` | `1-1` | scroll camera / `[prof]` course measure |
+| `tools/scripting/replays/course_2_1.py` | `2-1` | second world replay |
 
-Set `NSMBU_REPLAY_INPUT` to a replay path for headless or launch runs ([replay-format.md](../../developer/replay-format.md)).
+`just replay 1-1` materializes the Python timeline to a temp `.replay` for `NSMBU_REPLAY_INPUT`.
+See [replay-format.md](../../developer/replay-format.md).
+The ground-step check is `tools/scripting/ground_shift.py` above.
 
 ## Before you write a new script
 
