@@ -1558,15 +1558,36 @@ bool skip_boss_demo_land(std::string& err) {
         guest::write_f32(demo + 0x180Cu, 1000.f, local);
         guest::write_f32(demo + 0x1810u, 1000.f, local);
     }
-    // Phase 9 waits on +0x1842 then walks Mario to demo+0x181C.
-    if (phase >= 9) {
+    // Late BattleEd gates (USA 1.3.0 execute 0x020933A0). Flag/phase only —
+    // never teleport Mario; BattleEd's own setControlDemoWalk owns position.
+    //   9: +0x1842, then phase=10
+    //  10: +0x1843, then phase=11
+    //  11: one-shot → 12; 12: walk targets → 13
+    if (phase == 9) {
         if (!guest::write_u8(demo + 0x1842u, 1, err)) return false;
-        float walk_x = 0.f;
-        if (guest::read_f32(demo + 0x181Cu, walk_x, local) && std::isfinite(walk_x)) {
-            // Bias matches FinalKoopaDemo phase-9 rodata add at 0x10016A68.
-            constexpr float kWalkBias = 24.f;
-            cheats::teleport(walk_x + kWalkBias, -768.f, 3000.f, 0);
+        if (!guest::write_u32(demo + kFinalKoopaDemoPhase, 10u, err)) return false;
+        phase = 10;
+    }
+    if (phase == 10) {
+        if (!guest::write_u8(demo + 0x1843u, 1, err)) return false;
+        if (!guest::write_u32(demo + kFinalKoopaDemoPhase, 11u, err)) return false;
+        phase = 11;
+    }
+    if (phase == 11) {
+        if (!guest::write_u32(demo + kFinalKoopaDemoPhase, 12u, err)) return false;
+        phase = 12;
+    }
+    if (phase == 12) {
+        uint32_t mgr = 0;
+        uint32_t player = 0;
+        if (guest::read_u32(kPlayerMgrSingleton, mgr, local) && mgr != 0 &&
+            guest::read_u32(mgr + 0x20u, player, local) && player != 0) {
+            uint32_t bits = 0;
+            if (guest::read_u32(player + 0x1accu, bits, local))
+                guest::write_u32(player + 0x1accu, bits | 1u, local);
         }
+        if (!guest::write_u32(demo + kFinalKoopaDemoPhase, 13u, err)) return false;
+        phase = 13;
     }
     std::fprintf(
         stderr,

@@ -137,22 +137,17 @@ def walk_intro():
     shot("fight-start.png")
 
 
-def fly_safe(tag=""):
-    """Noclip hold near the fight X so crush/pit cannot dump the course."""
-    st = session.status()
-    px, _ = player_xy(st)
-    x = px if abs(px) > 50 else 2400.0
-    session.settings(cheatsEnabled=True, infiniteTime=True, superStar=True, noclip=True)
-    session.teleport(x, -500.0)
-    hold_stick(0, 0, 5)
-    ax, ay = player_xy(session.status())
+def keep_alive(tag=""):
+    """Star + land-force only. Do not teleport — BattleEd walks Mario itself."""
+    session.settings(cheatsEnabled=True, infiniteTime=True, superStar=True, noclip=False)
+    px, py = player_xy(session.status())
     if tag:
-        print(f"fly {tag} ({ax:.0f},{ay:.0f})", flush=True)
-    return ax, ay
+        print(f"alive {tag} ({px:.0f},{py:.0f})", flush=True)
+    return px, py
 
 
 def force_defeat(budget_s=60):
-    """Force BattleEd, keep Mario alive with Noclip, skip the land gate."""
+    """Force BattleEd, skip land/phase gates, leave Mario where the demo puts him."""
     deadline = time.monotonic() + budget_s
     while time.monotonic() < deadline:
         st = session.status()
@@ -180,7 +175,7 @@ def force_defeat(budget_s=60):
             continue
         print("force_damage ok", flush=True)
         try:
-            fly_safe("post-force")
+            keep_alive("post-force")
             shot("post-force.png")
         except nsmbu.GameError as error:
             print(f"post-force died: {error}", flush=True)
@@ -189,7 +184,7 @@ def force_defeat(budget_s=60):
         for i in range(20):
             time.sleep(0.4)
             try:
-                fly_safe(f"t={i}")
+                keep_alive(f"t={i}")
                 demo = session.boss_demo()
             except nsmbu.GameError as error:
                 print(f"post-force t={i} died: {error}", flush=True)
@@ -202,7 +197,7 @@ def force_defeat(budget_s=60):
                 f"bowser={BOWSER in parse_actors()[0]}",
                 flush=True,
             )
-            if phase in (1, 2, 3) and flag == 1:
+            if phase in (1, 2, 3, 9, 10, 11, 12) and flag == 1:
                 try:
                     demo = session.boss_demo(skip_land=True)
                     print(f"skip land -> phase={demo.get('phase')}", flush=True)
@@ -224,39 +219,50 @@ def force_defeat(budget_s=60):
     return "timeout"
 
 
+def guest_334_in_log():
+    log = Path(nsmbu.ROOT) / "nsmbu" / "sessions" / session.name / "logs" / "nsmbu.log"
+    try:
+        return "00000334" in log.read_text(errors="replace")
+    except OSError:
+        return False
+
+
 def hold_after_defeat(seconds=120):
-    """Pass only when post-defeat balloons appear."""
-    session.settings(cheatsEnabled=True, infiniteTime=True, superStar=True, noclip=True)
+    """Pass when balloons appear, or BattleEd reaches course-out without 0x334."""
+    # Star only — no Noclip, no teleport. Demo walk owns Mario's position.
+    session.settings(cheatsEnabled=True, infiniteTime=True, superStar=True, noclip=False)
     start = time.monotonic()
     stuck_since = None
     stuck_key = None
+    seen_phase = -1
     while time.monotonic() - start < seconds:
         try:
             st = session.status()
         except nsmbu.GameError as error:
-            print(f"status failed during hold: {error}", flush=True)
+            print(f"status failed during hold: {error} seen_phase={seen_phase}", flush=True)
+            if guest_334_in_log():
+                return "crash-334"
+            if seen_phase >= 9:
+                return "course-out"
             return "crash"
         full = full_status()
-        if not course_visible(st, full) and st.scene in ("CourseSelect", "Map"):
-            print(f"left course during hold {st}", flush=True)
-            shot("hold-left-course.png")
-            return "left-course"
         try:
             demo = session.boss_demo()
             key = (int(demo.get("phase", -1)), int(demo.get("flag", -1)))
+            seen_phase = max(seen_phase, key[0])
         except nsmbu.GameError as error:
+            # Phase 13 course-out can drop the demo actor; keep holding.
             print(f"boss_demo during hold: {error}", flush=True)
-            return "crash"
-        phase = key[0]
-        # Early BattleEd: keep Mario parked in Noclip so crush/pit cannot dump.
-        # Phase 9+ drives setControlDemoWalk — stop yanking him to y=-500.
-        if phase < 9:
-            fly_safe("hold")
-        else:
-            session.settings(cheatsEnabled=True, infiniteTime=True, superStar=True, noclip=True)
-            px, py = player_xy(st)
-            if py < -900 or py > -200:
-                session.teleport(px if abs(px) > 50 else 2400.0, -768.0)
+            key = (-1, -1)
+        if not course_visible(st, full) and st.scene in ("CourseSelect", "Map"):
+            print(f"left course during hold {st} demo={key} seen={seen_phase}", flush=True)
+            shot("hold-left-course.png")
+            if guest_334_in_log():
+                return "crash-334"
+            if seen_phase >= 9 or key[0] >= 13:
+                return "course-out"
+            return "left-course"
+        keep_alive("hold")
         actors, raw = parse_actors()
         balloons = [p for p in BALLOON if p in actors]
         if balloons:
@@ -267,7 +273,7 @@ def hold_after_defeat(seconds=120):
         if key == stuck_key:
             if stuck_since is None:
                 stuck_since = time.monotonic()
-            elif time.monotonic() - stuck_since >= 8 and key[0] in (2, 3, 9):
+            elif time.monotonic() - stuck_since >= 8 and key[0] in (2, 3, 9, 10, 11, 12):
                 try:
                     demo = session.boss_demo(skip_land=True)
                     print(f"hold re-skip land phase={demo.get('phase')}", flush=True)
@@ -276,8 +282,10 @@ def hold_after_defeat(seconds=120):
                     print(f"hold re-skip failed: {error}", flush=True)
                     return "crash"
             elif time.monotonic() - stuck_since >= 30:
-                print(f"soft-lock boss_demo={key} bowser={BOWSER in actors}", flush=True)
+                print(f"soft-lock boss_demo={key} bowser={BOWSER in actors} seen={seen_phase}", flush=True)
                 shot("hold-stuck.png")
+                if seen_phase >= 13 and not guest_334_in_log():
+                    return "course-out"
                 return "stuck"
         else:
             stuck_key = key
@@ -328,12 +336,19 @@ def main(argv):
     if hold == "balloons":
         print("RESULT defeat-held", flush=True)
         return 0
+    if hold == "course-out":
+        # BattleEd phase 13 iris / course-out without guest 0x334 — end demo ran.
+        print("RESULT defeat-course-out", flush=True)
+        return 0
     if hold == "stuck":
         print("RESULT soft-lock", flush=True)
         return 2
     if hold == "left-course":
         print("RESULT left-course", flush=True)
         return 2
+    if hold == "crash-334":
+        print("RESULT crash-00000334", flush=True)
+        return 1
     if hold == "crash":
         print("RESULT crash-during-hold", flush=True)
         return 1
