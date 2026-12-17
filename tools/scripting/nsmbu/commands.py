@@ -109,6 +109,71 @@ def goto(session, place, area=None, entrance=None):
     exchange(session, payload)
 
 
+def reload_pack(session, pack=None, area=None, entrance=None, wait=True, timeout=180):
+    """Leave the live course and re-enter the same pack (Phase 1 hot reload).
+
+    Replaces the need to quit the process after editing `course_res_pack/<pack>.szs`.
+    Host file opens see new bytes; course-heap teardown drops archive holders.
+    When `area` / `entrance` are omitted, keeps `course_file` and `entrance` from status.
+    Retries `goto` while the scene fader is still busy after leave.
+    """
+    import time
+
+    from .errors import GameError
+    from .formatting import Status
+    from .wait import POLL, left_course
+
+    snap = Status(exchange(session, {"cmd": "status"}))
+    full = exchange(session, {"cmd": "status"})
+    if pack is None:
+        pack = snap.pack or full.get("pack") or ""
+    pack = str(pack)
+    if not pack:
+        raise GameError("no pack to reload")
+    if area is None and full.get("course_file"):
+        area = int(full["course_file"])
+    if entrance is None and "entrance" in full:
+        entrance = int(full["entrance"])
+
+    leave(session)
+    session.wait(left_course, timeout=timeout)
+
+    deadline = time.monotonic() + float(timeout)
+    last_err = None
+    while True:
+        try:
+            goto(session, pack, area=area, entrance=entrance)
+            last_err = None
+            break
+        except GameError as exc:
+            msg = str(exc)
+            if not msg.startswith("scene busy"):
+                raise
+            last_err = exc
+            if time.monotonic() >= deadline:
+                raise GameError(f"reload_pack: {msg}") from exc
+            time.sleep(POLL)
+    if last_err is not None:
+        raise GameError(f"reload_pack: {last_err}") from last_err
+
+    if wait:
+        want = pack
+
+        def back(sample):
+            return (_field_pack(sample) == want) and bool(
+                sample.course if hasattr(sample, "course") else sample.get("course")
+            )
+
+        session.wait(back, timeout=timeout)
+    return Status(exchange(session, {"cmd": "status"}))
+
+
+def _field_pack(sample):
+    if isinstance(sample, dict):
+        return sample.get("pack") or ""
+    return getattr(sample, "pack", None) or ""
+
+
 def teleport(session, x, y, z=None, player=0):
     """Snap the player to world coordinates. Omit z to keep the current height."""
     if z is None:

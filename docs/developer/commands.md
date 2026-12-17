@@ -141,6 +141,8 @@ That prompt starts on Cancel.
 Right selects OK, then A.
 `nsmbu.leave()` is a course-out request.
 It skips that menu, so it is not this quit.
+`session.reload_pack()` leaves the live course and `goto`s the same pack again (Phase 1 level hot reload).
+Smoke: `python tools/scripting/reload_pack_smoke.py -s reload`.
 Wait until the map has a node name, then wait 90 more frames before the screenshot.
 The first named frame can be black.
 

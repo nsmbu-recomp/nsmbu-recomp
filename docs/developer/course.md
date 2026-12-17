@@ -735,3 +735,5 @@ The useful next targets are:
 
 A matching decompilation only becomes necessary if stale archive entries are
 observed across a course transition.
+The product path for pack re-enter versus in-place soft reload is in
+[level hot reload](../plans/level-hot-reload.md).

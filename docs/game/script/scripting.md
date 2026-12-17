@@ -87,6 +87,23 @@ Unknown strings must parse as a pack `world-course`.
 Both numbers are decimal.
 World is `1` through `9` for story archives.
 
+## Reload a pack (leave and re-enter)
+
+After you replace `course_res_pack/<pack>.szs` on disk, reload without quitting the process:
+
+```python
+session.reload_pack()                 # current status.pack
+session.reload_pack("1-1")            # explicit pack
+session.reload_pack(area=2, entrance=5)
+```
+
+That is Phase 1 hot reload: leave the course, wait until it is gone, then `goto` the pack again.
+Host file opens see the new bytes.
+Course-heap teardown drops archive holders.
+When `area` / `entrance` are omitted, the call keeps `course_file` and `entrance` from status.
+Smoke: `python tools/scripting/reload_pack_smoke.py -s reload`.
+Design notes: [level hot reload](../../plans/level-hot-reload.md).
+
 ## Teleport in a course
 
 Snap Mario to world coordinates from `status().player`:

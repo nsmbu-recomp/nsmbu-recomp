@@ -127,6 +127,69 @@ class Calls(unittest.TestCase):
             {"cmd": "goto", "place": "8-43", "area": 3, "entrance": 7},
         )
 
+    def test_reload_pack(self):
+        phase = {"name": "course"}
+
+        def fake(session, payload):
+            self.seen.append(payload)
+            cmd = payload["cmd"]
+            if cmd == "status":
+                if phase["name"] == "course":
+                    return {
+                        "ok": True,
+                        "frame": 10,
+                        "step": 10,
+                        "scene": "CourseTask",
+                        "course": True,
+                        "map": False,
+                        "pack": "1-1",
+                        "course_file": 2,
+                        "entrance": 5,
+                        "player": {"x": 1, "y": 2, "z": 3},
+                    }
+                if phase["name"] == "left":
+                    return {
+                        "ok": True,
+                        "frame": 20,
+                        "step": 20,
+                        "scene": "CourseSelect",
+                        "course": False,
+                        "map": True,
+                        "pack": "1-1",
+                        "player": None,
+                    }
+                return {
+                    "ok": True,
+                    "frame": 30,
+                    "step": 30,
+                    "scene": "CourseTask",
+                    "course": True,
+                    "map": False,
+                    "pack": "1-1",
+                    "course_file": 2,
+                    "entrance": 5,
+                    "player": {"x": 1, "y": 2, "z": 3},
+                }
+            if cmd == "leave":
+                phase["name"] = "left"
+                return {"ok": True}
+            if cmd == "goto":
+                phase["name"] = "back"
+                return {"ok": True}
+            return {"ok": True}
+
+        nsmbu.commands.exchange = fake
+        after = self.session.reload_pack(timeout=5)
+        cmds = [p["cmd"] for p in self.seen]
+        self.assertIn("leave", cmds)
+        self.assertIn("goto", cmds)
+        goto = next(p for p in self.seen if p["cmd"] == "goto")
+        self.assertEqual(goto["place"], "1-1")
+        self.assertEqual(goto["area"], 2)
+        self.assertEqual(goto["entrance"], 5)
+        self.assertEqual(after.pack, "1-1")
+        self.assertTrue(after.course)
+
     def test_open_entrance_flags(self):
         from nsmbu import game
 

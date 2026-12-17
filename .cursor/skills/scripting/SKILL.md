@@ -188,6 +188,7 @@ session.screenshot("shot.png")
 session.log(tag="scripting", lines=40)
 session.leave()
 session.goto("1-1")
+session.reload_pack()  # leave + re-enter current pack (Phase 1 hot reload)
 session.ui()
 session.actors(limit=16, radius=400)
 nsmbu.profile_name(467)  # English name from actor_profiles.json

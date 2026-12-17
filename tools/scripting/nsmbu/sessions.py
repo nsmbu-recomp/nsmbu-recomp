@@ -164,6 +164,13 @@ class Session:
 
         return commands.goto(self, place, area=area, entrance=entrance)
 
+    def reload_pack(self, pack=None, area=None, entrance=None, wait=True, timeout=180):
+        from . import commands
+
+        return commands.reload_pack(
+            self, pack=pack, area=area, entrance=entrance, wait=wait, timeout=timeout
+        )
+
     def teleport(self, x, y, z=None, player=0):
         from . import commands
 
