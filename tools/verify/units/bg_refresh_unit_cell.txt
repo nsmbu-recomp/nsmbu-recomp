@@ -1,5 +1,5 @@
 # Bg::refreshUnitCell_ needs nested recompiled bodies on the orig path.
-src vendor/decomp/src/map/Bg.cpp
-src vendor/decomp/src/map/BgUnitTableMgrFlat.cpp
+src decomp/src/map/Bg.cpp
+src decomp/src/map/BgUnitTableMgrFlat.cpp
 nest 02685288,0268E9D0,0268E99C,02695984
 nest-record 02685288,0268E9D0

@@ -1,4 +1,4 @@
-"""Index vendor/decomp sources: function boundaries and assert sites.
+"""Index decomp sources: function boundaries and assert sites.
 
 Adapted from ZeldaWWHDRecomp/decomp/tools/decomp/decomp_index.py.
 Function boundaries come from a brace scan with comments and string literals masked.
@@ -19,7 +19,7 @@ CONTROL = {"if", "for", "while", "switch", "catch", "return", "sizeof", "do", "e
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
-DEFAULT_DECOMP = os.path.join(ROOT, "vendor", "decomp")
+DEFAULT_DECOMP = os.path.join(ROOT, "decomp")
 
 
 def mask(src):

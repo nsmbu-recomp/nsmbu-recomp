@@ -1,1 +1,1 @@
-src vendor/decomp/src/map/BgRendererInitialize.cpp
+src decomp/src/map/BgRendererInitialize.cpp

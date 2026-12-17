@@ -1,4 +1,4 @@
-# Upstream sources for vendor/decomp vendored trees.
+# Upstream sources for decomp vendored trees.
 # Used by tools/decomp/sync_upstream.py and .cursor/skills/decomp-sync/SKILL.md.
 
 [game]

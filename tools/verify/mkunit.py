@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build one verification unit from vendor/decomp address comments and build/gen-verify.
+"""Build one verification unit from decomp address comments and build/gen-verify.
 
 usage: mkunit.py --unit NAME --gen DIR --out DIR [--only HEX] [--src FILE ...]
 """
@@ -276,7 +276,7 @@ def resolve_include(inc_line):
         return None
     rel = m.group(1)
     for base in (
-        os.path.join(ROOT, "vendor", "decomp", "include"),
+        os.path.join(ROOT, "decomp", "include"),
         os.path.join(ROOT, "runtime", "include"),
     ):
         path = os.path.join(base, rel)

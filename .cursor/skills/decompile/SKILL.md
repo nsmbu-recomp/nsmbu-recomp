@@ -1,10 +1,10 @@
 ---
 name: decompile
-description: "Decompile or sketch NSMBU guest code into vendor/decomp. Use when exploring a function, sketching pseudocode, decompiling a body, or when the user runs /decompile."
+description: "Decompile or sketch NSMBU guest code into decomp. Use when exploring a function, sketching pseudocode, decompiling a body, or when the user runs /decompile."
 ---
 
 You are the parent.
-The `decompile` subagent is the only writer of `vendor/decomp`.
+The `decompile` subagent is the only writer of `decomp`.
 Launch it with the Task tool and `subagent_type` `decompile`.
 Run one subagent at a time.
 
@@ -19,7 +19,7 @@ Pick one mode before you queue work.
 
 | Mode | When | Subagent writes |
 | --- | --- | --- |
-| **sketch** | Exploring, RE, "what is this", or no explicit ask for a verified body | Declaration plus a replaceable C-like `/* Sketch: … */` body under `#if 0` (no assembly, see `vendor/decomp/AGENTS.md`). No verify. |
+| **sketch** | Exploring, RE, "what is this", or no explicit ask for a verified body | Declaration plus a replaceable C-like `/* Sketch: … */` body under `#if 0` (no assembly, see `decomp/AGENTS.md`). No verify. |
 | **declare** | User asked only to declare | Declaration only. |
 | **decompile** | User asked to decompile, write the body, or replace a sketch with real C++ | Declaration and verified C++ body. |
 
@@ -28,7 +28,7 @@ A later "decompile this" or "write the real C++" run is **decompile** and replac
 
 While exploring (before or without a subagent), put the same pseudocode into the matching developer doc when the topic is a file or call chain, not only a single address.
 That doc sketch is the map.
-The `vendor/decomp` sketch is the replaceable stub.
+The `decomp` sketch is the replaceable stub.
 
 1. Turn the request into a queue of functions.
    Each entry is an address, a symbol, or both, plus the mode.

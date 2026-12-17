@@ -2,7 +2,7 @@
 
 Reference for the per-account personal save file.
 Addresses are USA v1.3.0.
-Decompiled sources live in `vendor/decomp/src/system/SaveMgr.cpp` and `vendor/decomp/include/system/SaveMgr.h`.
+Decompiled sources live in `decomp/src/system/SaveMgr.cpp` and `decomp/include/system/SaveMgr.h`.
 
 ## What it is
 

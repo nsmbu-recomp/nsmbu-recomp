@@ -1,1 +1,1 @@
-src vendor/decomp/src/map/CourseData.cpp
+src decomp/src/map/CourseData.cpp

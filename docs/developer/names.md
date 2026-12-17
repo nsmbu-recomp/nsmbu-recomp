@@ -12,19 +12,19 @@ A regional rebuild shifts those addresses through the map in [builds.md](builds.
 
 | Tree | What it gives | Has addresses? |
 | --- | --- | --- |
-| `vendor/decomp/include` | Class and function names for USA v1.3.0 | Yes, an `Address:` value on each symbol |
-| `vendor/decomp/src` | C++ source for part of the game | On decompiled functions only |
+| `decomp/include` | Class and function names for USA v1.3.0 | Yes, an `Address:` value on each symbol |
+| `decomp/src` | C++ source for part of the game | On decompiled functions only |
 | `references/Cemu` | Emulator source for Cafe OS and GX2 | No |
 
-Use `vendor/decomp/include` first.
+Use `decomp/include` first.
 It is the only tree that ties a name to an address.
-Use `vendor/decomp/src` for the body of a function, the member order, and the layout, when the header has only a declaration.
+Use `decomp/src` for the body of a function, the member order, and the layout, when the header has only a declaration.
 Use `references/Cemu` for HLE behaviour, not for names.
 
-`vendor/decomp` and `vendor/Nintendo-File-Formats` are submodules of this repository.
-`vendor/decomp/include` and everything under `vendor/decomp/lib/` are ordinary source inside that submodule.
+`decomp` and `vendor/Nintendo-File-Formats` are submodules of this repository.
+`decomp/include` and everything under `decomp/lib/` are ordinary source inside that submodule.
 `vendor/fmt`, `vendor/imgui`, `vendor/xxHash`, and `vendor/metal-cpp` are submodules.
-Run `git submodule update --init vendor/decomp` before a decomp build.
+Run `git submodule update --init decomp` before a decomp build.
 Pull upstream decomp or library changes with the `decomp-sync` skill (`tools/decomp/sync_upstream.py`).
 Run `git submodule update --init vendor/fmt vendor/imgui vendor/xxHash vendor/metal-cpp` before a build.
 The other trees here are gitignored local checkouts.
@@ -33,13 +33,13 @@ Open one when the task is in that library.
 
 | Tree | What it gives |
 | --- | --- |
-| `vendor/decomp/lib/sead` | The sead engine and the agl and nw_ptcl packages ([nsmbu/sead](https://github.com/nsmbu/sead)) |
-| `vendor/decomp/lib/Eft` | NintendoWare Eft (particles) ([nsmbu/Eft](https://github.com/nsmbu/Eft)) |
-| `vendor/decomp/lib/G3d` | NintendoWare G3d (3D) ([nsmbu/G3d](https://github.com/nsmbu/G3d)) |
-| `vendor/decomp/lib/ffl` | The Wii U Face Library (Mii) ([nsmbu/FFL](https://github.com/nsmbu/FFL)) |
-| `vendor/decomp/lib/Lyt` | Layout library ([nsmbu/Lyt](https://github.com/nsmbu/Lyt)) |
-| `vendor/decomp/lib/Snd` | Sound library ([nsmbu/Snd](https://github.com/nsmbu/Snd)) |
-| `vendor/decomp/lib/Sys` | System library ([nsmbu/Sys](https://github.com/nsmbu/Sys)) |
+| `decomp/lib/sead` | The sead engine and the agl and nw_ptcl packages ([nsmbu/sead](https://github.com/nsmbu/sead)) |
+| `decomp/lib/Eft` | NintendoWare Eft (particles) ([nsmbu/Eft](https://github.com/nsmbu/Eft)) |
+| `decomp/lib/G3d` | NintendoWare G3d (3D) ([nsmbu/G3d](https://github.com/nsmbu/G3d)) |
+| `decomp/lib/ffl` | The Wii U Face Library (Mii) ([nsmbu/FFL](https://github.com/nsmbu/FFL)) |
+| `decomp/lib/Lyt` | Layout library ([nsmbu/Lyt](https://github.com/nsmbu/Lyt)) |
+| `decomp/lib/Snd` | Sound library ([nsmbu/Snd](https://github.com/nsmbu/Snd)) |
+| `decomp/lib/Sys` | System library ([nsmbu/Sys](https://github.com/nsmbu/Sys)) |
 | `references/Eft` | Extra local checkout of Eft when you need a second tree |
 | `references/G3d` | Extra local checkout of G3d |
 | `references/Lyt` | Extra local checkout of Lyt |
@@ -47,7 +47,7 @@ Open one when the task is in that library.
 | `references/Sys` | Extra local checkout of Sys |
 | `vendor/Nintendo-File-Formats` | Nintendo file format notes |
 
-`recomp/names.py` extracts addresses and names from `vendor/decomp/include` into gitignored `recomp/headers_names.txt`.
+`recomp/names.py` extracts addresses and names from `decomp/include` into gitignored `recomp/headers_names.txt`.
 Run `python3 recomp/names.py` once after you clone or update the decomp submodule; `recomp.py` and `stubgen.py` read that file when present.
 Refresh the file after a headers change with the same command.
 
@@ -72,15 +72,15 @@ So `0x024BBF18` is `CoinBattleScoreMgr::incCoin`.
 The header also writes `Address: Deleted` for a symbol the linker removed.
 That value is not an address.
 
-The file gives the qualified name: `vendor/decomp/include/scene/Scene.h` is the class `Scene`.
-A nested `class` in the file adds to the scope: in `vendor/decomp/include/scene/Scene.h`, the address `0x02994164` on the line before `bool setNextScene(...)` is `Scene::setNextScene`.
+The file gives the qualified name: `decomp/include/scene/Scene.h` is the class `Scene`.
+A nested `class` in the file adds to the scope: in `decomp/include/scene/Scene.h`, the address `0x02994164` on the line before `bool setNextScene(...)` is `Scene::setNextScene`.
 
 ## The shapes we use
 
 | Site | Shape | Example | Source of the shape |
 | --- | --- | --- | --- |
 | Generated C | `f_XXXXXXXX`, 8 uppercase hex digits | `f_02994164` | `recomp/recomp.py` names every function by its canonical address |
-| Generated C comments | the header name in a `/* ... */` comment | `/* Scene::setNextScene */` | `recomp/names.py` builds `headers_names.txt` from `vendor/decomp/include`; `recomp.py` writes the name above the definition, next to the prototype in `funcs.h`, and at every call site of a named function |
+| Generated C comments | the header name in a `/* ... */` comment | `/* Scene::setNextScene */` | `recomp/names.py` builds `headers_names.txt` from `decomp/include`; `recomp.py` writes the name above the definition, next to the prototype in `funcs.h`, and at every call site of a named function |
 | `recomp/hooks.txt` | `XXXXXXXX` for a function entry, `@XXXXXXXX` for an instruction site | `@022A79C4` | the recompiler reads this file |
 | A hooked function | `hook_XXXXXXXX` in the runtime, `f_XXXXXXXX_orig` for the game code | `hook_02994164` | `f_` plus the same digits |
 | Runtime code and data | `GC(0xXXXXXXXX)` for code, `GD(0xXXXXXXXX)` for data | `GC(0x02994164)` | [runtime/include/guest_addr.h](../../runtime/include/guest_addr.h) |
@@ -95,7 +95,7 @@ Keep the canonical USA address inside `GC` and `GD`, and give the constant a nam
 1. Take the digits of `f_XXXXXXXX`, `hook_XXXXXXXX`, or `XXXXXXXX`, and search the headers:
 
    ```sh
-   grep -rn "0x02994164" vendor/decomp/include
+   grep -rn "0x02994164" decomp/include
    ```
 
    Without a checkout, generate or search the local extract:
@@ -115,10 +115,10 @@ Keep the canonical USA address inside `GC` and `GD`, and give the constant a nam
      ```
 
    - in the runtime, as the name of the `GC`/`GD` constant, or as a comment on the hook.
-4. Search `vendor/decomp` for the same class when the header has a declaration only:
+4. Search `decomp` for the same class when the header has a declaration only:
 
    ```sh
-   grep -rn "Scene::setNextScene" vendor/decomp/src
+   grep -rn "Scene::setNextScene" decomp/src
    ```
 
 5. When no tree has the symbol, keep the address and write what the site does.
@@ -126,11 +126,11 @@ Keep the canonical USA address inside `GC` and `GD`, and give the constant a nam
 
 ## Name to address
 
-`vendor/decomp/include` also works in the other direction.
+`decomp/include` also works in the other direction.
 Search the name and read the `Address:` value:
 
 ```sh
-grep -rn "setNextScene" vendor/decomp/include
+grep -rn "setNextScene" decomp/include
 ```
 
 ## Addresses used in this repository that have a header name
@@ -228,7 +228,7 @@ Give the rest a name when a tree gains the symbol.
 ## Offsets
 
 An offset constant in the runtime comes from a class layout, not from an address.
-Take the member order from `vendor/decomp/include` or `vendor/decomp/src` and add the base class size.
+Take the member order from `decomp/include` or `decomp/src` and add the base class size.
 `CourseTimer` has a `SEAD_SINGLETON_DISPOSER` base of 0x10 bytes, then these members:
 
 | Offset | Member |

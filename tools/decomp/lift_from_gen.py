@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lift one f_ADDR from build/gen-verify into CourseTask-style vendor/decomp C++."""
+"""Lift one f_ADDR from build/gen-verify into CourseTask-style decomp C++."""
 import argparse
 import glob
 import os

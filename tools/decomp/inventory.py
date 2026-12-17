@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Print decomp build inventory: src files, drop list, hook slots.
 
-usage: inventory.py [--root vendor/decomp] [--drop tools/decomp_build/drop.txt]
+usage: inventory.py [--root decomp] [--drop tools/decomp_build/drop.txt]
 """
 import argparse
 import os
@@ -56,7 +56,7 @@ def gen_counts(out_dir, root, drop_path):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--root", default=os.path.join(ROOT, "vendor", "decomp"))
+    ap.add_argument("--root", default=os.path.join(ROOT, "decomp"))
     ap.add_argument(
         "--drop",
         default=os.path.join(ROOT, "tools", "decomp_build", "drop.txt"),

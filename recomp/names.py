@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Class and function names for guest addresses.
 
-The names come from the headers under `vendor/decomp/include` (USA v1.3.0):
+The names come from the headers under `decomp/include` (USA v1.3.0):
 `python3 recomp/names.py` walks that tree (or another checkout you pass) and writes the extracted
 `{address: name}` table to `recomp/headers_names.txt` (gitignored; not shipped in release packages).
 `recomp.py` and `stubgen.py` read that file when present; if it is missing, they use an empty table.
@@ -27,7 +27,7 @@ import subprocess
 import sys
 
 here = os.path.dirname(os.path.abspath(__file__))
-headers_dir = os.path.normpath(os.path.join(here, "..", "vendor", "decomp", "include"))
+headers_dir = os.path.normpath(os.path.join(here, "..", "decomp", "include"))
 DATA_FILE = os.path.join(here, "headers_names.txt")
 
 ADDRESS = re.compile(r"Address:\s*(0x[0-9A-Fa-f]{8})\b")
@@ -148,7 +148,7 @@ def extract(argv_paths):
             sys.exit("no headers checkout: %s" % d)
         parser.load_tree(d)
     lines = ["# Function and global addresses with their class and symbol names.",
-             "# Source: vendor/decomp/include (USA v1.3.0), extracted by recomp/names.py."]
+             "# Source: decomp/include (USA v1.3.0), extracted by recomp/names.py."]
     commit = source_commit(argv_paths[0])
     if commit:
         lines[1] += " Checkout: %s." % commit

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""NSMBU Phase A autoglue: readable vendor/decomp source -> verify compile unit.
+"""NSMBU Phase A autoglue: readable decomp source -> verify compile unit.
 
 Opt-in: a trailing comment block starting with `/* NSMBU glue` (or `/* WWHD glue`).
 Function markers stay `// Address: 0xXXXXXXXX` (mkunit still wraps the function under test).

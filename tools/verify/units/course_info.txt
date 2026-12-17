@@ -1,4 +1,4 @@
 # CourseInfo verify unit: guest helpers stay C++ in the same unit; glue rewrites
 # readable sub_* call sites in CourseInfo.cpp to decomp::call (Phase A/C).
-src vendor/decomp/src/game_info/CourseInfo.cpp
-src vendor/decomp/src/game_info/CourseInfo_guest_mem.cpp
+src decomp/src/game_info/CourseInfo.cpp
+src decomp/src/game_info/CourseInfo_guest_mem.cpp

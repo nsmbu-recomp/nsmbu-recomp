@@ -1,7 +1,7 @@
 """Spread symbolic names through a call graph using decomp source and RPX bl order.
 
 Adapted from ZeldaWWHDRecomp/decomp/tools/decomp/callgraph.py.
-Starts from functions that already have // Address comments in vendor/decomp.
+Starts from functions that already have // Address comments in decomp.
 """
 import bisect
 import os
@@ -160,7 +160,7 @@ def spread(x, decomp_root, named):
 
 
 if __name__ == "__main__":
-    decomp = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "vendor", "decomp")
+    decomp = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "decomp")
     rpx = sys.argv[2] if len(sys.argv) > 2 else default_rpx()
     if not os.path.isfile(rpx):
         sys.exit("callgraph: RPX not found: %s" % rpx)

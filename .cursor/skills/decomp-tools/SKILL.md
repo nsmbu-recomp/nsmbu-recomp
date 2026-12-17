@@ -1,6 +1,6 @@
 ---
 name: decomp-tools
-description: Inventory vendor/decomp, sync upstream libs, or analyze asserts and RPX xrefs. Use when planning drop.txt work, matching symbols, or refreshing vendored trees.
+description: Inventory decomp, sync upstream libs, or analyze asserts and RPX xrefs. Use when planning drop.txt work, matching symbols, or refreshing vendored trees.
 ---
 
 # Decomp tools
@@ -11,7 +11,7 @@ Build and proof are `decomp-build` and the `decompile` agent.
 
 ## Inventory
 
-See how much of `vendor/decomp` the decomp build would link today.
+See how much of `decomp` the decomp build would link today.
 
 ```bash
 python3 tools/decomp/inventory.py
@@ -23,16 +23,16 @@ Cross-check `docs/plans/full-decomp-build.md`.
 ## Upstream sync
 
 ```bash
-git submodule update --init vendor/decomp
+git submodule update --init decomp
 python3 tools/decomp/sync_upstream.py --dry-run --preset port
 python3 tools/decomp/sync_upstream.py --preset port
 python3 tools/decomp/test_sync_upstream.py
 ```
 
 Leave the diff uncommitted for human review.
-Record sync or tree notes in `vendor/decomp/CHANGELOG.md`.
-Refresh `vendor/decomp/docs/progress.md` when the note is a declare or decompile.
-Commit inside `vendor/decomp` and bump the parent gitlink only when the user asks.
+Record sync or tree notes in `decomp/CHANGELOG.md`.
+Refresh `decomp/docs/progress.md` when the note is a declare or decompile.
+Commit inside `decomp` and bump the parent gitlink only when the user asks.
 Full preset table: `decomp-sync` skill.
 
 ## Assert and string index
@@ -40,7 +40,7 @@ Full preset table: `decomp-sync` skill.
 Map assert conditions and literals to owning functions in decomp sources.
 
 ```bash
-python3 tools/decomp/decomp_index.py vendor/decomp
+python3 tools/decomp/decomp_index.py decomp
 ```
 
 Use when comparing behavior to disassembly or when naming helpers near asserts.
@@ -61,7 +61,7 @@ Requires `game/active` or an explicit RPX path.
 Given existing `// Address` bodies, suggest more addresses that share callee patterns.
 
 ```bash
-python3 tools/decomp/callgraph.py vendor/decomp
+python3 tools/decomp/callgraph.py decomp
 ```
 
 Output is conservative, confirm each address with `ppcdis` and verify.
@@ -80,7 +80,7 @@ Before claiming a body matches the game:
 
 ```bash
 flock /tmp/nsmbu-verify.lock python3 tools/verify/verify.py \
-  --src vendor/decomp/src/FILE.cpp -only ADDR -n 100 -seed 1
+  --src decomp/src/FILE.cpp -only ADDR -n 100 -seed 1
 ```
 
 Unit files: `tools/verify/units/*.txt`.

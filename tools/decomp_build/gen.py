@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write the decomp build function list and the hook wrappers.
 
-usage: gen.py --out DIR [--root vendor/decomp] [--hooks recomp]
+usage: gen.py --out DIR [--root decomp] [--hooks recomp]
 
 A candidate is a function body whose previous line is `// Address: 0xXXXXXXXX`.
 A declaration with no body stays recompiled.
@@ -567,7 +567,7 @@ def collect(root, hooks_dir):
     skipped = []
     for dirpath, dirnames, files in os.walk(root):
         if os.path.abspath(dirpath) == os.path.abspath(root):
-            # Walk lib/ so Address bodies under vendor/decomp/lib can become slots
+            # Walk lib/ so Address bodies under decomp/lib can become slots
             # (wraps only appear via by_path; write() does not compile every lib .cpp).
             dirnames[:] = [name for name in dirnames if name not in (".git",)]
         for name in files:
@@ -1105,7 +1105,7 @@ def _write_if_changed(path, text):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
-    ap.add_argument("--root", default=os.path.join(repo_root(), "vendor", "decomp"))
+    ap.add_argument("--root", default=os.path.join(repo_root(), "decomp"))
     ap.add_argument("--hooks", default=os.path.join(repo_root(), "recomp"))
     ap.add_argument("--drop", default="")
     args = ap.parse_args()

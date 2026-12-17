@@ -1,1 +1,1 @@
-src vendor/decomp/src/map/BgUnitTableMgr.cpp
+src decomp/src/map/BgUnitTableMgr.cpp

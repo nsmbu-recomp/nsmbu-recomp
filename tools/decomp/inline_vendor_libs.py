@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Replace git submodules under vendor/decomp/lib with ordinary tracked trees.
+"""Replace git submodules under decomp/lib with ordinary tracked trees.
 
 Run once from the nsmbu-recomp repo root after nested checkouts are populated:
 
   python3 tools/decomp/inline_vendor_libs.py
 
-Commits only inside vendor/decomp. The parent repo still records vendor/decomp as one submodule.
+Commits only inside decomp. The parent repo still records decomp as one submodule.
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_DECOMP = ROOT / "vendor" / "decomp"
+DEFAULT_DECOMP = ROOT / "decomp"
 
 TOP_LIBS = (
     "lib/sead",
@@ -110,7 +110,7 @@ def main() -> int:
         "--decomp",
         type=Path,
         default=DEFAULT_DECOMP,
-        help="path to vendor/decomp (default: %(default)s)",
+        help="path to decomp (default: %(default)s)",
     )
     parser.add_argument(
         "--dry-run",
@@ -127,7 +127,7 @@ def main() -> int:
     if missing:
         print(
             "inline_vendor_libs: populate nested submodules first:\n"
-            "  git submodule update --init vendor/decomp\n"
+            "  git submodule update --init decomp\n"
             f"missing: {', '.join(missing)}",
             file=sys.stderr,
         )
@@ -200,7 +200,7 @@ def main() -> int:
 
     print(status)
     print(
-        "\nStaged in vendor/decomp. Commit there, then bump the gitlink in the parent repo.",
+        "\nStaged in decomp. Commit there, then bump the gitlink in the parent repo.",
         file=sys.stderr,
     )
     return 0

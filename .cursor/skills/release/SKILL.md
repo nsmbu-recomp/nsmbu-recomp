@@ -42,11 +42,11 @@ When `<branch>` is already checked out in another worktree, add it detached at `
 Fast-forward the worktree to its upstream (`git pull --ff-only` on a branch, or `git checkout --detach origin/<branch>` when detached).
 When that ref has diverged from its upstream, stop and report that.
 
-`git submodule update --init vendor/decomp vendor/fmt vendor/imgui vendor/xxHash vendor/metal-cpp` in the worktree before a build.
-When `git submodule update` refuses to check out `vendor/decomp` because untracked paths under `include/` or `lib/ffl/` would be overwritten, the worktree likely has an old nested checkout at a different commit than the gitlink.
-In the release worktree only: `rm -rf vendor/decomp`, then run the submodule `update` line again.
+`git submodule update --init decomp vendor/fmt vendor/imgui vendor/xxHash vendor/metal-cpp` in the worktree before a build.
+When `git submodule update` refuses to check out `decomp` because untracked paths under `include/` or `lib/ffl/` would be overwritten, the worktree likely has an old nested checkout at a different commit than the gitlink.
+In the release worktree only: `rm -rf decomp`, then run the submodule `update` line again.
 Run that removal only in the release worktree unless the user asks to clean the invoking checkout too.
-Done when `git -C /home/econn/git/nsmbu-recomp-release submodule status vendor/decomp` matches the gitlink on `HEAD`.
+Done when `git -C /home/econn/git/nsmbu-recomp-release submodule status decomp` matches the gitlink on `HEAD`.
 `game/` dumps are gitignored and stay in the invoking checkout.
 Link each ignored entry under that checkout's `game/` into the worktree `game/` (`active`, version folders, keys, and disc images).
 `game/README.md` stays the tracked file.

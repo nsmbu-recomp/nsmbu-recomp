@@ -41,8 +41,8 @@ Confirm `X.Y.Z`, today's date in the changelog heading, and tag `vX.Y.Z`.
 Fast-forward the release worktree to the right ref (`main` or the branch the skill names).
 Init submodules the skill lists.
 
-When `git submodule update` refuses `vendor/decomp` because untracked paths under `include/` or `lib/ffl/` would be overwritten, in the **release worktree only**: `rm -rf vendor/decomp`, then run submodule update again.
-Do not remove `vendor/decomp` in the invoking checkout unless the parent asks.
+When `git submodule update` refuses `decomp` because untracked paths under `include/` or `lib/ffl/` would be overwritten, in the **release worktree only**: `rm -rf decomp`, then run submodule update again.
+Do not remove `decomp` in the invoking checkout unless the parent asks.
 
 Done when the worktree matches upstream and submodules match the gitlink on `HEAD`.
 

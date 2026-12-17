@@ -1,9 +1,9 @@
 # Decompile one function
 
-The decompile agent is the only writer of `vendor/decomp`.
-`vendor/decomp` holds only game decomp C++ as it would read on the Wii U side: no port `#if`, no harness includes, and no `NSMBU_*` compile switches.
+The decompile agent is the only writer of `decomp`.
+`decomp` holds only game decomp C++ as it would read on the Wii U side: no port `#if`, no harness includes, and no `NSMBU_*` compile switches.
 Verify and the decomp build supply glue from `tools/verify/` and `tools/decomp_build/` (forced `host_prefix.h`, header overrides on the include path, and harness import mocks).
-`decomp::be32` / `decomp::call` and the other guest helpers are a last resort when readable C++ cannot pass verify yet; see `vendor/decomp/AGENTS.md`.
+`decomp::be32` / `decomp::call` and the other guest helpers are a last resort when readable C++ cannot pass verify yet; see `decomp/AGENTS.md`.
 Pull upstream headers and vendored libraries with the user-invoked `decomp-sync` skill (`/decomp-sync`, `tools/decomp/sync_upstream.py`).
 Inventory, xref, and verify commands are in the model-invoked `decomp-tools` skill (`.cursor/skills/decomp-tools/SKILL.md`) and [tools/decomp/README.md](../../tools/decomp/README.md).
 One run writes one function.
@@ -18,16 +18,16 @@ Run `python3 tools/rpx/ppcdis.py ADDR [COUNT] [RPX]`.
 
 The worker steps are in [`.cursor/agents/decompile.md`](../../.cursor/agents/decompile.md).
 The parent hands the subagent an address, a symbol, or both, and the mode.
-A sketch is a declaration plus a `/* Sketch: ... */` C-like pseudocode body with no verify and no assembly (see `vendor/decomp/AGENTS.md`).
+A sketch is a declaration plus a `/* Sketch: ... */` C-like pseudocode body with no verify and no assembly (see `decomp/AGENTS.md`).
 A decompile replaces that sketch with verified C++.
-It leaves `vendor/decomp` uncommitted and adds one bullet to [`vendor/decomp/CHANGELOG.md`](../../vendor/decomp/CHANGELOG.md).
-Commit inside `vendor/decomp` and bump the parent gitlink only when the user asks.
+It leaves `decomp` uncommitted and adds one bullet to [`decomp/CHANGELOG.md`](../../decomp/CHANGELOG.md).
+Commit inside `decomp` and bump the parent gitlink only when the user asks.
 
 ## Changelog
 
-Track each sketched, declared, or decompiled piece in `vendor/decomp/CHANGELOG.md` under today's `## YYYY-MM-DD` heading (newest first, no versions).
+Track each sketched, declared, or decompiled piece in `decomp/CHANGELOG.md` under today's `## YYYY-MM-DD` heading (newest first, no versions).
 Use `### Sketched`, `### Declared`, or `### Decompiled`.
-Leave that file and the rest of `vendor/decomp` uncommitted for human review.
+Leave that file and the rest of `decomp` uncommitted for human review.
 The top-level [`CHANGELOG.md`](../../CHANGELOG.md) is player-facing only, so decomp symbols, addresses, and header work stay in the decomp changelog.
 
 ## Check
@@ -39,7 +39,7 @@ A source named in `drop.txt` is proved by the harness line ending in `ok`.
 The decomp build keeps the recompiled function for that source.
 When that source is not in `drop.txt`, set `NSMBU_DECOMP_FUNCS` to that address.
 The subagent runs verify and decomp-build steps from its agent definition.
-The port compile omits `vendor/decomp`.
+The port compile omits `decomp`.
 
 ## Generated inputs
 
@@ -47,7 +47,7 @@ Run this command for the harness check.
 
 `python3 tools/verify/verify.py --src SOURCE -only ADDR -n 100 -seed 1`
 
-SOURCE is the `vendor/decomp` file that holds the body.
+SOURCE is the `decomp` file that holds the body.
 ADDR is the address with no `0x`.
 The command runs the body and the plain recompile on the same inputs.
 The result line ends in `ok` when the return value, the changed bytes, and the calls match.
@@ -69,10 +69,10 @@ The procedure is the `decomp-build` skill (`.cursor/skills/decomp-build/SKILL.md
 `NSMBU_DECOMP_FUNCS` is a comma-separated address list, and only those functions stay on.
 `NSMBU_DECOMP_EXCLUDE` is a comma-separated address list, and those functions stay off.
 
-The plan to compile more of `vendor/decomp` than this build does today is [A fuller decomp build](../plans/full-decomp-build.md).
+The plan to compile more of `decomp` than this build does today is [A fuller decomp build](../plans/full-decomp-build.md).
 Autoglue (Phases A–C: guest statics, strings, and `sub_*` address calls inside bodies; decomp-build glue path; higher `-n` / `-seeds` for glued units) is in `tools/verify/autoglue.py`; see [Adding verify and decomp glue](../plans/decomp-autoglue.md) and [tools/verify/README.md](../../tools/verify/README.md).
 Glued CourseInfo checks use `python3 tools/verify/verify.py course_info -only ADDR -n 1000 -seeds 1,2`.
-Harness and boot status for written bodies is [Decomp verify progress](../../vendor/decomp/docs/verify-progress.md).
+Harness and boot status for written bodies is [Decomp verify progress](../../decomp/docs/verify-progress.md).
 
 ## Parallel workers
 

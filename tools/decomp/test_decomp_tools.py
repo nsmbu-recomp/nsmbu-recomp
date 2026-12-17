@@ -7,7 +7,7 @@ import sys
 import unittest
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-DECOMP = os.path.join(ROOT, "vendor", "decomp")
+DECOMP = os.path.join(ROOT, "decomp")
 TOOLS = os.path.join(ROOT, "tools", "decomp")
 
 
@@ -34,8 +34,8 @@ class DecompToolsTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("hook slots", r.stdout)
 
-    def test_vendor_decomp_no_port_ifdef(self):
-        """vendor/decomp game sources must not branch on port-only macros or harness headers."""
+    def test_decomp_no_port_ifdef(self):
+        """decomp game sources must not branch on port-only macros or harness headers."""
         roots = [os.path.join(DECOMP, "src"), os.path.join(DECOMP, "include")]
         bad = re.compile(
             r"^\s*#\s*(if|ifdef|ifndef|elif)\b.*("

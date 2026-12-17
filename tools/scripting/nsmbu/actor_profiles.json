@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "source": "vendor/decomp/src/actor/ProfileInfo.cpp",
+  "source": "decomp/src/actor/ProfileInfo.cpp",
   "profile_count": 910,
   "named_english_count": 263,
   "profiles": [

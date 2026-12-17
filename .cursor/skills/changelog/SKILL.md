@@ -1,6 +1,6 @@
 ---
 name: changelog
-description: "Write or edit a player-facing CHANGELOG.md note, or turn Unreleased into the next version block. Use when a change is player-facing, when a fix cites an issue, or when cutting a release. Decomp declarations and bodies go in vendor/decomp/CHANGELOG.md only."
+description: "Write or edit a player-facing CHANGELOG.md note, or turn Unreleased into the next version block. Use when a change is player-facing, when a fix cites an issue, or when cutting a release. Decomp declarations and bodies go in decomp/CHANGELOG.md only."
 ---
 
 # Changelog
@@ -17,8 +17,8 @@ A note that only names a source file, a guest address, a test flag, or a CI job 
 When the change is speed or a picture, say what the player waits for or sees.
 
 Decomp work stays out of this file.
-Record each declared or decompiled piece in `vendor/decomp/CHANGELOG.md` under `## YYYY-MM-DD` instead (date-only, no versions).
-Also update `vendor/decomp/docs/progress.md` per `vendor/decomp/AGENTS.md`.
+Record each declared or decompiled piece in `decomp/CHANGELOG.md` under `## YYYY-MM-DD` instead (date-only, no versions).
+Also update `decomp/docs/progress.md` per `decomp/AGENTS.md`.
 The decompile agent owns those decomp tracking files.
 
 Every version block uses this form, including releases that already shipped.

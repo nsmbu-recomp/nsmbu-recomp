@@ -1,1 +1,1 @@
-src vendor/decomp/src/map/Bg.cpp
+src decomp/src/map/Bg.cpp

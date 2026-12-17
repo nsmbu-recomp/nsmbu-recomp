@@ -1,1 +1,1 @@
-src vendor/decomp/src/game/AreaTaskMapActor.cpp
+src decomp/src/game/AreaTaskMapActor.cpp

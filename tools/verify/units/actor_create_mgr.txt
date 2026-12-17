@@ -1,3 +1,3 @@
 # One ActorCreateMgr TU per verify run (-only); multi-file redefines partial ActorCreateMgr classes.
 # Harness pins for CourseInfo / BgScrollMgr / Profile still TODO.
-src vendor/decomp/src/actor/ActorCreateMgrWalk.cpp
+src decomp/src/actor/ActorCreateMgrWalk.cpp

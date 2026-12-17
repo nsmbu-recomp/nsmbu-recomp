@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pull upstream NSMBU decomp library sources into vendor/decomp vendored trees.
+"""Pull upstream NSMBU decomp library sources into decomp vendored trees.
 
 Examples:
 
@@ -7,7 +7,7 @@ Examples:
   python3 tools/decomp/sync_upstream.py lib.Eft lib.sead game
   python3 tools/decomp/sync_upstream.py --dry-run --source fork lib.G3d
 
-Commits are never created; review ``git status`` inside vendor/decomp after a sync.
+Commits are never created; review ``git status`` inside decomp after a sync.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_DECOMP = ROOT / "vendor" / "decomp"
+DEFAULT_DECOMP = ROOT / "decomp"
 SOURCES_FILE = Path(__file__).resolve().parent / "sources.toml"
 
 try:
@@ -205,7 +205,7 @@ def sync_one(
             rel_from = item.get("from", ".")
             n_src = clone_dir / rel_from if rel_from != "." else clone_dir
             if not n_src.is_dir() and name.startswith("lib.") and rel_from.startswith("lib/"):
-                # Use an already-synced sibling tree in vendor/decomp (lib/Eft -> sead add-in).
+                # Use an already-synced sibling tree in decomp (lib/Eft -> sead add-in).
                 local = decomp / rel_from
                 if local.is_dir():
                     n_src = local
@@ -288,8 +288,8 @@ def main() -> int:
 
     if not args.dry_run:
         print(
-            "\nSync finished. Review changes under vendor/decomp, run recomp/names.py if include/ moved, "
-            "leave vendor/decomp uncommitted unless asked to commit.",
+            "\nSync finished. Review changes under decomp, run recomp/names.py if include/ moved, "
+            "leave decomp uncommitted unless asked to commit.",
             file=sys.stderr,
         )
     return 0

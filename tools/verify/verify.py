@@ -2,7 +2,7 @@
 """Run one decompiled function against the recompiled original.
 
 usage: verify.py UNIT [options]
-       verify.py --src vendor/decomp/src/file.cpp -only ADDR [options]
+       verify.py --src decomp/src/file.cpp -only ADDR [options]
 
 Options: -n N  -seed S  -seeds S,S2  -only ADDR  -v
 The first run writes build/gen-verify (plain recompile) and build/verify/image.bin.
@@ -26,11 +26,11 @@ INC = [
     "-I" + os.path.join(_third, "sead/engine/library/include"),
     "-I" + os.path.join(_third, "sead/packages/agl/include"),
     "-I" + os.path.join(_third, "sead/packages/nw_ptcl/library/include"),
-    "-Ivendor/decomp/include",
-    "-Ivendor/decomp/lib/G3d/include",
-    "-Ivendor/decomp/lib/ffl/include",
-    "-Ivendor/decomp/lib/sead/engine/library/include",
-    "-Ivendor/decomp/lib/sead/packages/agl/include",
+    "-Idecomp/include",
+    "-Idecomp/lib/G3d/include",
+    "-Idecomp/lib/ffl/include",
+    "-Idecomp/lib/sead/engine/library/include",
+    "-Idecomp/lib/sead/packages/agl/include",
 ]
 GUEST = ["-include", "tools/decomp_build/host_prefix.h"]
 

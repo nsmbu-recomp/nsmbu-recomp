@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-PROFILE_CPP = ROOT / "vendor/decomp/src/actor/ProfileInfo.cpp"
+PROFILE_CPP = ROOT / "decomp/src/actor/ProfileInfo.cpp"
 OUT_NSMBU = Path(__file__).resolve().parent / "nsmbu" / "actor_profiles.json"
 OUT_DOCS = ROOT / "docs/game/player/actor-profiles.json"
 
@@ -340,7 +340,7 @@ def build_payload(cpp: Path) -> dict:
     profiles = parse_profiles(cpp)
     return {
         "version": 1,
-        "source": "vendor/decomp/src/actor/ProfileInfo.cpp",
+        "source": "decomp/src/actor/ProfileInfo.cpp",
         "profile_count": len(profiles),
         "named_english_count": sum(1 for p in profiles if p.get("english")),
         "profiles": profiles,

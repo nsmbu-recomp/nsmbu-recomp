@@ -3,7 +3,7 @@
 Maps guest **actor profile** ids from `nsmbu.actors()` to gameplay names.
 Mario `power_name` values stay in [power-ups.md](power-ups.md); packs and scenes stay in [world/](../world/).
 
-Source of truth: `ProfileInfo` in [`vendor/decomp/src/actor/ProfileInfo.cpp`](../../../vendor/decomp/src/actor/ProfileInfo.cpp) (910 ids, USA decomp symbols).
+Source of truth: `ProfileInfo` in [`decomp/src/actor/ProfileInfo.cpp`](../../../decomp/src/actor/ProfileInfo.cpp) (910 ids, USA decomp symbols).
 The port mirrors the id the game stores on each actor; scripting reads the same number.
 
 ## What `actors()` returns

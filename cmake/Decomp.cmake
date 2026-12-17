@@ -1,7 +1,7 @@
 # Decomp build (NSMBU_DECOMP=ON).
 # tools/decomp_build/gen.py writes the function list and the hook wrappers into the build directory.
 # GEN_DIR must be the output of recomp.py --decomp-hooks with that list.
-# The normal build does not compile vendor/decomp.
+# The normal build does not compile decomp.
 
 set(NSMBU_DECOMP_OUT "${CMAKE_BINARY_DIR}/decomp")
 
@@ -32,7 +32,7 @@ function(nsmbu_decomp_prepare)
     endif()
   endif()
   set(third "${third}/nsmbu-recomp")
-  set(decomp_lib "${CMAKE_SOURCE_DIR}/vendor/decomp/lib")
+  set(decomp_lib "${CMAKE_SOURCE_DIR}/decomp/lib")
   set(sead_root "${decomp_lib}/sead")
   if(NOT EXISTS "${sead_root}/engine/library/include/heap/seadDisposer.h")
     set(sead_root "${third}/sead")
@@ -81,7 +81,7 @@ function(nsmbu_decomp_prepare)
   endif()
   execute_process(COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tools/decomp_build/gen.py"
                           --out "${out}"
-                          --root "${CMAKE_SOURCE_DIR}/vendor/decomp"
+                          --root "${CMAKE_SOURCE_DIR}/decomp"
                           --hooks "${CMAKE_SOURCE_DIR}/recomp"
                           ${drop_args}
                   RESULT_VARIABLE rc OUTPUT_VARIABLE gen_out ERROR_VARIABLE gen_err)
@@ -122,7 +122,7 @@ function(nsmbu_decomp_link target)
   target_include_directories(${target} PRIVATE
     "${CMAKE_SOURCE_DIR}/tools/decomp_build/include"
     "${NSMBU_DECOMP_OUT}/cafe_shim"
-    "${CMAKE_SOURCE_DIR}/vendor/decomp/include"
+    "${CMAKE_SOURCE_DIR}/decomp/include"
     "${sead}/engine/library/include"
     "${sead}/packages/agl/include"
     "${sead}/packages/nw_ptcl/library/include"

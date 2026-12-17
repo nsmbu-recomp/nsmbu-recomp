@@ -35,7 +35,7 @@ Why this works with current code:
   A new guest open sees new disk bytes.
 - Normal course exit destroys the course heap.
   That drop clears `ResHolder` entries and `mpCourseArchiveRes`.
-- `ResMgr::loadCourseResPack`, `loadCourseResPackImpl_`, `unload`, and `isArchiveResLoaded` are decompiled in `vendor/decomp/src/system/ResMgr.cpp`.
+- `ResMgr::loadCourseResPack`, `loadCourseResPackImpl_`, `unload`, and `isArchiveResLoaded` are decompiled in `decomp/src/system/ResMgr.cpp`.
 - `CourseTask::prepare` calls `loadCourseResPack`.
 - `Scene.load_pack` already leaves the live course and re-enters it.
 - Scripting already has `leave_course` and pack open in `runtime/src/mods/sdk/nsmbu.cpp`.
@@ -103,7 +103,7 @@ Do not call `ResMgr::loadCourseResPack` from a mod without the `setCourse_Story`
 ## Decomp work queue
 
 Ordered against the Phase 2 gaps.
-Facts and addresses live in [course runtime](../developer/course.md#decompilation-gaps) and [verify progress](../../vendor/decomp/docs/verify-progress.md).
+Facts and addresses live in [course runtime](../developer/course.md#decompilation-gaps) and [verify progress](../../decomp/docs/verify-progress.md).
 
 1. `CourseTask` constructor, destructor, and prepare boundaries that own the course heap.
 2. `AreaTask` constructor, destructor, and area reset paths.

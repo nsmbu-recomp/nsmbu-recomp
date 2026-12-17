@@ -1,17 +1,17 @@
 # A fuller decomp build
 
-The decomp build can run a C++ body from `vendor/decomp` in place of a recompiled function.
+The decomp build can run a C++ body from `decomp` in place of a recompiled function.
 Today that covers a small slice of the tree.
 This page is the plan to compile and hook as much of that tree as the host build can take, and to keep growing it until a decomp build of NSMBU is the place we change game code.
 
 The normal build stays the default.
-The normal link still omits `vendor/decomp`.
+The normal link still omits `decomp`.
 The decomp build stays USA 1.3.0 only, the same rule as `--decomp-hooks` in `recomp/recomp.py`.
 Current steps stay in [Decompile one function](../developer/decomp.md) and the `decomp-build` skill.
 
 ## What the decomp build links today
 
-`tools/decomp_build/gen.py` walks `vendor/decomp` and keeps a function when the previous line is `// Address: 0xXXXXXXXX`, the function has a body, the address is not in `recomp/hooks.txt` or `recomp/hooks_*.txt`, and the file is not listed in `tools/decomp_build/drop.txt`.
+`tools/decomp_build/gen.py` walks `decomp` and keeps a function when the previous line is `// Address: 0xXXXXXXXX`, the function has a body, the address is not in `recomp/hooks.txt` or `recomp/hooks_*.txt`, and the file is not listed in `tools/decomp_build/drop.txt`.
 `cmake/Decomp.cmake` compiles one generated wrapper per remaining source.
 Each wrapper includes that source.
 `recomp.py --decomp-hooks` turns each listed address into `hook_ADDR`, and leaves the recompiled body as `f_ADDR_orig`.
@@ -20,16 +20,16 @@ Counts on the tree after `70edeef` (recount with the command at the end of this 
 
 | Count | Meaning |
 | --- | --- |
-| 135 | `.cpp` files under `vendor/decomp/src` |
+| 135 | `.cpp` files under `decomp/src` |
 | 102 | of those files named in `drop.txt` |
 | 33 | `src` files the decomp build compiles |
 | 69 | functions in `decomp_hooks.txt` |
-| 0 | translation units from `vendor/decomp/lib` |
+| 0 | translation units from `decomp/lib` |
 
 `drop.txt` is the list of sources that do not compile as host C++.
 Their functions stay recompiled.
-`vendor/decomp/include` is an include path.
-`vendor/decomp/lib` (sead, FFL, G3d, Lyt, Snd, Sys, Eft) is an include path.
+`decomp/include` is an include path.
+`decomp/lib` (sead, FFL, G3d, Lyt, Snd, Sys, Eft) is an include path.
 Those libraries are not linked.
 
 A boot with `NSMBU_DECOMP=all` turns on every slot that survived that filter.
@@ -40,9 +40,9 @@ A declaration with an address and no body is not a slot.
 
 Three ratios, in this order:
 
-1. `src` files that compile on the host, out of the 135 `.cpp` files under `vendor/decomp/src`.
+1. `src` files that compile on the host, out of the 135 `.cpp` files under `decomp/src`.
 2. Functions with an address and a body that are slots, out of every such function that is not a port hook.
-3. Library functions in `vendor/decomp/lib` that run as host C++, out of the functions the game actually calls.
+3. Library functions in `decomp/lib` that run as host C++, out of the functions the game actually calls.
 
 A higher ratio is the goal.
 A ratio of 1 on game `src` is not "the game is decompiled."
@@ -58,13 +58,13 @@ A decompiled function calls other functions at their original addresses (`gabi::
 The recompiled game from the player's own disc supplies everything else.
 That is the hybrid this port already wants.
 NSMBU does not have `gabi::call` yet.
-A C++ call in `vendor/decomp` names a C++ function, so the wrapper has to see that function's source or the link fails.
+A C++ call in `decomp` names a C++ function, so the wrapper has to see that function's source or the link fails.
 
 The decomp repo splits the work the same way we should:
 
 | Path in wwhd | Role | NSMBU today |
 | --- | --- | --- |
-| `wwhd_src/` | Decompiled game code, headers, and the libraries that shipped in the RPX | `vendor/decomp/src`, `vendor/decomp/include`, `vendor/decomp/lib` |
+| `wwhd_src/` | Decompiled game code, headers, and the libraries that shipped in the RPX | `decomp/src`, `decomp/include`, `decomp/lib` |
 | `tools/verify/` | Differential harness: `verify.py`, `autoglue.py`, unit specs under `units/` | `tools/verify/verify.py`, `autoglue.py` (Phase A), unit specs, `specfile.py`; 100 generated inputs |
 | `tools/decomp/` | Sync, inventory, assert index, RPX xref | `sync_upstream.py`, `inventory.py`, `decomp_index.py`, `xref.py`, `callgraph.py` (see `tools/decomp/README.md`) |
 | `docs/` | Matching notes, not the build | `docs/developer/decomp.md` for the current build, this page for the plan |
@@ -85,7 +85,7 @@ Do not treat a 100-input `ok` as the finished bar.
 Libraries in that repo (JSystem, sead, agl, NintendoWare, SDK helpers) use the same harness as game code.
 They are not a second runtime linked beside the guest copy.
 Functions the port replaces (Green Hills runtime, applet wrappers) stay recompiled.
-That is the rule for `vendor/decomp/lib` and for any NSMBU function that already has a port hook.
+That is the rule for `decomp/lib` and for any NSMBU function that already has a port hook.
 
 ## Why most sources stay out
 
@@ -117,9 +117,9 @@ It is not the same step as `ld -r` on the final link.
 Four layers, each one shippable on its own:
 
 1. **Glue one unit.**
-   Add a small glue step, modeled on `tools/verify/autoglue.py` in wwhd, that compiles one `vendor/decomp` source which is on `drop.txt` today.
+   Add a small glue step, modeled on `tools/verify/autoglue.py` in wwhd, that compiles one `decomp` source which is on `drop.txt` today.
    Unresolved calls become address calls.
-   The readable source stays in `vendor/decomp`.
+   The readable source stays in `decomp`.
    The glue output stays in the build directory.
    The file stays on `drop.txt` until one body in it matches under `verify.py`.
 2. **Every verified body is a slot.**
@@ -165,7 +165,7 @@ First-slice gates from [decomp-autoglue.md](decomp-autoglue.md) are done:
 
 1. `CourseInfo.cpp` opted into glue; verify and decomp wrap consume `OUT/glue/`.
 2. `src/system/SaveMgr.cpp` left `drop.txt` after harness `ok` on `029D727C` / `029D7200` and a paired `decomp_compare` boot with `NSMBU_DECOMP_FUNCS=029D727C`.
-3. `gen.py` collects Address bodies under `vendor/decomp/lib` (same glue path as `src`); wraps appear only for those bodies.
+3. `gen.py` collects Address bodies under `decomp/lib` (same glue path as `src`); wraps appear only for those bodies.
 
 Repeat the slice for the next `drop.txt` file.
 When `drop.txt` no longer names a file, that file's verified bodies are slots on the next decomp configure.
@@ -175,7 +175,7 @@ The inventory numbers are the record of progress.
 ## Recount
 
 ```sh
-find vendor/decomp/src -name '*.cpp' | wc -l
+find decomp/src -name '*.cpp' | wc -l
 grep -c '\.cpp$' tools/decomp_build/drop.txt
 python3 tools/decomp_build/gen.py --out /tmp/decomp-inventory --drop tools/decomp_build/drop.txt
 ```

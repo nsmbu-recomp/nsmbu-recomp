@@ -1,15 +1,15 @@
 ---
 name: decomp-build
-description: "Swap a verified C++ body from vendor/decomp in for its recompiled function. Use when adding the decomp build, when a decompiled body should run in the game, when the user names NSMBU_DECOMP or a decomp function list, or when tools/verify should check a body."
+description: "Swap a verified C++ body from decomp in for its recompiled function. Use when adding the decomp build, when a decompiled body should run in the game, when the user names NSMBU_DECOMP or a decomp function list, or when tools/verify should check a body."
 disable-model-invocation: true
 ---
 
 # Decomp build
 
 The normal build runs the recompiled function.
-The decomp build runs the C++ body from `vendor/decomp` in its place.
+The decomp build runs the C++ body from `decomp` in its place.
 The normal build stays the default.
-The normal link omits `vendor/decomp`.
+The normal link omits `decomp`.
 
 The build is in the tree.
 `tools/decomp_build/gen.py` writes the function list.
@@ -52,7 +52,7 @@ Run this command before the two boots in step 4.
 
 `python3 tools/verify/verify.py --src SOURCE -only ADDR -n 100 -seed 1`
 
-SOURCE is the `vendor/decomp` file that holds the body.
+SOURCE is the `decomp` file that holds the body.
 ADDR is the address with no `0x`.
 The plain recompile is `build/gen-verify`.
 `verify.py` writes that directory when it is missing.

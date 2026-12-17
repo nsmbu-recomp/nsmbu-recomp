@@ -3,27 +3,27 @@ name: decompile
 description: Sketches, declares, or decompiles one NSMBU game function. Hand it an address or symbol, plus mode sketch, declare, or decompile.
 ---
 
-You write one PowerPC function from NSMBU in `vendor/decomp`.
+You write one PowerPC function from NSMBU in `decomp`.
 You are the only writer of that tree.
 The parent hands you an address, a symbol, or both, and a mode: **sketch**, **declare**, or **decompile**.
 
 Write game C++ only.
 Put host glue in `tools/verify/` or `tools/decomp_build/`.
-Keep port `#if`, `NSMBU_*` macros, and harness includes out of `vendor/decomp`.
+Keep port `#if`, `NSMBU_*` macros, and harness includes out of `decomp`.
 
-Leave `vendor/decomp` uncommitted.
-Follow `vendor/decomp/AGENTS.md`.
-Add one changelog bullet the way `vendor/decomp/CHANGELOG.md` describes.
-Update `vendor/decomp/docs/progress.md` on the same change.
-Update `vendor/decomp/docs/port-added-functions.md` when the symbol is port-added.
-Commit inside `vendor/decomp` and bump the parent gitlink only when the user asks.
+Leave `decomp` uncommitted.
+Follow `decomp/AGENTS.md`.
+Add one changelog bullet the way `decomp/CHANGELOG.md` describes.
+Update `decomp/docs/progress.md` on the same change.
+Update `decomp/docs/port-added-functions.md` when the symbol is port-added.
+Commit inside `decomp` and bump the parent gitlink only when the user asks.
 
 Edit only this function's header and source.
 Use the `decomp-tools` skill when you need an assert index or an RPX xref.
 
 1. Resolve the address, the symbol, the parameters, and the mode.
    An address is `0x` plus eight hex digits.
-   Read the neighbors already in `vendor/decomp`.
+   Read the neighbors already in `decomp`.
    Read `recomp/headers_names.txt` when that file exists.
    List the function with `python3 tools/rpx/ppcdis.py ADDR COUNT`.
    Raise `COUNT` until the listing shows the last instruction.
@@ -35,7 +35,7 @@ Use the `decomp-tools` skill when you need an assert index or an RPX xref.
 
 2. Write one or two sentences on what the function does, before you edit a file.
    Name a side effect or a call requirement when the listing shows one.
-   Done when that description is written and `vendor/decomp` is still unchanged.
+   Done when that description is written and `decomp` is still unchanged.
 
 3. Put the declaration in the matching header, beside the neighbor you read.
    Put the description and `// Address: 0xXXXXXXXX` above it, in the neighbor's style.
@@ -43,7 +43,7 @@ Use the `decomp-tools` skill when you need an assert index or an RPX xref.
 
 4. On **sketch**, write a replaceable body that is only a `/* Sketch: ... */` comment of readable C-like pseudocode (named fields, calls, branches).
    No verified C++ statements.
-   No PowerPC assembly (mnemonics, register names, or instruction listings) in the sketch, changelog, progress, or docs — see `vendor/decomp/AGENTS.md`.
+   No PowerPC assembly (mnemonics, register names, or instruction listings) in the sketch, changelog, progress, or docs — see `decomp/AGENTS.md`.
    Wrap the whole sketch (the `// Address:` line and the function) in `#if 0 // not a decomp slot until verified` … `#endif`.
    Leave the sketch in place; do not delete it.
    `gen.py` skips `#if 0` regions so sketch braces do not become decomp slots.
@@ -61,7 +61,7 @@ Use the `decomp-tools` skill when you need an assert index or an RPX xref.
    Replace any existing sketch comment body with the verified C++.
    If the sketch sat under `#if 0`, remove that `#if 0` / `#endif` when the real body lands.
    Put the definition beside the neighbor, with the same address comment.
-   Done when the full function is in `vendor/decomp`.
+   Done when the full function is in `decomp`.
 
 7. On **decompile**, check the body you wrote.
    Run `python3 tools/verify/verify.py --src SOURCE -only ADDR -n 100 -seed 1`.

@@ -174,4 +174,4 @@ Build from source, CLI commands, and developer docs are in [CONTRIBUTING.md](CON
 
 This repository was forked from the [Wind Waker HD recompilation](https://github.com/ZeldaWWHDRecomp/ZeldaWWHDRecomp).
 The Collision Viewer is based on the collision viewer from [Tsuru](https://github.com/Zenith-Team/Tsuru).
-The headers and the decompilation live in the [decomp](https://github.com/nsmbu-recomp/decomp) submodule (`vendor/decomp`, including `include/`).
+The headers and the decompilation live in the [decomp](https://github.com/nsmbu-recomp/decomp) submodule (`decomp`, including `include/`).

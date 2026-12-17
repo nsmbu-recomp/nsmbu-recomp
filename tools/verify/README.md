@@ -2,13 +2,13 @@
 
 Compares one decompiled function against the plain recompile on generated inputs.
 Adapted from Wind Waker HD decomp verify, with NSMBU guest layout and `decomp::call` mocks.
-`vendor/decomp` stays pure: harness-only headers under `tools/verify/include/` (and `host_prefix.h`) override ctor behavior, and `decomp_guest.h` models import side effects such as `OSBlockSet` (`0xF0D46869`).
+`decomp` stays pure: harness-only headers under `tools/verify/include/` (and `host_prefix.h`) override ctor behavior, and `decomp_guest.h` models import side effects such as `OSBlockSet` (`0xF0D46869`).
 
 ## Quick check
 
 ```bash
 flock /tmp/nsmbu-verify.lock python3 tools/verify/verify.py \
-  --src vendor/decomp/src/course_select/CourseSelectNodeType.cpp \
+  --src decomp/src/course_select/CourseSelectNodeType.cpp \
   -only 024D37A0 -n 100 -seed 1
 ```
 
@@ -34,7 +34,7 @@ The harness uses `build/gen-verify` (`NSMBU_RECOMP_PLAIN=1`) and `build/verify/i
 Each `units/NAME.txt` lists sources to compile with the candidate:
 
 ```
-src vendor/decomp/src/course_select/CourseSelectNodeType.cpp
+src decomp/src/course_select/CourseSelectNodeType.cpp
 ```
 
 `course_info.txt` lists `CourseInfo.cpp` plus `CourseInfo_guest_mem.cpp` so guest loads link with the glued body.
@@ -50,7 +50,7 @@ python3 tools/verify/mkunit.py --unit course_select_node --gen build/gen-verify 
 ## Glue (Phase A)
 
 Sources that end with a `/* NSMBU glue` (or `/* WWHD glue`) block are rewritten by `autoglue.py` into `build/verify/<unit>/glue/` before compile.
-The readable file in `vendor/decomp` stays the authority.
+The readable file in `decomp` stays the authority.
 `mkunit.py` still wraps the function under test from `// Address:` comments.
 
 | Glue line | Effect |
@@ -65,11 +65,11 @@ Same-file C++ calls break the harness call log; the rewrite keeps the nested gue
 
 ```bash
 python3 tools/verify/test_autoglue.py
-python3 tools/verify/autoglue.py vendor/decomp/src/game_info/CourseInfo.cpp | less
+python3 tools/verify/autoglue.py decomp/src/game_info/CourseInfo.cpp | less
 ```
 
 `tools/decomp_build/gen.py` runs the same glue step and includes `OUT/glue/` copies in decomp wraps (Phase B).
-`gen.py` also collects Address bodies under `vendor/decomp/lib` (Phase C); only those lib files get wraps.
+`gen.py` also collects Address bodies under `decomp/lib` (Phase C); only those lib files get wraps.
 Design: [decomp-autoglue.md](../../docs/plans/decomp-autoglue.md).
 Reference: `vendor/ZeldaWWHDRecomp/decomp/tools/verify/autoglue.py`.
 
