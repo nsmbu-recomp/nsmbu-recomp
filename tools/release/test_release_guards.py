@@ -99,6 +99,25 @@ class ReleaseGuards(unittest.TestCase):
         self.assertGreater(android, -1)
         self.assertLess(android, zig)
 
+    def test_named_test_release_can_limit_platforms(self):
+        version = job("version")
+        self.assertIn("platforms:", WORKFLOW)
+        self.assertIn("tools/release/platforms.py", version)
+        self.assertIn("write_platforms \"${PLATFORMS:-all}\"", version)
+        for name in ("macos", "linux", "windows", "android"):
+            self.assertIn("needs.version.outputs.%s == 'true'" % name, job(name))
+        starter = (ROOT / ".github/workflows/test-release.yml").read_text()
+        self.assertIn('-f platforms="$PLATFORMS"', starter)
+        self.assertIn("GH_REPO: ${{ github.repository }}", starter)
+        result = subprocess.run(
+            [sys.executable, str(ROOT / "tools/release/test_platforms.py")],
+            cwd=ROOT,
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

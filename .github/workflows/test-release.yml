@@ -1,6 +1,7 @@
 # Named test pre-release. Publishes the same packages as the release workflow under the
 # given name (for example issue-60), marked as a pre-release and never marked latest.
 # Re-running the same name replaces only that release. It does not replace devel-build.
+# platforms (default all) builds only the named families, for example android.
 name: test release
 
 on:
@@ -10,6 +11,11 @@ on:
         description: "Pre-release name, for example issue-60 or 60"
         required: true
         type: string
+      platforms:
+        description: "all, or a list such as android (macos, linux, windows, android)"
+        required: false
+        type: string
+        default: "all"
 
 permissions:
   contents: read
@@ -20,11 +26,13 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
       NAME: ${{ inputs.name }}
+      PLATFORMS: ${{ inputs.platforms }}
       REF: ${{ github.ref_name }}
     steps:
       - name: Start the named pre-release
         run: |
-          gh workflow run release.yml --ref "$REF" -f test_name="$NAME" -f dry_run=true -f devel_build=false
-          echo "named pre-release '$NAME' started from $REF"
+          gh workflow run release.yml --ref "$REF" -f test_name="$NAME" -f dry_run=true -f devel_build=false -f platforms="$PLATFORMS"
+          echo "named pre-release '$NAME' started from $REF (platforms: $PLATFORMS)"
           echo "watch the release workflow; this job only starts it"

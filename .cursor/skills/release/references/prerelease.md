@@ -4,8 +4,6 @@ A test build, a develop build, or a prerelease uses this reference.
 A versioned `v*` tag stays in the release skill.
 Publish from `/home/econn/git/nsmbu-recomp`.
 Dispatch `.github/workflows/release.yml` from this checkout.
-A `gh workflow run` inside the `test release` workflow fails with `fatal: not a git repository`.
-
 Skip a stage that is already done.
 
 ## Which build
@@ -16,6 +14,10 @@ The git tag is that name.
 The release is a pre-release and stays off latest.
 Re-running the same name replaces only that tag.
 `devel-build` stays where it is.
+`platforms` limits which families build (`macos`, `linux`, `windows`, `android`).
+Empty or `all` builds every family.
+A list such as `android` or `linux,android` skips the rest.
+`platforms` applies only with a named test release.
 
 A develop build is the rolling pre-release `devel-build`.
 Dispatch it on `main`.
@@ -47,6 +49,12 @@ Test build, from this checkout:
 gh workflow run release.yml --ref <branch> -f test_name=<name> -f dry_run=true -f devel_build=false
 ```
 
+Android only:
+
+```bash
+gh workflow run release.yml --ref <branch> -f test_name=<name> -f dry_run=true -f devel_build=false -f platforms=android
+```
+
 Develop build, from this checkout:
 
 ```bash
@@ -67,7 +75,7 @@ Done when `gh run list --workflow=release.yml --limit 3` shows a run for that re
 Wait with `gh run watch <id> --exit-status`.
 Watch the `release` run.
 Follow the long-running background tasks skill while waiting.
-The run packages every platform.
+The run packages every selected platform.
 A `macos-15` job that stays queued with no steps is still in the queue.
 Leave it while the other platform jobs are still building.
 When GitHub cancels that job before any step starts, rerun it with `gh run rerun <id> --failed`.

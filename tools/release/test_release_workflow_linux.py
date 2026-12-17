@@ -44,11 +44,20 @@ class ReleaseWorkflowLinux(unittest.TestCase):
         self.assertIn('echo "skip=true" >> "$GITHUB_OUTPUT"', version)
         for name in ("macos", "linux", "windows", "android"):
             self.assertIn(
-                "if: needs.version.outputs.skip != 'true'",
+                "if: needs.version.outputs.skip != 'true' && needs.version.outputs.%s == 'true'" % name,
                 job(name),
                 msg="job %s must skip the nightly schedule-only run" % name,
             )
         self.assertIn("needs.version.outputs.skip != 'true'", job("publish"))
+
+    def test_named_test_release_can_limit_platforms(self):
+        self.assertIn("platforms:", WORKFLOW)
+        self.assertIn("tools/release/platforms.py", job("version"))
+        self.assertIn("platforms applies only to a named test release", job("version"))
+        test_release = (ROOT / ".github/workflows/test-release.yml").read_text()
+        self.assertIn("platforms:", test_release)
+        self.assertIn('-f platforms="$PLATFORMS"', test_release)
+        self.assertIn("GH_REPO: ${{ github.repository }}", test_release)
 
 
 if __name__ == "__main__":

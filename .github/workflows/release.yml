@@ -20,6 +20,7 @@
 # Named test builds: the "test release" workflow (or test_name here) publishes a pre-release
 # under that name, for example issue-60. Re-running replaces only that name. It does not
 # replace devel-build and it is never marked latest. The git tag is the name, not a v* tag.
+# platforms (default all) limits a named test build to macos, linux, windows, and/or android.
 #
 # Toolchains: installer/toolchains.json pins the exact compilers. The Windows and Linux
 # runtimes are built with the same pinned llvm-mingw / zig the installer downloads for players,
@@ -47,6 +48,10 @@ on:
         description: "Named pre-release, for example issue-60 or 60. Replaces only that name. Does not replace devel-build."
         type: string
         default: ""
+      platforms:
+        description: "Named test release only: all, or a list such as android (macos, linux, windows, android)."
+        type: string
+        default: "all"
 
 permissions:
   contents: read
@@ -71,14 +76,25 @@ jobs:
       devel: ${{ steps.v.outputs.devel }}
       test_tag: ${{ steps.v.outputs.test_tag }}
       skip: ${{ steps.v.outputs.skip }}
+      macos: ${{ steps.v.outputs.macos }}
+      linux: ${{ steps.v.outputs.linux }}
+      windows: ${{ steps.v.outputs.windows }}
+      android: ${{ steps.v.outputs.android }}
+      platforms: ${{ steps.v.outputs.platforms }}
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       TEST_NAME: ${{ inputs.test_name }}
       DEVEL_BUILD: ${{ inputs.devel_build }}
+      PLATFORMS: ${{ inputs.platforms }}
     steps:
+      - uses: actions/checkout@v7
       - id: v
         run: |
+          write_platforms() {
+            python3 tools/release/platforms.py "$1" >> "$GITHUB_OUTPUT" || exit 1
+            echo "platforms: $(python3 tools/release/platforms.py "$1" | awk -F= '/^platforms=/{print $2}')"
+          }
           if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
             # nightly: start a development build on main only when main moved since the last one
             head=$(gh api "repos/$GH_REPO/commits/main" -q .sha)
@@ -88,6 +104,7 @@ jobs:
               gh workflow run release.yml --ref main -f devel_build=true -f dry_run=true
               echo "development build started"
             fi
+            write_platforms all
             echo "skip=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -109,9 +126,16 @@ jobs:
             echo "publish=false" >> "$GITHUB_OUTPUT"
             echo "devel=false" >> "$GITHUB_OUTPUT"
             echo "test_tag=$name" >> "$GITHUB_OUTPUT"
+            write_platforms "${PLATFORMS:-all}"
             echo "version: $base-test.$name.${GITHUB_SHA::8}, test pre-release $name"
             exit 0
           fi
+          plat="${PLATFORMS:-}"
+          plat="${plat,,}"
+          if [[ -n "${plat// }" && "$plat" != all ]]; then
+            echo "::error::platforms applies only to a named test release"; exit 1
+          fi
+          write_platforms all
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$DEVEL_BUILD" == true ]]; then
             if [[ "$GITHUB_REF" != refs/heads/main ]]; then
               echo "::error::development builds run on main (this run is on $GITHUB_REF)"; exit 1
@@ -141,7 +165,7 @@ jobs:
 
   macos:
     needs: version
-    if: needs.version.outputs.skip != 'true'
+    if: needs.version.outputs.skip != 'true' && needs.version.outputs.macos == 'true'
     # macOS 15 SDK (Xcode 16) needed: the Metal renderer uses MTLMathMode; the app runs on macOS 14+
     runs-on: macos-15
     env:
@@ -224,7 +248,7 @@ jobs:
 
   linux:
     needs: version
-    if: needs.version.outputs.skip != 'true'
+    if: needs.version.outputs.skip != 'true' && needs.version.outputs.linux == 'true'
     # x86-64 and arm64 (aarch64), each built and tested on its own architecture's runner.
     # glibc 2.35: the oldest base the release supports (Ubuntu 22.04, Debian 12, Fedora 36, SteamOS 3,
     # Raspberry Pi OS 12 64-bit)
@@ -462,7 +486,7 @@ jobs:
 
   windows:
     needs: version
-    if: needs.version.outputs.skip != 'true'
+    if: needs.version.outputs.skip != 'true' && needs.version.outputs.windows == 'true'
     # x86-64 and arm64 (Windows on ARM, Snapdragon X), each built and tested on its own
     # architecture's runner with the llvm-mingw for that host and target
     strategy:
@@ -762,7 +786,7 @@ jobs:
 
   android:
     needs: version
-    if: needs.version.outputs.skip != 'true'
+    if: needs.version.outputs.skip != 'true' && needs.version.outputs.android == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     strategy:
