@@ -754,7 +754,9 @@ jobs:
           $outer = Split-Path $pkg -Parent
           $data = Join-Path $pkg 'data'
           if (-not (Test-Path (Join-Path $data 'install.json'))) { throw "the setup in a deep folder did not finish" }
-          $deepest = python -c "import sys, zipfile; print(max(zipfile.ZipFile(sys.argv[1]).namelist(), key=len))" (Join-Path $env:RUNNER_TEMP 'llvm-mingw.zip')
+          # A cache hit restores the unpacked compiler and skips the zip download.
+          $tcRoot = Split-Path -Parent $env:LLVM_MINGW
+          $deepest = python tools/release/deepest_path.py $tcRoot
           $deepest = $deepest.Trim().Replace('/', '\')
           $unpacked = Join-Path $data "toolchain\unpack.tmp\$deepest"
           "deepest compiler file while unpacking: $($unpacked.Length) characters"

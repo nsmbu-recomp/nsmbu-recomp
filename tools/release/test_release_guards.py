@@ -57,6 +57,23 @@ class ReleaseGuards(unittest.TestCase):
         self.assertIn('-DCMAKE_CXX_COMPILER_LAUNCHER="$CCACHE"', build)
         self.assertEqual(build.count("COMPILER_LAUNCHER"), 2)
 
+    def test_windows_deep_folder_check_reads_the_cached_compiler(self):
+        windows = job("windows")
+        results = windows.split("Installer self-test in a deep folder, results", 1)[1].split("- uses:", 1)[0]
+        self.assertNotIn("llvm-mingw.zip", results)
+        self.assertNotIn("ZipFile", results)
+        self.assertIn("tools/release/deepest_path.py", results)
+        self.assertIn("LLVM_MINGW", results)
+        script = ROOT / "tools/release/deepest_path.py"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            deep = root / "llvm-mingw-x" / "lib" / "clang" / "a-very-long-name.h"
+            deep.parent.mkdir(parents=True)
+            deep.write_text("x")
+            (root / "short.txt").write_text("y")
+            got = subprocess.check_output([sys.executable, str(script), directory], text=True)
+        self.assertEqual(got.strip(), "llvm-mingw-x/lib/clang/a-very-long-name.h")
+
     def test_ccache_zip_matches_the_cmake_pe_machine(self):
         script = ROOT / "tools/release/ccache_arch.py"
         self.assertIn("ccache_arch.py", WORKFLOW)
