@@ -4,6 +4,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdlib>
+#include <cstring>
 #include <deque>
 #include <filesystem>
 #include <mutex>
@@ -11,6 +12,7 @@
 #include <vector>
 
 #include "core/debug_dump.h"
+#include "core/env.h"
 #include "scripting/listener.h"
 
 #ifndef _WIN32
@@ -98,6 +100,12 @@ struct ServiceGuard {
     ~ServiceGuard() { g_servicing = false; }
 };
 
+// Matches tools/scripting/nsmbu/sessions.py: empty / "default" → "default".
+std::string session_name() {
+    const char* session = env::SESSION();
+    if (!session || !*session || std::strcmp(session, "default") == 0) return "default";
+    return session;
+}
 
 void queue_line(const std::string& line) {
     std::lock_guard<std::mutex> lk(g_mu);
@@ -195,6 +203,7 @@ std::string handle_status(int id) {
     v.type = mods::json::Value::Object;
     v.object["id"] = id;
     v.object["ok"] = true;
+    v.object["session"] = session_name();
     v.object["frame"] = double(render::frame_count());
     v.object["step"] = double(interp::logic_steps());
 #ifndef _WIN32
@@ -403,6 +412,12 @@ void apply_stick(float x, float y, int frames, bool right) {
 void handle_request(const mods::json::Value& req) {
     const int id = request_id(req);
     if (id < 0) return;
+    // Clients send session so a stale URL file cannot quit another agent's game.
+    const std::string want = req.get("session").string();
+    if (!want.empty() && want != session_name()) {
+        queue_line(response_err(id, "wrong session"));
+        return;
+    }
     const std::string cmd = req.get("cmd").string();
     if (cmd == "status") {
         std::lock_guard<std::mutex> lk(g_mu);

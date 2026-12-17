@@ -1,4 +1,6 @@
+import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -16,6 +18,8 @@ class Calls(unittest.TestCase):
         reset_session()
         self.session = nsmbu.session()
         self._exchange = nsmbu.commands.exchange
+        self._clear_url = nsmbu.transport.clear_url
+        nsmbu.transport.clear_url = lambda _session: None
         self.seen = []
 
         def fake(session, payload):
@@ -83,6 +87,7 @@ class Calls(unittest.TestCase):
 
     def tearDown(self):
         nsmbu.commands.exchange = self._exchange
+        nsmbu.transport.clear_url = self._clear_url
         reset_session()
 
     def test_press_name(self):
@@ -810,6 +815,191 @@ class WaitFailsFast(unittest.TestCase):
         self.session.pulse(self.sample, clock=self.clock)
 
 
+class SessionOwnership(unittest.TestCase):
+    """Stale URL files must not attach to or quit another session's game."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self._temp = nsmbu.paths._temp
+        nsmbu.paths._temp = lambda *parts: os.path.join(self.tmp, *parts) if parts else self.tmp
+
+    def tearDown(self):
+        nsmbu.paths._temp = self._temp
+        shutil.rmtree(self.tmp, ignore_errors=True)
+        reset_session()
+
+    def _write_url(self, session_name, url, mtime_ns):
+        session = nsmbu.Session(session_name)
+        path = session.url_path()
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(url + "\n")
+        os.utime(path, ns=(mtime_ns, mtime_ns))
+        return session
+
+    def test_newest_url_owns_the_port(self):
+        url = "http://127.0.0.1:47616/cmd"
+        self._write_url("cloud69", url, 1_000)
+        self._write_url("bowser77", url, 2_000)
+        self.assertEqual(nsmbu.transport.owner_of_endpoint("127.0.0.1:47616"), "bowser77")
+
+    def test_stale_url_is_not_live(self):
+        url = "http://127.0.0.1:47616/cmd"
+        stale = self._write_url("cloud69", url, 1_000)
+        self._write_url("bowser77", url, 2_000)
+
+        def fake_port_open(_url):
+            return True
+
+        def fake_process_session(_url, name):
+            return "bowser77"
+
+        original_port = nsmbu.transport._port_open
+        original_proc = nsmbu.transport._process_session
+        nsmbu.transport._port_open = fake_port_open
+        nsmbu.transport._process_session = fake_process_session
+        nsmbu.transport._confirmed.clear()
+        try:
+            self.assertEqual(nsmbu.transport.live_url(nsmbu.Session("bowser77")), url)
+            self.assertEqual(nsmbu.transport.live_url(stale), "")
+            self.assertFalse(os.path.exists(stale.url_path()))
+            self.assertTrue(nsmbu.transport.listener_accepts(nsmbu.Session("bowser77")))
+            self.assertFalse(nsmbu.transport.listener_accepts(nsmbu.Session("cloud69")))
+        finally:
+            nsmbu.transport._port_open = original_port
+            nsmbu.transport._process_session = original_proc
+            nsmbu.transport._confirmed.clear()
+
+    def test_newer_stale_mtime_still_refuses(self):
+        """A touched stale URL must not beat the live process session name."""
+        url = "http://127.0.0.1:47616/cmd"
+        owner = self._write_url("bowser77", url, 1_000)
+        stale = self._write_url("cloud69", url, 9_000)
+
+        def fake_port_open(_url):
+            return True
+
+        def fake_process_session(_url, name):
+            return "bowser77"
+
+        original_port = nsmbu.transport._port_open
+        original_proc = nsmbu.transport._process_session
+        nsmbu.transport._port_open = fake_port_open
+        nsmbu.transport._process_session = fake_process_session
+        nsmbu.transport._confirmed.clear()
+        try:
+            self.assertEqual(nsmbu.transport.live_url(owner), url)
+            self.assertEqual(nsmbu.transport.live_url(stale), "")
+            self.assertFalse(os.path.exists(stale.url_path()))
+            self.assertTrue(os.path.exists(owner.url_path()))
+            with self.assertRaises(nsmbu.GameError) as caught:
+                nsmbu.transport.post(stale, {"cmd": "quit"}, 1)
+            self.assertIn("game is not open", str(caught.exception))
+        finally:
+            nsmbu.transport._port_open = original_port
+            nsmbu.transport._process_session = original_proc
+            nsmbu.transport._confirmed.clear()
+
+    def test_post_refuses_stale_session(self):
+        url = "http://127.0.0.1:47616/cmd"
+        stale = self._write_url("cloud69", url, 1_000)
+        self._write_url("bowser77", url, 2_000)
+
+        def fake_port_open(_url):
+            return True
+
+        def fake_process_session(_url, name):
+            return "bowser77"
+
+        original_port = nsmbu.transport._port_open
+        original_proc = nsmbu.transport._process_session
+        nsmbu.transport._port_open = fake_port_open
+        nsmbu.transport._process_session = fake_process_session
+        nsmbu.transport._confirmed.clear()
+        try:
+            with self.assertRaises(nsmbu.GameError) as caught:
+                nsmbu.transport.post(stale, {"cmd": "quit"}, 1)
+            self.assertIn("game is not open", str(caught.exception))
+        finally:
+            nsmbu.transport._port_open = original_port
+            nsmbu.transport._process_session = original_proc
+            nsmbu.transport._confirmed.clear()
+
+    def test_post_sends_session_name(self):
+        url = "http://127.0.0.1:47616/cmd"
+        session = self._write_url("play", url, 1_000)
+        seen = {}
+
+        def fake_port_open(_url):
+            return True
+
+        def fake_process_session(_url, name):
+            return name
+
+        class FakeResp:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self):
+                return b'{"ok":true,"session":"play"}'
+
+        def fake_urlopen(req, timeout=None):
+            seen["body"] = json.loads(req.data.decode())
+            seen["url"] = req.full_url
+            return FakeResp()
+
+        original_port = nsmbu.transport._port_open
+        original_proc = nsmbu.transport._process_session
+        original_urlopen = nsmbu.transport.urllib.request.urlopen
+        nsmbu.transport._port_open = fake_port_open
+        nsmbu.transport._process_session = fake_process_session
+        nsmbu.transport.urllib.request.urlopen = fake_urlopen
+        nsmbu.transport._confirmed.clear()
+        try:
+            nsmbu.transport.post(session, {"cmd": "status"}, 1)
+        finally:
+            nsmbu.transport._port_open = original_port
+            nsmbu.transport._process_session = original_proc
+            nsmbu.transport.urllib.request.urlopen = original_urlopen
+            nsmbu.transport._confirmed.clear()
+        self.assertEqual(seen["body"]["cmd"], "status")
+        self.assertEqual(seen["body"]["session"], "play")
+        self.assertEqual(seen["url"], url)
+
+    def test_session_of_pid_reads_environ(self):
+        environ = b"HOME=/tmp\0NSMBU_SESSION=bowser77\0PWD=/tmp\0"
+        with mock.patch("builtins.open", mock.mock_open(read_data=environ)):
+            self.assertEqual(nsmbu.transport._session_of_pid(1234), "bowser77")
+        with mock.patch("builtins.open", mock.mock_open(read_data=b"HOME=/tmp\0")):
+            self.assertEqual(nsmbu.transport._session_of_pid(1234), "default")
+
+    def test_wrong_session_reply_clears_stale_url(self):
+        url = "http://127.0.0.1:47616/cmd"
+        stale = self._write_url("cloud69", url, 9_000)
+
+        def fake_port_open(_url):
+            return True
+
+        def fake_raw_post(_url, payload, timeout):
+            return {"ok": False, "error": "wrong session"}
+
+        original_port = nsmbu.transport._port_open
+        original_raw = nsmbu.transport._raw_post
+        nsmbu.transport._port_open = fake_port_open
+        nsmbu.transport._raw_post = fake_raw_post
+        nsmbu.transport._confirmed.clear()
+        try:
+            self.assertEqual(nsmbu.transport.live_url(stale), "")
+            self.assertFalse(os.path.exists(stale.url_path()))
+        finally:
+            nsmbu.transport._port_open = original_port
+            nsmbu.transport._raw_post = original_raw
+            nsmbu.transport._confirmed.clear()
+
+
 class CloseScript(unittest.TestCase):
     def tearDown(self):
         reset_session()
@@ -825,11 +1015,14 @@ class CloseScript(unittest.TestCase):
             return {"ok": True}
 
         original = nsmbu.commands.exchange
+        clear_url = nsmbu.transport.clear_url
         nsmbu.commands.exchange = fake
+        nsmbu.transport.clear_url = lambda _session: None
         try:
             close_script.main(["course"])
         finally:
             nsmbu.commands.exchange = original
+            nsmbu.transport.clear_url = clear_url
             reset_session()
         self.assertEqual(seen, {"cmd": "quit", "session": "course"})
 
@@ -851,11 +1044,14 @@ class CloseScript(unittest.TestCase):
 
         nsmbu.sessions._take_session_args(["close.py", "-s", "course"])
         original = nsmbu.commands.exchange
+        clear_url = nsmbu.transport.clear_url
         nsmbu.commands.exchange = fake
+        nsmbu.transport.clear_url = lambda _session: None
         try:
             close_script.main([])
         finally:
             nsmbu.commands.exchange = original
+            nsmbu.transport.clear_url = clear_url
             reset_session()
         self.assertEqual(seen, {"cmd": "quit", "session": "course"})
 

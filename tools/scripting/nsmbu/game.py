@@ -125,5 +125,8 @@ def open(session, *launch, area=None, entrance=None):
 def close(session):
     from . import commands
 
+    # transport.live_url() refuses a stale URL that points at another session,
+    # so quit cannot kill a different agent's game.
     commands.exchange(session, {"cmd": "quit"})
+    transport.clear_url(session)
     return "closed"
