@@ -160,6 +160,14 @@ class Calls(unittest.TestCase):
         self.session.force_damage(374)
         self.assertEqual(self.seen[0], {"cmd": "force_damage", "profile": 374})
 
+    def test_boss_demo(self):
+        self.session.boss_demo()
+        self.assertEqual(self.seen[0], {"cmd": "boss_demo"})
+        self.session.boss_demo(phase=3)
+        self.assertEqual(self.seen[1], {"cmd": "boss_demo", "phase": 3})
+        self.session.boss_demo(skip_land=True)
+        self.assertEqual(self.seen[2], {"cmd": "boss_demo", "skip_land": True})
+
     def test_screenshot_default(self):
         path = self.session.screenshot()
         self.assertTrue(self.seen[0]["path"].endswith(os.path.join("nsmbu-recomp", "game-shot.png")))

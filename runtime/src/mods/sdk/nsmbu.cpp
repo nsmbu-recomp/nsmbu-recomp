@@ -3,6 +3,7 @@
 #include "mods/pad_inject.h"
 #include "mods/packages.h"
 #include "guest_addr.h"
+#include "hooks/cheats.h"
 #include "input/input.h"
 #include "core/runtime.h"
 #include <algorithm>
@@ -150,6 +151,13 @@ constexpr uint32_t kNowBgCross = 0x1AC8u;
 constexpr uint32_t kBgCrossIsFoot = 1u;
 constexpr uint32_t kBossLifeHP = 0x1880u;
 constexpr uint32_t kBossDemoIsBattleEd = 0x17CAu;
+constexpr uint32_t kBossDemoIsClear = 0x17CBu;
+constexpr uint32_t kBossDemoStateId = 0x17ACu;
+constexpr uint32_t kBossDemoEdState = 0x17D0u;
+constexpr uint32_t kBossDemoIdleTimer = 0x17D8u;
+constexpr uint32_t kFinalKoopaDemoPhase = 0x182Cu;
+constexpr uint32_t kFinalKoopaDemoFlag0 = 0x1840u;
+constexpr uint32_t kFinalKoopaDemoFlag1 = 0x1841u;
 constexpr uint32_t kActorStatusDemoOff = 0x18u;
 constexpr uint32_t kFinalKoopaDemoProfile = 691u;
 
@@ -1454,21 +1462,118 @@ bool force_boss_end(uint32_t profile, std::string& err) {
     if (!find_live_profile(profile, kBossLifeHP + 4, boss, err)) return false;
     if (!guest::write_s32(boss + kBossLifeHP, 0, err)) return false;
 
-    // Boss::startBattleEdDemo writes ActorStatus→demo +0x17CA when that ptr is live.
-    // BossDemo::BattleIn polls checkBattleEdDemo and changes state itself — do not
-    // force changeState here (that skips FinalKoopaDemo BattleEd init and stalls).
+    // Flag only. BattleIn polls mIsBattleEdDemo and changeStates itself — forcing
+    // changeState/init from a guest job re-enters BattleEd mid-frame and soft-locks
+    // on the blur (phase script never advances). Also skip fumiProc: DieFumi leaves
+    // a stuck hit flash when BattleEd does not take over.
     guest_call(t_guest_cpu, kBossStartBattleEdDemo, {boss});
 
     uint32_t demo = 0;
-    std::string local;
     uint32_t status = 0;
+    std::string local;
     if (guest::read_u32(kActorStatus, status, local) && status != 0)
         guest::read_u32(status + kActorStatusDemoOff, demo, local);
-    if (demo == 0 || !guest_ok(demo, kBossDemoIsBattleEd + 1, local)) {
-        if (!find_live_profile(kFinalKoopaDemoProfile, kBossDemoIsBattleEd + 1, demo, err))
+    if (demo == 0 || !guest_ok(demo, kFinalKoopaDemoPhase + 4, local)) {
+        if (!find_live_profile(kFinalKoopaDemoProfile, kFinalKoopaDemoPhase + 4, demo, err))
             return false;
     }
     if (!guest::write_u8(demo + kBossDemoIsBattleEd, 1, err)) return false;
+    // BattleStDemo leaves mDemoPhase high (often 9). BattleEd execute switches on
+    // that field: phase 0 is a no-op, phase 9 waits on +0x1842. Init seeds 1;
+    // seed 1 here too so a missed init cannot jump mid-script or stall at 0.
+    if (!guest::write_u32(demo + kFinalKoopaDemoPhase, 1, err)) return false;
+
+    uint32_t phase = 0;
+    uint32_t state_id = 0;
+    uint8_t flag = 0;
+    guest::read_u32(demo + kFinalKoopaDemoPhase, phase, local);
+    guest::read_u32(demo + kBossDemoStateId, state_id, local);
+    guest::read_u8(demo + kBossDemoIsBattleEd, flag, local);
+    std::fprintf(stderr,
+        "[force_boss_end] boss=%08x demo=%08x flag=%u phase=%u state=%08x\n",
+        boss, demo, flag, phase, state_id);
+    err.clear();
+    return true;
+}
+
+bool resolve_final_koopa_demo(uint32_t& demo, std::string& err) {
+    demo = 0;
+    uint32_t status = 0;
+    std::string local;
+    if (guest::read_u32(kActorStatus, status, local) && status != 0)
+        guest::read_u32(status + kActorStatusDemoOff, demo, local);
+    if (demo != 0 && guest_ok(demo, kFinalKoopaDemoPhase + 4, local)) {
+        err.clear();
+        return true;
+    }
+    return find_live_profile(kFinalKoopaDemoProfile, kFinalKoopaDemoPhase + 4, demo, err);
+}
+
+bool read_boss_demo(BossDemoSnap& out, std::string& err) {
+    out = {};
+    uint32_t demo = 0;
+    if (!resolve_final_koopa_demo(demo, err)) return false;
+    std::string local;
+    out.demo = demo;
+    guest::read_u32(demo + kBossDemoStateId, out.state_id, local);
+    guest::read_u32(demo + kFinalKoopaDemoPhase, out.phase, local);
+    guest::read_u32(demo + kBossDemoEdState, out.ed_state, local);
+    guest::read_u8(demo + kBossDemoIsBattleEd, out.flag, local);
+    err.clear();
+    return true;
+}
+
+bool set_boss_demo_phase(uint32_t phase, std::string& err) {
+    uint32_t demo = 0;
+    if (!resolve_final_koopa_demo(demo, err)) return false;
+    if (!guest::write_u32(demo + kFinalKoopaDemoPhase, phase, err)) return false;
+    std::fprintf(stderr, "[boss_demo] demo=%08x phase=%u\n", demo, phase);
+    err.clear();
+    return true;
+}
+
+bool skip_boss_demo_land(std::string& err) {
+    uint32_t demo = 0;
+    if (!resolve_final_koopa_demo(demo, err)) return false;
+    // Keep mDemoPhase on the real script. Force land + camera-arrive helpers so
+    // BattleEd phases 2–3 can advance without a grounded Mario or finished lerp.
+    cheats::set_force_boss_demo_land(true);
+    if (!guest::write_u32(demo + kBossDemoIdleTimer, 0u, err)) return false;
+    uint32_t phase = 0;
+    std::string local;
+    guest::read_u32(demo + kFinalKoopaDemoPhase, phase, local);
+    // Phase 3 needs mIsClear / flag0 / lerp snaps. Do not set mIsClear before
+    // phase 3 — that can dump the course as if the fight already cleared.
+    if (phase >= 3) {
+        if (!guest::write_u8(demo + kBossDemoIsClear, 1, err)) return false;
+        if (!guest::write_u8(demo + kFinalKoopaDemoFlag0, 1, err)) return false;
+        constexpr float kBattleEdPhase3ZTarget = 1.55f;
+        if (!guest::write_f32(demo + 0x1818u, kBattleEdPhase3ZTarget, err)) return false;
+        float target = 0.f;
+        if (guest::read_f32(demo + 0x1804u, target, local))
+            guest::write_f32(demo + 0x17FCu, target, local);
+        if (guest::read_f32(demo + 0x1808u, target, local))
+            guest::write_f32(demo + 0x1800u, target, local);
+        // Large step so one execute finishes any residual approach.
+        guest::write_f32(demo + 0x180Cu, 1000.f, local);
+        guest::write_f32(demo + 0x1810u, 1000.f, local);
+    }
+    // Phase 9 waits on +0x1842 then walks Mario to demo+0x181C.
+    if (phase >= 9) {
+        if (!guest::write_u8(demo + 0x1842u, 1, err)) return false;
+        float walk_x = 0.f;
+        if (guest::read_f32(demo + 0x181Cu, walk_x, local) && std::isfinite(walk_x)) {
+            // Bias matches FinalKoopaDemo phase-9 rodata add at 0x10016A68.
+            constexpr float kWalkBias = 24.f;
+            cheats::teleport(walk_x + kWalkBias, -768.f, 3000.f, 0);
+        }
+    }
+    std::fprintf(
+        stderr,
+        "[boss_demo] skip_land demo=%08x phase=%u land=force clear=%u\n",
+        demo,
+        phase,
+        phase >= 3 ? 1u : 0u);
     err.clear();
     return true;
 }

@@ -214,6 +214,11 @@ class Session:
 
         return commands.force_damage(self, profile)
 
+    def boss_demo(self, phase=None, skip_land=False):
+        from . import commands
+
+        return commands.boss_demo(self, phase=phase, skip_land=skip_land)
+
     def picture(self, *paths_):
         from . import commands
 

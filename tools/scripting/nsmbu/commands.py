@@ -201,6 +201,16 @@ def force_damage(session, profile):
     exchange(session, {"cmd": "force_damage", "profile": int(profile)})
 
 
+def boss_demo(session, phase=None, skip_land=False):
+    """Read FinalKoopaDemo BattleEd fields; pass phase= or skip_land=True."""
+    payload = {"cmd": "boss_demo"}
+    if skip_land:
+        payload["skip_land"] = True
+    elif phase is not None:
+        payload["phase"] = int(phase)
+    return exchange(session, payload)
+
+
 def picture(session, *paths_):
     if not paths_:
         raise GameError("picture needs paths")

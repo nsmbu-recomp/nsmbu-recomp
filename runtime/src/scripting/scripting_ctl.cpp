@@ -76,7 +76,7 @@ std::deque<PictureWait> g_pictures;
 std::deque<std::string> g_out_lines;
 std::atomic<bool> g_quit{false};
 
-enum class GuestOp { Status, Leave, Goto, Ui, Actors, Teleport, DebugDump, ForceDamage };
+enum class GuestOp { Status, Leave, Goto, Ui, Actors, Teleport, DebugDump, ForceDamage, BossDemo };
 
 struct GuestJob {
     int id = 0;
@@ -91,6 +91,8 @@ struct GuestJob {
     int area = 0;       // 1-based courseN.bin; 0 = default
     int entrance = -1;  // NextGoto id; -1 = unset
     uint32_t profile = 0;
+    int phase = -1;   // BossDemo set; -1 = read only
+    bool skip_land = false;
 };
 std::deque<GuestJob> g_jobs;
 thread_local bool g_servicing = false;
@@ -644,6 +646,19 @@ void handle_request(const mods::json::Value& req) {
         g_jobs.push_back(std::move(job));
         return;
     }
+    if (cmd == "boss_demo") {
+        GuestJob job;
+        job.id = id;
+        job.op = GuestOp::BossDemo;
+        const auto& pv = req.get("phase");
+        if (pv.type == mods::json::Value::Number) job.phase = int(pv.number);
+        const auto& sv = req.get("skip_land");
+        if (sv.type == mods::json::Value::Bool) job.skip_land = sv.boolean;
+        else if (sv.type == mods::json::Value::Number) job.skip_land = sv.number != 0;
+        std::lock_guard<std::mutex> lk(g_mu);
+        g_jobs.push_back(std::move(job));
+        return;
+    }
     if (cmd == "quit") {
         g_quit.store(true);
         queue_line(response_ok(id));
@@ -777,7 +792,8 @@ void service() {
 namespace {
 
 bool observable(GuestOp op) {
-    return op == GuestOp::Status || op == GuestOp::Ui || op == GuestOp::Actors || op == GuestOp::DebugDump;
+    return op == GuestOp::Status || op == GuestOp::Ui || op == GuestOp::Actors ||
+           op == GuestOp::DebugDump;
 }
 
 bool take_job(GuestJob& job, bool observe_only) {
@@ -829,6 +845,36 @@ void run_force_damage(const GuestJob& job) {
     queue_line(response_ok(job.id));
 }
 
+void run_boss_demo(const GuestJob& job) {
+    std::string err;
+    if (job.skip_land) {
+        if (!mods::scene::skip_boss_demo_land(err)) {
+            queue_line(response_err(job.id, err.empty() ? "boss_demo skip_land failed" : err));
+            return;
+        }
+    } else if (job.phase >= 0) {
+        if (!mods::scene::set_boss_demo_phase((uint32_t)job.phase, err)) {
+            queue_line(response_err(job.id, err.empty() ? "boss_demo set failed" : err));
+            return;
+        }
+    }
+    mods::scene::BossDemoSnap snap;
+    if (!mods::scene::read_boss_demo(snap, err)) {
+        queue_line(response_err(job.id, err.empty() ? "boss_demo read failed" : err));
+        return;
+    }
+    mods::json::Value v;
+    v.type = mods::json::Value::Object;
+    v.object["id"] = job.id;
+    v.object["ok"] = true;
+    v.object["demo"] = double(snap.demo);
+    v.object["state"] = double(snap.state_id);
+    v.object["phase"] = double(snap.phase);
+    v.object["ed_state"] = double(snap.ed_state);
+    v.object["flag"] = double(snap.flag);
+    queue_line(mods::json::dump(v));
+}
+
 }
 
 void guest_service() {
@@ -863,6 +909,8 @@ void guest_service() {
             run_teleport(job);
         else if (job.op == GuestOp::ForceDamage)
             run_force_damage(job);
+        else if (job.op == GuestOp::BossDemo)
+            run_boss_demo(job);
     }
 }
 

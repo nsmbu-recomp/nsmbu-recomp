@@ -18,6 +18,7 @@ std::atomic<bool> g_freeze_time{false};
 std::atomic<bool> g_rapid_fire{false};
 std::atomic<bool> g_super_star{false};
 std::atomic<bool> g_noclip{false};
+std::atomic<bool> g_force_boss_demo_land{false};
 std::atomic<int> g_power_req{-1};
 std::atomic<int> g_power{-1};
 std::atomic<bool> g_yoshi_req{false};
@@ -506,6 +507,10 @@ bool super_star() { return g_super_star.load(std::memory_order_relaxed); }
 void set_super_star(bool on) { g_super_star.store(on, std::memory_order_relaxed); }
 bool noclip() { return g_noclip.load(std::memory_order_relaxed); }
 void set_noclip(bool on) { g_noclip.store(on, std::memory_order_relaxed); }
+bool force_boss_demo_land() { return g_force_boss_demo_land.load(std::memory_order_relaxed); }
+void set_force_boss_demo_land(bool on) {
+    g_force_boss_demo_land.store(on, std::memory_order_relaxed);
+}
 
 bool teleport(float x, float y, float z, int player) {
     if (player < 0 || player > 3) return false;
@@ -587,6 +592,7 @@ bool noclip_guards(uint32_t actor) {
 
 extern "C" void f_02930858_orig(Cpu* c);
 extern "C" void f_029376B8_orig(Cpu* c);
+extern "C" void f_02900B68_orig(Cpu* c);
 
 // setDamage, lava, and crush all land in setDamage2. Return 0 means the hit missed.
 extern "C" void hook_02930858(Cpu* c) {
@@ -601,4 +607,13 @@ extern "C" void hook_02930858(Cpu* c) {
 extern "C" void hook_029376B8(Cpu* c) {
     if (cheats::noclip_guards(c->r[3])) return;
     f_029376B8_orig(c);
+}
+
+// FinalKoopa BattleEd phase 2 waits on isBossDemoLand; Noclip fails that gate.
+extern "C" void hook_02900B68(Cpu* c) {
+    if (cheats::force_boss_demo_land()) {
+        c->r[3] = 1;
+        return;
+    }
+    f_02900B68_orig(c);
 }
