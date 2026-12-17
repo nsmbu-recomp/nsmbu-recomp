@@ -63,7 +63,8 @@ With no `-s`, the string is the script default.
 
 The game process stays up until you stop it.
 Leave the game open between scripts on the same `-s`.
-The last script calls `session.close()`, or you run `close.py` with that `-s`.
+Quit only that session: the last script calls `session.close()`, or you run `close.py` with that `-s`.
+Prefer that named close, never `pkill`, `killall`, or a pattern kill on the game binary, those hit every NSMBU process on the machine, including other agents' sessions.
 After `session.close()`, the next `session.open()` starts a new process and copies the save again.
 
 A launch that waits on the game process sets `NSMBU_EXIT_AT_FRAME` before it starts, or runs under `timeout`.

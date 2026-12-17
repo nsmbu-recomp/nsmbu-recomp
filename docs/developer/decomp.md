@@ -9,8 +9,7 @@ Inventory, xref, and verify commands are in the model-invoked `decomp-tools` ski
 One run writes one function.
 The parent follows [`.cursor/skills/decompile/SKILL.md`](../../.cursor/skills/decompile/SKILL.md) and launches one **`decompile`** subagent through Task (`subagent_type` `decompile`).
 Pass `model` on that call.
-Prefer a composer model when the function is short and the control flow is straight.
-Use a grok model when the function is long or the control flow is hard to follow.
+Start on composer; swap to grok only after composer fails twice on that entry or one attempt runs longer than 10 minutes (see the decompile skill).
 Modes are **sketch** (pseudocode stub, default while exploring), **declare**, and **decompile** (verified C++).
 The disassembler is [`tools/rpx/ppcdis.py`](../../tools/rpx/ppcdis.py).
 Run `python3 tools/rpx/ppcdis.py ADDR [COUNT] [RPX]`.

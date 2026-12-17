@@ -9,8 +9,9 @@ Launch it with the Task tool and `subagent_type` `decompile`.
 Run one subagent at a time.
 
 Pass `model` on that call.
-Use a composer model when the function is short and the control flow is straight.
-Use a grok model when the function is long or the control flow is hard to follow.
+Start every entry on a composer model.
+Swap that entry to a grok model only when composer has failed twice on it, or one composer attempt has run longer than 10 minutes without a completion result.
+Prefer composer for every first attempt, length and control-flow shape do not choose the model.
 
 ## Mode
 
@@ -18,7 +19,7 @@ Pick one mode before you queue work.
 
 | Mode | When | Subagent writes |
 | --- | --- | --- |
-| **sketch** | Exploring, RE, "what is this", or no explicit ask for a verified body | Declaration plus a replaceable C-like `/* Sketch: … */` body (no assembly; see `vendor/decomp/AGENTS.md`). No verify. |
+| **sketch** | Exploring, RE, "what is this", or no explicit ask for a verified body | Declaration plus a replaceable C-like `/* Sketch: … */` body (no assembly, see `vendor/decomp/AGENTS.md`). No verify. |
 | **declare** | User asked only to declare | Declaration only. |
 | **decompile** | User asked to decompile, write the body, or replace a sketch with real C++ | Declaration and verified C++ body. |
 
@@ -44,7 +45,8 @@ The `vendor/decomp` sketch is the replaceable stub.
    Done when that subagent has returned, or the background run has started.
 
 3. On the completion notice, record the result and start the next entry.
-   Resume that subagent only to hand it a fix for the function it already owns.
+   Resume that subagent only to hand it a fix for the function it already owns (same model).
+   When the composer swap rule fires, launch a new `decompile` subagent on that same entry with a grok model.
    Launch the next entry as a new subagent.
    Done when every entry has a sketch, a declaration, a body, or a named failure.
 
