@@ -12,6 +12,8 @@ uint32_t vm_guest_gpr(int index);
 void vm_note_call(uint32_t target);
 uint32_t vm_mock_u32(void);
 float vm_mock_f32(void);
+void verify_bind_game_singletons(void* course_info, void* course_data, void* course_task,
+                                 void* scroll_mgr);
 
 struct VerifyRow {
     uint32_t addr;

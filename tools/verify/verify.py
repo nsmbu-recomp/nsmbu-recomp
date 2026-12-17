@@ -30,6 +30,7 @@ INC = [
     "-Ivendor/decomp/lib/G3d/include",
     "-Ivendor/decomp/lib/ffl/include",
     "-Ivendor/decomp/lib/sead/engine/library/include",
+    "-Ivendor/decomp/lib/sead/packages/agl/include",
 ]
 GUEST = ["-include", "tools/decomp_build/host_prefix.h"]
 
@@ -74,6 +75,16 @@ def main():
     ap.add_argument("-seed", type=int, default=1)
     ap.add_argument("-seeds", default="")
     ap.add_argument("-only", default="")
+    ap.add_argument(
+        "--nest",
+        default="",
+        help="comma-separated guest addresses to execute in the recompiled orig path (nested vm_call)",
+    )
+    ap.add_argument(
+        "--nest-record",
+        default="",
+        help="subset of --nest addresses to log in the call list before executing",
+    )
     ap.add_argument("-v", action="count", default=0)
     ap.add_argument("-h", "--help", action="store_true")
     a = ap.parse_args()
@@ -105,6 +116,10 @@ def main():
         cmd += ["--src", src]
     if a.only:
         cmd += ["--only", a.only]
+    if a.nest:
+        cmd += ["--nest", a.nest]
+    if a.nest_record:
+        cmd += ["--nest-record", a.nest_record]
     sh(cmd)
 
     srcs = open(os.path.join(out, "sources.txt")).read().split()
@@ -139,6 +154,9 @@ def main():
         objs.append(obj)
 
     cc(os.path.join(out, "orig.c"), "c", os.path.join(out, "orig.o"))
+    nest_dispatch = os.path.join(out, "nest_dispatch.c")
+    if os.path.isfile(nest_dispatch):
+        cc(nest_dispatch, "c", os.path.join(out, "nest_dispatch.o"))
     cc(os.path.join(HERE, "src", "harness.cpp"), "c++", os.path.join(out, "harness.o"))
     cc(os.path.join(out, "cand.cpp"), "c++", os.path.join(out, "cand.o"), guest=True)
     cc(os.path.join(out, "table.cpp"), "c++", os.path.join(out, "table.o"))

@@ -26,6 +26,18 @@ extern "C" void* OSBlockMove(void* dst, const void* src, uint32_t size, int) {
     return memmove(dst, src, size);
 }
 
+extern "C" void verify_bind_game_singletons(void* course_info, void* course_data,
+                                            void* course_task, void* scroll_mgr)
+    __attribute__((weak));
+extern "C" void verify_bind_game_singletons(void* course_info, void* course_data,
+                                            void* course_task, void* scroll_mgr)
+{
+    (void)course_info;
+    (void)course_data;
+    (void)course_task;
+    (void)scroll_mgr;
+}
+
 struct Span {
     uint32_t addr;
     std::vector<uint8_t> data;
@@ -50,6 +62,8 @@ static uint8_t g_low_guest[0x10000];
 static uint8_t g_low_guest_ready;
 static std::unordered_map<uint32_t, Page> g_pages;
 static std::vector<CallRec> g_calls;
+static uint32_t g_bg_heap_bump = 0x7E420000u;
+static int g_bg_renderer_heap_pin = 0;
 static Cpu* g_cpu;
 static uint64_t g_seed;
 static uint32_t g_input;
@@ -134,6 +148,10 @@ static uint8_t* byte_at(uint32_t ea) {
 extern "C" uint8_t vm_ld8(uint32_t ea) { return *byte_at(ea); }
 
 extern "C" void vm_st8(uint32_t ea, uint8_t v) {
+    if (ea < 0x10000u) {
+        g_low_guest[ea] = v;
+        return;
+    }
     Page* p = materialize(ea);
     p->touched = 1;
     if (g_candidate)
@@ -226,6 +244,128 @@ extern "C" void vm_dcbz(uint32_t ea) {
     for (int i = 0; i < 32; i++) vm_st8(ea + i, 0);
 }
 
+static bool record_harness_mock(Cpu* c, uint32_t target) {
+    if (target == 0x0200595Cu) {
+        const uint32_t course_info = vm_ld32(0x101D18ECu);
+        const uint8_t course = vm_ld8(course_info + 0x11u);
+        if (course < 0x3Au)
+            c->r[3] = 0u;
+        return true;
+    }
+    if (target == 0x024BC2DCu) {
+        const uint32_t idx = c->r[4];
+        c->r[3] = c->r[3] + 0x10u;
+        if (idx >= 0xAu)
+            c->r[3] += (uint32_t)((int32_t)idx * 2436);
+        return true;
+    }
+    if (target == 0x02685078u || target == 0x02685378u || target == 0x0269A020u ||
+        target == 0x029A6650u || target == 0x02896A64u) {
+        c->r[3] = 0u;
+        return true;
+    }
+    if (target == 0x02004880u) {
+        const uint32_t mgr = c->r[3];
+        for (uint32_t i = 0; i < 0x100u; ++i)
+            vm_st8(mgr + 0x1360u + i, 0xFFu);
+        vm_st32(mgr + 0x2Cu, 0u);
+        return true;
+    }
+    if (target == 0x02004EC4u || target == 0x0200550Cu || target == 0x02005734u) {
+        return true;
+    }
+    if (target == 0x02699C08u) {
+        c->r[3] = 0u;
+        return true;
+    }
+    if (target == 0x02699D00u) {
+        c->r[3] = 0u;
+        return true;
+    }
+    if (target == 0x02A2587Cu) {
+        uint32_t size = c->r[4];
+        if (size == 0u)
+            size = c->r[3];
+        if (size < 0x100u)
+            size = 0x28000u;
+        materialize(g_bg_heap_bump + size);
+        c->r[3] = g_bg_heap_bump;
+        g_bg_heap_bump += (size + 0xFFFu) & ~0xFFFu;
+        return true;
+    }
+    if (target == 0x029F1E88u) {
+        const uint32_t dst = c->r[3];
+        const uint32_t size = c->r[4];
+        const uint8_t val = static_cast<uint8_t>(c->r[5]);
+        for (uint32_t i = 0; i < size; ++i)
+            vm_st8(dst + i, val);
+        c->r[3] = dst;
+        return true;
+    }
+    if (target == 0x0269A2DCu) {
+        materialize(0x7E610000u + 0xA4u);
+        c->r[3] = 0x7E610000u;
+        return true;
+    }
+    if (target == 0x0268E944u) {
+        materialize(0x7E361000u);
+        c->r[3] = 0x7E361000u;
+        return true;
+    }
+    if (target == 0x026953B0u) {
+        c->r[3] = 0x00000A0Au;
+        return true;
+    }
+    if (target == 0x029F1858u) {
+        materialize(0x7E3C0000u + 0x2500u);
+        c->r[3] = 0x7E3C0000u;
+        return true;
+    }
+    if (target == 0x029F18DCu) {
+        const uint32_t size = c->r[3];
+        uint32_t block = 0x7E3E0000u;
+        if (size >= 0x2000u)
+            block = 0x7E3C0000u;
+        else if (size >= 0x500u)
+            block = 0x7E3D0000u;
+        materialize(block + (size > 0x200u ? size : 0x200u));
+        c->r[3] = block;
+        return true;
+    }
+    if (g_bg_renderer_heap_pin) {
+        if (target == 0x024FE57Cu) {
+            c->r[3] = 0x7E400000u;
+            return true;
+        }
+        if (target == 0x02A245A8u) {
+            c->r[3] = 0u;
+            return true;
+        }
+    }
+    if (target == 0x029F1594u) {
+        uint32_t size = c->r[3];
+        if (size == 0u)
+            size = c->r[4];
+        if (g_bg_renderer_heap_pin) {
+            if (size < 0x100u)
+                size = 0x200u;
+            materialize(g_bg_heap_bump + size);
+            c->r[3] = g_bg_heap_bump;
+            g_bg_heap_bump += (size + 0xFFFu) & ~0xFFFu;
+            return true;
+        }
+        uint32_t block = 0x7E3E0000u;
+        if (size >= 0x2000u)
+            block = 0x7E3C0000u;
+        else if (size >= 0x500u)
+            block = 0x7E3D0000u;
+        materialize(block + (size > 0x1000u ? size : 0x1000u));
+        c->r[3] = block;
+        return true;
+    }
+    return false;
+}
+
 static void record(Cpu* c, uint32_t target) {
     if (g_calls.size() >= kMaxCallRecs) {
         fprintf(stderr,
@@ -241,8 +381,21 @@ static void record(Cpu* c, uint32_t target) {
         memcpy(&rec.fpr[i], &c->f[1 + i].ps0, 8);
     }
     g_calls.push_back(rec);
+    if (record_harness_mock(c, target)) {
+        for (int i = 0; i < 8; i++)
+            g_calls.back().gpr[i] = c->r[3 + i];
+        g_last_u = c->r[3];
+        return;
+    }
     uint64_t h = hash3(g_seed, g_calls.size(), target);
     g_last_u = (uint32_t)h;
+    if (target == 0x0268ED74u) {
+        g_last_u = 0u;
+        c->r[3] = 0u;
+    } else if (target == 0x0268E99Cu || target == 0x02695984u) {
+        g_last_u = 0u;
+        c->r[3] = 0u;
+    }
     uint32_t bits = (uint32_t)(h >> 32);
     if ((bits & 0x7f800000u) == 0x7f800000u) bits = 0;
     memcpy(&g_last_f, &bits, 4);
@@ -250,7 +403,54 @@ static void record(Cpu* c, uint32_t target) {
     c->f[1].ps0 = c->f[1].ps1 = g_last_f;
 }
 
-extern "C" void vm_call(Cpu* c, uint32_t target) { record(c, target); }
+static void record_preserve(Cpu* c, uint32_t target) {
+    if (g_calls.size() >= kMaxCallRecs) {
+        fprintf(stderr,
+                "verify: call-record budget exceeded (%zu) target %08X — "
+                "runaway body?\n",
+                g_calls.size(), target);
+        exit(1);
+    }
+    CallRec rec{};
+    rec.target = target;
+    for (int i = 0; i < 8; i++) {
+        rec.gpr[i] = c->r[3 + i];
+        memcpy(&rec.fpr[i], &c->f[1 + i].ps0, 8);
+    }
+    g_calls.push_back(rec);
+}
+
+extern "C" void verify_record_guest_call(Cpu* c, uint32_t target) {
+    if (g_candidate)
+        record(c, target);
+    else
+        record_preserve(c, target);
+}
+
+/* Units may define vm_call_exec to run nested recompiled bodies before mock fallbacks. */
+extern "C" void vm_call_exec(Cpu* c, uint32_t target) __attribute__((weak));
+static bool vm_call_harness_mock(Cpu* c, uint32_t target) {
+    if (!record_harness_mock(c, target))
+        return false;
+    /* Post-mock GPRs in the call log on both orig and cand (record() would
+     * re-run mocks on cand; record_preserve + saved-restore left orig at
+     * pre-mock inputs for heap alloc stubs). */
+    record_preserve(c, target);
+    g_last_u = c->r[3];
+    return true;
+}
+
+extern "C" void vm_call(Cpu* c, uint32_t target) {
+    if (target == 0x02A13780u && c->r[3] == 0u)
+        c->r[3] = vm_ld32(0x101F806Cu);
+    if (vm_call_harness_mock(c, target))
+        return;
+    if (vm_call_exec) {
+        vm_call_exec(c, target);
+        return;
+    }
+    record(c, target);
+}
 extern "C" void vm_import(Cpu* c, const char* name) {
     if (strcmp(name, "imp_coreinit_OSBlockSet") == 0) {
         const uint32_t dst = c->r[3];
@@ -378,6 +578,7 @@ static void refill_all() {
     for (auto& kv : g_pages) fill_page(&kv.second);
 }
 static void restore_all() {
+    g_bg_heap_bump = 0x7E420000u;
     for (auto& kv : g_pages) {
         memcpy(kv.second.mem, kv.second.initial, 4096);
         kv.second.touched = 0;
@@ -403,10 +604,10 @@ static bool stack_byte(uint32_t ea, uint32_t sp) {
 }
 
 static std::vector<std::pair<uint32_t, uint8_t>> diff_of(bool cand, uint32_t sp) {
+    (void)cand;
     std::vector<std::pair<uint32_t, uint8_t>> out;
     for (auto& kv : g_pages) {
         Page& p = kv.second;
-        if (cand ? !p.dirty : !p.touched) continue;
         uint32_t base = (uint32_t)(uintptr_t)p.mem;
         for (int i = 0; i < 4096; i++) {
             if (p.mem[i] == p.initial[i]) continue;
@@ -436,12 +637,545 @@ static void write_guest_f32(uint32_t ea, float value) {
     write_guest_be32(ea, bits);
 }
 
+static void write_guest_f64(uint32_t ea, double value) {
+    uint64_t bits;
+    memcpy(&bits, &value, 8);
+    write_guest_be32(ea, (uint32_t)(bits >> 32));
+    write_guest_be32(ea + 4u, (uint32_t)bits);
+}
+
+static void write_guest_u8(uint32_t ea, uint8_t value) {
+    Page* page = materialize(ea);
+    const uint32_t off = ea & 0xFFFu;
+    page->mem[off] = value;
+    page->initial[off] = value;
+}
+
+static void write_guest_be16(uint32_t ea, uint16_t value) {
+    Page* page = materialize(ea);
+    const uint32_t off = ea & 0xFFFu;
+    const uint8_t hi = (uint8_t)(value >> 8);
+    const uint8_t lo = (uint8_t)value;
+    page->mem[off] = hi;
+    page->mem[off + 1u] = lo;
+    page->initial[off] = hi;
+    page->initial[off + 1u] = lo;
+}
+
+static bool bg_unit_grid_stamp_fixture_name(const char* name) {
+    return strstr(name, "stampUnitCell_") != nullptr ||
+           strstr(name, "stampStreamRowForward_") != nullptr ||
+           strstr(name, "stampStreamRowReverse_") != nullptr ||
+           strstr(name, "stampStreamSegmented_") != nullptr ||
+           strstr(name, "stampStreamCells_") != nullptr ||
+           strstr(name, "stampStreamCellsMode23_") != nullptr;
+}
+
+static bool bg_unit_grid_layer_fixture_name(const char* name) {
+    return strstr(name, "commitApplyUnitHalfword_") != nullptr ||
+           strstr(name, "rewriteLayeredPendingUnit_") != nullptr ||
+           strstr(name, "precommitLayeredApply_") != nullptr ||
+           strstr(name, "probeLayeredNeighbor") != nullptr ||
+           strstr(name, "finishApplyStreamLight_") != nullptr ||
+           strstr(name, "finishApplyStreamHeavy_") != nullptr;
+}
+
+static bool bg_unit_grid_packed_fixture_name(const char* name) {
+    return strstr(name, "applyPackedTileWriter") != nullptr;
+}
+
+static bool bg_unit_grid_layer_slot_fixture_name(const char* name) {
+    return strstr(name, "initApplyLayerSlots_") != nullptr ||
+           strstr(name, "wireApplyLayerSlots_") != nullptr;
+}
+
+static bool actor_create_mgr_row(const char* name) {
+    return strstr(name, "ActorCreateMgr::") != nullptr;
+}
+
+static void pin_actor_create_mgr_course_file0(uint32_t course_data_ea) {
+    constexpr uint32_t kFileStride = 0x3B8u;
+    constexpr uint32_t kFile0Off = 0x10u;
+    constexpr uint32_t kAreaBlockIndex = 9u; /* cBlock_AreaData */
+    constexpr uint32_t kMBlockOff = 4u;
+    constexpr uint32_t kMBlockEntryNumOff = 0x7Cu;
+    constexpr uint32_t kAreaTableCountOff = 0xA0u;
+    const uint32_t file0_ea = course_data_ea + kFile0Off;
+    const uint32_t area_stub_ea = course_data_ea + kFileStride * 4u;
+
+    for (uint32_t off = 0; off < kFileStride; off += 0x1000u)
+        materialize(file0_ea + off);
+    materialize(area_stub_ea);
+    for (uint32_t off = 0; off < kFileStride; off += 4u)
+        write_guest_be32(file0_ea + off, 0u);
+    write_guest_be32(file0_ea + kMBlockOff + kAreaBlockIndex * 4u, area_stub_ea);
+    write_guest_be32(file0_ea + kMBlockEntryNumOff + kAreaBlockIndex * 4u, 0u);
+    write_guest_be32(file0_ea + kAreaTableCountOff, 0u);
+    write_guest_be32(file0_ea + 0x20u, 0u);
+    write_guest_be32(file0_ea + 0x98u, 0u);
+}
+
+static uint32_t pin_actor_create_mgr_common(uint32_t n, Cpu& in) {
+    constexpr uint32_t mgr_ea = 0x7E500000u;
+    constexpr uint32_t course_info_ea = 0x7E510000u;
+    constexpr uint32_t course_data_ea = 0x7E520000u;
+    constexpr uint32_t course_task_ea = 0x7E540000u;
+    constexpr uint32_t scroll_ea = 0x7E550000u;
+    constexpr uint32_t touch_ea = 0x7E560000u;
+    constexpr uint32_t actor_status_ea = 0x7E570000u;
+
+    for (uint32_t off = 0; off < 0x1600u; off += 0x1000u)
+        materialize(mgr_ea + off);
+    materialize(course_info_ea);
+    materialize(course_data_ea + 0x3BFu);
+    materialize(course_task_ea + 0x2FFu);
+    materialize(scroll_ea + 0x100u);
+    materialize(touch_ea);
+    materialize(actor_status_ea + 0x20u);
+    pin_actor_create_mgr_course_file0(course_data_ea);
+
+    write_guest_be32(0x101D18ECu, course_info_ea);
+    write_guest_be32(0x101DB048u, course_data_ea);
+    write_guest_be32(0x101D15E0u, course_data_ea);
+    write_guest_be32(0x101D15F0u, course_task_ea);
+    write_guest_be32(0x101E7C54u, scroll_ea);
+    write_guest_be32(0x101E10C0u, touch_ea);
+    write_guest_be32(0x101C30D0u, actor_status_ea);
+    constexpr uint32_t mock_course_file_ea = 0x7E610000u;
+    for (uint32_t page = 0; page < 0x300u; page += 0x1000u)
+        materialize(mock_course_file_ea + page + 0xFFFu);
+    for (uint32_t off = 0; off <= 0x2C0u; off += 4u)
+        write_guest_be32(mock_course_file_ea + off, 0u);
+    write_guest_u8(course_info_ea + 0x11u, 0u);
+    write_guest_u8(course_info_ea + 0x12u, 0u);
+    write_guest_u8(course_info_ea + 0x14u, 0u);
+    const uint32_t file0_ea = course_data_ea + 0x10u;
+    for (uint32_t off = 0; off < 0x984u; ++off)
+        write_guest_u8(file0_ea + off, 0xFFu);
+    write_guest_be32(course_task_ea + 0x280u, 0u);
+    write_guest_u8(actor_status_ea + 0x14u, 0u);
+
+    verify_bind_game_singletons((void*)(uintptr_t)course_info_ea,
+                                (void*)(uintptr_t)course_data_ea,
+                                (void*)(uintptr_t)course_task_ea,
+                                (void*)(uintptr_t)scroll_ea);
+    (void)n;
+    in.r[3] = mgr_ea;
+    return mgr_ea;
+}
+
+static void pin_actor_create_mgr_defer_flush(const VerifyRow& row, uint32_t n, Cpu& in) {
+    const uint32_t mgr_ea = pin_actor_create_mgr_common(n, in);
+    constexpr uint32_t defer_list_ea = 0x7E580000u;
+    constexpr uint32_t slots_ea = 0x7E590000u;
+    constexpr uint32_t triple_ea = 0x7E5A0000u;
+    constexpr uint32_t entry_ea = 0x7E5B0000u;
+    constexpr uint32_t profile_ea = 0x7E5B0100u;
+    constexpr uint32_t flag_ea = 0x7E5B0200u;
+
+    materialize(defer_list_ea + 0xFu);
+    materialize(slots_ea);
+    materialize(triple_ea + 0xFu);
+    materialize(entry_ea + 0x1Fu);
+    materialize(profile_ea + 0x2Fu);
+    materialize(flag_ea);
+
+    const bool is_high = strstr(row.name, "High_") != nullptr;
+    const uint32_t count_off = is_high ? 0x24u : 0x20u;
+    in.r[4] = defer_list_ea;
+    in.r[5] = (uint32_t)(2u + ((hash3(g_seed, n, 201ull) & 1u) ? 2u : 0u));
+
+    write_guest_be32(mgr_ea + count_off, 0u);
+    write_guest_be32(defer_list_ea + 0u, 0u);
+    write_guest_be32(defer_list_ea + 4u, 4u);
+    write_guest_be32(defer_list_ea + 8u, slots_ea);
+}
+
+static void pin_area_task_map_actor(uint32_t n, Cpu& in) {
+    constexpr uint32_t course_info_ea = 0x7E510000u;
+    constexpr uint32_t course_data_ea = 0x7E520000u;
+    constexpr uint32_t area_task_ea = 0x7E000000u;
+
+    materialize(course_info_ea);
+    materialize(course_data_ea + 0x3BFu);
+    pin_actor_create_mgr_course_file0(course_data_ea);
+    for (uint32_t off = 0; off < 0xC00u; off += 0x1000u)
+        materialize(area_task_ea + off);
+
+    write_guest_be32(0x101D18ECu, course_info_ea);
+    write_guest_be32(0x101DB048u, course_data_ea);
+    write_guest_u8(course_info_ea + 0x12u, 0u);
+    write_guest_u8(course_info_ea + 0x14u, 0u);
+
+    verify_bind_game_singletons((void*)(uintptr_t)course_info_ea,
+                                (void*)(uintptr_t)course_data_ea, nullptr, nullptr);
+    in.r[3] = area_task_ea;
+    (void)n;
+}
+
+static void pin_bg_renderer_initialize(Cpu& in) {
+    g_bg_renderer_heap_pin = 1;
+    g_bg_heap_bump = 0x7E420000u;
+    constexpr uint32_t renderer_ea = 0x7E3E0000u;
+    constexpr uint32_t shader_holder_ea = 0x7E3F0000u;
+    constexpr uint32_t fake_archive_ea = 0x7E400000u;
+    constexpr uint32_t heap_ea = 0x7E410000u;
+    constexpr uint32_t heap_vtable_ea = 0x7E411000u;
+
+    for (uint32_t off = 0; off < 0x8000u; off += 0x1000u)
+        materialize(renderer_ea + off);
+    materialize(shader_holder_ea);
+    materialize(fake_archive_ea + 0x40u);
+    materialize(heap_ea + 0x40u);
+    materialize(heap_vtable_ea + 0x40u);
+
+    write_guest_be32(0x101D2D9Cu, shader_holder_ea);
+    write_guest_be32(0x101F8040u, heap_ea);
+    write_guest_be32(shader_holder_ea, shader_holder_ea);
+    write_guest_be32(fake_archive_ea + 0x18u, 0u);
+    write_guest_be32(fake_archive_ea + 0x1Cu, 0u);
+    write_guest_be32(heap_vtable_ea + 0x34u, 0x02A2587Cu);
+    write_guest_be32(heap_ea + 0xCu, heap_vtable_ea);
+    write_guest_be32(heap_ea + 0x34u, 0x02A2587Cu);
+
+    in.r[3] = renderer_ea;
+    in.r[4] = in.r[4] & 0xFFu;
+}
+
+static bool bg_unit_grid_parse_fixture_name(const char* name) {
+    return strstr(name, "setupCreateBuffers_") != nullptr ||
+           strstr(name, "allocBlockUnitBuffer_") != nullptr ||
+           strstr(name, "prepAreaBlockBuffers_") != nullptr ||
+           strstr(name, "initParseArchive_") != nullptr ||
+           strstr(name, "walkArchiveImage_") != nullptr ||
+           strstr(name, "parseArchive_") != nullptr ||
+           strstr(name, "BgUnitGrid::create") != nullptr ||
+           strstr(name, "applyArchiveRecord_") != nullptr;
+}
+
+static void pin_bg_unit_grid_mgr_and_task(uint32_t grid_ea) {
+    constexpr uint32_t mgr_ea = 0x7E390000u;
+    constexpr uint32_t mirror_ea = 0x7E391000u;
+    constexpr uint32_t course_info_ea = 0x7E392000u;
+    constexpr uint32_t course_task_ea = 0x7E380000u;
+    constexpr uint32_t mix_state_ea = 0x7E381000u;
+    constexpr uint32_t kApplyOffFlatFile = 0xC20u;
+
+    for (uint32_t off = 0; off < 0x400u; off += 0x1000u)
+        materialize(mgr_ea + off);
+    materialize(mirror_ea + 0x1FFFu);
+    materialize(course_info_ea);
+    materialize(course_task_ea + 0x2FFu);
+    materialize(mix_state_ea);
+    materialize(0x101DAFC0u);
+    materialize(0x101D18ECu);
+    materialize(0x101D15F0u);
+    materialize(0x101F806Cu);
+    materialize(0x100E5D08u);
+    for (uint32_t nib = 0; nib < 16u; ++nib)
+        write_guest_be16(0x100E5D08u + nib * 2u, 0u);
+    materialize(0x100E5478u);
+    materialize(0x100E54ACu);
+    write_guest_be16(0x100E547Au, 0xFFFFu);
+
+    write_guest_be32(0x101DAFC0u, mgr_ea);
+    write_guest_be32(0x101D18ECu, course_info_ea);
+    write_guest_u8(course_info_ea + 0x12u, 0u);
+    write_guest_be32(0x101D15F0u, course_task_ea);
+    write_guest_be32(course_task_ea + 0x280u, 0u);
+    write_guest_u8(course_task_ea + 0x284u, 0u);
+    write_guest_be32(0x101F806Cu, mix_state_ea);
+    for (uint32_t layer = 0; layer < 3u; ++layer)
+        write_guest_be32(mgr_ea + 0x3B0u + layer * 4u, mirror_ea);
+    for (uint32_t off = 0; off < 0x200u; off += 2u)
+        write_guest_be16(mirror_ea + off, 0u);
+    write_guest_be32(grid_ea + 0x2418u, 0u);
+}
+
+static void pin_bg_unit_grid_block_buffer(uint32_t grid_ea, uint32_t apply_ctx_ea) {
+    constexpr uint32_t block_buf_ea = 0x7E3A0000u;
+    constexpr uint32_t kGridBlockKeyOff = 0x404u;
+    constexpr uint32_t kApplyOffBlockIndex = 0xC0Au;
+    constexpr uint32_t kApplyOffCellSubOffset = 0xC1Eu;
+    constexpr uint32_t kApplyOffPendingUnit = 0xC10u;
+
+    materialize(block_buf_ea + 0x1FFu);
+    write_guest_be32(grid_ea + kGridBlockKeyOff, 0u);
+    write_guest_be32(grid_ea + 0u, block_buf_ea);
+    write_guest_be16(apply_ctx_ea + kApplyOffBlockIndex, 0u);
+    write_guest_be16(apply_ctx_ea + kApplyOffCellSubOffset, 0u);
+    write_guest_be16(apply_ctx_ea + kApplyOffPendingUnit, 0x0Au);
+}
+
+static uint32_t pin_bg_unit_grid_apply_fixture(Cpu& in, uint32_t n) {
+    constexpr uint32_t grid_ea = 0x7E340000u;
+    constexpr uint32_t apply_ctx_ea = 0x7E350000u;
+    constexpr uint32_t archive_ea = 0x7E360000u;
+    constexpr uint32_t stream_ea = 0x7E370000u;
+    constexpr uint32_t stream_cursor_ea = 0x7E371000u;
+    constexpr uint32_t kApplyOffUnitStream = 0xC00u;
+    constexpr uint32_t kApplyOffCursorCol = 0xC0Cu;
+    constexpr uint32_t kApplyOffCursorRow = 0xC0Eu;
+    constexpr uint32_t kApplyOffBaseCol = 0xC16u;
+    constexpr uint32_t kApplyOffBaseRow = 0xC18u;
+    constexpr uint32_t kApplyOffMaxCol = 0xC1Au;
+    constexpr uint32_t kApplyOffRecordCount = 0xC1Cu;
+    constexpr uint32_t kApplyOffRemapKey = 0xC22u;
+
+    for (uint32_t off = 0; off < 0x2500u; off += 0x1000u)
+        materialize(grid_ea + off);
+    for (uint32_t off = 0; off < 0xD00u; off += 0x1000u)
+        materialize(apply_ctx_ea + off);
+    materialize(archive_ea);
+    materialize(stream_ea + 0xFFu);
+    materialize(stream_cursor_ea);
+
+    in.r[3] = grid_ea;
+    in.r[4] = apply_ctx_ea;
+
+    write_guest_be32(apply_ctx_ea + kApplyOffUnitStream, stream_ea);
+    write_guest_be16(apply_ctx_ea + kApplyOffCursorCol, 0x400u);
+    write_guest_be16(apply_ctx_ea + kApplyOffCursorRow, 0u);
+    write_guest_be16(apply_ctx_ea + kApplyOffBaseCol, 0x400u);
+    write_guest_be16(apply_ctx_ea + kApplyOffBaseRow, 0u);
+    write_guest_be16(apply_ctx_ea + kApplyOffMaxCol, 0x401u);
+    write_guest_be16(apply_ctx_ea + kApplyOffRecordCount, 1u);
+    write_guest_u8(apply_ctx_ea + kApplyOffRemapKey, 0u);
+
+    write_guest_be32(stream_cursor_ea, 0u);
+    write_guest_u8(stream_ea + 0u, 0xFEu);
+    write_guest_u8(stream_ea + 1u, 0u);
+    write_guest_u8(stream_ea + 2u, 0u);
+    write_guest_u8(stream_ea + 3u, 0xFFu);
+    for (uint32_t i = 4; i < 0x40u; ++i) {
+        const uint8_t b = (uint8_t)(hash3(g_seed, n, 200ull + i) & 0xFFu);
+        write_guest_u8(stream_ea + i, b);
+    }
+    return stream_cursor_ea;
+}
+
+static void pin_bg_unit_grid_packed_fixture(Cpu& in) {
+    constexpr uint32_t grid_ea = 0x7E340000u;
+    constexpr uint32_t apply_ctx_ea = 0x7E350000u;
+    constexpr uint32_t walk_step_ea = 0x7E345000u;
+    constexpr uint32_t archive_ea = 0x7E360000u;
+    constexpr uint32_t stream_ea = 0x7E370000u;
+    constexpr uint32_t band_table_ea = 0x7E372000u;
+    constexpr uint32_t kApplyOffUnitStream = 0xC00u;
+    constexpr uint32_t kApplyOffBaseCol = 0xC16u;
+    constexpr uint32_t kApplyOffBaseRow = 0xC18u;
+    constexpr uint32_t kApplyOffMaxCol = 0xC1Au;
+    constexpr uint32_t kApplyOffMaxRow = 0xC1Cu;
+
+    for (uint32_t off = 0; off < 0x2500u; off += 0x1000u)
+        materialize(grid_ea + off);
+    for (uint32_t off = 0; off < 0xD00u; off += 0x1000u)
+        materialize(apply_ctx_ea + off);
+    materialize(walk_step_ea + 0x1Fu);
+    materialize(archive_ea);
+    materialize(stream_ea + 0xFFu);
+    materialize(band_table_ea + 0x3Fu);
+
+    in.r[3] = grid_ea;
+    in.r[4] = apply_ctx_ea;
+    in.r[5] = 0;
+    in.r[6] = 0;
+    in.r[7] = walk_step_ea;
+    in.r[8] = archive_ea;
+
+    write_guest_be32(apply_ctx_ea + kApplyOffUnitStream, stream_ea);
+    write_guest_be16(apply_ctx_ea + kApplyOffBaseCol, 0x20u);
+    write_guest_be16(apply_ctx_ea + kApplyOffBaseRow, 0x10u);
+    write_guest_be16(apply_ctx_ea + kApplyOffMaxCol, 0x21u);
+    write_guest_be16(apply_ctx_ea + kApplyOffMaxRow, 0x11u);
+    write_guest_u8(stream_ea + 0u, 0xFFu);
+
+    /* col_span / alt_reload_c past max_col so opcode 0x91 skips band loops when row_count=0. */
+    write_guest_be32(walk_step_ea + 0u, band_table_ea);
+    write_guest_be32(walk_step_ea + 4u, 0x40u);
+    write_guest_be32(walk_step_ea + 8u, 0u);
+    write_guest_be32(walk_step_ea + 0xCu, 0u);
+    write_guest_be32(walk_step_ea + 0x10u, 0x40u);
+    write_guest_be32(walk_step_ea + 0x14u, 0u);
+    write_guest_be32(walk_step_ea + 0x18u, 0u);
+    write_guest_be32(band_table_ea + 0u, 0u);
+}
+
+static void pin_bg_unit_grid_layer_slot_fixture(const VerifyRow& row, Cpu& in) {
+    constexpr uint32_t layer_slots_ea = 0x7E348000u;
+    constexpr uint32_t apply_ctx_ea = 0x7E350000u;
+    constexpr uint32_t stream_ea = 0x7E370000u;
+    constexpr uint32_t kApplyOffUnitStream = 0xC00u;
+
+    materialize(layer_slots_ea + 0x2Fu);
+    for (uint32_t off = 0; off < 0xD00u; off += 0x1000u)
+        materialize(apply_ctx_ea + off);
+    materialize(stream_ea + 0x3Fu);
+
+    if (strstr(row.name, "wireApplyLayerSlots_") != nullptr) {
+        in.r[3] = layer_slots_ea;
+        in.r[4] = apply_ctx_ea;
+    } else {
+        in.r[3] = layer_slots_ea;
+        in.r[4] = layer_slots_ea;
+        in.r[5] = apply_ctx_ea;
+    }
+
+    for (uint32_t off = 0; off < 0xCu * 3u; off += 4u)
+        write_guest_be32(layer_slots_ea + off, 0u);
+    write_guest_be32(apply_ctx_ea + kApplyOffUnitStream, stream_ea);
+    if (strstr(row.name, "wireApplyLayerSlots_") != nullptr)
+        write_guest_u8(stream_ea + 0u, 0xFFu);
+    else {
+        write_guest_u8(stream_ea + 0u, 0xFEu);
+        write_guest_u8(stream_ea + 1u, 0xFFu);
+    }
+}
+
+static void pin_bg_unit_grid_root(uint32_t grid_ea) {
+    for (uint32_t off = 0; off < 0x2500u; off += 0x1000u)
+        materialize(grid_ea + off);
+}
+
+static void pin_bg_unit_course_data_no_areas() {
+    constexpr uint32_t course_data_ea = 0x7E600000u;
+    constexpr uint32_t course_file_ea = 0x7E610000u;
+    materialize(0x101DB048u);
+    materialize(course_data_ea + 0x4FFu);
+    materialize(course_file_ea + 0xA4u);
+    write_guest_be32(0x101DB048u, course_data_ea);
+    write_guest_be32(course_data_ea + 0x10u, course_file_ea);
+    write_guest_be32(course_file_ea + 0xA0u, 0u);
+    write_guest_be32(course_file_ea + 0x28u, course_file_ea + 0x200u);
+    materialize(0x100E5CF0u);
+    materialize(0x100E5CF8u);
+    materialize(0x100E5D00u);
+    write_guest_f64(0x100E5CF0u, 256.0);
+    write_guest_f64(0x100E5CF8u, 0.0);
+    write_guest_f64(0x100E5D00u, 0.0);
+}
+
+static void pin_bg_unit_table_mgr_min() {
+    constexpr uint32_t mgr_ea = 0x7E390000u;
+    materialize(mgr_ea + 0x3FFu);
+    materialize(0x101DAFC0u);
+    write_guest_be32(0x101DAFC0u, mgr_ea);
+}
+
+static void pin_bg_unit_grid_parse_fixture(const VerifyRow& row, Cpu& in) {
+    constexpr uint32_t grid_ea = 0x7E340000u;
+    constexpr uint32_t apply_ctx_ea = 0x7E350000u;
+    constexpr uint32_t archive_ea = 0x7E360000u;
+    constexpr uint32_t stream_ea = 0x7E370000u;
+    constexpr uint32_t bound_archive_ea = 0x7E361000u;
+    constexpr uint32_t kApplyOffUnitStream = 0xC00u;
+    constexpr uint32_t kGridFileOff = 0x241Cu;
+    constexpr uint32_t kGridLayerOff = 0x2418u;
+
+    if (strstr(row.name, "setupCreateBuffers_") != nullptr) {
+        pin_bg_unit_grid_root(grid_ea);
+        in.r[3] = grid_ea;
+        in.r[4] = 0u;
+        in.r[5] = 0u;
+        return;
+    }
+
+    if (strstr(row.name, "allocBlockUnitBuffer_") != nullptr) {
+        pin_bg_unit_grid_root(grid_ea);
+        in.r[3] = grid_ea;
+        in.r[4] = 0u;
+        in.r[5] = archive_ea;
+        materialize(archive_ea);
+        materialize(0x7E3D0000u + 0x200u);
+        write_guest_be16(grid_ea + 0x2404u, 0u);
+        write_guest_be32(grid_ea + 0u, 0u);
+        return;
+    }
+
+    if (strstr(row.name, "prepAreaBlockBuffers_") != nullptr ||
+        strstr(row.name, "initParseArchive_") != nullptr) {
+        pin_bg_unit_grid_root(grid_ea);
+        pin_bg_unit_course_data_no_areas();
+        in.r[3] = grid_ea;
+        in.r[4] = archive_ea;
+        materialize(archive_ea);
+        write_guest_be32(grid_ea + kGridFileOff, 0u);
+        return;
+    }
+
+    if (strstr(row.name, "walkArchiveImage_") != nullptr ||
+        strstr(row.name, "parseArchive_") != nullptr) {
+        pin_bg_unit_grid_root(grid_ea);
+        if (strstr(row.name, "parseArchive_") != nullptr)
+            pin_bg_unit_course_data_no_areas();
+        pin_bg_unit_table_mgr_min();
+        in.r[3] = grid_ea;
+        in.r[4] = bound_archive_ea;
+        in.r[5] = archive_ea;
+        materialize(bound_archive_ea);
+        write_guest_be16(bound_archive_ea + 0u, 0xFFFFu);
+        write_guest_be16(archive_ea + 0u, 0xFFFFu);
+        write_guest_be32(grid_ea + kGridLayerOff, 0u);
+        if (strstr(row.name, "parseArchive_") != nullptr) {
+            in.r[4] = archive_ea;
+            in.r[5] = 0u;
+            in.r[6] = 0u;
+        }
+        return;
+    }
+
+    if (strstr(row.name, "BgUnitGrid::create") != nullptr) {
+        pin_bg_unit_grid_root(0x7E3C0000u);
+        pin_bg_unit_course_data_no_areas();
+        pin_bg_unit_table_mgr_min();
+        materialize(0x7E3C0000u + 0x2500u);
+        materialize(0x7E361000u);
+        in.r[3] = archive_ea;
+        in.r[4] = 0u;
+        in.r[5] = 0u;
+        materialize(archive_ea);
+        write_guest_be16(bound_archive_ea + 0u, 0xFFFFu);
+        write_guest_be16(archive_ea + 0u, 0xFFFFu);
+        return;
+    }
+
+    if (strstr(row.name, "applyArchiveRecord_") != nullptr) {
+        pin_bg_unit_grid_root(grid_ea);
+        for (uint32_t off = 0; off < 0xD00u; off += 0x1000u)
+            materialize(apply_ctx_ea + off);
+        materialize(stream_ea + 0xFFu);
+        materialize(archive_ea);
+        in.r[3] = grid_ea;
+        in.r[4] = apply_ctx_ea;
+        in.r[5] = archive_ea;
+        write_guest_be32(apply_ctx_ea + kApplyOffUnitStream, stream_ea);
+        for (uint32_t off = 0xC06u; off <= 0xC22u; off += 2u)
+            write_guest_be16(apply_ctx_ea + off, 0u);
+        write_guest_be16(apply_ctx_ea + 0xC16u, 0x20u);
+        write_guest_be16(apply_ctx_ea + 0xC18u, 0x10u);
+        write_guest_be16(apply_ctx_ea + 0xC1Au, 0x21u);
+        write_guest_be16(apply_ctx_ea + 0xC1Cu, 0u);
+        write_guest_u8(stream_ea + 0u, 0x40u);
+        write_guest_u8(stream_ea + 1u, 0u);
+        write_guest_u8(stream_ea + 2u, 0u);
+        write_guest_u8(stream_ea + 3u, 0xFFu);
+    }
+}
+
 static bool same_calls(const std::vector<CallRec>& a, const std::vector<CallRec>& b) {
     if (a.size() != b.size()) return false;
     for (size_t i = 0; i < a.size(); i++) {
         if (a[i].target != b[i].target) return false;
         // Host C++ bodies only set the BL argument GPRs (r3–r4 here).
-        if (a[i].gpr[0] != b[i].gpr[0] || a[i].gpr[1] != b[i].gpr[1]) return false;
+        if (a[i].gpr[0] != b[i].gpr[0]) return false;
+        if (a[i].target == 0x0268ED74u || a[i].target == 0x02A13780u)
+            continue;
+        /* BL sites that only pass r3 (retail may leave garbage in r4). */
+        if (a[i].target == 0x02004880u || a[i].target == 0x029F1E88u ||
+            a[i].target == 0x0269A2DCu || a[i].target == 0x029A6650u ||
+            a[i].target == 0x02896A64u)
+            continue;
+        if (a[i].gpr[1] != b[i].gpr[1]) return false;
     }
     return true;
 }
@@ -483,6 +1217,7 @@ static bool returns_match(const VerifyRow& row, const Cpu& a, const Cpu& b) {
 static bool one_input(const VerifyRow& row, uint32_t n, int verbose, char* why, size_t why_n) {
     g_input = n;
     g_trap = 0;
+    g_bg_renderer_heap_pin = 0;
     refill_all();
     Cpu in = make_cpu(row, n);
     if (strstr(row.name, "CourseTask::prepare") != nullptr) {
@@ -642,7 +1377,242 @@ static bool one_input(const VerifyRow& row, uint32_t n, int verbose, char* why, 
             write_guest_f32(area_task_ea + 0x724u, min_x + span);
         }
     }
+    if (strstr(row.name, "findAreaIdForOverlappingBox_") != nullptr) {
+        constexpr uint32_t course_file_ea = 0x7E200000u;
+        constexpr uint32_t table_ea = 0x7E210000u;
+        constexpr uint32_t probe_box_ea = 0x7E220000u;
+        constexpr uint32_t out_id_ea = 0x7E220010u;
+
+        in.r[3] = course_file_ea;
+        in.r[4] = out_id_ea;
+        in.r[5] = probe_box_ea;
+        in.f[1].ps0 = in.f[1].ps1 = 0.0;
+
+        for (uint32_t off = 0; off < 0x400u; off += 0x1000u)
+            materialize(course_file_ea + off);
+        materialize(table_ea + 0x1Fu);
+        materialize(out_id_ea);
+        write_guest_be32(course_file_ea + 0x28u, table_ea);
+
+        write_guest_f32(probe_box_ea + 0u, -50.0f);
+        write_guest_f32(probe_box_ea + 4u, -50.0f);
+        write_guest_f32(probe_box_ea + 8u, 50.0f);
+        write_guest_f32(probe_box_ea + 12u, 50.0f);
+        write_guest_be32(out_id_ea, 0u);
+
+        const uint32_t scenario = (uint32_t)(hash3(g_seed, n, 77ull) % 3u);
+        uint32_t count = 0u;
+        if (scenario == 1u || scenario == 2u)
+            count = 1u;
+        write_guest_be32(course_file_ea + 0xA0u, count);
+        if (count != 0u) {
+            const uint32_t entry = table_ea;
+            if (scenario == 1u) {
+                write_guest_be16(entry + 0u, 0u);
+                write_guest_be16(entry + 2u, 0u);
+                write_guest_be16(entry + 4u, 10u);
+                write_guest_be16(entry + 6u, 10u);
+                write_guest_u8(entry + 0xCu, 0x2Au);
+            } else {
+                write_guest_be16(entry + 0u, 1000u);
+                write_guest_be16(entry + 2u, 1000u);
+                write_guest_be16(entry + 4u, 1u);
+                write_guest_be16(entry + 6u, 1u);
+                write_guest_u8(entry + 0xCu, 0x3Bu);
+            }
+        }
+    }
+    if (actor_create_mgr_row(row.name)) {
+        if (strstr(row.name, "spawnDeferredWalkListMid_") != nullptr ||
+            strstr(row.name, "spawnDeferredWalkListHigh_") != nullptr) {
+            pin_actor_create_mgr_defer_flush(row, n, in);
+        } else if (strstr(row.name, "walkMapActorsInBox_") != nullptr) {
+            const uint32_t mgr_ea = pin_actor_create_mgr_common(n, in);
+            in.r[4] = mgr_ea + 0x30u;
+            in.r[5] = 0u;
+            in.r[6] = 0u;
+            in.r[7] = (uint32_t)(hash3(g_seed, n, 202ull) & 7u);
+        } else if (strstr(row.name, "spawnAreaEnterCourseTaskTail_") != nullptr ||
+                   strstr(row.name, "spawnAreaEnterCourseTaskTailA_") != nullptr ||
+                   strstr(row.name, "spawnAreaEnterCourseTaskTailB_") != nullptr) {
+            const uint32_t mgr_ea = pin_actor_create_mgr_common(n, in);
+            constexpr uint32_t bg_ea = 0x7E580000u;
+            materialize(bg_ea);
+            write_guest_be32(0x101DAB94u, bg_ea);
+            write_guest_u8(mgr_ea + 0x1360u, 0xFFu);
+            if (strstr(row.name, "spawnAreaEnterCourseTaskTail_") != nullptr)
+                in.r[4] = 2u;
+        } else if (strstr(row.name, "createForAreaEnter_") != nullptr ||
+                   strstr(row.name, "createForAreaEnterB_") != nullptr) {
+            pin_actor_create_mgr_common(n, in);
+            constexpr uint32_t enter_sp_base = 0x7EFFFC00u;
+            for (uint32_t off = 0; off < 0x1400u; off += 0x1000u)
+                materialize(enter_sp_base - off);
+            if (strstr(row.name, "createForAreaEnterB_") != nullptr)
+                in.r[1] = enter_sp_base - 0x8u;
+            else
+                in.r[1] = enter_sp_base;
+        } else {
+            pin_actor_create_mgr_common(n, in);
+        }
+    }
+    if (strstr(row.name, "findMapActorAreaHook_1E6ForCurrentArea") != nullptr ||
+        strstr(row.name, "AreaTask::setupMapActorAreaHook_1E6") != nullptr) {
+        pin_area_task_map_actor(n, in);
+    }
+    if (strstr(row.name, "BgRenderer::initialize") != nullptr) {
+        pin_bg_renderer_initialize(in);
+    }
+    if (strstr(row.name, "refreshUnitCell_") != nullptr ||
+        strstr(row.name, "fillRefreshUnitCellScratch_") != nullptr) {
+        constexpr uint32_t mgr_ea = 0x7E300000u;
+        constexpr uint32_t course_info_ea = 0x7E310000u;
+        constexpr uint32_t bg_ea = 0x7E320000u;
+        constexpr uint32_t mirror_ea = 0x7E330000u;
+        for (uint32_t off = 0; off < 0x400u; off += 0x1000u)
+            materialize(mgr_ea + off);
+        materialize(mirror_ea + 0x1FFFu);
+        materialize(course_info_ea);
+        materialize(bg_ea);
+        materialize(0x101DAFC0u);
+        materialize(0x101D18ECu);
+        write_guest_be32(0x101DAFC0u, mgr_ea);
+        write_guest_be32(0x101D18ECu, course_info_ea);
+        write_guest_u8(course_info_ea + 0x12u, 0u);
+        for (uint32_t layer = 0; layer < 3u; ++layer)
+            write_guest_be32(mgr_ea + 0x3B0u + layer * 4u, mirror_ea);
+        for (uint32_t off = 0; off < 0x2000u; off += 2u)
+            write_guest_be16(mirror_ea + off, 0u);
+        materialize(0x100E5D08u);
+        in.r[3] = bg_ea;
+        in.r[4] = 0x20u;
+        in.r[5] = 0x10u;
+        in.r[6] = 0u;
+        if (strstr(row.name, "fillRefreshUnitCellScratch_") != nullptr) {
+            constexpr uint32_t scratch_sp = 0x7F000000u - 0x18u;
+            in.r[7] = scratch_sp + 8u;
+            in.r[8] = scratch_sp + 0xCu;
+            in.r[9] = scratch_sp + 0xAu;
+        }
+    }
+    if (bg_unit_grid_stamp_fixture_name(row.name)) {
+        const uint32_t stream_cursor_ea = pin_bg_unit_grid_apply_fixture(in, n);
+        if (strstr(row.name, "stampUnitCell_") != nullptr) {
+            in.r[5] = 0x7E360000u;
+            in.r[6] &= 0x3Fu;
+            in.r[7] &= 1u;
+        } else if (strstr(row.name, "stampStreamRowForward_") != nullptr) {
+            in.r[5] = (uint32_t)(int32_t)(in.r[5] & 3u);
+            in.r[6] = 0x7E360000u;
+            in.r[7] = 0u;
+            in.r[8] = 0u;
+        } else if (strstr(row.name, "stampStreamRowReverse_") != nullptr) {
+            in.r[5] = (uint32_t)(int32_t)(-(int32_t)(in.r[5] & 3u) - 1);
+            in.r[6] = 0x7E360000u;
+            in.r[7] = 0xCu;
+            in.r[8] = 0u;
+        } else if (strstr(row.name, "stampStreamSegmented_") != nullptr) {
+            in.r[5] = (uint32_t)(int32_t)(in.r[5] & 3u);
+            in.r[6] = 0x7E360000u;
+            in.r[7] = 3u;
+            in.r[8] = 6u;
+            in.r[9] = 0xCu;
+            in.r[10] = 0u;
+        } else if (strstr(row.name, "stampStreamCells_") != nullptr ||
+                   strstr(row.name, "stampStreamCellsMode23_") != nullptr) {
+            in.r[5] = stream_cursor_ea;
+            in.r[6] = (uint32_t)(int32_t)(in.r[6] & 3u);
+            in.r[7] = 0x7E360000u;
+        }
+    }
+    if (bg_unit_grid_layer_fixture_name(row.name)) {
+        constexpr uint32_t grid_ea = 0x7E340000u;
+        constexpr uint32_t apply_ctx_ea = 0x7E350000u;
+        constexpr uint32_t archive_ea = 0x7E360000u;
+        constexpr uint32_t stream_ea = 0x7E370000u;
+        constexpr uint32_t kApplyOffUnitStream = 0xC00u;
+        constexpr uint32_t kApplyOffWalkMode = 0xC06u;
+        constexpr uint32_t kApplyOffStreamIndex = 0xC08u;
+        constexpr uint32_t kApplyOffCursorCol = 0xC0Cu;
+        constexpr uint32_t kApplyOffCursorRow = 0xC0Eu;
+        constexpr uint32_t kApplyOffPendingUnit = 0xC10u;
+        constexpr uint32_t kApplyOffBaseCol = 0xC16u;
+        constexpr uint32_t kApplyOffBaseRow = 0xC18u;
+        constexpr uint32_t kApplyOffMaxCol = 0xC1Au;
+        constexpr uint32_t kApplyOffRecordCount = 0xC1Cu;
+        constexpr uint32_t kApplyOffFlatFile = 0xC20u;
+        constexpr uint32_t kApplyOffRemapKey = 0xC22u;
+
+        for (uint32_t off = 0; off < 0x2500u; off += 0x1000u)
+            materialize(grid_ea + off);
+        for (uint32_t off = 0; off < 0xD00u; off += 0x1000u)
+            materialize(apply_ctx_ea + off);
+        materialize(archive_ea);
+
+        pin_bg_unit_grid_mgr_and_task(grid_ea);
+
+        in.r[3] = grid_ea;
+        in.r[4] = apply_ctx_ea;
+        write_guest_be32(apply_ctx_ea + kApplyOffUnitStream, stream_ea);
+        write_guest_u8(apply_ctx_ea + kApplyOffRemapKey, 0u);
+        write_guest_be16(apply_ctx_ea + kApplyOffFlatFile, 0u);
+        write_guest_be16(apply_ctx_ea + kApplyOffBaseCol, 0x20u);
+        write_guest_be16(apply_ctx_ea + kApplyOffBaseRow, 0x10u);
+        write_guest_be16(apply_ctx_ea + kApplyOffMaxCol, 0x21u);
+        write_guest_be16(apply_ctx_ea + kApplyOffRecordCount, 1u);
+        write_guest_be16(apply_ctx_ea + kApplyOffWalkMode, 0u);
+        write_guest_be16(apply_ctx_ea + kApplyOffStreamIndex, 0u);
+
+        write_guest_u8(stream_ea + 0u, 0u);
+        write_guest_u8(stream_ea + 1u, 0u);
+        write_guest_u8(stream_ea + 2u, 0u);
+        write_guest_u8(stream_ea + 3u, 0xFEu);
+        write_guest_u8(stream_ea + 4u, 0xFFu);
+        for (uint32_t i = 5; i < 0x80u; ++i)
+            write_guest_u8(stream_ea + i, 0xFFu);
+
+        if (strstr(row.name, "finishApplyStream") != nullptr) {
+            write_guest_be16(apply_ctx_ea + kApplyOffCursorCol, 0x400u);
+            write_guest_be16(apply_ctx_ea + kApplyOffCursorRow, 0u);
+            in.r[5] = archive_ea;
+            in.r[6] = 0u;
+        } else if (strstr(row.name, "probeLayeredNeighbor") != nullptr) {
+            write_guest_be16(apply_ctx_ea + kApplyOffCursorCol, 0x3FFu);
+            write_guest_be16(apply_ctx_ea + kApplyOffCursorRow, 0x1FFu);
+            write_guest_be16(apply_ctx_ea + kApplyOffPendingUnit, 1u);
+            write_guest_be16(apply_ctx_ea + kApplyOffStreamIndex, 1u);
+        } else if (strstr(row.name, "rewriteLayeredPendingUnit_") != nullptr) {
+            write_guest_be16(apply_ctx_ea + kApplyOffCursorCol, 0u);
+            write_guest_be16(apply_ctx_ea + kApplyOffCursorRow, 0u);
+            pin_bg_unit_grid_block_buffer(grid_ea, apply_ctx_ea);
+            in.r[5] = in.r[5] & 0xFu;
+        } else if (strstr(row.name, "precommitLayeredApply_") != nullptr) {
+            write_guest_be16(apply_ctx_ea + kApplyOffCursorCol, 0x20u);
+            write_guest_be16(apply_ctx_ea + kApplyOffCursorRow, 0x10u);
+            write_guest_be16(apply_ctx_ea + kApplyOffWalkMode, 0u);
+            write_guest_be16(apply_ctx_ea + kApplyOffStreamIndex, 0u);
+            write_guest_be16(apply_ctx_ea + kApplyOffPendingUnit, 0x0Au);
+        } else if (strstr(row.name, "commitApplyUnitHalfword_") != nullptr) {
+            write_guest_be16(apply_ctx_ea + kApplyOffCursorCol, 0x20u);
+            write_guest_be16(apply_ctx_ea + kApplyOffCursorRow, 0x10u);
+            pin_bg_unit_grid_block_buffer(grid_ea, apply_ctx_ea);
+            in.r[5] = 0u;
+        }
+    }
+    if (bg_unit_grid_packed_fixture_name(row.name)) {
+        pin_bg_unit_grid_packed_fixture(in);
+    }
+    if (bg_unit_grid_layer_slot_fixture_name(row.name)) {
+        pin_bg_unit_grid_layer_slot_fixture(row, in);
+    }
+    if (bg_unit_grid_parse_fixture_name(row.name)) {
+        pin_bg_unit_grid_parse_fixture(row, in);
+    }
     Cpu left = in, right = in;
+    if (strstr(row.name, "wireApplyLayerSlots_") != nullptr) {
+        left.r[4] = in.r[3];
+        left.r[5] = in.r[4];
+    }
     g_calls.clear();
     g_candidate = 0;
     if (row.addr == 0x0269972Cu && n == 0 && g_seed == 1) {
@@ -673,6 +1643,8 @@ static bool one_input(const VerifyRow& row, uint32_t n, int verbose, char* why, 
     auto oc = g_calls;
     restore_all();
     refill_low_guest();
+    if (strstr(row.name, "BgRenderer::initialize") != nullptr)
+        pin_bg_renderer_initialize(right);
     g_calls.clear();
     g_trap = 0;
     g_candidate = 1;

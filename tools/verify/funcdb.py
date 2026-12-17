@@ -12,6 +12,7 @@ FUNC_RE = re.compile(r"^void (f_[0-9A-F]{8}(?:_orig)?)\(Cpu\* __restrict c\) \{$
 # Decomp // Address: markers that begin after a stray insn merged into the prior recomp slot.
 VERIFY_GEN_REMAP = {
     0x024B5B84: (0x024B5B80, 1),
+    0x024B6320: (0x024B631C, 2),
 }
 
 

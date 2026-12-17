@@ -247,12 +247,8 @@ def wrapper(ret_s, name, params, is_static=False):
     elif kind in ("f32", "f64"):
         lines.append("    c->f[1].ps0 = c->f[1].ps1 = (double)(%s);" % call)
     elif kind == "bool":
-        # A tail call leaves the callee's r3 in place. A predicate that makes no
-        # guest call leaves r3 alone, and the bool result is the return value.
-        lines.append("    uint32_t r3_in = c->r[3];")
         lines.append("    bool result = (%s);" % call)
-        lines.append("    if (c->r[3] == r3_in)")
-        lines.append("        c->r[3] = (uint32_t)result;")
+        lines.append("    c->r[3] = (uint32_t)result;")
     elif kind == "ptr":
         lines.append(
             "    c->r[3] = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(%s));"
@@ -307,17 +303,40 @@ def static_from_headers(includes, addr):
     return False
 
 
+def parse_addr_list(spec):
+    out = []
+    for part in spec.split(","):
+        part = part.strip()
+        if part:
+            out.append(int(part, 16))
+    return out
+
+
 def read_unit(path):
     srcs = []
+    nest = []
+    nest_record = ""
     for line in open(path):
         part = line.split("#", 1)[0].strip()
         if not part:
             continue
-        bits = part.split()
-        if bits[0] != "src" or len(bits) < 2:
+        bits = part.split(None, 1)
+        key = bits[0]
+        if key == "src":
+            if len(bits) < 2:
+                raise SystemExit("mkunit: bad unit line: %s" % line.rstrip())
+            srcs.append(bits[1].strip())
+        elif key == "nest":
+            if len(bits) < 2:
+                raise SystemExit("mkunit: bad unit line: %s" % line.rstrip())
+            nest.extend(parse_addr_list(bits[1]))
+        elif key == "nest-record":
+            if len(bits) < 2:
+                raise SystemExit("mkunit: bad unit line: %s" % line.rstrip())
+            nest_record = bits[1].strip()
+        else:
             raise SystemExit("mkunit: bad unit line: %s" % line.rstrip())
-        srcs.append(bits[1])
-    return srcs
+    return srcs, nest, nest_record
 
 
 def main():
@@ -327,13 +346,40 @@ def main():
     ap.add_argument("--gen", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--only", default="")
+    ap.add_argument(
+        "--nest",
+        default="",
+        help="comma-separated guest addresses whose recompiled bodies are linked for vm_call_exec",
+    )
+    ap.add_argument(
+        "--nest-record",
+        default="",
+        help="subset of --nest to log before executing (defaults to all --nest addresses)",
+    )
     a = ap.parse_args()
     srcs = list(a.src or [])
+    unit_nest = []
+    unit_nest_record = ""
     if a.unit:
-        srcs += read_unit(os.path.join(ROOT, "tools", "verify", "units", a.unit + ".txt"))
+        unit_srcs, unit_nest, unit_nest_record = read_unit(
+            os.path.join(ROOT, "tools", "verify", "units", a.unit + ".txt")
+        )
+        srcs += unit_srcs
     if not srcs:
         raise SystemExit("mkunit: name a unit or --src")
     only = int(a.only, 16) if a.only else None
+    nest = list(unit_nest)
+    for part in a.nest.split(","):
+        part = part.strip()
+        if part:
+            addr = int(part, 16)
+            if addr not in nest:
+                nest.append(addr)
+    nest_record_spec = unit_nest_record or a.nest_record
+    if nest_record_spec.strip():
+        nest_record = set(parse_addr_list(nest_record_spec))
+    else:
+        nest_record = set(nest)
     funcs = []
     includes = []
     preamble = []
@@ -360,6 +406,18 @@ def main():
     )
     rows = []
     sites = []
+    scored_addrs = {addr for addr, *_ in funcs}
+    nest_addrs = [addr for addr in nest if addr not in scored_addrs]
+    for addr in nest_addrs:
+        if not gen.has(addr):
+            raise SystemExit("mkunit: nest %08X is not in %s" % (addr, a.gen))
+        body = rewrite(gen.text(addr), addr)
+        body = body.replace("f_%08X_orig" % addr, "f_%08X" % addr, 1)
+        for site in site_names(body):
+            if site not in sites:
+                sites.append(site)
+        orig.append(body)
+        orig.append("")
     for addr, ret_s, name, params, _path, is_static in funcs:
         if not gen.has(addr):
             raise SystemExit("mkunit: %08X is not in %s" % (addr, a.gen))
@@ -396,6 +454,33 @@ def main():
     table.append("int g_verify_row_count = %d;" % len(rows))
     table.append("")
     open(os.path.join(a.out, "orig.c"), "w").write("\n".join(orig) + "\n")
+    if nest_addrs:
+        dispatch = [
+            '#include "ppc.h"',
+            '#include "vm_gen.h"',
+            "",
+            "extern void verify_record_guest_call(Cpu* c, uint32_t target);",
+            "",
+        ]
+        for addr in nest_addrs:
+            dispatch.append("extern void f_%08X(Cpu* c);" % addr)
+        dispatch.append("")
+        dispatch.append("void vm_call_exec(Cpu* c, uint32_t target) {")
+        dispatch.append("    switch (target) {")
+        for addr in nest_addrs:
+            dispatch.append("    case 0x%08Xu:" % addr)
+            if addr in nest_record:
+                dispatch.append("        verify_record_guest_call(c, target);")
+            dispatch.append("        f_%08X(c);" % addr)
+            dispatch.append("        return;")
+        dispatch.append("    default: break;")
+        dispatch.append("    }")
+        dispatch.append("    verify_record_guest_call(c, target);")
+        dispatch.append("}")
+        dispatch.append("")
+        open(os.path.join(a.out, "nest_dispatch.c"), "w").write("\n".join(dispatch) + "\n")
+    elif os.path.isfile(os.path.join(a.out, "nest_dispatch.c")):
+        os.remove(os.path.join(a.out, "nest_dispatch.c"))
     open(os.path.join(a.out, "cand.cpp"), "w").write("\n".join(cand) + "\n")
     open(os.path.join(a.out, "table.cpp"), "w").write("\n".join(table) + "\n")
     open(os.path.join(a.out, "sources.txt"), "w").write("\n".join(srcs) + "\n")
