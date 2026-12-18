@@ -87,6 +87,6 @@ Reference: `vendor/ZeldaWWHDRecomp/decomp/tools/verify/autoglue.py`.
 
 ## Skills
 
-- `decomp-build` — verify line plus decomp boots
-- `decomp-tools` — inventory and analysis commands
+- `decompile` reference `decomp-build.md` — verify line plus decomp boots
+- `decompile` reference `decomp-tools.md` — inventory and analysis commands
 - Agent `decompile` — leave the diff for review after `ok`

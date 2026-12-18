@@ -7,7 +7,7 @@ This page is the plan to compile and hook as much of that tree as the host build
 The normal build stays the default.
 The normal link still omits `decomp`.
 The decomp build stays USA 1.3.0 only, the same rule as `--decomp-hooks` in `recomp/recomp.py`.
-Current steps stay in [Decompile one function](../developer/decomp.md) and the `decomp-build` skill.
+Current steps stay in [Decompile one function](../developer/decomp.md) and the `decompile` skill's decomp build reference.
 
 ## What the decomp build links today
 
@@ -110,7 +110,7 @@ It does not rewrite calls inside a body.
 That rewrite is the glue.
 
 The Wind Waker port's own `ld -r` pass and its guest stack-frame rebuild stay out until one NSMBU function shows it needs them.
-The `decomp-build` skill already says to name that function first.
+The `decompile` skill's decomp build reference already says to name that function first.
 Unit isolation for verify is the wwhd harness, and we do want that.
 It is not the same step as `ld -r` on the final link.
 

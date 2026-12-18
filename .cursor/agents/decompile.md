@@ -19,7 +19,7 @@ Update `decomp/docs/port-added-functions.md` when the symbol is port-added.
 Commit inside `decomp` and bump the parent gitlink only when the user asks.
 
 Edit only this function's header and source.
-Use the `decomp-tools` skill when you need an assert index or an RPX xref.
+Use the `decompile` skill's `references/decomp-tools.md` when you need an assert index or an RPX xref.
 
 1. Resolve the address, the symbol, the parameters, and the mode.
    An address is `0x` plus eight hex digits.
@@ -70,7 +70,7 @@ Use the `decomp-tools` skill when you need an assert index or an RPX xref.
    A line that ends in `ok` means the return value, the changed bytes, and the calls match.
    Fix the body and run the command again when that line names a difference.
    When `tools/decomp_build/drop.txt` names this source, that `ok` line is the proof.
-   When it does not, follow the `decomp-build` skill with `NSMBU_DECOMP_FUNCS` set to this address.
+   When it does not, follow the `decompile` skill's `references/decomp-build.md` with `NSMBU_DECOMP_FUNCS` set to this address.
    When the traces differ, name the first step that differs, fix the body, and run this step again.
    Done when the harness line ends in `ok`, and the two boots match when `drop.txt` omits this source.
    When the unit does not compile, or the command dies before a score line, name that result and stop.

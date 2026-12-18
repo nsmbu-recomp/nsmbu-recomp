@@ -1,9 +1,3 @@
----
-name: decomp-build
-description: "Swap a verified C++ body from decomp in for its recompiled function. Use when adding the decomp build, when a decompiled body should run in the game, when the user names NSMBU_DECOMP or a decomp function list, or when tools/verify should check a body."
-disable-model-invocation: true
----
-
 # Decomp build
 
 The normal build runs the recompiled function.
@@ -18,8 +12,8 @@ Opted-in `/* NSMBU glue` sources are rewritten into `OUT/glue/` before a wrap `#
 `cmake/Decomp.cmake` compiles the wrappers.
 `recomp/recomp.py --decomp-hooks` writes `build/gen-decomp`.
 
-Inventory and RPX analysis: `python3 tools/decomp/inventory.py` and the `decomp-tools` skill.
-Verify details: [tools/verify/README.md](../../tools/verify/README.md).
+Inventory and RPX analysis: `references/decomp-tools.md`.
+Verify details: `tools/verify/README.md`.
 
 ## Run
 
@@ -41,7 +35,7 @@ Verify details: [tools/verify/README.md](../../tools/verify/README.md).
    `nsmbu.scripted_boot` and `headless_boot.py` still pick `build/debug/nsmbu` first.
    Done when that binary exists.
 
-4. Check with two hidden boots from `.cursor/skills/debug/agent-debug.md` loop 3.
+4. Check with two hidden boots from loop 3 of the `debug` skill's `agent-debug.md`.
    Use the same `NSMBU_TEST_ORIGIN` input on the normal build and the decomp build.
    Ask before you launch the game.
    Done when you can point at the first step where the two runs differ, or at a matching trace.

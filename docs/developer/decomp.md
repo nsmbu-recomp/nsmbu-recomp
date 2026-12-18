@@ -4,8 +4,8 @@ The decompile agent is the only writer of `decomp`.
 `decomp` holds only game decomp C++ as it would read on the Wii U side: no port `#if`, no harness includes, and no `NSMBU_*` compile switches.
 Verify and the decomp build supply glue from `tools/verify/` and `tools/decomp_build/` (forced `host_prefix.h`, header overrides on the include path, and harness import mocks).
 `decomp::be32` / `decomp::call` and the other guest helpers are a last resort when readable C++ cannot pass verify yet; see `decomp/AGENTS.md`.
-Pull upstream headers and vendored libraries with the user-invoked `decomp-sync` skill (`/decomp-sync`, `tools/decomp/sync_upstream.py`).
-Inventory, xref, and verify commands are in the model-invoked `decomp-tools` skill (`.cursor/skills/decomp-tools/SKILL.md`) and [tools/decomp/README.md](../../tools/decomp/README.md).
+Pull upstream headers and vendored libraries on a user request with `tools/decomp/sync_upstream.py` (the `decompile` skill's sync reference).
+Inventory, xref, and verify commands are in the `decompile` skill's tools reference (`.cursor/skills/decompile/references/decomp-tools.md`) and [tools/decomp/README.md](../../tools/decomp/README.md).
 One run writes one function.
 The parent follows [`.cursor/skills/decompile/SKILL.md`](../../.cursor/skills/decompile/SKILL.md) and launches one **`decompile`** subagent through Task (`subagent_type` `decompile`).
 Pass `model` on that call.
@@ -38,7 +38,7 @@ When `tools/decomp_build/drop.txt` does not name that source, prove it with the 
 A source named in `drop.txt` is proved by the harness line ending in `ok`.
 The decomp build keeps the recompiled function for that source.
 When that source is not in `drop.txt`, set `NSMBU_DECOMP_FUNCS` to that address.
-The subagent runs verify and decomp-build steps from its agent definition.
+The subagent runs verify and decomp build steps from its agent definition.
 The port compile omits `decomp`.
 
 ## Generated inputs
@@ -64,7 +64,7 @@ A unit file can name the source:
 The decomp build swaps a verified C++ body in for the recompiled function.
 Configure it with `-DNSMBU_DECOMP=ON` and `-DGEN_DIR` pointed at `build/gen-decomp`.
 The normal build stays the default.
-The procedure is the `decomp-build` skill (`.cursor/skills/decomp-build/SKILL.md`).
+The procedure is the `decompile` skill's decomp build reference (`.cursor/skills/decompile/references/decomp-build.md`).
 `NSMBU_DECOMP=none` runs the recompiled body for every listed function.
 `NSMBU_DECOMP_FUNCS` is a comma-separated address list, and only those functions stay on.
 `NSMBU_DECOMP_EXCLUDE` is a comma-separated address list, and those functions stay off.

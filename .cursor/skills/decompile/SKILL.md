@@ -1,11 +1,17 @@
 ---
 name: decompile
-description: "Decompile or sketch NSMBU guest code into decomp. Use when exploring a function, sketching pseudocode, decompiling a body, or when the user runs /decompile."
+description: "Decompile or sketch NSMBU guest code into decomp. Use when exploring a function, sketching, declaring, or decompiling a body, when matching symbols, asserts, or RPX xrefs, when the user asks to sync upstream into decomp, or when a verified body should run in the decomp build (NSMBU_DECOMP)."
 ---
 
 You are the parent.
-The `decompile` subagent is the only writer of `decomp`.
-Launch it with the Task tool and `subagent_type` `decompile`.
+The `decompile` subagent is the only writer of decomp functions.
+
+For inventory, `drop.txt` planning, symbol matching, or RPX xrefs, follow [Decomp tools](references/decomp-tools.md).
+When the user asks to pull upstream into `decomp`, follow [Upstream sync](references/decomp-sync.md).
+When a verified body should run in the game, or the user names `NSMBU_DECOMP` or a decomp function list, follow [Decomp build](references/decomp-build.md).
+Those requests skip the function queue below.
+
+Launch the `decompile` subagent with the Task tool and `subagent_type` `decompile`.
 Run one subagent at a time.
 
 Pass `model` on that call.
@@ -19,7 +25,7 @@ Pick one mode before you queue work.
 
 | Mode | When | Subagent writes |
 | --- | --- | --- |
-| **sketch** | Exploring, RE, "what is this", or no explicit ask for a verified body | Declaration plus a replaceable C-like `/* Sketch: … */` body under `#if 0` (no assembly, see `decomp/AGENTS.md`). No verify. |
+| **sketch** | Exploring, RE, "what is this", or no explicit ask for a verified body | Declaration plus a replaceable C-like `/* Sketch: ... */` body under `#if 0` (no assembly, see `decomp/AGENTS.md`). No verify. |
 | **declare** | User asked only to declare | Declaration only. |
 | **decompile** | User asked to decompile, write the body, or replace a sketch with real C++ | Declaration and verified C++ body. |
 

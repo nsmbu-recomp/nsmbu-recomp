@@ -126,7 +126,7 @@ Self-test: `python3 tools/verify/test_autoglue.py`.
 **Goal:** The same glued translation unit can feed `tools/decomp_build/gen.py` instead of raw `#include`.
 
 1. [x] `gen.py` `_include_path` runs `tools/verify/autoglue.py` and writes `OUT/glue/<basename>.cpp` (cmake `nsmbu_decomp_prepare` already calls `gen.py`).
-2. [x] Remove a source from `drop.txt` only after Phase A `ok` and a decomp-build boot for that address (`decomp-build` skill).
+2. [x] Remove a source from `drop.txt` only after Phase A `ok` and a decomp-build boot for that address (`decompile` skill, decomp build reference).
    First graduate: `src/system/SaveMgr.cpp`.
    Harness `ok` on `029D727C` / `029D7200`.
    Paired boot with `NSMBU_DECOMP_FUNCS=029D727C`.
@@ -160,7 +160,7 @@ Host link hardening for sketch wraps (newline/`//` scope, skip header-inline Add
 | Behavioral match (daily) | `python3 tools/verify/verify.py …` ends with `ok` (100 inputs, seed 1) |
 | Behavioral match (glued / Phase C) | Same with `-n 1000 -seeds 1,2` |
 | Inventory | `python3 tools/decomp/inventory.py` shows one fewer `drop.txt` entry when a whole file graduates |
-| In-game | `NSMBU_DECOMP_FUNCS` boot matches normal trace on shared input (`decomp-build` skill) |
+| In-game | `NSMBU_DECOMP_FUNCS` boot matches normal trace on shared input (`decompile` skill, decomp build reference) |
 
 ## References
 
@@ -171,7 +171,7 @@ Host link hardening for sketch wraps (newline/`//` scope, skip header-inline Add
 | NSMBU verify | `tools/verify/verify.py`, `mkunit.py`, `decomp_guest.h` |
 | NSMBU decomp gen | `tools/decomp_build/gen.py`, `cmake/Decomp.cmake` |
 | Broader layers | [full-decomp-build.md](full-decomp-build.md) |
-| Analysis helpers | `tools/decomp/decomp_index.py`, `xref.py`; skill `decomp-tools` |
+| Analysis helpers | `tools/decomp/decomp_index.py`, `xref.py`, `decompile` skill tools reference |
 
 ## Open questions
 

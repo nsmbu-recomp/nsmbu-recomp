@@ -12,7 +12,7 @@ Several are adapted from [ZeldaWWHDRecomp/decomp/tools](https://github.com/Zelda
 | `inline_vendor_libs.py` | Replace nested gitlinks under `decomp/lib` with plain trees |
 | `test_sync_upstream.py` | Catalog test for `sources.toml` |
 
-User-invoked workflow: `/decomp-sync` (`.cursor/skills/decomp-sync/SKILL.md`).
+User-requested workflow: `.cursor/skills/decompile/references/decomp-sync.md`.
 
 ```bash
 python3 tools/decomp/sync_upstream.py --dry-run --preset port
@@ -60,7 +60,7 @@ The sketch is not a decompiled body.
 ## Verify harness
 
 Differential checks live under `tools/verify/`.
-See [tools/verify/README.md](../verify/README.md) and the `decomp-build` skill.
+See [tools/verify/README.md](../verify/README.md) and `.cursor/skills/decompile/references/decomp-build.md`.
 
 Wind Waker `autoglue.py` is not wired here yet.
 The plan is in [decomp-autoglue.md](../../docs/plans/decomp-autoglue.md) and [full-decomp-build.md](../../docs/plans/full-decomp-build.md).

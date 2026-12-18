@@ -25,7 +25,7 @@ Use `references/Cemu` for HLE behaviour, not for names.
 `decomp/include` and everything under `decomp/lib/` are ordinary source inside that submodule.
 `vendor/fmt`, `vendor/imgui`, `vendor/xxHash`, and `vendor/metal-cpp` are submodules.
 Run `git submodule update --init decomp` before a decomp build.
-Pull upstream decomp or library changes with the `decomp-sync` skill (`tools/decomp/sync_upstream.py`).
+Pull upstream decomp or library changes with `tools/decomp/sync_upstream.py` (the `decompile` skill's sync reference).
 Run `git submodule update --init vendor/fmt vendor/imgui vendor/xxHash vendor/metal-cpp` before a build.
 The other trees here are gitignored local checkouts.
 The trees below are not name sources.

@@ -1,13 +1,8 @@
----
-name: decomp-tools
-description: Inventory decomp, sync upstream libs, or analyze asserts and RPX xrefs. Use when planning drop.txt work, matching symbols, or refreshing vendored trees.
----
-
 # Decomp tools
 
-Commands under `tools/decomp/` and `tools/verify/`.
-Upstream sync is user-invoked as `/decomp-sync` (`decomp-sync` skill).
-Build and proof are `decomp-build` and the `decompile` agent.
+Analysis commands under `tools/decomp/` and `tools/verify/`.
+Upstream pulls use `references/decomp-sync.md`.
+Build swap uses `references/decomp-build.md`, and bodies come from the `decompile` subagent.
 
 ## Inventory
 
@@ -19,21 +14,6 @@ python3 tools/decomp/inventory.py
 
 Read `hook slots`, `drop.txt entries`, and `would compile`.
 Cross-check `docs/plans/full-decomp-build.md`.
-
-## Upstream sync
-
-```bash
-git submodule update --init decomp
-python3 tools/decomp/sync_upstream.py --dry-run --preset port
-python3 tools/decomp/sync_upstream.py --preset port
-python3 tools/decomp/test_sync_upstream.py
-```
-
-Leave the diff uncommitted for human review.
-Record sync or tree notes in `decomp/CHANGELOG.md`.
-Refresh `decomp/docs/progress.md` when the note is a declare or decompile.
-Commit inside `decomp` and bump the parent gitlink only when the user asks.
-Full preset table: `decomp-sync` skill.
 
 ## Assert and string index
 
@@ -89,7 +69,6 @@ Details: `tools/verify/README.md`.
 ## Automated checks
 
 ```bash
-python3 tools/decomp/test_sync_upstream.py
 python3 tools/decomp/test_decomp_tools.py
 ```
 

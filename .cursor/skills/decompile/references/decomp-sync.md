@@ -1,12 +1,6 @@
----
-name: decomp-sync
-description: Pull nsmbu and Abood upstream into decomp (headers and vendored libs). Invoke as /decomp-sync.
-disable-model-invocation: true
----
-
 # Decomp sync
 
-User-invoked only.
+Run this when the user asks to pull upstream into `decomp` or refresh vendored trees.
 Updates `decomp` from upstream forks listed in `tools/decomp/sources.toml`.
 The parent repo keeps a single `decomp` submodule gitlink on branch **master** (see `.gitmodules`).
 
@@ -98,8 +92,8 @@ python3 tools/decomp/inventory.py
 python3 tools/decomp/decomp_index.py decomp
 ```
 
-Run the `decomp-build` skill on any body you touched or that moved under `tools/decomp_build/drop.txt`.
-More analysis commands: `decomp-tools` skill and `tools/decomp/README.md`.
+Check any body you touched, or that moved under `tools/decomp_build/drop.txt`, with `references/decomp-build.md`.
+More analysis commands: `references/decomp-tools.md` and `tools/decomp/README.md`.
 
 ## Nested submodules (recovery)
 

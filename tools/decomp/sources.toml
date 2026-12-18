@@ -1,5 +1,5 @@
 # Upstream sources for decomp vendored trees.
-# Used by tools/decomp/sync_upstream.py and .cursor/skills/decomp-sync/SKILL.md.
+# Used by tools/decomp/sync_upstream.py and .cursor/skills/decompile/references/decomp-sync.md.
 
 [game]
 description = "REDPRO2 game sources and headers"
