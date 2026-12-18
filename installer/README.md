@@ -132,6 +132,13 @@ The release job builds each on its own runner (`windows-latest`, `windows-11-arm
 The arm64 release ships the embeddable Python `python.windows-arm64`, checked against `tools/release/python-windows-arm64-files.json`.
 `tools/release/guard.py` picks that list from the `windows-arm64` part of the package name.
 
+## Compiler download
+
+Setup downloads the compiler with Python.
+When Python cannot check the HTTPS certificate, Windows setup downloads the same file with `curl.exe`.
+An interrupted download resumes.
+If the download still fails, the player can put the matching zip in the release folder, and setup uses that copy after the SHA-256 check.
+
 ## Windows: long paths
 
 Windows limits ordinary paths to 259 characters.

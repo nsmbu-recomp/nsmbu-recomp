@@ -8,6 +8,7 @@ Each update opens with a short summary, then New, Changed, and Fixed.
 
 ## [Unreleased]
 
+Windows setup can get the compiler when the secure connection check fails (#142).
 Sprites, backgrounds, and menus stay correct after a pipe exit, a level finish, death, or a return to the world map on phones with low memory (#137).
 
 ### Fixed
@@ -17,6 +18,13 @@ Sprites, backgrounds, and menus stay correct after a pipe exit, a level finish, 
   Backgrounds and menu panels could go blank.
   This could happen after a pipe exit, a level finish, or a return to the world map.
   The game now reloads each picture when it needs it again.
+
+- **Windows setup compiler download (#142).**
+  Setup stopped when it could not check the certificate for the compiler download.
+  On Windows, setup now downloads with Windows curl when that check fails.
+  If the download is interrupted, setup retries and continues from where it stopped.
+  If setup still cannot download the compiler, put the file in the NSMBU folder and run setup again.
+  Setup checks the file and uses it.
 
 ## [0.16.0] - 2026-12-17
 

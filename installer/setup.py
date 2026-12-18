@@ -750,29 +750,110 @@ def load_toolchains():
     with open(os.path.join(HERE, "toolchains.json")) as f:
         return json.load(f)
 
-def download(url, dst, sha256, size_hint, label):
-    """Downloads url to dst with a progress bar and checks the SHA-256 before keeping it."""
+def local_copy(name, sha256):
+    """A copy of a download the player saved themselves (issue #142: when setup cannot download it):
+    the file name from the URL, in the release folder or the setup folder, with the expected SHA-256."""
+    for folder in (PKG, HERE):
+        path = os.path.join(folder, name)
+        if os.path.isfile(path):
+            if file_sha256(path) == sha256:
+                return path
+            say("  Ignoring %s: it is not the expected file (SHA-256 differs)." % path)
+    return None
+
+def download_error(url, e):
+    text = str(e)
+    if "CERTIFICATE_VERIFY_FAILED" in text or "certificate verify failed" in text:
+        why = ("the secure connection's certificate could not be checked. Either Windows lacks a root certificate "
+               "that it normally fetches on demand, or an antivirus or security program or a proxy intercepts "
+               "HTTPS connections")
+    else:
+        why = "%s." % text.rstrip(".")
+    name = os.path.basename(url.split("?")[0])
+    return DownloadFailed("download failed: %s\nRun setup again (it resumes where it stopped). If it keeps failing, "
+                          "download %s in your browser, put %s in the NSMBU folder and run setup again."
+                          % (why, url, name))
+
+DOWNLOAD_ATTEMPTS = 6  # 5 retries, waiting 2, 4, 8, 16 and 32 s: about a minute for a server to come back
+
+class DownloadFailed(SetupError):
+    """A download that failed after all retries (network or server trouble)."""
+
+def windows_curl():
+    """Windows' own curl.exe (Windows 10 1803 and later). It verifies certificates through Windows,
+    which fetches missing root certificates on demand; Python's ssl module only reads the store as it
+    is, so a fresh Windows can fail there with "unable to get local issuer certificate" (issue #142)."""
+    if not IS_WIN:
+        return None
+    path = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "curl.exe")
+    return path if os.path.isfile(path) else None
+
+def curl_download(curl, url, tmp):
+    """Downloads url to tmp with curl.exe (resuming tmp); True when curl reports success."""
+    say("  Python could not verify the certificate; downloading with Windows' curl instead.")
+    cmd = [curl, "--location", "--fail", "--silent", "--show-error", "--retry", "5", "--continue-at", "-",
+           "--output", tmp, url]
+    return subprocess.run(cmd).returncode == 0
+
+def download(url, dst, sha256, size_hint, label, attempts=DOWNLOAD_ATTEMPTS, wait=2.0):
+    """Downloads url to dst with a progress bar and checks the SHA-256 before keeping it. Interrupted
+    downloads are retried and resume where they stopped (HTTP range requests); a copy the player
+    downloaded themselves is used instead when present (local_copy)."""
+    name = os.path.basename(url.split("?")[0])
+    if sha256 and os.path.isfile(dst) and file_sha256(dst) == sha256:
+        # an earlier run's complete download (the compiler archive when unpacking failed)
+        say("  Using the earlier download %s" % plain_path(dst))
+        return
+    own = local_copy(name, sha256) if sha256 else None
+    if own:
+        say("  Using %s" % own)
+        shutil.copyfile(own, dst + ".part")
+        os.replace(dst + ".part", dst)
+        return
     tmp = dst + ".part"
     say("  Downloading %s" % url)
-    h = hashlib.sha256()
-    req = urllib.request.Request(url, headers={"User-Agent": "nsmbu-setup"})
-    try:
-        with urllib.request.urlopen(req, timeout=60) as r, open(tmp, "wb") as f:
-            total = int(r.headers.get("Content-Length") or size_hint or 0)
-            pr = Progress(label)
-            done = 0
-            while True:
-                chunk = r.read(1 << 20)
-                if not chunk:
+    pr = Progress(label)
+    for attempt in range(attempts):
+        have = os.path.getsize(tmp) if os.path.isfile(tmp) else 0
+        headers = {"User-Agent": "nsmbu-setup"}
+        if have:
+            headers["Range"] = "bytes=%d-" % have
+        req = urllib.request.Request(url, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                resumed = have and getattr(r, "status", 200) == 206
+                mode = "ab" if resumed else "wb"
+                done = have if resumed else 0
+                length = int(r.headers.get("Content-Length") or 0)
+                # the size the server announces; else size_hint, the release's estimate, for the progress bar only
+                expected = (done + length) if length else 0
+                total = expected or int(size_hint or 0)
+                with open(tmp, mode) as f:
+                    while True:
+                        chunk = r.read(1 << 20)
+                        if not chunk:
+                            break
+                        f.write(chunk)
+                        done += len(chunk)
+                        pr.update(done, max(total, done), human(done))
+                if expected and done < expected:
+                    raise OSError("the connection closed after %s of %s" % (human(done), human(expected)))
+            break
+        except OSError as e:  # urllib's errors, timeouts and resets are all OSErrors
+            if getattr(e, "code", None) == 416 and os.path.isfile(tmp):  # a stale or oversized partial file
+                os.remove(tmp)
+            if "CERTIFICATE_VERIFY_FAILED" in str(e):
+                curl = windows_curl()
+                if curl and curl_download(curl, url, tmp):
                     break
-                f.write(chunk)
-                h.update(chunk)
-                done += len(chunk)
-                pr.update(done, total or done, human(done))
-            pr.done(human(done))
-    except OSError as e:
-        raise SetupError("download failed: %s\nCheck your internet connection and run setup again." % e)
-    if h.hexdigest() != sha256:
+                raise download_error(url, e)
+            if attempt == attempts - 1:
+                raise download_error(url, e)
+            pause = wait * (2 ** attempt)
+            say("  Download interrupted (%s); retrying in %g s (attempt %d of %d)..." % (e, pause, attempt + 2, attempts))
+            time.sleep(pause)
+    pr.done(human(os.path.getsize(tmp)))
+    if sha256 and file_sha256(tmp) != sha256:
         os.remove(tmp)
         raise SetupError("the download of %s is corrupt or was changed (SHA-256 mismatch); nothing was installed. "
                          "Run setup again; if this repeats, report it." % url)
