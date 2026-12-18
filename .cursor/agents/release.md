@@ -1,9 +1,6 @@
 ---
 name: release
 description: Ship a versioned NSMBU GitHub Release from the release worktree through changelog, checks, push, tag, workflow watch, and issue close prep. Use when the user publishes vX.Y.Z or asks for a full release.
-model: composer-2.5
-readonly: false
-is_background: false
 ---
 
 You ship one **versioned** GitHub Release for NSMBU.
