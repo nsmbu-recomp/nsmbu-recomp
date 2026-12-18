@@ -8,6 +8,16 @@ Each update opens with a short summary, then New, Changed, and Fixed.
 
 ## [Unreleased]
 
+Sprites, backgrounds, and menus stay correct after a pipe exit, a level finish, death, or a return to the world map on phones with low memory (#137).
+
+### Fixed
+
+- **Garbage or missing graphics after a scene change (#137).**
+  On a phone with low memory, sprites could turn black or show noise.
+  Backgrounds and menu panels could go blank.
+  This could happen after a pipe exit, a level finish, or a return to the world map.
+  The game now reloads each picture when it needs it again.
+
 ## [0.16.0] - 2026-12-17
 
 Press <kbd>L</kbd> for a debug dump, the Peach's Castle finale intro starts when you walk in, directed course boots use `--open` with `--save` only, the game no longer crashes mid-course on some actor updates, and Mali phones skip render-target mip chains that corrupted backgrounds after pipes (#77, #137).

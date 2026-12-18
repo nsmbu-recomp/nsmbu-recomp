@@ -378,6 +378,7 @@ struct Row {
     M(TEST_STATUS_TRACE, "NSMBU_TEST_STATUS_TRACE", Value, Tests, "", none) \
     M(TEST_STICK, "NSMBU_TEST_STICK", Value, Tests, "", none) \
     M(TEST_TOUCH, "NSMBU_TEST_TOUCH", Value, Tests, "", none) \
+    M(TEST_TRIM, "NSMBU_TEST_TRIM", Flag, Tests, "Force full memory trims", none) \
     M(VK_GPU_FAILED, "NSMBU_VK_GPU_FAILED", Value, Vulkan, "", none) \
     M(TEST_GPU_SURFACE_LOSS, "NSMBU_TEST_GPU_SURFACE_LOSS", Value, Tests, "", none)
 

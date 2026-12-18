@@ -2005,7 +2005,11 @@ void present_while_shader_pending() {
 }
 static void trim_memory_step() {
   int source = 0;
-  const memory_trim::Level level = memory_trim::take(source);
+  memory_trim::Level level = memory_trim::take(source);
+  if (env::TEST_TRIM()) {
+    level = memory_trim::kFull;
+    source = memory_trim::kSourceCheck;
+  }
   if (level == memory_trim::kNone) return;
   const unsigned idle = level == memory_trim::kFull ? memory_trim::kFullIdleFrames : memory_trim::kLightIdleFrames;
   uint64_t bytes = 0, count = 0;

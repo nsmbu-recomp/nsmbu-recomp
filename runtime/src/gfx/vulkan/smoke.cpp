@@ -777,6 +777,12 @@ int renderer_smoke_test() {
     require(delta>0&&delta<full/8,"thin1 page update after a wide rewrite uploaded the whole surface");
     matches("thin1 partial upload after a wide rewrite differs");
     fprintf(stderr,"[renderer smoke] thin1 partial page upload passed\n");
+    destroy_surface_image(tex);
+    tex->evicted=true;
+    next();
+    upload_surface(tex);
+    matches("texture re-upload after an eviction restore differs");
+    fprintf(stderr,"[renderer smoke] eviction restore re-upload passed\n");
    }
    Image color(16,16,0x1a);const float green[4]={0,1,0,1};const uint8_t greenBytes[4]={0,255,0,255};clear_image(color.s,green);rgba_is(read_image(color.s,VK_IMAGE_ASPECT_COLOR_BIT,4),greenBytes,"color clear differs");
    Image scaled(32,32,0x1a);resample(&color.s,&scaled.s,1);rgba_is(read_image(scaled.s,VK_IMAGE_ASPECT_COLOR_BIT,4),greenBytes,"scaled blit differs");

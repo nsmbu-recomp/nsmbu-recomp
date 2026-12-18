@@ -1305,8 +1305,12 @@ static void restore_evicted(Surface* s) {
     try {
         create_surface_image(s, false);
         s->evicted = false;
+        // The new image is empty. Stale level hashes would make upload_surface
+        // treat the levels as already uploaded and skip the re-upload (#137).
         s->dirty = true;
+        s->dirtyOob = true;
         s->contentHash = 0;
+        s->levelHashValid = 0;
         s->watched = false;
         s->lastCheckedFrame = ~0ull;
         ++g_surface_lookup_epoch;

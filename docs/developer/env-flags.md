@@ -196,6 +196,7 @@ Automation hooks (`NSMBU_TEST_*`). Hidden on Settings → Debug until you turn o
 | `NSMBU_TEST_DEBUG` | Test debug | Enables extra `[test]` logging for harness-driven runs. |
 | `NSMBU_TEST_FIXED_SEED` | Fixed test seed | Resets scripted input timelines from the align TV frame (see [Compare two scripted runs](automation.md#compare-two-scripted-runs)). |
 | `NSMBU_TEST_HOST_CRASH` | Crash in the host | Crashes the host deliberately after startup (automation only; can quit). *(can quit or crash)* |
+| `NSMBU_TEST_TRIM` | Force full memory trims | Forces a full memory trim every frame so automation can exercise the Android low-memory path (see [issue137_trim.py](../../tools/scripting/issue137_trim.py)). |
 
 ## Regenerating this file
 
