@@ -1,5 +1,6 @@
 #include "gfx/depth_peek.h"
 #include "gfx/background_shaders.h"
+#include "core/env.h"
 #include "core/runtime.h"
 #include "backend.h"
 #include "gx2/gx2.h"
@@ -91,6 +92,18 @@ float half(uint16_t value) {
  return value&0x8000?-magnitude:magnitude;
 }
 uint8_t quantize(float value) {if(std::isnan(value))return 0;return uint8_t(std::clamp(value,0.0f,1.0f)*255+0.5f);}
+// Same TPDF output dither as the present shaders (#69): an 8-bit capture of a
+// soft gradient bands when viewed without it.
+float dither_hash(float x,float y) {
+ float p0=std::fmod(x*0.1031f,1.0f),p1=std::fmod(y*0.1031f,1.0f),p2=std::fmod(x*0.1031f,1.0f);
+ const float d=p0*(p1+33.33f)+p1*(p2+33.33f)+p2*(p0+33.33f);
+ p0+=d;p1+=d;p2+=d;
+ return std::fmod((p0+p1)*p2,1.0f);
+}
+bool output_dither() {
+ const char* e=env::OUTPUT_DITHER();
+ return !e||!*e||e[0]!='0';
+}
 std::vector<uint8_t> read_rgba(Surface& source,bool encodeSrgb) {
  uint32_t bytes=0;bool alreadySrgb=false;
  switch(source.fmt.pixel) {
@@ -126,7 +139,12 @@ std::vector<uint8_t> read_rgba(Surface& source,bool encodeSrgb) {
    case VK_FORMAT_B10G11R11_UFLOAT_PACK32:{uint32_t v;memcpy(&v,pixel,4);for(unsigned c=0;c<3;++c){unsigned bits=c==2?5:6,offset=c==2?22:c*11,m=(v>>offset)&((1u<<bits)-1),e=(v>>(offset+bits))&31;color[c]=e==31?(m?std::numeric_limits<float>::quiet_NaN():std::numeric_limits<float>::infinity()):e?std::ldexp(1.0f+float(m)/(1u<<bits),int(e)-15):std::ldexp(float(m)/(1u<<bits),-14);}break;}
    default:break;
    }
-   for(unsigned c=0;c<3;++c){float v=color[c];if(encodeSrgb&&!alreadySrgb)v=v<=0.0031308f?v*12.92f:1.055f*std::pow(v,1/2.4f)-0.055f;rgba[i*4+c]=quantize(v);}rgba[i*4+3]=255;
+   float n=0.0f;
+   if(output_dither()) {
+    const float x=float(i%width),y=float(i/width);
+    n=(dither_hash(x,y)-dither_hash(x+19.19f,y+7.77f))*(1.0f/255.0f);
+   }
+   for(unsigned c=0;c<3;++c){float v=color[c];if(encodeSrgb&&!alreadySrgb)v=v<=0.0031308f?v*12.92f:1.055f*std::pow(v,1/2.4f)-0.055f;rgba[i*4+c]=quantize(v+n);}rgba[i*4+3]=255;
   }
   defer_buffer(buffer);return rgba;
  }catch(...){defer_buffer(buffer);throw;}

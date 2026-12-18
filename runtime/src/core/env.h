@@ -125,6 +125,7 @@ struct Row {
     M(ANISO, "NSMBU_ANISO", Flag, Display, "Anisotropic filtering", placed) \
     M(FXAA, "NSMBU_FXAA", Flag, Display, "FXAA", placed) \
     M(FXAA_HUD, "NSMBU_FXAA_HUD", Flag, Display, "Smooth the HUD with FXAA", none) \
+    M(OUTPUT_DITHER, "NSMBU_OUTPUT_DITHER", Value, Display, "Output dither at present; 0 disables", none) \
     M(SHARPEN, "NSMBU_SHARPEN", Value, Display, "", placed) \
     M(VIBRANCE, "NSMBU_VIBRANCE", Value, Display, "", placed) \
     M(AVOID_FASTEST_CORES, "NSMBU_AVOID_FASTEST_CORES", Flag, Display, "Keep off the fastest cores", placed) \
@@ -224,6 +225,7 @@ struct Row {
     M(CLOUD69_BIAS_MUL, "NSMBU_CLOUD69_BIAS_MUL", Value, Shaders, "", none) \
     M(CLOUD69_TAP, "NSMBU_CLOUD69_TAP", Value, Shaders, "", none) \
     M(CLOUD69_DUMP, "NSMBU_CLOUD69_DUMP", Value, Shaders, "", none) \
+    M(CLOUD69_SHOW, "NSMBU_CLOUD69_SHOW", Value, Shaders, "", none) \
     M(HEADSTART, "NSMBU_HEADSTART", Value, Shaders, "", none) \
     M(SHADER_RECORD, "NSMBU_SHADER_RECORD", Value, Shaders, "", none) \
     M(MTL_SHADER_KEY_VERIFY, "NSMBU_MTL_SHADER_KEY_VERIFY", Flag, Shaders, "Verify Metal shader keys", none) \

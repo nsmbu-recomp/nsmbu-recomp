@@ -550,9 +550,16 @@ struct Params {
     int conv;        // 1: source is display-encoded, target expects linear; 2: the other way round
     float sharp;     // > 1: sharp bilinear (the blend band between texels shrinks by this factor)
     float foot;      // source texels per target pixel (> 1: 4-tap box filter when shrinking)
+    int dither;      // 1: c is in the quantized domain; 2: linear (perturb through sRGB)
 };
 static float3 to_linear(float3 c) { return select(pow((c + 0.055) / 1.055, 2.4), c / 12.92, c <= 0.04045); }
 static float3 to_srgb(float3 c) { return select(1.055 * pow(c, 1.0 / 2.4) - 0.055, c * 12.92, c <= 0.0031308); }
+// TPDF dither of the 8-bit output quantization (#69).
+static float dither_hash(float2 p) {
+    float3 p3 = fract(float3(p.x, p.y, p.x) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+}
 fragment float4 present_fs(VOut in [[stage_in]], texture2d<float> tex [[texture(0)]], sampler s [[sampler(0)]],
                            constant Params& p [[buffer(0)]]) {
     float2 size = float2(tex.get_width(), tex.get_height());
@@ -574,6 +581,11 @@ fragment float4 present_fs(VOut in [[stage_in]], texture2d<float> tex [[texture(
     }
     if (p.conv == 1) c = to_linear(saturate(c));
     else if (p.conv == 2) c = to_srgb(saturate(c));
+    if (p.dither != 0) {
+        float n = (dither_hash(in.pos.xy) - dither_hash(in.pos.xy + float2(19.19, 7.77))) * (1.0 / 255.0);
+        if (p.dither == 1) c += n;
+        else { float3 s = to_srgb(saturate(c)) + n; c = to_linear(saturate(s)); }
+    }
     return float4(c, 1.0);
 }
 fragment float4 solid_fs(VOut in [[stage_in]], constant float4& color [[buffer(0)]]) { return color; }
@@ -737,10 +749,16 @@ static void draw_image(id<MTLRenderCommandEncoder> e, MTLPixelFormat fmt, float 
     bool blend = alpha < 0.999f;
     [e setRenderPipelineState:pipeline(fmt, false, blend)];
     if (blend) [e setBlendColorRed:0 green:0 blue:0 alpha:alpha];
-    struct { int aa, conv; float sharp, foot; } p;
+    struct { int aa, conv; float sharp, foot; int dither; } p;
     p.aa = fxaa_enabled() ? 1 : 0;
     bool dst_linear = is_srgb(fmt);
     p.conv = src_linear == dst_linear ? 0 : dst_linear ? 1 : 2;
+    {
+        const char* e = env::OUTPUT_DITHER();
+        const bool on = !e || !*e || e[0] != '0';
+        const bool cSrgb = p.conv == 2 || (p.conv == 0 && !src_linear);
+        p.dither = on ? (cSrgb ? 1 : 2) : 0;
+    }
     float scale = std::min(b.w / tex.width, b.h / tex.height);  // target pixels per source texel
     int filter = g_filter;
     p.sharp = filter == kSmooth || scale <= 1.0f ? 1.0f : filter == kSharp ? scale : 1e4f;
@@ -846,7 +864,7 @@ struct Sig {
         rp.colorAttachments[0].storeAction = MTLStoreActionStore;
         id<MTLRenderCommandEncoder> e = [command_buffer() renderCommandEncoderWithDescriptor:rp];
         float rect[4] = {0, 0, 1, 1};
-        struct { int aa, conv; float sharp, foot; } p = {0, src_linear ? 2 : 0, 1.0f, 1.0f};
+        struct { int aa, conv; float sharp, foot; int dither; } p = {0, src_linear ? 2 : 0, 1.0f, 1.0f, 0};
         [e setRenderPipelineState:pipeline(MTLPixelFormatRGBA8Unorm, false, false)];
         [e setVertexBytes:rect length:sizeof rect atIndex:0];
         [e setFragmentTexture:mip atIndex:0];

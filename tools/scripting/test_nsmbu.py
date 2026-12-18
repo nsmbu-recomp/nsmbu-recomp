@@ -1299,5 +1299,64 @@ class SessionFlag(unittest.TestCase):
             sys.argv = saved
 
 
+class ModuleApi(unittest.TestCase):
+    def setUp(self):
+        reset_session()
+        self._exchange = nsmbu.commands.exchange
+        self.seen = []
+
+        def fake(session, payload):
+            self.seen.append((session.name, payload))
+            if payload["cmd"] == "status":
+                return {
+                    "ok": True,
+                    "frame": 12,
+                    "step": 11,
+                    "scene": "CourseTask",
+                    "course": True,
+                    "map": False,
+                    "pack": "1-1",
+                    "player": {"x": 1, "y": 2, "z": 3},
+                }
+            return {"ok": True}
+
+        nsmbu.commands.exchange = fake
+
+    def tearDown(self):
+        nsmbu.commands.exchange = self._exchange
+        reset_session()
+
+    def test_module_calls_use_the_bound_session(self):
+        nsmbu.bind("play")
+        nsmbu.press("A", frames=4)
+        self.assertEqual(self.seen[0][0], "play")
+        self.assertEqual(self.seen[0][1]["cmd"], "press")
+
+    def test_session_sets_the_current_name(self):
+        nsmbu.session("map")
+        self.assertEqual(nsmbu.current().name, "map")
+        nsmbu.status()
+        self.assertEqual(self.seen[0][0], "map")
+
+    def test_action_calls_chain(self):
+        nsmbu.bind("play")
+        handle = nsmbu.press("A").stick(1, 0, frames=8)
+        self.assertEqual(handle.name, "play")
+        self.assertEqual([item[1]["cmd"] for item in self.seen], ["press", "stick"])
+
+    def test_query_calls_keep_their_values(self):
+        nsmbu.bind("play")
+        sample = nsmbu.status()
+        self.assertEqual(sample.scene, "CourseTask")
+        self.assertEqual(sample.pack, "1-1")
+
+    def test_cached_session_keeps_fail_when(self):
+        first = nsmbu.session("play")
+        first.fail_when(lambda _sample: False, "unused")
+        second = nsmbu.session("play")
+        self.assertIs(first, second)
+        self.assertEqual(len(second._fails), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

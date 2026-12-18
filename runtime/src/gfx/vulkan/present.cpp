@@ -35,8 +35,15 @@ const char* fragmentSource = R"glsl(#version 450
 layout(set=0,binding=0) uniform sampler2D image;
 layout(location=0) in vec2 uv;
 layout(location=0) out vec4 result;
-layout(push_constant) uniform Params { int aa; int conv; float sharp; float foot; float alpha; float hdrWhite; float hdrPeak; float hdrExposure; float hdrHighlights; int pq; int hdrSdrCurve; } params;
+layout(push_constant) uniform Params { int aa; int conv; float sharp; float foot; float alpha; float hdrWhite; float hdrPeak; float hdrExposure; float hdrHighlights; int pq; int hdrSdrCurve; int dither; } params;
 float luma(vec3 c) { return dot(c,vec3(0.299,0.587,0.114)); }
+// TPDF dither of the 8-bit output quantization (#69): the console's soft
+// gradients band above 720p because each output level covers more pixels.
+float ditherHash(vec2 p) {
+ vec3 p3=fract(vec3(p.xyx)*0.1031);
+ p3+=dot(p3,p3.yzx+33.33);
+ return fract((p3.x+p3.y)*p3.z);
+}
 vec3 fxaa(vec2 at) {
  vec2 rcp=1.0/vec2(textureSize(image,0));
  vec3 nw=texture(image,at+vec2(-1,-1)*rcp).rgb, ne=texture(image,at+vec2(1,-1)*rcp).rgb;
@@ -96,6 +103,11 @@ void main() {
   vec3 y=pow(clamp(bt2020*c*(80.0/10000.0),0.0,1.0),vec3(0.1593017578125));
   c=pow((0.8359375+18.8515625*y)/(1.0+18.6875*y),vec3(78.84375));
  }
+ if(params.dither!=0 && params.hdrWhite<=0.0 && params.pq==0) {
+  float n=(ditherHash(gl_FragCoord.xy)-ditherHash(gl_FragCoord.xy+vec2(19.19,7.77)))*(1.0/255.0);
+  if(params.dither==1)c+=vec3(n);
+  else { vec3 s=toSrgb(clamp(c,0.0,1.0))+vec3(n); c=toLinear(clamp(s,0.0,1.0)); }
+ }
  result=vec4(c,params.alpha);
 }
 )glsl";
@@ -110,11 +122,12 @@ struct PresentRect { float x,y,width,height,scale; };
 struct PresentParams {
  int32_t aa,conv; float sharp,foot; float alpha=1;
  float hdrWhite=0,hdrPeak=0,hdrExposure=0,hdrHighlights=0;
- int32_t pq=0,hdrSdrCurve=0,pad=0;
+ int32_t pq=0,hdrSdrCurve=0,dither=0;
 };
 static_assert(sizeof(PresentParams)==48);
 static_assert(alignof(PresentParams)==4);
 static_assert(offsetof(PresentParams,hdrSdrCurve)==40);
+static_assert(offsetof(PresentParams,dither)==44);
 PresentRect present_rect(VkExtent3D source,VkExtent2D target,int filter) {
  float scale=std::min(float(target.width)/source.width,float(target.height)/source.height);
  if(filter==2&&scale>=1)scale=std::floor(scale+1e-3f);
@@ -273,6 +286,10 @@ bool sampleable(const Surface& source) {
  VkFormatProperties properties;vkGetPhysicalDeviceFormatProperties(R.physicalDevice,source.fmt.pixel,&properties);
  return (properties.optimalTilingFeatures&VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT) && (source.usage&VK_IMAGE_USAGE_SAMPLED_BIT);
 }
+bool output_dither() {
+ const char* e=env::OUTPUT_DITHER();
+ return !e||!*e||e[0]!='0';
+}
 
 void compose(VkImage image,VkImageView view,VkImageLayout& layout,VkExtent2D extent,VkFormat format,
              const std::vector<ComposeQuad>& quads,VkImageLayout finalLayout,int filter,bool fxaa,ImDrawData* overlay=nullptr,ResourceUse* use=nullptr,
@@ -333,6 +350,12 @@ void compose(VkImage image,VkImageView view,VkImageLayout& layout,VkExtent2D ext
    params.hdrExposure=h.exposure;params.hdrHighlights=h.highlights;params.hdrSdrCurve=hdr::sdrCurve.load();
   }
   params.pq=pqEncode?1:0;
+  if(output_dither() && !hdrOutput && !pqEncode) {
+   // dither==1: c is already in the quantized (sRGB) domain; 2: linear, the
+   // hardware sRGB-encodes, so perturb through the transfer curve.
+   const bool cSrgb=params.conv==2||(params.conv==0&&!sourceLinear);
+   params.dither=cSrgb?1:2;
+  }
   const bool plain=!blend && present_trim::shader() && present_trim::plain_params(params.aa, params.sharp, params.foot)
       && params.hdrWhite<=0 && params.pq==0;
   vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,pipeline(format,blend?kImageBlend:plain?kImagePlain:kImage));

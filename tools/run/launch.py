@@ -121,6 +121,9 @@ def main():
         save = os.path.abspath(args.save_dir)
     elif save_from_args:
         save = save_from_args
+    elif env.get("NSMBU_SAVE_DIR"):
+        # The scripting layer seeds a per-session save before launch; keep it.
+        save = env["NSMBU_SAVE_DIR"]
     if slot_num is not None:
         slot.apply_slot(env, slot_num)
     if use_debug_env:

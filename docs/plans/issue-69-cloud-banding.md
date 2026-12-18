@@ -1,7 +1,7 @@
 # Issue 69 soft-cloud hatch above 720p
 
 Working notes for [issue #69](https://github.com/nsmbu-recomp/nsmbu-recomp/issues/69).
-This page explains the remaining UV-locked hatch on soft course clouds above native 720p, and logs every isolation and filter trial that was actually booted.
+This page explains the UV-locked hatch on soft course clouds above native 720p, and logs every isolation and filter trial that was actually booted.
 It is not player steps.
 
 ## Symptom
@@ -41,6 +41,8 @@ Scripts under `tools/scripting/`:
 | `cloud69_ab_res.py` | A/B Internal resolution without downscale |
 | `cloud69_texviz.py` | Dump PS0/PS1/PS2 soft-cloud texture viz (`NSMBU_CLOUD69_TEXVIZ`) |
 | `cloud69_fresh_shot.py` | One-off scratch verifier (crops/md5s under `.tmp/game-verify/cloud69`) |
+| `cloud69_shot.py` | Stable screenshot of the live session (async capture can race a copy) |
+| `cloud69_lod_bias_verify.py` | Fail-capable fix check: 3x stock vs 720p truth vs 3x fixed, hatch metric + log assert |
 
 Operational rules that burned time when skipped:
 
@@ -120,9 +122,10 @@ Env alone is enough when only the value changes if the binary already reads that
 | Env | Effect |
 | --- | --- |
 | `NSMBU_CLOUD69_DISABLE=1` | Skip soft-cloud LOD rewrite (baseline) |
-| `NSMBU_CLOUD69_BIAS_MUL` | Multiplier on `log2(resScale)` for mip bias (default `2`) |
-| `NSMBU_CLOUD69_TAP` | Atlas-space box step in texels (default `4 * resScale`) |
-| `NSMBU_CLOUD69_BLUR_MODE` | `grad` (default), `rgb`, `alpha`, `rgba`, `ps1`, `ps1rgb` |
+| `NSMBU_CLOUD69_BIAS_MUL` | Multiplier on `log2(resScale)` for mip bias (default `1`) |
+| `NSMBU_CLOUD69_TAP` | Atlas-space box step in texels (default `4 * resScale`, box modes only) |
+| `NSMBU_CLOUD69_BLUR_MODE` | `bias` (default), `grad`, `rgb`, `alpha`, `rgba`, `ps1`, `ps1rgb` |
+| `NSMBU_CLOUD69_SHOW` | Stage probes: `ps0`, `ps0a`, `ps1`, `ps2`, `uv`, `nops1` (no PS1 warp), `lodcmp` (implicit LOD vs `textureLod` 0, 8x amplified) |
 | `NSMBU_CLOUD69_DUMP=1` | Write rewritten GLSL to `/tmp/nsmbu-recomp/cloud69_soft_ps.glsl` |
 | `NSMBU_CLOUD69_FLAT_RGB=1` | Flat pale RGB, keep sampled alpha; flat PS2 to `1` |
 | `NSMBU_CLOUD69_PROBE_HASH` | Comma-separated pack bases → medium magenta paint |
@@ -235,18 +238,67 @@ Filtering PS1 alone did not clear the hatch.
 `textureGrad` from `passParameterSem3` plus either Cemu-like or `log2(scale)` bias still left the hatch in contrast crops.
 PS2 currently shares the PS0 atlas helper in `grad` mode (sem3 grads for both); that may be wrong for PS2 (sem5 UV) but was not isolated further after the stop.
 
+### Phase G: locate the hatch source and fix the LOD (2026-12-18)
+
+Added `NSMBU_CLOUD69_SHOW` stage probes to `banding_dither.h` and re-ran the
+doubtful Phase D/E trials on a cold shadercache with stable screenshots
+(`cloud69_shot.py` — a copy taken right after `session.screenshot()` can race
+the game's async capture and silently deliver the previous boot's frame; one
+SHOW=ps0 probe looked byte-identical to stock for that reason).
+
+| # | Trial | Why | Result |
+| --- | --- | --- | --- |
+| G1 | `SHOW=ps0` / `ps2` / `ps1` at 4K | Which sampled texture carries the dot lattice? | PS0 atlas and PS2 lighting render smooth at viewable contrast; PS1 is a smooth warp map |
+| G2 | `SHOW=nops1` (PS1 warp zeroed) at 4K | Warp-quantization hypothesis | Dashes/diamond hatch unchanged — not the PS1 warp |
+| G3 | `SHOW=lodcmp` (implicit LOD vs `textureLod 0`, 8x amplified) | Mip-0 content vs derivative noise | Sides similar — not implicit-LOD noise |
+| G4 | `BLUR_MODE=rgba TAP=12` at 4K (re-run of D4) | Trust-but-verify "hatch remains" | **Dots gone**, dark circular smear — the box does kill the hatch; the Phase D/E "remains" reads were stale-cache / stale-screenshot artifacts |
+| G5 | `BLUR_MODE=bias BIAS_MUL=1` (plain `texture(t, uv, log2(resScale))`) at 4K | Console-faithful LOD: at scale `s` the screen footprint per texel shrinks by `s`, so host LOD sits `log2(s)` below the console's 720p LOD and exposes mip-0 atlas dither the console never showed | **Hatch gone**, shape and sharpness preserved; cloud-body hp_std 2.28 vs stock 5.94 and 720p truth 2.73 |
+| G6 | 720p stock reference boot + crop stack (720p truth / 4K stock / 4K fixed) | Ground truth for the look | Fixed 4K matches the 720p console character |
+
+Reading of Phase G:
+
+The hatch is mip-0 atlas detail (BC3 dither/texture grain the atlas carries at
+full resolution), amplified by the lighting uniforms, not a warp, lighting, or
+composite artifact. At 720p the console samples about `log2(resScale)` mips
+coarser, which averages that grain away; above 720p the finer screen footprint
+sharpens the mip choice and the grain becomes the UV-locked dot hatch.
+The Phase F premise "implicit LOD is wrong" was itself wrong: `dFdx(rebuiltUv)`
+is the true total footprint including the PS1 warp, and `textureGrad` from
+sem3 misses the warp's contribution (its default mode rendered vertical
+streaks at 4K). Plain `texture(..., bias)` with `bias = log2(resScale)` is
+both simpler and more correct — it reproduces the console's mip choice at
+every pixel.
+
+### G7: session mod contamination (2026-12-18)
+
+The `cloud69` session user dir carried `mods/nsmbu-graphics-banding` (a legacy
+Cemu import of the "Graphic Options" pack by getdls, installed 2026-12-17).
+Its `8d638f35cebd14dc` "Banding Fix" replacement subtracts
+`lineRand(gl_FragCoord.xy)*0.0075` from the UV before the lighting-pass
+sample — a per-pixel UV dither. That noise is a dither cosmetic (rejected for
+product), survives any painter-side rewrite, and added most of the hatch
+energy measured in Phases D–G trials (stock 3x hp_std 5.8 with the mod vs
+3.35 vanilla). The mod's files are moved to
+`.tmp/game-verify/cloud69/mod-backup/`; every cloud69 trial before this entry
+may show its noise on top of the vanilla look.
+
+Vanilla calibration at the GOAL camera (settled frames, `cloud69_shot.py`):
+stock 3x hp_std 3.35, fixed 3x 2.31, 720p truth 2.0–2.7. The fixed frame is
+visually smooth; the stock frame shows the dimple/stripe hatch.
+
 ## Summary table (filters that preserved shape)
 
 | Approach | Hatch | Side effects |
 | --- | --- | --- |
-| Bias `2*log2` only | Remains | Sharp |
+| Bias `log2(scale)` only (plain `texture`, default) | **Gone** | Matches 720p look |
+| Bias `2*log2` only | D2 read "remains" | Likely stale-cache misread, see Phase G4 note |
 | Bias `4*log2` only | Reduced / mush hides detail | Low-res look |
 | Bias + mild RGBA box | Slightly more subtle | Still there |
-| Bias + wide RGBA box | Slightly more subtle | Dark circular smear |
+| Bias + wide RGBA box | D4 read "slightly more subtle"; re-run G4: **gone** | Dark circular smear |
 | Bias + RGB-only box (even `tap=48`) | Remains | Silhouette OK |
 | Bias + alpha-only box | Remains | — |
 | PS1 filter only | Remains | Metric worse |
-| Grad from sem3 + bias | Remains | Bright count up |
+| Grad from sem3 + bias | Remains; vertical streaks at 4K | Wrong footprint (misses warp) |
 | Flat RGB / flat PS2 | Subtler / gone contrast | Broken look (blobs / circles) |
 | Magenta paint on `0cb14f0a` | Gone | Filled circles (not a fix) |
 | Magenta / area-sample on `2802` | Unchanged | HUD only |
@@ -266,43 +318,51 @@ PS2 currently shares the PS0 atlas helper in `grad` mode (sem3 grads for both); 
 9. `DISABLE=1` baseline: hatch and dark middle circle both still present → dark circle is not introduced only by the box filter.
 10. Work stopped on further filter passes to expand this document.
 
-## Current code state (stopped 2026-12-17)
+## Current code state (2026-12-18)
 
 `banding_dither.h` wants:
 
 - `0cb14f0a62ebc460` for soft-cloud rewrite
 - `50e29e8929cea348` for AA tap scale
-- Probe magenta via env (skips HUD pack `2802` and AA)
+- Probe magenta / stage viz via env (skips HUD pack `2802` and AA)
 
-Soft-cloud rewrite path (default `BLUR_MODE=grad`):
+Soft-cloud rewrite path (default `BLUR_MODE=bias`):
 
-- Bake `nsmbuCloudLodBias = 2 * log2(resScale)`.
-- Pin `nsmbuCloudGradUv = passParameterSem3.xy`.
-- Replace PS0/PS2 samples with `textureGrad(..., dFdx(gradUv)*exp2(bias), dFdy(gradUv)*exp2(bias))`.
-- Other `BLUR_MODE` values keep the isolation box / PS1 paths.
-- No default magenta paint.
+- No rewrite at `resScale <= 1` — the console LOD is already exact there.
+- Bake `nsmbuCloudLodBias = log2(resScale)` (`BIAS_MUL` default `1`).
+- Replace PS0 and PS2 samples with `texture(t, uv, nsmbuCloudLodBias)`.
+  Implicit LOD on the rebuilt UV is the true footprint (warp included); the
+  bias restores the mip level the console sampled at 720p.
+- `grad` / box / `ps1` / `flat-rgb` modes stay as isolation tools.
+- `NSMBU_CLOUD69_SHOW` (`ps0|ps0a|ps1|ps2|uv|nops1|lodcmp`) renders one
+  pipeline stage for diagnosis; `nops1` zeroes the PS1 warp.
 
 `shaders.cpp` stores `shader.packBase` and logs `cloud-lod` with `bias=`, `tap=`, and `mode=`.
 `draw.cpp` one-shot logs soft-cloud draw target size when `packBase == 0cb14f0a...`.
 
-This is experimental host rewrite state for continued investigation.
-It is not a claimed fix.
+Verification: `tools/scripting/cloud69_lod_bias_verify.py -s cloud69` boots
+3x stock (`DISABLE=1`), 1x truth, then 3x fixed on cold caches and fresh logs.
+The game is frame-deterministic; the check captures every boot at guest frame
+2400 (past the boot save-select card, which freezes the scene until ~frame
+1500), so the A/B compares identical cloud layouts. It fails when the fixed
+shot keeps the hatch (cloud-body hp_std vs the hatched baseline and the 720p
+truth), mushes the clouds, or the log line is missing/not `mode=bias`.
+2026-12-18 result: base3x 1.628 → fix3x 1.293 with 720p truth 1.295 — PASS.
 
 ## Open questions
 
-1. Why Cemu-like bias (and `log2(scale)` with sem3 grads) still leaves UV hatch on this host.
-2. Whether hatch is BC block structure that needs a different filter than LOD (for example a later pass, or a filter that is not atlas-space).
-3. Whether the dark circular midtone is intentional soft-cloud shading or a separate high-res artifact (`DISABLE=1` still shows it).
-4. Whether PS2 should use `passParameterSem5` grads instead of sharing the PS0 atlas helper.
-5. Whether another writer under the soft cloud still contributes residual hatch after this PS is smoothed.
-6. Why wide RGB atlas blur barely moves a soft-region high-pass metric if flat RGB still makes hatch look subtler on TV.
+1. Whether the dark circular midtone is intentional soft-cloud shading or a separate high-res artifact (`DISABLE=1` still shows it).
+2. Metal parity: `banding_dither::rewrite` is Vulkan-only (`rewrite(msl)` no-ops), so the soft-cloud LOD fix does not apply to the Metal backend.
+3. Whether the older "hatch remains" rows for bias/box trials (Phases D–F) were all stale-cache reads — Phase G4/G5 reproduced two of them as fixed.
 
 ## Files involved
 
-- `runtime/src/gfx/banding_dither.h` — soft-cloud PS rewrite and env knobs
+- `runtime/src/gfx/banding_dither.h` — soft-cloud PS rewrite, env knobs, stage probes
 - `runtime/src/gfx/vulkan/shaders.cpp` — rewrite call + `packBase` + log kind
 - `runtime/src/gfx/vulkan/draw.cpp` — optional draw-target log
 - `tools/scripting/cloud69_*.py` — repro and isolation
+- `tools/scripting/cloud69_lod_bias_verify.py` — fail-capable fix check
+- `tools/scripting/cloud69_shot.py` — stable screenshots
 - Look crops: `.tmp/game-verify/cloud69/look/`
 - GLSL dump: `/tmp/nsmbu-recomp/cloud69_soft_ps.glsl` (when dump env is set)
 - This page: keep the trial log current after every TV check
