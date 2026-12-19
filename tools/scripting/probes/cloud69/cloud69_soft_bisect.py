@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import os
 import shutil
-import sys
 import time
 from pathlib import Path
 
@@ -18,44 +17,15 @@ from PIL import Image, ImageEnhance
 
 import nsmbu
 
-PACK = "1-1"
-GOAL = (472.0, -608.0, 3000.0)
-OUT = Path(nsmbu.ROOT) / ".tmp" / "game-verify" / nsmbu.name() / "look"
+from _cloud69 import BR, GOAL, PACK, SIZE, SOFT, boot, look_dir
+
+OUT = look_dir()
 CACHE = Path(nsmbu.ROOT) / "nsmbu" / "sessions" / nsmbu.name() / "shadercache"
-SETTINGS = Path(nsmbu.ROOT) / "nsmbu" / "sessions" / nsmbu.name() / "settings.ini"
 LOG = Path(nsmbu.ROOT) / "nsmbu" / "sessions" / nsmbu.name() / "logs" / "nsmbu.log"
-BR = (0.55, 0.45, 0.95, 0.92)
-SOFT = (0.45, 0.35, 0.90, 0.80)
 HUD = "2802e519ac163806"
 AA = "50e29e8929cea348"
 
-# From prior all-PS capture; HUD/AA excluded at runtime too.
 SEEDS = Path(nsmbu.ROOT) / ".tmp" / "game-verify" / nsmbu.name() / "look" / "bisect_allps_packs.txt"
-
-
-def write_settings() -> None:
-    lines: dict[str, str] = {}
-    if SETTINGS.is_file():
-        for raw in SETTINGS.read_text().splitlines():
-            if "=" in raw and not raw.lstrip().startswith("#"):
-                k, _, v = raw.partition("=")
-                lines[k.strip()] = v.strip()
-    lines.update(
-        {
-            "cheatsEnabled": "1",
-            "infiniteTime": "1",
-            "noclip": "0",
-            "superStar": "0",
-            "resScale": "2",
-            "windowWidth": "2560",
-            "windowHeight": "1440",
-        }
-    )
-    SETTINGS.parent.mkdir(parents=True, exist_ok=True)
-    SETTINGS.write_text(
-        "# New Super Mario Bros. U settings\n"
-        + "".join(f"{k}={v}\n" for k, v in sorted(lines.items()))
-    )
 
 
 def soft_body(im: Image.Image) -> Image.Image:
@@ -84,7 +54,7 @@ def load_seeds() -> list[str]:
     return packs
 
 
-def boot(tag: str, hashes: list[str]) -> float:
+def bisect_boot(tag: str, hashes: list[str]) -> float:
     for k in list(os.environ):
         if k.startswith("NSMBU_CLOUD69_"):
             os.environ.pop(k, None)
@@ -93,37 +63,23 @@ def boot(tag: str, hashes: list[str]) -> float:
         nsmbu.close()
     except Exception:
         pass
-    time.sleep(0.4)
     shutil.rmtree(CACHE, ignore_errors=True)
-    write_settings()
-    OUT.mkdir(parents=True, exist_ok=True)
-    print(f"boot {tag} n={len(hashes)} hashes={','.join(hashes[:6])}{'...' if len(hashes)>6 else ''}", flush=True)
+    boot()
+    print(
+        f"boot {tag} n={len(hashes)} hashes={','.join(hashes[:6])}{'...' if len(hashes)>6 else ''}",
+        flush=True,
+    )
     print(nsmbu.open(PACK, area=2, entrance=0), flush=True)
-    deadline = time.monotonic() + 180
-    while time.monotonic() < deadline:
-        st = nsmbu.status()
-        full = nsmbu.exchange({"cmd": "status"})
-        nsmbu.pulse(st)
-        p = st.player or {}
-        if (
-            st.pack == PACK
-            and full.get("area")
-            and abs(float(p.get("x", 0))) > 50
-            and float(p.get("y", 0)) < -200
-        ):
-            break
-        time.sleep(0.25)
-    else:
-        raise SystemExit("timeout ready")
-    nsmbu.settings(cheatsEnabled=True, noclip=True, infiniteTime=True, superStar=False)
+    nsmbu.wait_course(pack=PACK)
+    nsmbu.fail_when(nsmbu.left_pack(PACK), "left pack")
+    nsmbu.fly_cheats()
     nsmbu.teleport(*GOAL)
-    time.sleep(2.0)
-    # Wait until probe rewrite hit at least one pack (or timeout).
+    nsmbu.wait_frames(120)
     for _ in range(80):
         t = LOG.read_text() if LOG.is_file() else ""
         if "probe-magenta" in t:
             break
-        time.sleep(0.25)
+        nsmbu.wait_frames(15)
     path = OUT / f"softbisect_{tag}_full.png"
     im = None
     deadline = time.monotonic() + 25
@@ -132,10 +88,10 @@ def boot(tag: str, hashes: list[str]) -> float:
         try:
             cand = Image.open(shot).convert("RGB")
         except Exception:
-            time.sleep(0.15)
+            nsmbu.wait_frames(9)
             continue
-        if cand.size != (2560, 1440):
-            time.sleep(0.15)
+        if cand.size != SIZE:
+            nsmbu.wait_frames(9)
             continue
         im = cand
         break
@@ -149,10 +105,10 @@ def boot(tag: str, hashes: list[str]) -> float:
     (OUT / f"softbisect_{tag}_hashes.txt").write_text("\n".join(hashes) + "\n")
     return mf
 
+
 packs = load_seeds()
 print(f"seeds={len(packs)} (excluded HUD/AA)", flush=True)
-# Confirm the full set paints soft ROI.
-mf = boot("all", packs)
+mf = bisect_boot("all", packs)
 if mf < 0.05:
     print("VERDICT: soft ROI not magenta even with all non-HUD packs — stop", flush=True)
     raise SystemExit(1)
@@ -162,12 +118,12 @@ while len(cur) > 1:
     round_i += 1
     mid = (len(cur) + 1) // 2
     a, b = cur[:mid], cur[mid:]
-    mf_a = boot(f"r{round_i}A", a)
+    mf_a = bisect_boot(f"r{round_i}A", a)
     if mf_a >= 0.05:
         cur = a
         print(f"keep A ({len(cur)})", flush=True)
         continue
-    mf_b = boot(f"r{round_i}B", b)
+    mf_b = bisect_boot(f"r{round_i}B", b)
     if mf_b >= 0.05:
         cur = b
         print(f"keep B ({len(cur)})", flush=True)
@@ -175,7 +131,7 @@ while len(cur) > 1:
     print("VERDICT: neither half painted soft ROI — ambiguous", flush=True)
     raise SystemExit(2)
 winner = cur[0]
-mf = boot("winner", [winner])
+mf = bisect_boot("winner", [winner])
 print(f"WINNER {winner} soft_mag={mf:.4f}", flush=True)
 print("LOOK AT THE TV: that pack is medium magenta. Soft clouds?", flush=True)
 print("left open at resScale=2", flush=True)

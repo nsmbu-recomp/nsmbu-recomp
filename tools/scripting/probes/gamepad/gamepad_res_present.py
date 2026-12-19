@@ -15,53 +15,16 @@ import time
 from PIL import Image, ImageFilter, ImageStat
 
 import nsmbu
-
-sys.path.insert(0, os.path.join(nsmbu.ROOT, "tools", "lib"))
 import tmpdir
+
+REPRO = os.path.join(nsmbu.ROOT, "tools", "scripting", "repro")
+if REPRO not in sys.path:
+    sys.path.insert(0, REPRO)
+
+from _gamepad import open_game, shot
 
 OUT = tmpdir.path("gamepad-res")
 CAPTURE_FRAME = 2400
-
-
-def write_settings(res_scale):
-    user = os.path.join(nsmbu.ROOT, "nsmbu", "sessions", nsmbu.name())
-    os.makedirs(user, exist_ok=True)
-    src = os.path.join(nsmbu.ROOT, "nsmbu", "settings.ini")
-    dst = os.path.join(user, "settings.ini")
-    lines = []
-    if os.path.isfile(src):
-        with open(src, encoding="utf-8") as fh:
-            lines = fh.readlines()
-    keys = {
-        "drcMode": "gamepad",
-        "resScale": str(res_scale),
-        "audioMute": "1",
-        "fxaa": "1",
-    }
-    seen = set()
-    out = []
-    for line in lines:
-        key = line.split("=", 1)[0]
-        if key in keys:
-            out.append(f"{key}={keys[key]}\n")
-            seen.add(key)
-        else:
-            out.append(line)
-    for key, value in keys.items():
-        if key not in seen:
-            out.append(f"{key}={value}\n")
-    with open(dst, "w", encoding="utf-8") as fh:
-        fh.writelines(out)
-
-
-def shot(name, drc):
-    path = os.path.join(OUT, name)
-    if os.path.isfile(path):
-        os.remove(path)
-    nsmbu.exchange({"cmd": "screenshot", "path": path, "drc": drc})
-    im = Image.open(path)
-    print(f"shot {path} {im.size[0]}x{im.size[1]} drc={int(drc)}", flush=True)
-    return path, im.size
 
 
 def edge_score(path):
@@ -77,57 +40,37 @@ def wait_capture(path, timeout=50):
         print(status, flush=True)
         if os.path.isfile(path) and os.path.getsize(path) > 0:
             return status
-        time.sleep(0.4)
+        nsmbu.wait_frames(24)
     raise SystemExit(f"missing present capture {path}")
-
-
-def open_game():
-    deadline = time.monotonic() + 20
-    last = None
-    while time.monotonic() < deadline:
-        try:
-            nsmbu.open()
-            return
-        except OSError as exc:
-            last = exc
-            if getattr(exc, "errno", None) != 26:
-                raise
-            time.sleep(0.5)
-    raise SystemExit(f"game binary stayed busy: {last}")
-
-
-def wait_closed(timeout=15):
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        try:
-            nsmbu.status()
-        except Exception:
-            return
-        time.sleep(0.2)
-    raise SystemExit("game did not stop")
 
 
 def boot_dump(tag, res_scale, present_path):
     if os.path.isfile(present_path):
         os.remove(present_path)
-    write_settings(res_scale)
+    nsmbu.boot_settings(
+        drcMode="gamepad",
+        resScale=str(res_scale),
+        audioMute="1",
+        fxaa="1",
+    )
     os.environ["NSMBU_DRC_MODE"] = "gamepad"
     os.environ["NSMBU_PRESENT_CAPTURE_FRAME"] = str(CAPTURE_FRAME)
     os.environ["NSMBU_PRESENT_CAPTURE_PATH"] = present_path
     open_game()
     wait_capture(present_path)
-    time.sleep(0.4)
-    drc_path, drc_size = shot(f"{tag}-drc.png", True)
-    tv_path, tv_size = shot(f"{tag}-tv.png", False)
+    nsmbu.wait_frames(24)
+    drc_path, drc_im = shot(OUT, f"{tag}-drc.png", True, ahead=None)
+    tv_path, tv_im = shot(OUT, f"{tag}-tv.png", False, ahead=None)
+    drc_size = drc_im.size
+    tv_size = tv_im.size
     present = Image.open(present_path)
     print(
         f"present {present_path} {present.size[0]}x{present.size[1]} edge={edge_score(present_path):.2f}",
         flush=True,
     )
     nsmbu.close()
-    wait_closed()
-    time.sleep(1.0)
     return drc_size, tv_size, present.size, edge_score(present_path)
+
 
 os.makedirs(OUT, exist_ok=True)
 drc1, tv1, present1, edge1 = boot_dump("present-1x", 1, os.path.join(OUT, "present-1x.png"))

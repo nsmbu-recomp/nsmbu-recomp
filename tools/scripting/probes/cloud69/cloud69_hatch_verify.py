@@ -7,7 +7,6 @@ Boots 2x then 1x at GOAL, writes soft-body side-by-side under look/.
 
 import hashlib
 import shutil
-import sys
 import time
 from pathlib import Path
 
@@ -15,69 +14,19 @@ from PIL import Image, ImageDraw, ImageEnhance
 
 import nsmbu
 
-OUT = Path(nsmbu.ROOT) / ".tmp" / "game-verify" / nsmbu.name() / "look"
+from _cloud69 import BR, GOAL, SOFT, boot_scale, open_course_scale, look_dir
+
+OUT = look_dir()
 CACHE = Path(nsmbu.ROOT) / "nsmbu" / "sessions" / nsmbu.name() / "shadercache"
-SETTINGS = Path(nsmbu.ROOT) / "nsmbu" / "sessions" / nsmbu.name() / "settings.ini"
-GOAL = (472.0, -608.0, 3000.0)
-PACK = "1-1"
-BR = (0.55, 0.45, 0.95, 0.92)
-SOFT = (0.45, 0.35, 0.90, 0.80)
-
-
-def write_settings(scale: int):
-    lines = {
-        "cheatsEnabled": "1",
-        "infiniteTime": "1",
-        "noclip": "0",
-        "superStar": "0",
-        "resScale": str(scale),
-        "windowWidth": "2560" if scale >= 2 else "1280",
-        "windowHeight": "1440" if scale >= 2 else "720",
-    }
-    if SETTINGS.is_file():
-        for raw in SETTINGS.read_text().splitlines():
-            if "=" not in raw or raw.lstrip().startswith("#"):
-                continue
-            key, _, value = raw.partition("=")
-            key = key.strip()
-            if key not in lines:
-                lines[key] = value.strip()
-    text = "# New Super Mario Bros. U settings\n"
-    for key, value in sorted(lines.items()):
-        text += f"{key}={value}\n"
-    SETTINGS.parent.mkdir(parents=True, exist_ok=True)
-    SETTINGS.write_text(text)
 
 
 def boot_shot(scale: int) -> Image.Image:
-    write_settings(scale)
-    try:
-        nsmbu.close()
-    except nsmbu.GameError:
-        pass
-    time.sleep(0.4)
     if scale == 2:
         shutil.rmtree(CACHE, ignore_errors=True)
-    print(nsmbu.open(PACK, area=2, entrance=0), flush=True)
-    deadline = time.monotonic() + 180
-    while time.monotonic() < deadline:
-        status = nsmbu.status()
-        full = nsmbu.exchange({"cmd": "status"})
-        nsmbu.pulse(status)
-        player = status.player or {}
-        if (
-            status.pack == PACK
-            and full.get("area")
-            and abs(float(player.get("x", 0))) > 50
-            and float(player.get("y", 0)) < -200
-        ):
-            break
-        time.sleep(0.25)
-    else:
-        raise SystemExit("timeout ready")
-    nsmbu.settings(cheatsEnabled=True, noclip=True, infiniteTime=True, superStar=False)
+    open_course_scale(scale)
+    nsmbu.fly_cheats()
     nsmbu.teleport(*GOAL)
-    time.sleep(2.0)
+    nsmbu.wait_frames(120)
     log = Path(nsmbu.ROOT) / "nsmbu" / "sessions" / nsmbu.name() / "logs" / "nsmbu.log"
     if scale == 2:
         for _ in range(80):
@@ -86,23 +35,20 @@ def boot_shot(scale: int) -> Image.Image:
             if hits:
                 print(hits[-1], flush=True)
                 break
-            time.sleep(0.25)
+            nsmbu.wait_frames(15)
     want = (1280 * scale, 720 * scale)
     path = OUT / f"hatch_{scale}x_full.png"
-    OUT.mkdir(parents=True, exist_ok=True)
     im = None
-    # Soft clouds can lag a few seconds after teleport at 2x; require near-white
-    # pixels in-frame so the soft-body crop is not empty sky.
     deadline = time.monotonic() + 20.0
     while time.monotonic() < deadline:
         shot = nsmbu.screenshot(str(path))
         try:
             cand = Image.open(shot).convert("RGB")
         except Exception:
-            time.sleep(0.15)
+            nsmbu.wait_frames(9)
             continue
         if cand.size != want:
-            time.sleep(0.15)
+            nsmbu.wait_frames(9)
             continue
         bright = sum(
             1 for r, g, b in cand.getdata() if r >= 220 and g >= 220 and b >= 220
@@ -111,7 +57,7 @@ def boot_shot(scale: int) -> Image.Image:
         if bright >= 40000:
             print(f"{scale}x bright={bright}", flush=True)
             break
-        time.sleep(0.25)
+        nsmbu.wait_frames(15)
     else:
         if im is None or im.size != want:
             raise SystemExit(f"bad size {getattr(im, 'size', None)}")
@@ -129,6 +75,7 @@ def soft_body(im: Image.Image) -> Image.Image:
     return br.crop(
         (int(SOFT[0] * bw), int(SOFT[1] * bh), int(SOFT[2] * bw), int(SOFT[3] * bh))
     )
+
 
 im2 = boot_shot(2)
 im1 = boot_shot(1)
@@ -153,5 +100,5 @@ print(
     flush=True,
 )
 print(f"wrote {OUT}/hatch_soft_side_contrast.png", flush=True)
-write_settings(2)
+boot_scale(2)
 print("done; left open at resScale=2", flush=True)

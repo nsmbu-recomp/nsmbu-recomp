@@ -4,19 +4,14 @@ Run checks/map_exit_walk.py first, and wait until that game is closed.
 
     nsmbu-agent py -s NAME checks/map_exit_open.py
 
-nsmbu.status() now includes node_name, map_lock, map_x, and node_x.
+nsmbu.status() includes node_name, map_lock, map_x, and node_x.
 The course can be up while scene stays Map.
 Wait 90 frames after the map node appears. The first frame can be black.
 """
 import json
 import os
-import sys
 import time
 
-SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TOOLS = os.path.dirname(SCRIPTS)
-sys.path.insert(0, os.path.join(TOOLS, "cli"))
-sys.path.insert(0, os.path.join(TOOLS, "lib"))
 import nsmbu
 import tmpdir
 
@@ -42,26 +37,27 @@ def log(msg):
         handle.write(line + "\n")
 
 
-def raw_status():
-    return nsmbu.exchange({"cmd": "status"})
-
-
-def read_status():
-    last = None
-    for _ in range(5):
-        try:
-            return raw_status()
-        except Exception as exc:
-            last = exc
-            log("status error: {}".format(exc))
-            time.sleep(0.3)
-    raise nsmbu.GameError("status failed: {}".format(last))
+def snap(st):
+    return {
+        "scene": st.scene,
+        "course": st.course,
+        "map": st.map,
+        "pack": st.pack,
+        "node_name": st.node_name,
+        "map_lock": st.map_lock,
+        "map_x": st.map_x,
+        "map_y": st.map_y,
+        "node_x": st.node_x,
+        "node_y": st.node_y,
+        "map_players": st.map_players,
+        "player": st.player,
+    }
 
 
 def brief(st):
     if not st:
         return "none"
-    player = st.get("player")
+    player = st.player
     if isinstance(player, dict):
         shown = "({},{},{})".format(player.get("x"), player.get("y"), player.get("z"))
     else:
@@ -71,37 +67,33 @@ def brief(st):
         "node={node} lock={lock} map_x={map_x} map_y={map_y} "
         "node_x={node_x} node_y={node_y} players={players} player={player}"
     ).format(
-        frame=st.get("frame"),
-        scene=st.get("scene"),
-        course=st.get("course"),
-        map=st.get("map"),
-        pack=st.get("pack"),
-        node=st.get("node_name"),
-        lock=st.get("map_lock"),
-        map_x=st.get("map_x"),
-        map_y=st.get("map_y"),
-        node_x=st.get("node_x"),
-        node_y=st.get("node_y"),
-        players=st.get("map_players"),
+        frame=st.frame,
+        scene=st.scene,
+        course=st.course,
+        map=st.map,
+        pack=st.pack,
+        node=st.node_name,
+        lock=st.map_lock,
+        map_x=st.map_x,
+        map_y=st.map_y,
+        node_x=st.node_x,
+        node_y=st.node_y,
+        players=st.map_players,
         player=shown,
     )
 
 
 def wait_frames(n, timeout=30):
     nsmbu.wait_frames(n, timeout=timeout)
-    return read_status()
-
-
-def course_up(st):
-    return bool(st.get("course")) and isinstance(st.get("player"), dict)
+    return nsmbu.status()
 
 
 def course_still(st):
-    return course_up(st)
+    return bool(st.course) and isinstance(st.player, dict)
 
 
 def player_xy(st):
-    player = st.get("player")
+    player = st.player
     if not isinstance(player, dict):
         return None
     try:
@@ -123,25 +115,25 @@ def menu_quit(label):
     A opens the map prompt. That prompt starts on Cancel. Right selects OK, then A.
     """
     wait_frames(90)
-    before = player_xy(read_status())
+    before = player_xy(nsmbu.status())
     log("pause {}".format(label))
     nsmbu.press("Plus", frames=10)
     wait_frames(90)
-    if moved_far(before, player_xy(read_status())):
+    if moved_far(before, player_xy(nsmbu.status())):
         raise TimeoutError("plus did not open the pause menu")
-    shot(os.path.join(OUT, "{}-pause.png".format(label)), read_status())
+    shot(os.path.join(OUT, "{}-pause.png".format(label)), nsmbu.status())
     nsmbu.stick(0, -1, frames=12)
     wait_frames(30)
-    shot(os.path.join(OUT, "{}-quit.png".format(label)), read_status())
+    shot(os.path.join(OUT, "{}-quit.png".format(label)), nsmbu.status())
     nsmbu.press("A", frames=16)
     wait_frames(70)
-    shot(os.path.join(OUT, "{}-prompt.png".format(label)), read_status())
+    shot(os.path.join(OUT, "{}-prompt.png".format(label)), nsmbu.status())
     nsmbu.press("Right", frames=12)
     wait_frames(25)
     nsmbu.press("A", frames=16)
     log("menu confirm {}".format(label))
     nsmbu.wait_map(timeout=20)
-    st = read_status()
+    st = nsmbu.status()
     if course_still(st):
         raise TimeoutError("{} still in course {}".format(label, brief(st)))
     return st
@@ -149,16 +141,16 @@ def menu_quit(label):
 
 def map_settled(st):
     try:
-        players = int(st.get("map_players"))
+        players = int(st.map_players)
     except (TypeError, ValueError):
         players = 0
-    return bool(st.get("map")) and bool(st.get("node_name")) and players >= 1
+    return bool(st.map) and bool(st.node_name) and players >= 1
 
 
 def shot(path, st):
     log(
         "judge scene={} course={} map={} then {}".format(
-            st.get("scene"), st.get("course"), st.get("map"), path
+            st.scene, st.course, st.map, path
         )
     )
     print(nsmbu.status(), flush=True)
@@ -177,16 +169,11 @@ def save_results():
 try:
     log("open({})".format(PACK))
     print(nsmbu.open(PACK), flush=True)
-    first = read_status()
-    results["open_pid"] = first.get("pid")
-    try:
-        results["open_exe"] = os.readlink("/proc/{}/exe".format(int(first["pid"])))
-    except Exception as exc:
-        results["open_exe_error"] = str(exc)
+    first = nsmbu.status()
     log("listening {}".format(brief(first)))
     nsmbu.wait_course(pack=PACK, timeout=120)
-    opened = read_status()
-    results["open_course"] = opened
+    opened = nsmbu.status()
+    results["open_course"] = snap(opened)
     log("open course {}".format(brief(opened)))
     print(nsmbu.status(), flush=True)
 
@@ -200,16 +187,16 @@ try:
         nsmbu.wait_map(timeout=30)
         st = wait_frames(90)
     shot(os.path.join(OUT, "open-exit.png"), st)
-    st = read_status()
-    results["open_exit"] = st
+    st = nsmbu.status()
+    results["open_exit"] = snap(st)
     log("open settled {}".format(brief(st)))
 
     nsmbu.stick(1, 0, frames=90)
     log("stick open")
     st = wait_frames(100)
     shot(os.path.join(OUT, "open-moved.png"), st)
-    st = read_status()
-    results["open_moved"] = st
+    st = nsmbu.status()
+    results["open_moved"] = snap(st)
     log("open moved {}".format(brief(st)))
     save_results()
     nsmbu.close()
@@ -219,8 +206,9 @@ except Exception as exc:
     log("ERROR {}: {}".format(type(exc).__name__, exc))
     results["error"] = "{}: {}".format(type(exc).__name__, exc)
     try:
-        results["last"] = read_status()
-        log("last {}".format(brief(results["last"])))
+        last = nsmbu.status()
+        results["last"] = snap(last)
+        log("last {}".format(brief(last)))
     except Exception as late:
         results["last_error"] = str(late)
 finally:

@@ -18,7 +18,4 @@ if len(args) == 2:
     nsmbu.open(args[1])
 else:
     nsmbu.open()
-try:
-    nsmbu.wait_scene(args[0], timeout=TIMEOUT)
-except nsmbu.GameError as error:
-    raise SystemExit(f"{error} (wanted {args[0]})")
+nsmbu.wait_scene(args[0], timeout=TIMEOUT)

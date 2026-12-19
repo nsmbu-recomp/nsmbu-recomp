@@ -8,14 +8,13 @@ screenshots before/after, then restores the original .szs.
 import atexit
 import os
 import shutil
-import time
 
 import nsmbu
 
 PACK = "1-1"
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-with open(os.path.join(ROOT, "game", "active"), encoding="utf-8") as f:
-    ACTIVE_NAME = f.read().strip()
+ROOT = nsmbu.ROOT
+with open(os.path.join(ROOT, "game", "active"), encoding="utf-8") as handle:
+    ACTIVE_NAME = handle.read().strip()
 PACK_DIR = os.path.join(ROOT, "game", ACTIVE_NAME, "content", "Common", "course_res_pack")
 LIVE = os.path.join(PACK_DIR, "1-1.szs")
 MODIFIED = os.path.join(
@@ -40,58 +39,6 @@ def restore_original():
 
 atexit.register(restore_original)
 
-
-def full_status():
-    return nsmbu.exchange({"cmd": "status"})
-
-
-def course_up(status, full, pack=PACK):
-    if status.scene in ("", "Boot", "Flow"):
-        return False
-    return status.pack == pack and bool(full.get("area")) and bool(full.get("course"))
-
-
-def player_xy(status):
-    player = status.player
-    if not player:
-        return None
-    x = float(player.get("x", 0))
-    y = float(player.get("y", 0))
-    if abs(x) <= 50 or y >= -200:
-        return None
-    return x, y
-
-
-def wait_ready(timeout=180):
-    deadline = time.monotonic() + timeout
-    last_print = 0.0
-    ready_since = None
-    while True:
-        status = nsmbu.status()
-        full = full_status()
-        nsmbu.pulse(status)
-        pos = player_xy(status)
-        now = time.monotonic()
-        if now - last_print >= 2.0:
-            print(
-                f"{status} area={full.get('area')} course={full.get('course')}",
-                flush=True,
-            )
-            last_print = now
-        # Directed open can report Map + player while the loading card is up.
-        # Hold ~3s once area/course/player look live so the course is visible.
-        if course_up(status, full) and pos is not None:
-            if ready_since is None:
-                ready_since = now
-            elif now - ready_since >= 3.0:
-                return status, full
-        else:
-            ready_since = None
-        if now >= deadline:
-            raise SystemExit(f"timeout waiting for {PACK}: {status}")
-        time.sleep(0.25)
-
-
 if not os.path.isfile(MODIFIED):
     raise SystemExit(f"missing modified pack: {MODIFIED}")
 if not os.path.isfile(LIVE):
@@ -104,7 +51,9 @@ print(f"modified={MODIFIED} size={os.path.getsize(MODIFIED)}", flush=True)
 print(f"live={LIVE} size={os.path.getsize(LIVE)}", flush=True)
 
 print(nsmbu.open(PACK), flush=True)
-before, _ = wait_ready()
+before = nsmbu.wait_course(pack=PACK)
+nsmbu.wait_frames(180)
+before = nsmbu.status()
 bx, by = float(before.player["x"]), float(before.player["y"])
 print(f"before=({bx:.1f},{by:.1f}) scene={before.scene}", flush=True)
 print(f"shot_before={nsmbu.screenshot(SHOT_BEFORE)}", flush=True)
@@ -113,9 +62,8 @@ shutil.copy2(MODIFIED, LIVE)
 print(f"swapped modified into {LIVE} size={os.path.getsize(LIVE)}", flush=True)
 
 nsmbu.reload_pack(timeout=180)
-after, _ = wait_ready(timeout=180)
-# Leave/re-enter can sit on the course-name card longer than the first open.
-time.sleep(8.0)
+after = nsmbu.wait_course(pack=PACK)
+nsmbu.wait_frames(180)
 after = nsmbu.status()
 ax, ay = float(after.player["x"]), float(after.player["y"])
 print(f"after=({ax:.1f},{ay:.1f}) scene={after.scene}", flush=True)

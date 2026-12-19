@@ -14,102 +14,28 @@ Writes under .tmp/game-verify/cloud69/look/:
     timeout 420 nsmbu-agent py -s cloud69 probes/cloud69/cloud69_lookbook.py
 """
 
-import sys
-import time
-from pathlib import Path
-
-from PIL import Image, ImageDraw, ImageEnhance, ImageFont
+from PIL import Image, ImageDraw, ImageEnhance
 
 import nsmbu
 
-OUT = Path(nsmbu.ROOT) / ".tmp" / "game-verify" / nsmbu.name() / "look"
-SETTINGS = Path(nsmbu.ROOT) / "nsmbu" / "sessions" / nsmbu.name() / "settings.ini"
-GOAL = (472.0, -608.0, 3000.0)
-PACK = "1-1"
-BR = (0.55, 0.45, 0.95, 0.92)
-SKY = (0.05, 0.15, 0.40, 0.55)  # relative inside BR
-SOFT = (0.45, 0.35, 0.90, 0.80)  # relative inside BR
+from _cloud69 import BR, GOAL, boot_scale, open_course_scale, look_dir
 
-
-def write_settings(scale: int):
-    lines = {
-        "cheatsEnabled": "1",
-        "infiniteTime": "1",
-        "noclip": "0",
-        "superStar": "0",
-        "resScale": str(scale),
-        "windowWidth": "2560" if scale >= 2 else "1280",
-        "windowHeight": "1440" if scale >= 2 else "720",
-    }
-    if SETTINGS.is_file():
-        for raw in SETTINGS.read_text().splitlines():
-            if "=" not in raw or raw.lstrip().startswith("#"):
-                continue
-            key, _, value = raw.partition("=")
-            key = key.strip()
-            if key not in lines:
-                lines[key] = value.strip()
-    text = "# New Super Mario Bros. U settings\n"
-    for key, value in sorted(lines.items()):
-        text += f"{key}={value}\n"
-    SETTINGS.parent.mkdir(parents=True, exist_ok=True)
-    SETTINGS.write_text(text)
-
-
-def wait_ready(timeout=180):
-    deadline = time.monotonic() + timeout
-    last = 0.0
-    while True:
-        status = nsmbu.status()
-        full = nsmbu.exchange({"cmd": "status"})
-        nsmbu.pulse(status)
-        now = time.monotonic()
-        if now - last >= 2.0:
-            print(f"{status} area={full.get('area')}", flush=True)
-            last = now
-        player = status.player or {}
-        if (
-            status.pack == PACK
-            and full.get("area")
-            and abs(float(player.get("x", 0))) > 50
-            and float(player.get("y", 0)) < -200
-        ):
-            return
-        if now >= deadline:
-            raise SystemExit(f"timeout: {status}")
-        time.sleep(0.25)
+OUT = look_dir()
+SKY = (0.05, 0.15, 0.40, 0.55)
+SOFT = (0.45, 0.35, 0.90, 0.80)
 
 
 def boot_shot(scale: int) -> Image.Image:
-    write_settings(scale)
-    try:
-        nsmbu.close()
-    except nsmbu.GameError:
-        pass
-    time.sleep(0.4)
-    print(nsmbu.open(PACK, area=2, entrance=0), flush=True)
-    nsmbu.watch(quiet=None)
-    wait_ready()
-    nsmbu.settings(cheatsEnabled=True, noclip=True, infiniteTime=True, superStar=False)
+    open_course_scale(scale)
+    nsmbu.fly_cheats()
     nsmbu.teleport(*GOAL)
-    time.sleep(1.0)
+    nsmbu.wait_frames(60)
     # Soft-cloud PS compiles on first draw; give it a moment.
-    time.sleep(1.5)
+    nsmbu.wait_frames(90)
     want = (1280 * scale, 720 * scale)
     path = OUT / f"_tmp_{scale}x.png"
-    OUT.mkdir(parents=True, exist_ok=True)
-    im = None
-    for _ in range(80):
-        shot = nsmbu.screenshot(str(path))
-        try:
-            im = Image.open(shot).convert("RGB")
-            if im.size == want:
-                break
-        except Exception:
-            pass
-        time.sleep(0.15)
-    if im is None or im.size != want:
-        raise SystemExit(f"expected {want}, got {getattr(im, 'size', None)}")
+    written = nsmbu.screenshot(str(path), size=want, timeout=15)
+    im = Image.open(written).convert("RGB")
     return im
 
 
@@ -131,7 +57,6 @@ def side(a: Image.Image, b: Image.Image, name: str):
     out = Image.new("RGB", (a.width * 2 + 8, a.height), (0, 0, 0))
     out.paste(a, (0, 0))
     out.paste(b, (a.width + 8, 0))
-    # labels
     draw = ImageDraw.Draw(out)
     draw.rectangle((0, 0, 48, 16), fill=(0, 0, 0))
     draw.rectangle((a.width + 8, 0, a.width + 56, 16), fill=(0, 0, 0))
@@ -174,7 +99,6 @@ def annotate(full: Image.Image) -> Image.Image:
         draw.text((box[0] + 2, box[1] - 16), label, fill=color)
     return im
 
-OUT.mkdir(parents=True, exist_ok=True)
 
 im2 = boot_shot(2)
 im2.save(OUT / "full_1440.png")
@@ -219,7 +143,7 @@ side_sky are likely sky-layer art. The >720p bug should be something
 that is worse or only on the 1440 side.
 """
 )
-write_settings(2)
+boot_scale(2)
 print(f"wrote lookbook under {OUT}", flush=True)
 print(readme.read_text(), flush=True)
 print("done; left open at resScale=2", flush=True)

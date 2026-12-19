@@ -12,15 +12,7 @@ class: split       about 32 px (blend box and logic step disagree)
 
 import argparse
 import os
-import sys
 import tempfile
-
-_CHECK_DIR = os.path.dirname(os.path.abspath(__file__))
-_SCRIPTING = os.path.dirname(_CHECK_DIR)
-_CLI = os.path.join(os.path.dirname(_SCRIPTING), "cli")
-for folder in (_CHECK_DIR, _SCRIPTING, _CLI):
-    if folder not in sys.path:
-        sys.path.insert(0, folder)
 
 from _ground_shift import report
 

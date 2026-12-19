@@ -9,8 +9,6 @@ fresh resScale=1 shot (edges must scale ~2x with no extra bands).
 
 import hashlib
 import shutil
-import tempfile
-import time
 from pathlib import Path
 
 import numpy as np
@@ -18,92 +16,28 @@ from PIL import Image, ImageEnhance
 
 import nsmbu
 
-OUT = Path(nsmbu.ROOT) / ".tmp" / "game-verify" / nsmbu.name()
-SETTINGS = Path(nsmbu.ROOT) / "nsmbu" / "sessions" / nsmbu.name() / "settings.ini"
+from _cloud69 import BR, GOAL, PACK, boot_scale, out_dir
+
+OUT = out_dir()
 CACHE = Path(nsmbu.ROOT) / "nsmbu" / "sessions" / nsmbu.name() / "shadercache"
-GOAL = (472.0, -608.0, 3000.0)
-PACK = "1-1"
-BR = (0.55, 0.45, 0.95, 0.92)
-
-
-def write_settings(scale: int):
-    lines = {
-        "cheatsEnabled": "1",
-        "infiniteTime": "1",
-        "noclip": "0",
-        "superStar": "0",
-        "resScale": str(scale),
-        "windowWidth": "2560" if scale >= 2 else "1280",
-        "windowHeight": "1440" if scale >= 2 else "720",
-    }
-    if SETTINGS.is_file():
-        for raw in SETTINGS.read_text().splitlines():
-            if "=" not in raw or raw.lstrip().startswith("#"):
-                continue
-            key, _, value = raw.partition("=")
-            key = key.strip()
-            if key not in lines:
-                lines[key] = value.strip()
-    text = "# New Super Mario Bros. U settings\n"
-    for key, value in sorted(lines.items()):
-        text += f"{key}={value}\n"
-    SETTINGS.parent.mkdir(parents=True, exist_ok=True)
-    SETTINGS.write_text(text)
-
-
-def wait_ready(timeout=180):
-    deadline = time.monotonic() + timeout
-    last = 0.0
-    while True:
-        status = nsmbu.status()
-        full = nsmbu.exchange({"cmd": "status"})
-        nsmbu.pulse(status)
-        now = time.monotonic()
-        if now - last >= 2.0:
-            print(f"{status} area={full.get('area')}", flush=True)
-            last = now
-        player = status.player or {}
-        if (
-            status.pack == PACK
-            and full.get("area")
-            and abs(float(player.get("x", 0))) > 50
-            and float(player.get("y", 0)) < -200
-        ):
-            return
-        if now >= deadline:
-            raise SystemExit(f"timeout: {status}")
-        time.sleep(0.25)
 
 
 def boot_shot(scale: int) -> Image.Image:
-    write_settings(scale)
+    boot_scale(scale)
     try:
         nsmbu.close()
     except nsmbu.GameError:
         pass
-    time.sleep(0.4)
     print(nsmbu.open(PACK, area=2, entrance=0), flush=True)
-    nsmbu.watch(quiet=None)
-    wait_ready()
-    nsmbu.settings(cheatsEnabled=True, noclip=True, infiniteTime=True, superStar=False)
+    nsmbu.wait_course(pack=PACK)
+    nsmbu.fly_cheats()
     nsmbu.teleport(*GOAL)
-    time.sleep(0.8)
+    nsmbu.wait_frames(48)
     nsmbu.fail_when(nsmbu.left_pack(PACK), f"left {PACK}")
     want = (1280 * scale, 720 * scale)
     path = OUT / f"lodbias_{scale}x_full.png"
-    OUT.mkdir(parents=True, exist_ok=True)
-    im = None
-    for _ in range(80):
-        shot = nsmbu.screenshot(str(path))
-        try:
-            im = Image.open(shot).convert("RGB")
-            if im.size == want:
-                break
-        except Exception:
-            pass
-        time.sleep(0.15)
-    if im is None or im.size != want:
-        raise SystemExit(f"expected {want}, got {getattr(im, 'size', None)}")
+    written = nsmbu.screenshot(str(path), size=want, timeout=15)
+    im = Image.open(written).convert("RGB")
     return im
 
 
@@ -129,7 +63,6 @@ def sky_edges(crop: Image.Image):
 
 
 def log_has_cloud_lod() -> bool:
-    # nsmbu.log() ring often misses mid-boot compile lines; read the file.
     path = Path(nsmbu.ROOT) / "nsmbu" / "sessions" / nsmbu.name() / "logs" / "nsmbu.log"
     for _ in range(80):
         text = path.read_text() if path.is_file() else ""
@@ -137,22 +70,19 @@ def log_has_cloud_lod() -> bool:
             line = [ln for ln in text.splitlines() if "cloud-lod" in ln][-1]
             print(f"log {line}", flush=True)
             return True
-        time.sleep(0.25)
+        nsmbu.wait_frames(15)
     print(f"log cloud-lod missing in {path}", flush=True)
     return False
+
 
 OUT.mkdir(parents=True, exist_ok=True)
 try:
     nsmbu.close()
 except nsmbu.GameError:
     pass
-time.sleep(0.5)
 if CACHE.is_dir():
     shutil.rmtree(CACHE, ignore_errors=True)
     print(f"cleared {CACHE}", flush=True)
-(
-    Path(tempfile.gettempdir()) / "nsmbu-recomp" / f"scripting-{nsmbu.name()}.url"
-).unlink(missing_ok=True)
 
 im2 = boot_shot(2)
 if not log_has_cloud_lod():
@@ -178,12 +108,11 @@ print(
     flush=True,
 )
 
-# Same sky art → edge count should match; 2x must not invent extra bands.
 if e2 > e1 + 1:
     raise SystemExit(f"FAIL: extra sky bands at 2x ({e2} > {e1}+1)")
 print(
     f"PASS: sky_edges 1x={e1} 2x={e2}; wrote {OUT}/lodbias_br_2x.png",
     flush=True,
 )
-write_settings(2)
+boot_scale(2)
 print("done; left open at resScale=2", flush=True)

@@ -9,46 +9,17 @@ writes look/tex_ps{0,1,2}_*.png. Restores normal shaders afterward (no TEXVIZ).
 import os
 import shutil
 import subprocess
-import sys
-import time
 from pathlib import Path
 
 from PIL import Image, ImageEnhance
 
 import nsmbu
 
+from _cloud69 import BR, GOAL, PACK, SIZE, boot, look_dir
+
 ROOT = Path(nsmbu.ROOT)
-OUT = ROOT / ".tmp" / "game-verify" / nsmbu.name() / "look"
+OUT = look_dir()
 CACHE = ROOT / "nsmbu" / "sessions" / nsmbu.name() / "shadercache"
-SETTINGS = ROOT / "nsmbu" / "sessions" / nsmbu.name() / "settings.ini"
-GOAL = (472.0, -608.0, 3000.0)
-PACK = "1-1"
-BR = (0.55, 0.45, 0.95, 0.92)
-
-
-def write_settings():
-    lines = {
-        "cheatsEnabled": "1",
-        "infiniteTime": "1",
-        "noclip": "0",
-        "superStar": "0",
-        "resScale": "2",
-        "windowWidth": "2560",
-        "windowHeight": "1440",
-    }
-    if SETTINGS.is_file():
-        for raw in SETTINGS.read_text().splitlines():
-            if "=" not in raw or raw.lstrip().startswith("#"):
-                continue
-            key, _, value = raw.partition("=")
-            key = key.strip()
-            if key not in lines:
-                lines[key] = value.strip()
-    text = "# New Super Mario Bros. U settings\n"
-    for key, value in sorted(lines.items()):
-        text += f"{key}={value}\n"
-    SETTINGS.parent.mkdir(parents=True, exist_ok=True)
-    SETTINGS.write_text(text)
 
 
 def rebuild(viz: str | None):
@@ -57,62 +28,33 @@ def rebuild(viz: str | None):
         env.pop("NSMBU_CLOUD69_TEXVIZ", None)
     else:
         env["NSMBU_CLOUD69_TEXVIZ"] = viz
-    # Touch header so ninja rebuilds shaders.cpp consumers; env is read at rewrite time
-    # from the *running* process, so we set it for the game launch, not the build.
     print(f"rebuild (game will use TEXVIZ={viz!r})", flush=True)
     subprocess.check_call(["just", "build"], cwd=ROOT, env=os.environ)
 
 
 def boot_and_crop(tag: str):
-    write_settings()
+    boot()
     try:
         nsmbu.close()
     except nsmbu.GameError:
         pass
-    time.sleep(0.4)
     shutil.rmtree(CACHE, ignore_errors=True)
-    # Launch with TEXVIZ in the game environment via nsmbu — set os.environ for child.
     print(nsmbu.open(PACK, area=2, entrance=0), flush=True)
-    deadline = time.monotonic() + 180
-    while time.monotonic() < deadline:
-        status = nsmbu.status()
-        full = nsmbu.exchange({"cmd": "status"})
-        nsmbu.pulse(status)
-        player = status.player or {}
-        if (
-            status.pack == PACK
-            and full.get("area")
-            and abs(float(player.get("x", 0))) > 50
-            and float(player.get("y", 0)) < -200
-        ):
-            break
-        time.sleep(0.25)
-    else:
-        raise SystemExit("timeout ready")
-    nsmbu.settings(cheatsEnabled=True, noclip=True, infiniteTime=True, superStar=False)
+    nsmbu.wait_course(pack=PACK)
+    nsmbu.fail_when(nsmbu.left_pack(PACK), "left pack")
+    nsmbu.fly_cheats()
     nsmbu.teleport(*GOAL)
-    time.sleep(2.0)
-    OUT.mkdir(parents=True, exist_ok=True)
+    nsmbu.wait_frames(120)
     path = OUT / f"tex_{tag}_full.png"
-    im = None
-    for _ in range(80):
-        shot = nsmbu.screenshot(str(path))
-        try:
-            im = Image.open(shot).convert("RGB")
-            if im.size == (2560, 1440):
-                break
-        except Exception:
-            pass
-        time.sleep(0.15)
-    if im is None or im.size != (2560, 1440):
-        raise SystemExit(f"bad shot {tag}")
+    written = nsmbu.screenshot(str(path), size=SIZE, timeout=15)
+    im = Image.open(written).convert("RGB")
     w, h = im.size
     br = im.crop((int(BR[0] * w), int(BR[1] * h), int(BR[2] * w), int(BR[3] * h)))
     br.save(OUT / f"tex_{tag}_br.png")
     ImageEnhance.Contrast(br).enhance(2.5).save(OUT / f"tex_{tag}_br_contrast.png")
     print(f"wrote tex_{tag}_br.png", flush=True)
 
-# Rebuild once so TEXVIZ rewrite code is in the binary; then relaunch per unit.
+
 rebuild(None)
 labels = {
     "0": "ps0_atlas",
@@ -121,10 +63,8 @@ labels = {
 }
 for viz, tag in labels.items():
     os.environ["NSMBU_CLOUD69_TEXVIZ"] = viz
-    # Game process inherits this env on open().
     boot_and_crop(tag)
 os.environ.pop("NSMBU_CLOUD69_TEXVIZ", None)
-# One more boot without viz so the session is left normal.
 boot_and_crop("normal")
 (OUT / "TEXVIZ.txt").write_text(
     "tex_ps0_atlas_br.png — soft-cloud BC atlas sample only (PS0)\n"

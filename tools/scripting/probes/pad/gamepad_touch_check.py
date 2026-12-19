@@ -9,20 +9,18 @@ A GamePad touch on Continue must close the sheet.
 Pause Change Controller must reach Boost Mode.
 A later GamePad touch must still reach the game.
 Settings → Controls must not list a controller-type radio.
+KPAD channel 0 stays disconnected during 1 Player, then reads the
+confirm pad for Change Controller pickup.
 The check fails when the sheet stays up, when the role stays GamePad
 player, when the log misses the role lines, or when Settings still
 offers Wii U GamePad as a type choice.
 """
 
 import os
-import sys
-import time
 
 from PIL import Image
 
 import nsmbu
-
-sys.path.insert(0, os.path.join(nsmbu.ROOT, "tools", "lib"))
 import tmpdir
 
 OUT = tmpdir.path("gamepad-touch")
@@ -41,55 +39,12 @@ TYPE_RADIOS = (
 )
 
 
-def full_status():
-    return nsmbu.exchange({"cmd": "status"})
-
-
-def course_up(status, full):
-    player = status.player
-    if not player:
-        return False
-    x = float(player.get("x", 0))
-    y = float(player.get("y", 0))
-    return (
-        status.pack == "1-1"
-        and bool(full.get("area"))
-        and bool(full.get("course"))
-        and abs(x) > 50
-        and y < -200
-    )
-
-
-def wait_course(timeout=180):
-    deadline = time.monotonic() + timeout
-    last_print = 0.0
-    stable = 0.0
-    while True:
-        status = nsmbu.status()
-        full = full_status()
-        nsmbu.pulse(status)
-        now = time.monotonic()
-        if now - last_print >= 2.0:
-            print(f"{status} area={full.get('area')} course={full.get('course')}", flush=True)
-            last_print = now
-        if course_up(status, full):
-            if stable == 0.0:
-                stable = now
-            elif now - stable >= 2.0:
-                return status
-        else:
-            stable = 0.0
-        if now >= deadline:
-            raise SystemExit(f"timeout waiting for 1-1: {status}")
-        time.sleep(0.25)
-
-
 def drc_shot(name):
     path = os.path.join(OUT, name)
     if os.path.isfile(path):
         os.remove(path)
-    nsmbu.exchange({"cmd": "screenshot", "path": path, "drc": True})
-    print(f"shot {path}", flush=True)
+    written = nsmbu.screenshot(path, drc=True)
+    print(f"shot {written}", flush=True)
     return path
 
 
@@ -100,11 +55,22 @@ def pause_sheet_up(path):
     return r > 200 and g > 200 and b > 200
 
 
+def switch_sheet_up(path):
+    im = Image.open(path)
+    w, h = im.size
+    hr, hg, hb = im.getpixel((w // 2, int(h * TOUCH_Y)))[:3]
+    r, g, b = im.getpixel((w // 2, int(h * SWITCH_Y)))[:3]
+    blue = hr < 20 and 80 < hg < 130 and hb > 180
+    white = r > 200 and g > 200 and b > 200
+    return blue and white
+
+
 def pickup_prompt_up(path):
     im = Image.open(path)
     w, h = im.size
     r, g, b = im.getpixel((w // 2, int(h * TOUCH_Y)))[:3]
-    return r < 20 and 80 < g < 130 and b > 180
+    blue = r < 20 and 80 < g < 130 and b > 180
+    return blue and not switch_sheet_up(path) and not pause_sheet_up(path)
 
 
 def read_log():
@@ -114,54 +80,34 @@ def read_log():
         return fh.read()
 
 
-def write_settings():
-    user = os.path.join(nsmbu.ROOT, "nsmbu", "sessions", nsmbu.name())
-    os.makedirs(user, exist_ok=True)
-    src = os.path.join(nsmbu.ROOT, "nsmbu", "settings.ini")
-    dst = os.path.join(user, "settings.ini")
-    lines = []
-    if os.path.isfile(src):
-        with open(src, encoding="utf-8") as fh:
-            lines = fh.readlines()
-    keys = {
-        "drcMode": "gamepad",
-        "noclip": "0",
-        "superStar": "0",
-        "infiniteTime": "1",
-        "audioMute": "1",
-        "proController": "1",
-    }
-    seen = set()
-    out = []
-    for line in lines:
-        key = line.split("=", 1)[0]
-        if key in keys:
-            out.append(f"{key}={keys[key]}\n")
-            seen.add(key)
-        else:
-            out.append(line)
-    for key, value in keys.items():
-        if key not in seen:
-            out.append(f"{key}={value}\n")
-    with open(dst, "w", encoding="utf-8") as fh:
-        fh.writelines(out)
-
 os.makedirs(OUT, exist_ok=True)
-write_settings()
+nsmbu.boot_settings(
+    drcMode="gamepad",
+    noclip=False,
+    superStar=False,
+    infiniteTime=True,
+    audioMute=True,
+    proController=True,
+)
 os.environ["NSMBU_DRC_MODE"] = "gamepad"
 nsmbu.open("1-1")
-wait_course()
+nsmbu.wait_course(pack="1-1")
+nsmbu.wait_frames(90)
 nsmbu.fail_when(nsmbu.left_course, "mario died")
 nsmbu.fail_when(nsmbu.left_pack("1-1"), "left 1-1")
 nsmbu.press("Plus", frames=10)
-time.sleep(1.0)
-paused = drc_shot("01-pause.png")
-print(nsmbu.ui(), flush=True)
-if not pause_sheet_up(paused):
+paused = None
+for _ in range(8):
+    nsmbu.wait_frames(15)
+    paused = drc_shot("01-pause.png")
+    if pause_sheet_up(paused):
+        break
+else:
     nsmbu.close()
     raise SystemExit("pause sheet did not show Continue")
+print(nsmbu.ui(), flush=True)
 nsmbu.touch(TOUCH_X, TOUCH_Y, frames=30)
-time.sleep(1.0)
+nsmbu.wait_frames(90)
 after = drc_shot("02-after-touch.png")
 print(nsmbu.status(), flush=True)
 print(nsmbu.ui(), flush=True)
@@ -169,29 +115,58 @@ if pause_sheet_up(after):
     nsmbu.close()
     raise SystemExit("pause Continue stayed up after the GamePad touch")
 nsmbu.press("Plus", frames=10)
-time.sleep(1.0)
-pause_again = drc_shot("03-pause-again.png")
-if not pause_sheet_up(pause_again):
+pause_again = None
+for _ in range(8):
+    nsmbu.wait_frames(15)
+    pause_again = drc_shot("03-pause-again.png")
+    if pause_sheet_up(pause_again):
+        break
+else:
     nsmbu.close()
     raise SystemExit("second pause sheet did not show Continue")
 nsmbu.touch(TOUCH_X, CHANGE_Y, frames=30)
-time.sleep(1.5)
-change = drc_shot("04-change-controller.png")
+change = None
+for attempt in range(12):
+    nsmbu.wait_frames(15)
+    change = drc_shot("04-change-controller.png")
+    if switch_sheet_up(change):
+        break
+    if attempt == 5 and pause_sheet_up(change):
+        nsmbu.touch(TOUCH_X, CHANGE_Y, frames=30)
+else:
+    nsmbu.close()
+    raise SystemExit("Change Controller sheet did not show the switch button")
 nsmbu.touch(TOUCH_X, SWITCH_Y, frames=30)
-time.sleep(1.5)
-pickup = drc_shot("05-pick-up.png")
-nsmbu.press("A", frames=20)
-time.sleep(6.0)
-switched = drc_shot("06-after-switch.png")
-if pickup_prompt_up(switched):
+pickup = None
+saw_pickup = False
+for _ in range(24):
+    nsmbu.wait_frames(15)
+    pickup = drc_shot("05-pick-up.png")
+    if pickup_prompt_up(pickup):
+        saw_pickup = True
+        break
+    if "[pad] role Boost Mode" in read_log():
+        break
+else:
+    nsmbu.close()
+    raise SystemExit("pickup prompt did not show after Change Controller")
+if saw_pickup:
+    nsmbu.press("A", frames=20)
+switched = None
+for _ in range(24):
+    nsmbu.wait_frames(15)
+    switched = drc_shot("06-after-switch.png")
+    if "[pad] role Boost Mode" in read_log() and not pickup_prompt_up(switched):
+        break
+else:
     nsmbu.close()
     raise SystemExit("pickup prompt stayed up after Change Controller")
 nsmbu.touch(0.40, 0.55, frames=30)
-time.sleep(1.0)
+nsmbu.wait_frames(30)
 boost = drc_shot("07-boost-touch.png")
 print(nsmbu.status(), flush=True)
 nsmbu.overlay_open("controls")
-time.sleep(0.5)
+nsmbu.wait_frames(15)
 overlay = nsmbu.overlay()
 names = overlay.names()
 print(overlay, flush=True)
@@ -215,6 +190,8 @@ if "[pad] role GamePad player" not in log:
     raise SystemExit("log never named the GamePad player role")
 if "[pad] role Boost Mode" not in log:
     raise SystemExit("Change Controller never reached Boost Mode")
+if "[pad] kpad channel 0 reads player -1 (GamePad player)" not in log:
+    raise SystemExit("KPAD channel 0 stayed connected during 1 Player")
 if "[pad] kpad channel 0 reads player 0" not in log:
     raise SystemExit("KPAD channel 0 never read the confirm pad")
 if "[vpad] deliver samples" not in log:

@@ -11,7 +11,6 @@ is in the actor list. Exit 2 when the arena never loads them.
 """
 
 import sys
-import time
 from pathlib import Path
 
 import nsmbu
@@ -28,6 +27,7 @@ FINAL_KOOPA = 374
 FINAL_JR = 725
 WATCH = (714, 715, 689, 690, 374, 725, 691, 716, 265)
 
+
 def out_dir():
     path = Path(nsmbu.ROOT) / ".tmp" / "game-verify" / nsmbu.name()
     path.mkdir(parents=True, exist_ok=True)
@@ -39,95 +39,16 @@ def player_xy(status):
     return float(player.get("x", 0)), float(player.get("y", 0))
 
 
-def full_status():
-    return nsmbu.exchange({"cmd": "status"})
-
-
-def place_line(full):
+def place_line(status):
     return (
-        f"area={full.get('area')} course={full.get('course')} map={full.get('map')} "
-        f"node={full.get('node_name')} lock={full.get('map_lock')}"
+        f"area={status.area} course={status.course} map={status.map} "
+        f"node={status.node_name} lock={status.map_lock}"
     )
 
 
-def course_visible(status, full):
-    """True when 8-43's area is live.
-
-    scene stays Map on a directed open after the course is already drawn.
-    Player height is not the test: that read can stay on the map actor.
-    """
-    return status.pack == PACK and bool(full.get("area")) and bool(full.get("course"))
-
-
-def wait_course(timeout=120):
-    """Open 8-43 area 3 and wait until its area stays live. Do not call goto."""
-    deadline = time.monotonic() + timeout
-    # area/entrance arm a story checkpoint so setCourse_Story starts in
-    # course3.bin at the checkpoint NextGoto (Mario draws; FinalBoss does not).
-    print(nsmbu.open(PACK, area=AREA, entrance=ENTRANCE), flush=True)
-    last = None
-    stable = 0.0
-    last_print = 0.0
-    while True:
-        last = nsmbu.status()
-        full = full_status()
-        nsmbu.pulse(last)
-        now = time.monotonic()
-        if now - last_print >= 2.0:
-            print(f"{last} {place_line(full)}", flush=True)
-            last_print = now
-        if course_visible(last, full):
-            if stable == 0.0:
-                stable = now
-            elif now - stable >= 2.0:
-                print(f"course visible {last} {place_line(full)}", flush=True)
-                return last
-        else:
-            stable = 0.0
-        if now >= deadline:
-            try:
-                shot("enter-timeout.png")
-            except nsmbu.GameError as error:
-                print(f"shot: {error}", flush=True)
-            try:
-                print(nsmbu.log(tag="open", lines=40), flush=True)
-                print(nsmbu.log(tag="scene", lines=20), flush=True)
-            except nsmbu.GameError as error:
-                print(f"log: {error}", flush=True)
-            raise SystemExit(f"timeout waiting for {PACK} area {AREA}, last={last}")
-        time.sleep(0.4)
-
-
 def hold_stick(x, y, frames):
-    before = float(nsmbu.status().step)
     nsmbu.stick(x, y, frames=frames)
-    deadline = time.monotonic() + max(8.0, frames / 30.0)
-    target = before + frames
-    last = None
-    while True:
-        last = nsmbu.status()
-        if float(last.step) >= target - 1:
-            return last
-        if time.monotonic() >= deadline:
-            return last
-        time.sleep(0.05)
-
-
-def actor_rows(radius=8000):
-    text = nsmbu.actors(limit=64, radius=radius)
-    rows = []
-    for line in text.splitlines():
-        if not line.startswith("profile="):
-            continue
-        fields = {}
-        for part in line.split():
-            if "=" not in part:
-                continue
-            key, value = part.split("=", 1)
-            fields[key] = float(value)
-        if "profile" in fields:
-            rows.append(fields)
-    return rows
+    return nsmbu.wait_step(frames)
 
 
 def watch_line(rows):
@@ -168,21 +89,10 @@ def dump_actors(name, rows):
     return path
 
 
-def find_profile(rows, profile):
-    for row in rows:
-        if int(row["profile"]) == profile:
-            return row
-    return None
-
-
 def still_in_course():
     status = nsmbu.status()
-    try:
-        full = full_status()
-    except nsmbu.GameError:
-        return False
-    if status.scene == "CourseSelect" or not full.get("area"):
-        print(f"left course {status} {place_line(full)}", flush=True)
+    if status.scene == "CourseSelect" or not status.area:
+        print(f"left course {status} {place_line(status)}", flush=True)
         return False
     return True
 
@@ -201,22 +111,43 @@ def walk_right(steps=24, frames=40):
 
 def wait_boss(timeout=45):
     """Poll until FinalKoopa or FinalKoopaJr is listed."""
-    deadline = time.monotonic() + timeout
-    last_print = 0.0
-    while time.monotonic() < deadline:
+    budget = int(timeout * 30)
+    waited = 0
+    last_print = 0
+    while waited < budget:
         if not still_in_course():
-            return None, actor_rows(radius=0)
-        rows = actor_rows(radius=0)
-        boss = find_profile(rows, FINAL_KOOPA) or find_profile(rows, FINAL_JR)
-        now = time.monotonic()
-        if now - last_print >= 1.5:
+            return None, nsmbu.actor_rows(radius=0)
+        rows = nsmbu.actor_rows(radius=0)
+        boss = nsmbu.find_profile(FINAL_KOOPA, radius=0) or nsmbu.find_profile(
+            FINAL_JR, radius=0
+        )
+        if waited - last_print >= 45:
             x, y = player_xy(nsmbu.status())
             print(f"arena wait x={x:.0f} y={y:.0f} watch={watch_line(rows)}", flush=True)
-            last_print = now
+            last_print = waited
         if boss is not None:
             return boss, rows
-        time.sleep(0.3)
-    return None, actor_rows(radius=0)
+        nsmbu.wait_frames(9)
+        waited += 9
+    return None, nsmbu.actor_rows(radius=0)
+
+
+def open_arena(timeout=120):
+    print(nsmbu.open(PACK, area=AREA, entrance=ENTRANCE), flush=True)
+    try:
+        return nsmbu.wait_course(pack=PACK, timeout=timeout)
+    except nsmbu.GameError as error:
+        try:
+            shot("enter-timeout.png")
+        except nsmbu.GameError as shot_err:
+            print(f"shot: {shot_err}", flush=True)
+        try:
+            print(nsmbu.log(tag="open", lines=40), flush=True)
+            print(nsmbu.log(tag="scene", lines=20), flush=True)
+        except nsmbu.GameError as log_err:
+            print(f"log: {log_err}", flush=True)
+        raise SystemExit(f"timeout waiting for {PACK} area {AREA}, last={error}") from error
+
 
 if sys.argv[1:]:
     raise SystemExit(USAGE)
@@ -226,45 +157,38 @@ try:
         if child.is_file():
             child.unlink()
     print(f"session={nsmbu.name()} out={folder}", flush=True)
-    # Clear a leftover noclip/star from an older session settings.ini.
-    settings = Path(nsmbu.ROOT) / "nsmbu" / "sessions" / nsmbu.name() / "settings.ini"
-    if settings.is_file():
-        text = settings.read_text()
-        for key in ("noclip=1", "superStar=1"):
-            text = text.replace(key, key[:-1] + "0")
-        settings.write_text(text)
-    wait_course()
+    nsmbu.clear_boot_cheats()
+    last = open_arena()
+    print(f"course visible {last} {place_line(last)}", flush=True)
     shot("start.png")
-    dump_actors("actors-start.txt", actor_rows(radius=0))
+    dump_actors("actors-start.txt", nsmbu.actor_rows(radius=0))
 
-    floor_y = None
-    deadline = time.monotonic() + 15
-    while time.monotonic() < deadline:
-        x, y = player_xy(nsmbu.status())
-        print(f"spawn x={x:.0f} y={y:.0f}", flush=True)
-        # Area 3 FinalBoss spawn is near bin (384, 976) → live y ≈ -976.
-        if abs(x) > 50 and y < -200:
-            floor_y = y
-            break
-        time.sleep(0.3)
-    if floor_y is None:
-        x, y = player_xy(nsmbu.status())
+    try:
+        st = nsmbu.wait_player(timeout=15)
+    except nsmbu.GameError:
+        st = nsmbu.status()
+    x, y = player_xy(st)
+    print(f"spawn x={x:.0f} y={y:.0f}", flush=True)
+    if abs(x) <= 50 or y >= -200:
         raise SystemExit(f"no standing player after open, last=({x:.0f},{y:.0f})")
-    print(f"floor y={floor_y:.0f}", flush=True)
+    print(f"floor y={y:.0f}", flush=True)
 
     prep_cheats()
     boss, rows = wait_boss(timeout=20)
     if boss is None:
-        # FinalKoopa bin x≈2768; walk right along the bridge.
         walk_right(steps=20)
         boss, rows = wait_boss(timeout=25)
     else:
         walk_right(steps=12)
-        rows = actor_rows(radius=0)
-        boss = find_profile(rows, FINAL_KOOPA) or find_profile(rows, FINAL_JR) or boss
+        rows = nsmbu.actor_rows(radius=0)
+        boss = (
+            nsmbu.find_profile(FINAL_KOOPA, radius=0)
+            or nsmbu.find_profile(FINAL_JR, radius=0)
+            or boss
+        )
 
     shot("arena.png")
-    rows = actor_rows(radius=0)
+    rows = nsmbu.actor_rows(radius=0)
     dump_actors("actors-arena.txt", rows)
     print(nsmbu.status(), flush=True)
     if boss is None:

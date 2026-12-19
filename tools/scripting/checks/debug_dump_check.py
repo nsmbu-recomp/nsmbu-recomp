@@ -1,5 +1,7 @@
-#!/usr/bin/env python3
-"""Open 1-1, write debug.txt via the L-key dump path, print the path, close."""
+"""Open 1-1, write debug.txt via the L-key dump path, print the path, close.
+
+    nsmbu-agent py -s dump checks/debug_dump_check.py
+"""
 import os
 
 import nsmbu

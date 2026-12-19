@@ -16,6 +16,7 @@ _open_file = open
 LAUNCH_LIMIT = 90
 LAUNCH_SILENCE = 45
 ATTACH_LIMIT = 20
+CLOSE_LIMIT = 15
 
 
 def _err_size(path):
@@ -127,6 +128,10 @@ def close(session):
 
     # transport.live_url() refuses a stale URL that points at another session,
     # so quit cannot kill a different agent's game.
+    url = transport.live_url(session)
     commands.exchange(session, {"cmd": "quit"})
+    deadline = time.time() + CLOSE_LIMIT
+    while url and transport._port_open(url) and time.time() < deadline:
+        time.sleep(0.1)
     transport.clear_url(session)
     return "closed"

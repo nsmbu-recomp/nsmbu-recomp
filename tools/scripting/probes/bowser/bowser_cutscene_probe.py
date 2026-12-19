@@ -7,8 +7,6 @@ releases the stick, and waits so the Forcedemo walk can show. Screenshots and
 [demo] log lines go under .tmp/game-verify/<session>/.
 """
 
-import sys
-import time
 from pathlib import Path
 
 import nsmbu
@@ -31,27 +29,9 @@ def player_xy(status):
     return float(player.get("x", 0)), float(player.get("y", 0))
 
 
-def full_status():
-    return nsmbu.exchange({"cmd": "status"})
-
-
-def course_visible(status, full):
-    return status.pack == PACK and bool(full.get("area")) and bool(full.get("course"))
-
-
 def hold_stick(x, y, frames):
-    before = float(nsmbu.status().step)
     nsmbu.stick(x, y, frames=frames)
-    deadline = time.monotonic() + max(8.0, frames / 30.0)
-    target = before + frames
-    last = None
-    while True:
-        last = nsmbu.status()
-        if float(last.step) >= target - 1:
-            return last
-        if time.monotonic() >= deadline:
-            return last
-        time.sleep(0.05)
+    return nsmbu.wait_step(frames)
 
 
 def shot(name):
@@ -60,6 +40,7 @@ def shot(name):
     print(f"shot {written}", flush=True)
     return written
 
+
 try:
     folder = out_dir()
     for child in folder.iterdir():
@@ -67,34 +48,14 @@ try:
             child.unlink()
     print(f"session={nsmbu.name()} out={folder}", flush=True)
 
-    settings = Path(nsmbu.ROOT) / "nsmbu" / "sessions" / nsmbu.name() / "settings.ini"
-    if settings.is_file():
-        text = settings.read_text()
-        for key in ("noclip=1", "superStar=1"):
-            text = text.replace(key, key[:-1] + "0")
-        settings.write_text(text)
-
+    nsmbu.clear_boot_cheats()
     print(nsmbu.open(PACK, area=AREA, entrance=ENTRANCE), flush=True)
-    deadline = time.monotonic() + 120
-    while time.monotonic() < deadline:
-        last = nsmbu.status()
-        full = full_status()
-        nsmbu.pulse(last)
-        if course_visible(last, full):
-            x, y = player_xy(last)
-            if abs(x) > 50 and y < -200:
-                print(f"course visible {last}", flush=True)
-                break
-        time.sleep(0.4)
-    else:
-        raise SystemExit("timeout waiting for arena")
+    last = nsmbu.wait_course(pack=PACK, timeout=120)
+    print(f"course visible {last}", flush=True)
 
     nsmbu.settings(cheatsEnabled=True, infiniteTime=True, superStar=False, noclip=False)
     shot("probe-start.png")
 
-    # BattleStDemo often yanks Mario while the stick is still held (stall near the
-    # scroll line, then a large X jump). Detect that during the approach, not only
-    # during the neutral wait afterward.
     stalled_x = None
     yanked = False
     for i in range(40):
@@ -115,11 +76,10 @@ try:
     x, y = player_xy(nsmbu.status())
     print(f"crossed x={x:.0f} y={y:.0f}; waiting for demo walk", flush=True)
 
-    # Neutral stick: catch a late setControlDemoWalk if the yank was missed above.
     start_x = x
     moved = yanked
     for t in range(25):
-        time.sleep(0.4)
+        nsmbu.wait_frames(12)
         st = nsmbu.status()
         x, y = player_xy(st)
         dx = x - start_x

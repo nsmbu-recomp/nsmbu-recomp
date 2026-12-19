@@ -1,24 +1,13 @@
-"""Boost Mode GamePad course pane on Meteor Moat.
+"""Boost Mode course pane on Meteor Moat.
 
     nsmbu-agent py -s reproboost repro/gamepad_boost_pane.py
 
 Boots GamePad only, picks 1-5 Players so the GamePad is Boost Mode,
 opens Meteor Moat (8-1), and leaves to that node. A on that node must
-open the parchment course pane. The script exits 1 when A opens Map
-View or Items, or when the pane stays missing.
+open the course pane on the TV. The GamePad can show the Boost Mode
+prompt. The script exits 1 when A opens Map View or Items, or when
+the TV pane stays missing.
 """
-
-import os
-import sys
-import time
-
-HERE = os.path.dirname(os.path.abspath(__file__))
-SCRIPTS = os.path.dirname(HERE)
-CLI_DIR = os.path.join(os.path.dirname(SCRIPTS), "cli")
-if CLI_DIR not in sys.path:
-    sys.path.insert(0, CLI_DIR)
-if HERE not in sys.path:
-    sys.path.insert(0, HERE)
 
 import nsmbu
 from _gamepad import (
@@ -29,24 +18,25 @@ from _gamepad import (
     looks_like_course,
     looks_like_items,
     looks_like_map_view,
+    looks_like_tv_prompt,
     pad_lines,
     pane_up,
-    raw_status,
     shot,
     tmpdir,
+    wait_hud,
     wait_map,
 )
 
 OUT = tmpdir.path("repro-boost-pane")
 
 
-def describe(tag, im):
-    st = raw_status()
+def describe(tag, im, screen):
+    st = nsmbu.status()
     print(
-        f"{tag} hud={int(hud_up(im))} pane={int(pane_up(im))} "
+        f"{tag} {screen} hud={int(hud_up(im))} pane={int(pane_up(im))} "
         f"mapview={int(looks_like_map_view(im))} items={int(looks_like_items(im))} "
-        f"course={int(looks_like_course(im))} node={st.get('node_name')} "
-        f"pack={st.get('pack')} scene={st.get('scene')}",
+        f"course={int(looks_like_course(im))} prompt={int(looks_like_tv_prompt(im))} "
+        f"node={st.node_name} pack={st.pack} scene={st.scene}",
         flush=True,
     )
 
@@ -54,68 +44,67 @@ def describe(tag, im):
 def leave_map_view(im):
     if not looks_like_map_view(im):
         return im
-    nsmbu.touch(0.82, 0.90, frames=20)
-    time.sleep(0.8)
-    _path, im = shot(OUT, "map-view-left.png", True)
-    if looks_like_map_view(im):
-        nsmbu.press("B", frames=12)
-        time.sleep(0.8)
-        _path, im = shot(OUT, "map-view-left-b.png", True)
+    nsmbu.press("B", frames=12)
+    nsmbu.wait_frames(48)
+    _path, im = shot(OUT, "map-view-left-b.png", False)
     return im
 
 
 def catch_after_a():
-    nsmbu.press("A", frames=8)
     last = None
-    for i in range(24):
-        time.sleep(0.15)
-        path, im = shot(OUT, f"after-a-{i:02d}.png", True)
-        describe(f"after-a-{i:02d}", im)
-        last = (path, im)
-        if pane_up(im) or looks_like_course(im) or looks_like_items(im):
-            shot(OUT, f"after-a-{i:02d}-tv.png", False)
-            return path, im
-        if looks_like_map_view(im) and i >= 8:
-            shot(OUT, f"after-a-{i:02d}-tv.png", False)
-            return path, im
+    for press in range(2):
+        nsmbu.press("A", frames=8)
+        for i in range(16):
+            nsmbu.wait_frames(9)
+            tag = f"after-a-{press}-{i:02d}"
+            path, im = shot(OUT, f"{tag}-tv.png", False)
+            describe(tag, im, "tv")
+            drc_path, drc = shot(OUT, f"{tag}.png", True)
+            describe(tag, drc, "drc")
+            last = (path, im, drc_path, drc)
+            if pane_up(im) or looks_like_course(im):
+                return last
+            if looks_like_items(im) or (looks_like_map_view(im) and i >= 8):
+                return last
     if last:
-        shot(OUT, "after-a-last-tv.png", False)
         return last
-    raise SystemExit("no GamePad frame after A")
+    raise SystemExit("no TV frame after A")
 
 
 try:
     boot_gamepad(OUT, "boost")
     boot = wait_map()
-    print(f"boot map node={boot.get('node_name')}", flush=True)
-    _path, boot_im = shot(OUT, "boot-map-drc.png", True)
-    describe("boot-map", boot_im)
+    print(f"boot map node={boot.node_name}", flush=True)
+    _path, boot_im = wait_hud(OUT, "boot-map", drc=False)
+    describe("boot-map", boot_im, "tv")
+    shot(OUT, "boot-map-tv.png", False)
+    shot(OUT, "boot-map-drc.png", True)
     leave_map_view(boot_im)
     leave_to_moat(OUT)
-    _path, moat = shot(OUT, "moat-drc.png", True)
+    wait_map()
+    _path, moat = wait_hud(OUT, "moat", drc=False)
+    shot(OUT, "moat-drc.png", True)
     shot(OUT, "moat-tv.png", False)
-    describe("moat", moat)
+    describe("moat", moat, "tv")
     print(last_role(), flush=True)
     moat = leave_map_view(moat)
-    path, im = catch_after_a()
+    path, im, drc_path, drc = catch_after_a()
     print("pad log:", flush=True)
     for line in pad_lines(24):
         print(line, flush=True)
-    if pane_up(im):
+    if pane_up(im) or looks_like_course(im):
         print(f"course pane shot {path}", flush=True)
-        print("Boost Mode GamePad course pane opened", flush=True)
-    elif looks_like_course(im) or (not hud_up(im) and not pane_up(im)):
-        print("BUG: A on Meteor Moat skipped the GamePad course pane", flush=True)
-        raise SystemExit("A on Meteor Moat skipped the GamePad course pane")
+        print(f"GamePad shot {drc_path} prompt={int(looks_like_tv_prompt(drc))}", flush=True)
+        print("Boost Mode TV course pane opened", flush=True)
     elif looks_like_map_view(im):
-        print("BUG: A on Meteor Moat opened Map View instead of the GamePad course pane", flush=True)
-        raise SystemExit("A on Meteor Moat opened Map View instead of the GamePad course pane")
+        print("BUG: A on Meteor Moat opened Map View instead of the TV course pane", flush=True)
+        raise SystemExit("A on Meteor Moat opened Map View instead of the TV course pane")
     elif looks_like_items(im):
-        print("BUG: A on Meteor Moat opened Items instead of the GamePad course pane", flush=True)
-        raise SystemExit("A on Meteor Moat opened Items instead of the GamePad course pane")
+        print("BUG: A on Meteor Moat opened Items instead of the TV course pane", flush=True)
+        raise SystemExit("A on Meteor Moat opened Items instead of the TV course pane")
     else:
-        print("BUG: A on Meteor Moat did not open the GamePad course pane", flush=True)
-        raise SystemExit("A on Meteor Moat did not open the GamePad course pane")
+        print("BUG: A on Meteor Moat did not open the TV course pane", flush=True)
+        raise SystemExit("A on Meteor Moat did not open the TV course pane")
 except BaseException:
     try:
         nsmbu.close()

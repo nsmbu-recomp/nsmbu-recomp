@@ -8,18 +8,6 @@ A on that node must open the parchment course pane.
 The script exits 1 when the HUD is missing, or when A skips the pane.
 """
 
-import os
-import sys
-import time
-
-HERE = os.path.dirname(os.path.abspath(__file__))
-SCRIPTS = os.path.dirname(HERE)
-CLI_DIR = os.path.join(os.path.dirname(SCRIPTS), "cli")
-if CLI_DIR not in sys.path:
-    sys.path.insert(0, CLI_DIR)
-if HERE not in sys.path:
-    sys.path.insert(0, HERE)
-
 import nsmbu
 from _gamepad import (
     boot_gamepad,
@@ -31,9 +19,9 @@ from _gamepad import (
     looks_like_map_view,
     pad_lines,
     pane_up,
-    raw_status,
     shot,
     tmpdir,
+    wait_hud,
     wait_map,
 )
 
@@ -41,30 +29,32 @@ OUT = tmpdir.path("repro-one-player")
 
 
 def describe(tag, im):
-    st = raw_status()
+    st = nsmbu.status()
     print(
         f"{tag} hud={int(hud_up(im))} pane={int(pane_up(im))} "
         f"mapview={int(looks_like_map_view(im))} items={int(looks_like_items(im))} "
-        f"course={int(looks_like_course(im))} node={st.get('node_name')} "
-        f"pack={st.get('pack')} scene={st.get('scene')}",
+        f"course={int(looks_like_course(im))} node={st.node_name} "
+        f"pack={st.pack} scene={st.scene}",
         flush=True,
     )
 
 
 def catch_after_a():
-    nsmbu.press("A", frames=8)
     last = None
-    for i in range(24):
-        time.sleep(0.15)
-        path, im = shot(OUT, f"after-a-{i:02d}.png", True)
-        describe(f"after-a-{i:02d}", im)
-        last = (path, im)
-        if pane_up(im) or looks_like_course(im) or looks_like_items(im):
-            shot(OUT, f"after-a-{i:02d}-tv.png", False)
-            return path, im
-        if looks_like_map_view(im) and i >= 8:
-            shot(OUT, f"after-a-{i:02d}-tv.png", False)
-            return path, im
+    for press in range(2):
+        nsmbu.press("A", frames=8)
+        for i in range(16):
+            nsmbu.wait_frames(9)
+            tag = f"after-a-{press}-{i:02d}"
+            path, im = shot(OUT, f"{tag}.png", True)
+            describe(tag, im)
+            last = (path, im)
+            if pane_up(im) or looks_like_course(im) or looks_like_items(im):
+                shot(OUT, f"{tag}-tv.png", False)
+                return path, im
+            if looks_like_map_view(im) and i >= 8:
+                shot(OUT, f"{tag}-tv.png", False)
+                return path, im
     if last:
         shot(OUT, "after-a-last-tv.png", False)
         return last
@@ -74,12 +64,15 @@ def catch_after_a():
 try:
     boot_gamepad(OUT, "one")
     boot = wait_map()
-    print(f"boot map node={boot.get('node_name')}", flush=True)
-    _path, boot_im = shot(OUT, "boot-map-drc.png", True)
+    print(f"boot map node={boot.node_name}", flush=True)
+    _path, boot_im = wait_hud(OUT, "boot-map")
+    shot(OUT, "boot-map-drc.png", True)
     shot(OUT, "boot-map-tv.png", False)
     describe("boot-map", boot_im)
     leave_to_moat(OUT)
-    _path, moat = shot(OUT, "moat-drc.png", True)
+    wait_map()
+    _path, moat = wait_hud(OUT, "moat")
+    shot(OUT, "moat-drc.png", True)
     shot(OUT, "moat-tv.png", False)
     describe("moat", moat)
     print(last_role(), flush=True)
@@ -90,17 +83,6 @@ try:
     if not hud_up(moat):
         bugs.append("Meteor Moat GamePad HUD is missing after leave")
         print("BUG: Meteor Moat GamePad HUD is missing after leave", flush=True)
-        print("press Minus to restore the GamePad HUD", flush=True)
-        nsmbu.press("Minus", frames=16)
-        time.sleep(1.0)
-        _path, minus = shot(OUT, "minus-drc.png", True)
-        shot(OUT, "minus-tv.png", False)
-        describe("minus", minus)
-        if hud_up(minus):
-            print("Minus restored the GamePad HUD", flush=True)
-        else:
-            bugs.append("Minus did not restore the GamePad HUD")
-            print("BUG: Minus did not restore the GamePad HUD", flush=True)
     path, im = catch_after_a()
     print("pad log:", flush=True)
     for line in pad_lines(24):

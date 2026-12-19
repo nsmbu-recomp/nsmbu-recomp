@@ -1,98 +1,47 @@
 """Shared GamePad boot helpers for the live repro scripts."""
 
 import os
-import sys
 import time
 
 from PIL import Image
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-SCRIPTS = os.path.dirname(HERE)
-CLI_DIR = os.path.join(os.path.dirname(SCRIPTS), "cli")
-if CLI_DIR not in sys.path:
-    sys.path.insert(0, CLI_DIR)
-
 import nsmbu
-
-sys.path.insert(0, os.path.join(nsmbu.ROOT, "tools", "lib"))
 import tmpdir
+
+GAMEPAD_BOOT_KEYS = {
+    "drcMode": "gamepad",
+    "resScale": "2",
+    "audioMute": "1",
+    "fxaa": "1",
+    "noclip": "0",
+    "superStar": "0",
+    "aspect": "16:9",
+    "aspectStretch": "0",
+    "windowWidth": "1880",
+    "windowHeight": "1080",
+}
+
+
+def write_boot_settings(**extra):
+    keys = dict(GAMEPAD_BOOT_KEYS)
+    keys.update(extra)
+    nsmbu.boot_settings(**keys)
 
 
 def session_log():
     return os.path.join(nsmbu.ROOT, "nsmbu", "sessions", nsmbu.name(), "logs", "nsmbu.log")
 
 
-def write_settings():
-    user = os.path.join(nsmbu.ROOT, "nsmbu", "sessions", nsmbu.name())
-    os.makedirs(user, exist_ok=True)
-    src = os.path.join(nsmbu.ROOT, "nsmbu", "settings.ini")
-    dst = os.path.join(user, "settings.ini")
-    lines = []
-    if os.path.isfile(src):
-        with open(src, encoding="utf-8") as fh:
-            lines = fh.readlines()
-    keys = {
-        "drcMode": "gamepad",
-        "resScale": "2",
-        "audioMute": "1",
-        "fxaa": "1",
-        "noclip": "0",
-        "superStar": "0",
-        "aspect": "16:9",
-        "aspectStretch": "0",
-        "windowWidth": "1880",
-        "windowHeight": "1080",
-    }
-    seen = set()
-    out = []
-    for line in lines:
-        key = line.split("=", 1)[0]
-        if key in keys:
-            out.append(f"{key}={keys[key]}\n")
-            seen.add(key)
-        else:
-            out.append(line)
-    for key, value in keys.items():
-        if key not in seen:
-            out.append(f"{key}={value}\n")
-    with open(dst, "w", encoding="utf-8") as fh:
-        fh.writelines(out)
-
-
-def raw_status():
-    return nsmbu.exchange({"cmd": "status"})
-
-
-def open_png(path, timeout=8):
-    deadline = time.monotonic() + timeout
-    last = None
-    while time.monotonic() < deadline:
-        try:
-            im = Image.open(path)
-            im.load()
-            return im
-        except Exception as exc:
-            last = exc
-            time.sleep(0.05)
-    raise SystemExit(f"unreadable shot {path}: {last}")
-
-
-def shot(out, name, drc=True):
+def shot(out, name, drc=True, ahead=1):
     path = os.path.join(out, name)
-    last = None
-    for attempt in range(4):
-        if os.path.isfile(path):
-            os.remove(path)
-        try:
-            nsmbu.exchange({"cmd": "screenshot", "path": path, "drc": drc, "ahead": 1})
-            im = open_png(path)
-            print(f"shot {path} {im.size[0]}x{im.size[1]} drc={int(drc)}", flush=True)
-            return path, im
-        except Exception as exc:
-            last = exc
-            print(f"shot retry {name} {attempt + 1}: {exc}", flush=True)
-            time.sleep(0.6)
-    raise SystemExit(f"screenshot failed {name}: {last}")
+    kwargs = {"drc": drc}
+    if ahead is not None:
+        kwargs["ahead"] = ahead
+    nsmbu.screenshot(path, **kwargs)
+    im = Image.open(path)
+    im.load()
+    print(f"shot {path} {im.size[0]}x{im.size[1]} drc={int(drc)}", flush=True)
+    return path, im
 
 
 def open_game():
@@ -114,7 +63,7 @@ def open_game():
 
 def press_a():
     nsmbu.press("A", frames=14)
-    time.sleep(1.2)
+    nsmbu.wait_frames(72)
 
 
 def grass_bottom(im):
@@ -224,10 +173,12 @@ def blue_frac(im, x0, y0, x1, y1):
 
 
 def hud_up(im):
+    # Map View Hide Posts is also a blue button on the lower right.
+    # The wide map HUD keeps Menu, or Map View on the left with Items.
     menu = blue_frac(im, 0.72, 0.04, 0.98, 0.16)
     map_view = blue_frac(im, 0.02, 0.86, 0.32, 0.98)
     items = blue_frac(im, 0.68, 0.86, 0.98, 0.98)
-    return menu >= 0.12 or map_view >= 0.12 or items >= 0.12
+    return menu >= 0.12 or (map_view >= 0.12 and items >= 0.12)
 
 
 def parchment_pixel(rgb):
@@ -235,17 +186,56 @@ def parchment_pixel(rgb):
     return r > 190 and g > 185 and b > 170 and abs(r - g) < 35
 
 
-def pane_up(im):
+def dark_pane_pixel(rgb):
+    r, g, b = rgb[:3]
+    return r < 90 and g < 40 and b < 20 and r > g and g >= b
+
+
+def orange_banner_pixel(rgb):
+    r, g, b = rgb[:3]
+    return r > 140 and g < 80 and b < 40 and r > g + 60
+
+
+def frac(im, pred, x0, y0, x1, y1, step=5):
     rgb = im.convert("RGB")
     w, h = rgb.size
-    pale = 0
+    hit = 0
     n = 0
-    for y in range(int(h * 0.28), int(h * 0.50), 5):
-        for x in range(int(w * 0.22), int(w * 0.70), 5):
+    for y in range(int(h * y0), int(h * y1), step):
+        for x in range(int(w * x0), int(w * x1), step):
             n += 1
-            if parchment_pixel(rgb.getpixel((x, y))):
-                pale += 1
-    return pale / max(n, 1) >= 0.30
+            if pred(rgb.getpixel((x, y))):
+                hit += 1
+    return hit / max(n, 1)
+
+
+def pane_up(im):
+    # World 1 panes are pale parchment. Castle panes such as Meteor Moat
+    # are a dark brown card with an orange title banner and no map HUD.
+    if frac(im, parchment_pixel, 0.22, 0.28, 0.70, 0.50) >= 0.30:
+        return True
+    if hud_up(im):
+        return False
+    dark = frac(im, dark_pane_pixel, 0.20, 0.30, 0.80, 0.70)
+    banner = frac(im, orange_banner_pixel, 0.10, 0.16, 0.90, 0.30)
+    return dark >= 0.45 and banner >= 0.25
+
+
+def wait_hud(out, name, timeout=20, drc=True):
+    deadline = time.monotonic() + timeout
+    last = None
+    n = 0
+    while time.monotonic() < deadline:
+        n += 1
+        path, im = shot(out, f"{name}-{n:02d}.png", drc)
+        last = (path, im)
+        if hud_up(im):
+            return path, im
+        nsmbu.wait_frames(18)
+    if last:
+        return last
+    screen = "GamePad" if drc else "TV"
+    raise SystemExit(f"{name} {screen} HUD did not appear")
 
 
 def looks_like_map_view(im):
@@ -277,6 +267,20 @@ def looks_like_items(im):
     return tray / max(n, 1) >= 0.18 and title / max(tn, 1) >= 0.08
 
 
+def looks_like_tv_prompt(im):
+    rgb = im.convert("RGB")
+    w, h = rgb.size
+    yellow = 0
+    n = 0
+    for y in range(int(h * 0.72), int(h * 0.90), 4):
+        for x in range(int(w * 0.12), int(w * 0.88), 6):
+            r, g, b = rgb.getpixel((x, y))
+            n += 1
+            if r > 180 and g > 150 and b < 80:
+                yellow += 1
+    return yellow / max(n, 1) >= 0.04
+
+
 def looks_like_course(im):
     rgb = im.convert("RGB")
     w, h = rgb.size
@@ -291,23 +295,36 @@ def looks_like_course(im):
     return lava / max(n, 1) >= 0.20
 
 
-def reach_cards(out):
+def reach_cards(out, title_shots=False, file_select_retry=False):
     deadline = time.time() + 100
     last_press = 0.0
+    saw_files = False
     n = 0
+    titled = False
     while time.time() < deadline:
-        st = raw_status()
+        st = nsmbu.status()
         nsmbu.pulse(st)
-        print(f"boot scene={st.get('scene') or '-'} pack={st.get('pack')}", flush=True)
+        print(f"boot scene={st.scene or '-'} pack={st.pack}", flush=True)
         n += 1
         _path, im = shot(out, f"boot-{n:02d}.png", True)
+        if title_shots and not titled and st.scene == "Title":
+            shot(out, "title-drc.png", True)
+            shot(out, "title-tv.png", False)
+            titled = True
         if looks_like_cards(im):
             shot(out, "cards.png", True)
             return
+        if file_select_retry and looks_like_file_select(im):
+            saw_files = True
         if time.time() - last_press > 1.5:
             press_a()
             last_press = time.time()
-        time.sleep(0.3)
+            if file_select_retry and saw_files:
+                nsmbu.wait_frames(48)
+                _path, im = shot(out, "cards.png", True)
+                if looks_like_cards(im):
+                    return
+        nsmbu.wait_frames(18)
     raise SystemExit("controller cards did not open")
 
 
@@ -317,16 +334,16 @@ def wait_ok(out, label):
         _path, im = shot(out, f"{label}-ok-wait.png", True)
         if looks_like_ok(im):
             return
-        time.sleep(0.4)
+        nsmbu.wait_frames(24)
     raise SystemExit(f"{label} confirm did not open")
 
 
-def wait_map_after_cards(out, prefix):
-    for i in range(20):
+def wait_map_after_cards(out, prefix, presses=20):
+    for i in range(presses):
         press_a()
         shot(out, f"{prefix}-a-{i + 1:02d}.png", True)
-        st = raw_status()
-        if st.get("node_name"):
+        st = nsmbu.status()
+        if st.node_name:
             return st
     raise SystemExit("world map did not open after the controller cards")
 
@@ -336,7 +353,7 @@ def pick_one_player(out):
     if not looks_like_cards(cards):
         raise SystemExit("controller cards were not on screen")
     nsmbu.press("Right", frames=12)
-    time.sleep(0.5)
+    nsmbu.wait_frames(30)
     shot(out, "cards-right.png", True)
     press_a()
     shot(out, "after-one-pick.png", True)
@@ -351,7 +368,7 @@ def pick_boost_mode(out):
     if not looks_like_cards(cards):
         raise SystemExit("controller cards were not on screen")
     nsmbu.press("Left", frames=12)
-    time.sleep(0.6)
+    nsmbu.wait_frames(36)
     shot(out, "cards-left.png", True)
     press_a()
     shot(out, "after-boost-pick.png", True)
@@ -360,7 +377,7 @@ def pick_boost_mode(out):
         _path, im = shot(out, "count-wait.png", True)
         if looks_like_count(im):
             break
-        time.sleep(0.4)
+        nsmbu.wait_frames(24)
     else:
         raise SystemExit("controller count did not open")
     press_a()
@@ -372,45 +389,20 @@ def pick_boost_mode(out):
 
 
 def wait_map(timeout=90):
-    deadline = time.monotonic() + timeout
-    last_print = 0.0
-    while True:
-        st = raw_status()
+    st = nsmbu.wait_map(timeout=timeout)
+    deadline = time.monotonic() + min(30.0, float(timeout))
+    while st.map_lock:
+        if time.monotonic() >= deadline:
+            raise SystemExit(f"timeout waiting for map unlock: {st}")
         nsmbu.pulse(st)
-        now = time.monotonic()
-        if now - last_print >= 2.0:
-            print(
-                f"map node={st.get('node_name')} map={st.get('map')} lock={st.get('map_lock')}",
-                flush=True,
-            )
-            last_print = now
-        if st.get("map") and st.get("node_name") and not st.get("map_lock"):
-            time.sleep(1.2)
-            return st
-        if now >= deadline:
-            raise SystemExit(f"timeout waiting for map: {st}")
-        time.sleep(0.25)
+        nsmbu.wait_frames(15)
+        st = nsmbu.status()
+    nsmbu.wait_frames(72)
+    return st
 
 
 def wait_course(pack="8-1", timeout=90):
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        st = raw_status()
-        nsmbu.pulse(st)
-        player = st.get("player") or {}
-        x = float(player.get("x") or 0)
-        y = float(player.get("y") or 0)
-        if (
-            st.get("pack") == pack
-            and st.get("course")
-            and st.get("area")
-            and abs(x) > 50
-            and y < -200
-        ):
-            time.sleep(1.0)
-            return st
-        time.sleep(0.25)
-    raise SystemExit(f"timeout waiting for {pack}: {raw_status()}")
+    return nsmbu.wait_course(pack=pack, timeout=timeout)
 
 
 def pad_lines(limit=40):
@@ -430,11 +422,11 @@ def last_role():
     return role
 
 
-def boot_gamepad(out, mode):
+def boot_gamepad(out, mode, title_shots=False, file_select_retry=False):
     os.makedirs(out, exist_ok=True)
-    write_settings()
+    write_boot_settings()
     open_game()
-    reach_cards(out)
+    reach_cards(out, title_shots=title_shots, file_select_retry=file_select_retry)
     if mode == "one":
         return pick_one_player(out)
     if mode == "boost":
@@ -443,14 +435,22 @@ def boot_gamepad(out, mode):
 
 
 def leave_to_moat(out):
-    nsmbu.goto("8-1")
+    deadline = time.monotonic() + 20
+    while True:
+        try:
+            nsmbu.goto("8-1")
+            break
+        except nsmbu.GameError as exc:
+            if "scene busy" not in str(exc) or time.monotonic() >= deadline:
+                raise
+            nsmbu.wait_frames(15)
     wait_course("8-1")
     shot(out, "course-drc.png", True)
     nsmbu.leave()
     st = wait_map()
     print(
-        f"moat node={st.get('node_name')} lock={st.get('map_lock')} "
-        f"x={st.get('map_x')} node_x={st.get('node_x')}",
+        f"moat node={st.node_name} lock={st.map_lock} "
+        f"x={st.map_x} node_x={st.node_x}",
         flush=True,
     )
     return st

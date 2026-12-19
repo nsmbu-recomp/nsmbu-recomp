@@ -10,40 +10,11 @@ The stick flies him down through the floor, then back up.
 Passes when he is still in the live course and the stick still moves him.
 """
 
-import os
-
 import nsmbu
-
-
-def quiet_cheats():
-    """Start with Noclip off so the course can spawn Mario before we fly."""
-    path = os.path.join(nsmbu.ROOT, "nsmbu", "sessions", nsmbu.name(), "settings.ini")
-    if not os.path.isfile(path):
-        return
-    lines = []
-    for line in open(path, encoding="utf-8"):
-        key = line.split("=", 1)[0]
-        if key in ("noclip", "superStar"):
-            lines.append(f"{key}=0\n")
-        else:
-            lines.append(line)
-    with open(path, "w", encoding="utf-8") as fh:
-        fh.writelines(lines)
 
 
 def course_up(status):
     return status.pack == "1-1" and status.area and status.course
-
-
-def set_checked(name, on):
-    nsmbu.overlay_open("cheats")
-    nsmbu.wait_overlay(name)
-    item = nsmbu.overlay().find(name)
-    checked = item is not None and item.get("checked") == 1
-    if item is not None and checked != on:
-        nsmbu.overlay_click(name)
-        nsmbu.wait_overlay(name, checked=1 if on else 0)
-    print(f"{name}={int(on)}", flush=True)
 
 
 def player_xy(status):
@@ -64,16 +35,12 @@ def hold(x, y, frames):
 
 
 try:
-    quiet_cheats()
+    nsmbu.clear_boot_cheats()
     print(nsmbu.open("1-1"), flush=True)
-    nsmbu.wait_course(pack="1-1")
-    status = nsmbu.wait_player()
+    status = nsmbu.wait_course(pack="1-1")
     start_y = float(status.player["y"])
     print(f"course mario {status}", flush=True)
-    set_checked("Enable cheats", True)
-    set_checked("Super Star", False)
-    set_checked("Noclip", True)
-    nsmbu.overlay_close()
+    nsmbu.fly_cheats()
     nsmbu.wait_frames(18)
     print(f"start mario y={start_y:.1f}", flush=True)
     hold(0, -1, 120)

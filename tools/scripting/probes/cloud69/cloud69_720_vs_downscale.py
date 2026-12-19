@@ -8,113 +8,28 @@ the BR soft-cloud region under .tmp/game-verify/cloud69/.
 """
 
 import hashlib
-import sys
-import time
-from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageChops, ImageEnhance, ImageOps
 
 import nsmbu
 
-OUT = Path(nsmbu.ROOT) / ".tmp" / "game-verify" / nsmbu.name()
-SETTINGS = Path(nsmbu.ROOT) / "nsmbu" / "sessions" / nsmbu.name() / "settings.ini"
-GOAL = (472.0, -608.0, 3000.0)
-PACK = "1-1"
-AREA = 2
-ENTRANCE = 0
-# Relative BR soft-cloud / sky wall region (matches prior cloud69 crops).
-BR = (0.55, 0.45, 0.95, 0.92)
+from _cloud69 import BR, GOAL, PACK, boot_scale, open_course_scale, out_dir
 
-
-def write_settings(scale: int):
-    lines = {
-        "cheatsEnabled": "1",
-        "infiniteTime": "1",
-        "noclip": "0",
-        "superStar": "0",
-        "resScale": str(scale),
-        "windowWidth": "2560" if scale >= 2 else "1280",
-        "windowHeight": "1440" if scale >= 2 else "720",
-    }
-    if SETTINGS.is_file():
-        for raw in SETTINGS.read_text().splitlines():
-            if "=" not in raw or raw.lstrip().startswith("#"):
-                continue
-            key, _, value = raw.partition("=")
-            key = key.strip()
-            if key not in lines:
-                lines[key] = value.strip()
-    text = "# New Super Mario Bros. U settings\n"
-    for key, value in sorted(lines.items()):
-        text += f"{key}={value}\n"
-    SETTINGS.parent.mkdir(parents=True, exist_ok=True)
-    SETTINGS.write_text(text)
-    print(f"settings resScale={scale}", flush=True)
-
-
-def wait_ready(timeout=180):
-    deadline = time.monotonic() + timeout
-    last = 0.0
-    while True:
-        status = nsmbu.status()
-        full = nsmbu.exchange({"cmd": "status"})
-        nsmbu.pulse(status)
-        now = time.monotonic()
-        if now - last >= 2.0:
-            print(
-                f"{status} area={full.get('area')} course={full.get('course')}",
-                flush=True,
-            )
-            last = now
-        player = status.player or {}
-        x = float(player.get("x", 0))
-        y = float(player.get("y", 0))
-        if (
-            status.pack == PACK
-            and full.get("area")
-            and full.get("course")
-            and abs(x) > 50
-            and y < -200
-        ):
-            return status
-        if now >= deadline:
-            raise SystemExit(f"timeout waiting for {PACK}: {status}")
-        time.sleep(0.25)
+OUT = out_dir()
 
 
 def boot_and_shot(scale: int) -> Image.Image:
-    write_settings(scale)
-    try:
-        nsmbu.close()
-    except nsmbu.GameError:
-        pass
-    time.sleep(0.5)
-    print(nsmbu.open(PACK, area=AREA, entrance=ENTRANCE), flush=True)
-    nsmbu.watch(quiet=None)
-    wait_ready()
-    nsmbu.settings(cheatsEnabled=True, noclip=True, infiniteTime=True, superStar=False)
-    time.sleep(0.2)
+    open_course_scale(scale)
+    nsmbu.fly_cheats()
+    nsmbu.wait_frames(12)
     nsmbu.teleport(*GOAL)
-    time.sleep(0.8)
-    # Arm after ready so Boot does not trip left_pack.
+    nsmbu.wait_frames(48)
     nsmbu.fail_when(nsmbu.left_pack(PACK), f"left {PACK}")
-
     want = (1280 * scale, 720 * scale)
     path = OUT / f"cmp_{scale}x_full.png"
-    OUT.mkdir(parents=True, exist_ok=True)
-    im = None
-    for attempt in range(80):
-        shot = nsmbu.screenshot(str(path))
-        try:
-            im = Image.open(shot).convert("RGB")
-            if im.size == want:
-                break
-        except Exception:
-            pass
-        time.sleep(0.15)
-    if im is None or im.size != want:
-        raise SystemExit(f"expected {want}, got {getattr(im, 'size', None)}")
+    written = nsmbu.screenshot(str(path), size=want, timeout=15)
+    im = Image.open(written).convert("RGB")
     print(f"scale={scale} full={im.size}", flush=True)
     return im
 
@@ -136,6 +51,7 @@ def row_blue_stats(crop: Image.Image):
     b = left[:, :, 2].mean(1)
     return float(b.std()), float(np.abs(np.diff(b)).max())
 
+
 OUT.mkdir(parents=True, exist_ok=True)
 
 native720 = boot_and_shot(1)
@@ -149,7 +65,6 @@ hi1440.save(OUT / "cmp_native_1440.png")
 
 br_n = br_crop(native720)
 br_d = br_crop(down720)
-# Same pixel size after downscale; BR fractions match.
 if br_n.size != br_d.size:
     br_d = br_d.resize(br_n.size, Image.Resampling.LANCZOS)
 
@@ -192,6 +107,5 @@ print(
     f"cmp_br_native_720.png cmp_br_down_720.png",
     flush=True,
 )
-# Leave session on 2x for continued work.
-write_settings(2)
+boot_scale(2)
 print("done; left open at resScale=2", flush=True)

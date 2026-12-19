@@ -8,8 +8,6 @@ initialFinalBoss is empty, so directed open can leave Mario invisible
 while Jr and Peach still show.
 """
 
-import sys
-import time
 from pathlib import Path
 
 import nsmbu
@@ -20,34 +18,21 @@ AREA = 3
 # entrance 7 leaves the player in DemoCreate with no model.
 ENTRANCE = 11
 
-settings = Path(nsmbu.ROOT) / "nsmbu" / "sessions" / nsmbu.name() / "settings.ini"
-if settings.is_file():
-    text = settings.read_text()
-    for key in ("noclip=1", "superStar=1"):
-        text = text.replace(key, key[:-1] + "0")
-    settings.write_text(text)
+nsmbu.clear_boot_cheats()
 try:
     nsmbu.close()
 except nsmbu.GameError:
     pass
 print(nsmbu.open(PACK, area=AREA, entrance=ENTRANCE), flush=True)
-deadline = time.monotonic() + 120
-while time.monotonic() < deadline:
-    st = nsmbu.status()
-    full = nsmbu.exchange({"cmd": "status"})
-    print(st, flush=True)
-    if st.pack == PACK and full.get("area") and full.get("course"):
-        player = st.player or {}
-        x = float(player.get("x", 0))
-        y = float(player.get("y", 0))
-        if abs(x) > 50 and y < -200:
-            time.sleep(1.5)
-            st = nsmbu.status()
-            print(f"arena up {st}", flush=True)
-            print(nsmbu.actors(limit=32, radius=0), flush=True)
-            out = Path(nsmbu.ROOT) / ".tmp" / "game-verify" / nsmbu.name()
-            out.mkdir(parents=True, exist_ok=True)
-            print(nsmbu.screenshot(str(out / "hold.png")), flush=True)
-            raise SystemExit(0)
-    time.sleep(0.5)
-raise SystemExit("timeout waiting for arena")
+try:
+    st = nsmbu.wait_course(pack=PACK, timeout=120)
+except nsmbu.GameError as error:
+    raise SystemExit(f"timeout waiting for arena: {error}") from error
+nsmbu.wait_frames(45)
+st = nsmbu.status()
+print(f"arena up {st}", flush=True)
+print(nsmbu.actors(limit=32, radius=0), flush=True)
+out = Path(nsmbu.ROOT) / ".tmp" / "game-verify" / nsmbu.name()
+out.mkdir(parents=True, exist_ok=True)
+print(nsmbu.screenshot(str(out / "hold.png")), flush=True)
+raise SystemExit(0)

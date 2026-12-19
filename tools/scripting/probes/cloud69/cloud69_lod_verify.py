@@ -4,77 +4,22 @@
 """
 
 import hashlib
-import tempfile
-import time
-from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageEnhance
 
 import nsmbu
-from cloud_banding_69 import AREA, ENTRANCE, GOAL, PACK, write_boot_settings
 
-OUT = Path(nsmbu.ROOT) / ".tmp" / "game-verify" / nsmbu.name()
-OUT.mkdir(parents=True, exist_ok=True)
-TIGHT = (1664, 792, 2508, 1368)
-SETTINGS = Path(nsmbu.ROOT) / "nsmbu" / "sessions" / nsmbu.name() / "settings.ini"
+from _cloud69 import PACK, TIGHT, fly_to_goal, open_course, out_dir, shot, stamp
 
-
-def wait_ready(timeout=180):
-    deadline = time.monotonic() + timeout
-    last = 0.0
-    while time.monotonic() < deadline:
-        status = nsmbu.status()
-        full = nsmbu.exchange({"cmd": "status"})
-        nsmbu.pulse(status)
-        now = time.monotonic()
-        if now - last >= 2.0:
-            print(f"{status} area={full.get('area')}", flush=True)
-            last = now
-        player = status.player or {}
-        if (
-            status.pack == PACK
-            and full.get("area")
-            and abs(float(player.get("x", 0))) > 50
-            and float(player.get("y", 0)) < -200
-        ):
-            return
-        time.sleep(0.25)
-    raise SystemExit("timeout waiting for course")
-
-
-try:
-    nsmbu.close()
-except Exception:
-    pass
-time.sleep(0.5)
-(
-    Path(tempfile.gettempdir()) / "nsmbu-recomp" / f"scripting-{nsmbu.name()}.url"
-).unlink(missing_ok=True)
-write_boot_settings(SETTINGS)
-nsmbu.open(PACK, area=AREA, entrance=ENTRANCE)
-wait_ready()
-nsmbu.fail_when(nsmbu.left_pack(PACK), "left pack")
-nsmbu.settings(cheatsEnabled=True, noclip=True, superStar=False, infiniteTime=True)
-nsmbu.teleport(*GOAL)
-time.sleep(0.5)
+OUT = out_dir()
+open_course()
+fly_to_goal()
 nsmbu.settings(noclip=False)
-time.sleep(0.3)
+nsmbu.wait_frames(18)
 
-path = None
-im = None
-for _ in range(30):
-    path = Path(nsmbu.screenshot(str(OUT / f"lod_{int(time.time())}.png")))
-    try:
-        im = Image.open(path).convert("RGB")
-        if im.size == (2560, 1440):
-            break
-    except Exception:
-        pass
-    time.sleep(0.2)
-else:
-    raise SystemExit(f"bad shot {path}")
-
+written = shot(stamp("lod"))
+im = Image.open(written).convert("RGB")
 crop = im.crop(TIGHT)
 crop.save(OUT / "lod_br.png")
 ImageEnhance.Contrast(crop).enhance(2.5).save(OUT / "lod_br_contrast.png")
@@ -95,4 +40,5 @@ print(
     f"md5={hashlib.md5(crop.tobytes()).hexdigest()} cloud_hf={hf:.4f} size={im.size}",
     flush=True,
 )
+nsmbu.fail_when(nsmbu.left_pack(PACK), "left pack")
 print("done", flush=True)

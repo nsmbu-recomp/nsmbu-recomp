@@ -14,37 +14,18 @@ USAGE = "usage: nsmbu-agent py -s NAME checks/spawn_yoshi.py -- [COURSE]"
 YOSHI_PROFILE = 442
 
 
-class ActorSample:
-    """Status timers plus the actors text for the Yoshi wait."""
-
-    def __init__(self, status, text):
-        self.frame = status.frame
-        self.step = status.step
-        self.scene = status.scene
-        self.pack = status.pack
-        self.entering = status.entering
-        self.course = status.course
-        self.map = status.map
-        self.player = status.player
-        self.text = text
-
-    def __str__(self):
-        return self.text
-
-
 def wait_yoshi(timeout=10):
-    def read():
-        return ActorSample(nsmbu.status(), nsmbu.actors(limit=64, radius=3000))
-
     try:
-        sample = nsmbu.wait(
-            lambda row: f"profile={YOSHI_PROFILE} " in row.text,
+        nsmbu.wait(
+            lambda _status: nsmbu.find_profile(YOSHI_PROFILE, limit=64, radius=3000)
+            is not None,
             timeout=timeout,
             quiet=None,
-            read=read,
-            progress=lambda row: row.text,
+            progress=lambda _status: nsmbu.find_profile(
+                YOSHI_PROFILE, limit=64, radius=3000
+            ),
         )
-        return sample.text
+        return nsmbu.find_profile(YOSHI_PROFILE, limit=64, radius=3000)
     except nsmbu.GameError as error:
         text = nsmbu.actors(limit=64, radius=3000)
         log = nsmbu.log(tag="cheats", lines=20)

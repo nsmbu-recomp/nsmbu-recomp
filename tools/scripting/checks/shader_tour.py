@@ -48,17 +48,7 @@ def story_packs(folder):
     return names
 
 
-def repo_root():
-    cwd = os.getcwd()
-    if os.path.isdir(os.path.join(cwd, "tools", "lib")):
-        return cwd
-    raise SystemExit("run this from the repo root")
-
-
 def course_folder():
-    lib = os.path.join(repo_root(), "tools", "lib")
-    if lib not in sys.path:
-        sys.path.insert(0, lib)
     import game_versions
     game = game_versions.active_dir()
     folder = os.path.join(game, "content", "Common", "course_res_pack")
@@ -102,48 +92,17 @@ def refuse_env():
     return os.path.abspath(record)
 
 
-def call_status():
-    last = None
-    for _ in range(8):
-        try:
-            return nsmbu.status()
-        except nsmbu.GameError as exc:
-            last = exc
-            time.sleep(0.4)
-    raise nsmbu.GameError("status failed: {}".format(last))
-
-
 def sit(seconds):
     nsmbu.wait_frames(max(1, int(seconds * 60)))
-    return call_status()
+    return nsmbu.status()
 
 
 def reach_map():
-    """Confirm the save until the world map is the scene. Early A presses are dropped."""
+    """Confirm the save until the world map is the scene."""
     log("open")
-    print(nsmbu.open(), flush=True)
-    presses = 0
-    deadline = time.time() + 150
-    last_print = 0.0
-    while time.time() < deadline:
-        st = call_status()
-        scene = st.scene or ""
-        now = time.time()
-        if now - last_print > 2.0:
-            log("boot {}".format(st))
-            last_print = now
-        if scene == "Map":
-            nsmbu.wait_map()
-            sit(MAP_SIT_S)
-            return call_status()
-        if scene in ("FileSelect", "CourseSelect", "SaveSelect") and presses < 20:
-            nsmbu.press("A", frames=20)
-            presses += 1
-            log("menu A {} {}".format(presses, scene))
-            nsmbu.wait_frames(30)
-            continue
-        nsmbu.wait_frames(18)
-    return None
+    st = nsmbu.reach_map()
+    sit(MAP_SIT_S)
+    return nsmbu.status() if st else None
 
 
 def enter_pack(pack):
@@ -195,7 +154,7 @@ def save_part(record):
 
 
 def shaderprep():
-    lib = os.path.join(repo_root(), "tools", "shader")
+    lib = os.path.join(nsmbu.ROOT, "tools", "shader")
     if lib not in sys.path:
         sys.path.insert(0, lib)
     import shaderprep as tool
@@ -376,7 +335,6 @@ try:
                     log("tour failed")
                     raise
                 log("resume boot")
-                time.sleep(2)
                 continue
             pack = progress.get("pack")
             attempts[pack] = attempts.get(pack, 0) + 1
@@ -389,7 +347,6 @@ try:
             else:
                 start = pack
                 log("resume {}".format(start))
-            time.sleep(2)
     try:
         nsmbu.close()
     except Exception as exc:

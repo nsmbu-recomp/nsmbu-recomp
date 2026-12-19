@@ -4,19 +4,14 @@ Run checks/map_exit_open.py after this one finishes.
 
     nsmbu-agent py -s NAME checks/map_exit_walk.py
 
-nsmbu.status() now includes node_name, map_lock, map_x, and node_x.
+nsmbu.status() includes node_name, map_lock, map_x, and node_x.
 A 90-frame stick from W1M0 walks past W102 and stops on W1K1. This script uses short steps.
 """
 import json
 import os
 import re
-import sys
 import time
 
-SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TOOLS = os.path.dirname(SCRIPTS)
-sys.path.insert(0, os.path.join(TOOLS, "cli"))
-sys.path.insert(0, os.path.join(TOOLS, "lib"))
 import nsmbu
 import tmpdir
 
@@ -34,26 +29,29 @@ def log(msg):
         handle.write(line + "\n")
 
 
-def raw_status():
-    return nsmbu.exchange({"cmd": "status"})
-
-
-def read_status():
-    last = None
-    for _ in range(5):
-        try:
-            return raw_status()
-        except Exception as exc:
-            last = exc
-            log("status error: {}".format(exc))
-            time.sleep(0.3)
-    raise nsmbu.GameError("status failed: {}".format(last))
+def snap(st):
+    return {
+        "scene": st.scene,
+        "course": st.course,
+        "map": st.map,
+        "pack": st.pack,
+        "node_name": st.node_name,
+        "node": st.node,
+        "map_title": st.map_title,
+        "map_lock": st.map_lock,
+        "map_x": st.map_x,
+        "map_y": st.map_y,
+        "node_x": st.node_x,
+        "node_y": st.node_y,
+        "map_players": st.map_players,
+        "player": st.player,
+    }
 
 
 def brief(st):
     if not st:
         return "none"
-    player = st.get("player")
+    player = st.player
     if isinstance(player, dict):
         shown = "({},{},{})".format(player.get("x"), player.get("y"), player.get("z"))
     else:
@@ -64,42 +62,34 @@ def brief(st):
         "map_x={map_x} map_y={map_y} node_x={node_x} node_y={node_y} "
         "players={players} player={player}"
     ).format(
-        frame=st.get("frame"),
-        scene=st.get("scene"),
-        course=st.get("course"),
-        map=st.get("map"),
-        node=st.get("node_name"),
-        idx=st.get("node"),
-        title=st.get("map_title"),
-        lock=st.get("map_lock"),
-        map_x=st.get("map_x"),
-        map_y=st.get("map_y"),
-        node_x=st.get("node_x"),
-        node_y=st.get("node_y"),
-        players=st.get("map_players"),
+        frame=st.frame,
+        scene=st.scene,
+        course=st.course,
+        map=st.map,
+        node=st.node_name,
+        idx=st.node,
+        title=st.map_title,
+        lock=st.map_lock,
+        map_x=st.map_x,
+        map_y=st.map_y,
+        node_x=st.node_x,
+        node_y=st.node_y,
+        players=st.map_players,
         player=shown,
     )
 
 
 def wait_frames(n, timeout=30):
     nsmbu.wait_frames(n, timeout=timeout)
-    return read_status()
-
-
-def player_dict(st):
-    return isinstance(st.get("player"), dict)
-
-
-def course_up(st):
-    return bool(st.get("course")) and player_dict(st)
+    return nsmbu.status()
 
 
 def map_settled(st):
     try:
-        players = int(st.get("map_players"))
+        players = int(st.map_players)
     except (TypeError, ValueError):
         players = 0
-    return bool(st.get("map")) and bool(st.get("node_name")) and players >= 1
+    return bool(st.map) and bool(st.node_name) and players >= 1
 
 
 def course_pack(name):
@@ -123,7 +113,7 @@ def num(value):
 def shot(path, st):
     log(
         "judge scene={} course={} map={} then {}".format(
-            st.get("scene"), st.get("course"), st.get("map"), path
+            st.scene, st.course, st.map, path
         )
     )
     print(nsmbu.status(), flush=True)
@@ -142,33 +132,33 @@ def save_results():
 def note_step(label, st):
     row = {
         "label": label,
-        "node_name": st.get("node_name"),
-        "node": st.get("node"),
-        "map_title": st.get("map_title"),
-        "map_lock": st.get("map_lock"),
-        "map_x": st.get("map_x"),
-        "map_y": st.get("map_y"),
-        "node_x": st.get("node_x"),
-        "node_y": st.get("node_y"),
+        "node_name": st.node_name,
+        "node": st.node,
+        "map_title": st.map_title,
+        "map_lock": st.map_lock,
+        "map_x": st.map_x,
+        "map_y": st.map_y,
+        "node_x": st.node_x,
+        "node_y": st.node_y,
     }
     results["walk"].append(row)
     log("{} {}".format(label, brief(st)))
-    return course_pack(st.get("node_name"))
+    return course_pack(st.node_name)
 
 
 def creep(x, y, steps, frames, label):
-    last = read_status()
+    last = nsmbu.status()
     stalled = 0
     for index in range(steps):
-        before_x = num(last.get("map_x"))
-        before_y = num(last.get("map_y"))
+        before_x = num(last.map_x)
+        before_y = num(last.map_y)
         nsmbu.stick(x, y, frames=frames)
         last = wait_frames(frames + 6)
         pack = note_step("{} {}".format(label, index + 1), last)
         if pack:
             return last, pack
-        after_x = num(last.get("map_x"))
-        after_y = num(last.get("map_y"))
+        after_x = num(last.map_x)
+        after_y = num(last.map_y)
         moved = False
         if before_x is not None and after_x is not None and abs(after_x - before_x) > 8:
             moved = True
@@ -177,12 +167,12 @@ def creep(x, y, steps, frames, label):
         if not moved:
             stalled += 1
             if stalled >= 2:
-                log("{} stalled on {}".format(label, last.get("node_name")))
+                log("{} stalled on {}".format(label, last.node_name))
                 return last, None
         else:
             stalled = 0
         # W102 is the known course at x=-4960 on this road. Stop there and let the node catch up.
-        if after_x is not None and -5080 <= after_x <= -4860 and abs((num(last.get("map_y")) or 0) - 57.53) < 30:
+        if after_x is not None and -5080 <= after_x <= -4860 and abs((num(last.map_y) or 0) - 57.53) < 30:
             log("pause near W102 x")
             last = wait_frames(60)
             pack = note_step("{} pause".format(label), last)
@@ -194,12 +184,7 @@ def creep(x, y, steps, frames, label):
 def reach_map():
     log("open()")
     print(nsmbu.open(), flush=True)
-    first = read_status()
-    results["boot_pid"] = first.get("pid")
-    try:
-        results["exe"] = os.readlink("/proc/{}/exe".format(int(first["pid"])))
-    except Exception as exc:
-        results["exe_error"] = str(exc)
+    first = nsmbu.status()
     log("listening {}".format(brief(first)))
 
     a_presses = 0
@@ -207,8 +192,8 @@ def reach_map():
     deadline = time.time() + 150
     reached = False
     while time.time() < deadline:
-        st = read_status()
-        scene = st.get("scene") or ""
+        st = nsmbu.status()
+        scene = st.scene or ""
         log("boot {}".format(brief(st)))
         if scene == "FileSelect" and a_presses < 4:
             nsmbu.press("A", frames=20)
@@ -235,17 +220,17 @@ def reach_map():
             continue
         wait_frames(18)
     if not reached:
-        st = read_status()
+        st = nsmbu.status()
         results["stop"] = "scene stayed Boot or empty: {}".format(brief(st))
-        results["last"] = st
+        results["last"] = snap(st)
         return None
 
     nsmbu.wait_map(timeout=60)
     st = wait_frames(90)
-    results["map_start"] = st
+    results["map_start"] = snap(st)
     log("map start {}".format(brief(st)))
-    if st.get("node_name") != "W1M0":
-        results["stop"] = "expected W1M0, found {!r}".format(st.get("node_name"))
+    if st.node_name != "W1M0":
+        results["stop"] = "expected W1M0, found {!r}".format(st.node_name)
         return None
     log("confirmed W1M0")
     return st
@@ -280,16 +265,16 @@ def enter_course():
         print(nsmbu.status(), flush=True)
         try:
             nsmbu.wait_course(timeout=2)
-            entered = read_status()
+            entered = nsmbu.status()
             break
         except nsmbu.GameError:
             continue
     if not entered:
         remain = max(5.0, deadline - time.time())
         nsmbu.wait_course(timeout=remain)
-        entered = read_status()
+        entered = nsmbu.status()
     results["manual_a_presses"] = presses
-    results["manual_course"] = entered
+    results["manual_course"] = snap(entered)
     log("manual course {}".format(brief(entered)))
     print(nsmbu.status(), flush=True)
     return entered
@@ -306,11 +291,11 @@ def settle_exit(label):
 
 
 def course_still(st):
-    return bool(st.get("course")) and isinstance(st.get("player"), dict)
+    return bool(st.course) and isinstance(st.player, dict)
 
 
 def player_xy(st):
-    player = st.get("player")
+    player = st.player
     if not isinstance(player, dict):
         return None
     try:
@@ -332,25 +317,25 @@ def menu_quit(label):
     A opens the map prompt. That prompt starts on Cancel. Right selects OK, then A.
     """
     wait_frames(90)
-    before = player_xy(read_status())
+    before = player_xy(nsmbu.status())
     log("pause {}".format(label))
     nsmbu.press("Plus", frames=10)
     wait_frames(90)
-    if moved_far(before, player_xy(read_status())):
+    if moved_far(before, player_xy(nsmbu.status())):
         raise TimeoutError("plus did not open the pause menu")
-    shot(os.path.join(OUT, "{}-pause.png".format(label)), read_status())
+    shot(os.path.join(OUT, "{}-pause.png".format(label)), nsmbu.status())
     nsmbu.stick(0, -1, frames=12)
     wait_frames(30)
-    shot(os.path.join(OUT, "{}-quit.png".format(label)), read_status())
+    shot(os.path.join(OUT, "{}-quit.png".format(label)), nsmbu.status())
     nsmbu.press("A", frames=16)
     wait_frames(70)
-    shot(os.path.join(OUT, "{}-prompt.png".format(label)), read_status())
+    shot(os.path.join(OUT, "{}-prompt.png".format(label)), nsmbu.status())
     nsmbu.press("Right", frames=12)
     wait_frames(25)
     nsmbu.press("A", frames=16)
     log("menu confirm {}".format(label))
     nsmbu.wait_map(timeout=20)
-    st = read_status()
+    st = nsmbu.status()
     if course_still(st):
         raise TimeoutError("{} still in course {}".format(label, brief(st)))
     return st
@@ -363,9 +348,9 @@ def capture_exit(label, png):
     st = settle_exit(label + "-exit")
     path = os.path.join(OUT, png)
     shot(path, st)
-    st = read_status()
+    st = nsmbu.status()
     log("{} settled {}".format(label, brief(st)))
-    return st
+    return snap(st)
 
 
 def capture_moved(label, png):
@@ -374,9 +359,9 @@ def capture_moved(label, png):
     st = wait_frames(100)
     path = os.path.join(OUT, png)
     shot(path, st)
-    st = read_status()
+    st = nsmbu.status()
     log("{} moved {}".format(label, brief(st)))
-    return st
+    return snap(st)
 
 
 try:
@@ -386,11 +371,11 @@ try:
         found, pack = walk_to_course(start)
         save_results()
         if pack:
-            results["course_node"] = found
+            results["course_node"] = snap(found)
             results["pack"] = pack
-            log("course node {} pack {}".format(found.get("node_name"), pack))
+            log("course node {} pack {}".format(found.node_name, pack))
             wait_frames(30)
-            shot(os.path.join(OUT, "course-node.png"), read_status())
+            shot(os.path.join(OUT, "course-node.png"), nsmbu.status())
 
             enter_course()
             results["manual_exit"] = capture_exit("manual", "manual-exit.png")
@@ -405,8 +390,9 @@ except Exception as exc:
     log("ERROR {}: {}".format(type(exc).__name__, exc))
     results["error"] = "{}: {}".format(type(exc).__name__, exc)
     try:
-        results["last"] = read_status()
-        log("last {}".format(brief(results["last"])))
+        last = nsmbu.status()
+        results["last"] = snap(last)
+        log("last {}".format(brief(last)))
     except Exception as late:
         results["last_error"] = str(late)
 finally:
