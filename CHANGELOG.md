@@ -8,6 +8,8 @@ Each update opens with a short summary, then New, Changed, and Fixed.
 
 ## [Unreleased]
 
+## [0.16.1] - 2026-12-19
+
 The GamePad world map keeps its HUD and course pane in 1 Player, the GamePad window starts shown, Boost Mode A opens the course on the TV, the game asks which controller to use, Boost Mode touch works when the GamePad is not player 1, Windows setup can get the compiler when the secure connection check fails (#142), and setup can unpack the compiler when a leftover compiler folder is locked (#143).
 Sprites, backgrounds, and menus stay correct after a pipe exit, a level finish, death, or a return to the world map on phones with low memory (#137).
 
@@ -808,7 +810,8 @@ The download is the program and the installer. The first start builds the game f
 
 - **The TV and the GamePad show their pictures together,** on one refresh of the screen.
 
-[Unreleased]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.16.0...HEAD
+[Unreleased]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.16.1...HEAD
+[0.16.1]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.16.0...v0.16.1
 [0.16.0]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.15.1...v0.16.0
 [0.15.1]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.14.0...v0.15.0
