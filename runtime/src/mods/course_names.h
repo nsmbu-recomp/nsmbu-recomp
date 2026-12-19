@@ -4,7 +4,7 @@
 
 namespace mods::packages {
 
-// English course titles keyed by pack token. Unknown packs return empty.
+// English pack names keyed by pack token. Unknown packs return empty.
 std::string_view course_english_name(std::string_view pack);
 
 }

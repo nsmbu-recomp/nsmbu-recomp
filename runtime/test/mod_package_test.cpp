@@ -1,5 +1,6 @@
 #include "mods/packages.h"
 #include "mods/content.h"
+#include "mods/course_names.h"
 #include <cassert>
 #include <cstdlib>
 #include <string>
@@ -17,6 +18,7 @@ void env(const char* key, const char* value) {
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <iterator>
 #include <chrono>
 namespace {
 mods::packages::View view(const std::string& id) {for(auto v:mods::packages::list())if(v.id==id)return v;return {};}
@@ -212,22 +214,87 @@ int main(int argc, char** argv) {
     std::ofstream(game_packs/"content"/"Common"/"course_res_pack"/"1-1.szs")<<"Yaz0stock-1-1";
     std::ofstream(game_packs/"content"/"Common"/"course_res_pack"/"1-2.szs")<<"Yaz0stock-1-2";
     mods::content::set_game_root(game_packs);
+    std::ofstream(game_packs/"content"/"Common"/"course_res_pack"/"1-25.szs")<<"Yaz0stock-1-25";
+    std::ofstream(game_packs/"content"/"Common"/"course_res_pack"/"1-39.szs")<<"Yaz0stock-1-39";
+    std::ofstream(game_packs/"content"/"Common"/"course_res_pack"/"11-1.szs")<<"Yaz0stock-11-1";
+    std::ofstream(game_packs/"content"/"Common"/"course_res_pack"/"12-1.szs")<<"Yaz0stock-12-1";
     auto packs=list_course_packs();
-    assert(packs.size()==2&&packs[0].token=="1-1"&&packs[0].name.find("Acorn Plains Way")!=std::string::npos);
+    assert(packs.size()==6&&packs[0].token=="1-1"&&packs[0].name.find("Acorn Plains Way")!=std::string::npos);
+    assert(course_english_name("2-3")=="Fire Snake Cavern");
+    assert(course_english_name("1-25")=="Acorn Plains Toad House");
+    assert(course_english_name("1-39")=="Title Screen");
+    assert(course_english_name("11-1")=="Coin Courses-1");
+    assert(course_english_name("12-1")=="The Boo Ballet");
+    assert(course_english_name("18-8")=="Piranha Plant Hideaway");
+    bool named_house=false,named_title=false,named_coin=false,named_challenge=false;
+    for(const auto& pack:packs){
+        if(pack.token=="1-25"&&pack.name.find("Acorn Plains Toad House")!=std::string::npos)named_house=true;
+        if(pack.token=="1-39"&&pack.name.find("Title Screen")!=std::string::npos)named_title=true;
+        if(pack.token=="11-1"&&pack.name.find("Coin Courses-1")!=std::string::npos)named_coin=true;
+        if(pack.token=="12-1"&&pack.name.find("The Boo Ballet")!=std::string::npos)named_challenge=true;
+    }
+    assert(named_house&&named_title&&named_coin&&named_challenge);
     std::string created;
-    assert(create_level_mod("1-1","",error,&created));
-    assert(created=="level-1-1");
-    assert(fs::is_regular_file(root/"storage"/"mods"/"level-1-1"/"content"/"Common"/"course_res_pack"/"1-1.szs"));
-    {auto v=view("level-1-1");assert(v.kind=="content"&&v.enabled&&v.active&&!v.restart_required);
+    assert(!create_level_mod("",error,&created));
+    assert(!create_level_mod("Bad","","1.2","",error,&created));
+    assert(create_level_mod("World 1","Ann","1.2.3","A world pack",error,&created));
+    assert(created=="world-1");
+    assert(fs::is_directory(root/"storage"/"mods"/"world-1"/"content"/"Common"/"course_res_pack"));
+    {auto v=view("world-1");assert(v.kind=="content"&&v.enabled&&v.active&&!v.restart_required);
+        assert(v.files.empty());assert(!v.watch_levels);
+        assert(v.name=="World 1"&&v.author=="Ann"&&v.version=="1.2.3"&&v.description=="A world pack");}
+    {
+        std::ifstream in(root/"storage"/"mods"/"world-1"/"manifest.json");
+        std::string text((std::istreambuf_iterator<char>(in)),std::istreambuf_iterator<char>());
+        assert(text.find("\"author\": \"Ann\"")!=std::string::npos);
+        assert(text.find("\"description\": \"A world pack\"")!=std::string::npos);
+        assert(text.find("\"version\": \"1.2.3\"")!=std::string::npos);
+    }
+    assert(add_level_mod("world-1","1-1",error));
+    assert(fs::is_regular_file(root/"storage"/"mods"/"world-1"/"content"/"Common"/"course_res_pack"/"1-1.szs"));
+    {auto v=view("world-1");
         bool listed=false;for(const auto& file:v.files)if(file.guest=="common/course_res_pack/1-1.szs")listed=true;
-        assert(listed);}
+        assert(listed);assert(!v.watch_levels);}
     auto mapped=mods::content::replacement("/vol/content/Common/course_res_pack/1-1.szs");
-    assert(mapped.find("level-1-1")!=std::string::npos);
-    assert(!create_level_mod("1-1","Again",error,&created));
-    assert(error.find("level-1-1")!=std::string::npos||error.find("already replaces")!=std::string::npos);
-    assert(enable("level-1-1",false,error));
-    assert(create_level_mod("1-1","Second",error,&created));
-    assert(created=="level-1-1-2");
+    assert(mapped.find("world-1")!=std::string::npos);
+    {
+        auto pack_path=root/"storage"/"mods"/"world-1"/"content"/"Common"/"course_res_pack"/"1-1.szs";
+        std::string pending;
+        frame(0);
+        std::ofstream(pack_path,std::ios::app)<<"x";
+        fs::last_write_time(pack_path,fs::last_write_time(pack_path)+std::chrono::seconds(1));
+        frame(0);
+        assert(!take_level_reload(pending));
+        assert(set_level_watch("world-1",true,error));
+        assert(view("world-1").watch_levels);
+        std::ofstream(pack_path,std::ios::app)<<"y";
+        fs::last_write_time(pack_path,fs::last_write_time(pack_path)+std::chrono::seconds(1));
+        frame(0);
+        assert(take_level_reload(pending)&&pending=="1-1");
+        assert(set_level_watch("world-1",false,error));
+        assert(!view("world-1").watch_levels);
+    }
+    assert(add_level_mod("world-1","1-2",error));
+    assert(fs::is_regular_file(root/"storage"/"mods"/"world-1"/"content"/"Common"/"course_res_pack"/"1-2.szs"));
+    {auto v=view("world-1");
+        bool one=false,two=false;
+        for(const auto& file:v.files){
+            if(file.guest=="common/course_res_pack/1-1.szs")one=true;
+            if(file.guest=="common/course_res_pack/1-2.szs")two=true;
+        }
+        assert(one&&two);}
+    mapped=mods::content::replacement("/vol/content/Common/course_res_pack/1-2.szs");
+    assert(mapped.find("world-1")!=std::string::npos);
+    assert(!add_level_mod("world-1","1-2",error));
+    assert(error.find("already has")!=std::string::npos);
+    assert(create_level_mod("Again",error,&created));
+    assert(created=="again");
+    assert(!add_level_mod("again","1-1",error));
+    assert(error.find("World 1")!=std::string::npos||error.find("already replaces")!=std::string::npos);
+    assert(enable("world-1",false,error));
+    assert(add_level_mod("again","1-1",error));
+    assert(create_level_mod("Second",error,&created));
+    assert(created=="second");
     mods::content::set_game_root({});
 
     auto large_dir=root/"LargeFile";fs::create_directories(large_dir/"content");

@@ -8,16 +8,24 @@ Each update opens with a short summary, then New, Changed, and Fixed.
 
 ## [Unreleased]
 
-Settings → Mods can copy a stock level into a new mod and open that copy in Pyamoto, and the Mods tab is shorter.
+Settings → Mods can create an empty mod from a dialog for name, author, version, and description, add stock levels inside it, open each copy in Pyamoto, and show an English name for every stock level.
+**Reload on save** starts off.
+When it is on, a save reloads the live course in place and skips the world-map transition.
 
 ### New
 
-- **New level mod.**
-  **Settings → Mods** has **New level mod**.
-  Pick a level from your game files.
-  The game copies that level into the mods folder and turns the new mod on.
-  On desktop, **Open in Pyamoto** opens the copied level.
-  After you save, the live course reloads that pack.
+- **New mod.**
+  **Settings → Mods** has **New mod**.
+  A dialog asks for **Name**, **Author**, **Version**, and **Description**.
+  **Create** writes an empty content mod with those values and turns it on.
+  **Add level** inside that mod copies a stock level from your game files.
+  The expanded row lists every level in that mod, with the English name beside the pack token.
+  On desktop, **Open** opens that copied level.
+  **Reload on save** sits under the mod and starts off.
+  Turn it on to reload the live course when you save that pack.
+  The reload stays in place.
+  The world-map transition does not play.
+  **Reload** does the same reload.
 
 ### Changed
 

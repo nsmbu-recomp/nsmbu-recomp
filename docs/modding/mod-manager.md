@@ -48,39 +48,47 @@ Disable a graphics pack and restart before replacing or removing its folder.
 Replace the same folder id while disabled to update.
 Configuration is preserved by ID.
 
-### New level mod
+### New mod
 
-On desktop, **New level mod** lists every `.szs` under `content/Common/course_res_pack` in the active dump.
-Each row shows the pack token and the English name when [level and map names](../game/world/levels.md) has one.
-A pack with no English name shows the token alone.
+On desktop, **New mod** opens a dialog for **Name**, **Author**, **Version**, and **Description**.
+**Name** starts as **Level mod**.
+**Version** starts as `1.0.0`.
+**Create** writes an empty content mod with those values, enables it, and remounts content.
+The Mods tab expands the new row.
+**Cancel** closes the dialog and writes nothing.
+**Add level** sits under the list of levels in that row.
+The picker lists every `.szs` under `content/Common/course_res_pack` in the active dump that is not already in this mod.
+Each row shows the pack token and the English name from [level and map names](../game/world/levels.md).
 The first cut uses the active NSMBU dump on USA or Europe.
 New Super Luigi U packs under `content/RDashRes` are not listed.
-
-Pick one pack.
-The name field defaults to the pack token and the English name.
-**Create** writes a new content package, copies the stock `.szs`, enables the package, and remounts content.
+**Add** copies that stock `.szs` into the mod folder.
 The dump file stays unchanged.
 
-Example for pack `1-1`:
+Example for a mod named **Level mod** after packs `1-1` and `1-2` are added:
 
 ```text
-mods/level-1-1/
+mods/level-mod/
   manifest.json
   content/Common/course_res_pack/1-1.szs
+  content/Common/course_res_pack/1-2.szs
 ```
 
-The `id` is `level-1-1`.
-If that folder already exists, the next id is `level-1-1-2`.
-If another enabled package already replaces that guest path, create refuses and names the other package.
+The `id` is a slug of the mod name, such as `level-mod`.
+If that folder already exists, the next id is `level-mod-2`.
+If another enabled package already replaces that guest path, add refuses and names the other package.
 
-After create, the Mods tab expands the new row and lists the copied level.
-**Open in Pyamoto** opens the copied `.szs`, not the dump file.
+The expanded row lists every level in that collection.
+**Open** opens that copied `.szs`, not the dump file.
 The editor is resolved from a saved `pyamotoPath`, then `pyamoto` on `PATH`, then a desktop entry or AppImage.
 If Pyamoto is missing, the mod stays and the tab shows the copied path.
-Android and iOS hide **New level mod** and **Open in Pyamoto**.
+Android and iOS hide **New mod**, **Add level**, and the Pyamoto buttons.
 
-When the live course is that pack, a save of the copied `.szs` queues a reload.
-**Reload level** is the manual path.
+**Reload on save** sits under the expanded mod and starts off.
+When it is off, a save of the copied `.szs` does not reload the live course.
+When it is on and the live course is that pack, a save reloads the course in place.
+The world-map transition does not play.
+**Reload** is the manual path for that pack.
+If the in-place reload cannot run, the game leaves the course and enters it again.
 If Mario is on the world map, the next course enter reads the new bytes.
 
 `mods.json` stores package toggles in top-level `enabled` and option values in top-level `config`.
@@ -123,7 +131,8 @@ Kind-specific fields:
 | `cemu_dir` | `cemu` | [cemu.md](cemu.md) |
 | `content_dir` | `content` | Folder of replacement files, relative to the package root |
 
-A content package needs `content_dir` and at least one file.
+A content package needs `content_dir`.
+The folder can start empty.
 Content packages do not support dependencies or runtime options yet.
 Two enabled content packs cannot replace the same guest path.
 
@@ -135,7 +144,8 @@ Online downloads and catalogues are outside this manager.
 A package is a folder, or a ZIP archive of that folder's contents renamed to `.nsmbumod`, with `manifest.json` at its root.
 Packages you publish must not contain game files.
 Cemu packs and content packs are copied locally by the player into the mods folder.
-A level mod created from **New level mod** copies one stock pack from the player's dump.
+A level mod created from **New mod** starts empty.
+**Add level** copies stock packs from the player's dump into that content folder.
 See [cemu.md](cemu.md).
 
 ## Validation
@@ -145,7 +155,11 @@ A package that names `builtin:` fails to install.
 The next save drops leftover nested-profile and `builtins` keys.
 The same test installs synthetic Cemu packs: preset validation and the restart-only lifecycle.
 Content packs install, remount without a restart, and list replacement files on `View`.
-`create_level_mod` copies a stock pack, remounts it, refuses a second enabled owner of that path, and writes `level-1-1-2` after the first pack is disabled.
+`create_level_mod` writes an empty named collection and remounts it.
+The create call stores name, author, version, and description in `manifest.json`.
+`add_level_mod` copies a stock pack into that folder, lists the replacement on `View`, and refuses a second enabled owner of that path.
+A new mod starts with `watch_levels` off.
+A file change then does not queue a reload until `set_level_watch` turns that flag on.
 Install of native, guest, Lua, and settings kinds in the host test is asserted to fail.
 
 `mod_cemu_startup` and `mod_cemu_backend` start the manager on prepared storage and check startup activation.

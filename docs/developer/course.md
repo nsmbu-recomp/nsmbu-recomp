@@ -542,7 +542,8 @@ It holds for each block a pointer, a byte size, and an entry count (`mBlock`, `m
 It opens `Common/course_res_pack/1-5.szs` through the runtime file device.
 Replacing that `.szs` on disk loads a modified level.
 A content pack on the Mods tab can replace the same guest path.
-**New level mod** copies the stock pack into `mods/level-<pack>/content/Common/course_res_pack/<pack>.szs`.
+**New mod** asks for name, author, version, and description, then writes an empty content folder at `mods/<id>/content/Common/course_res_pack/`.
+**Add level** copies a stock pack into that folder as `<pack>.szs`.
 See [mod manager](../modding/mod-manager.md).
 
 ## Custom course channel: save device `course/course%d.bin`

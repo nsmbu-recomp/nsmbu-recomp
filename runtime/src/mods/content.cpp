@@ -228,7 +228,7 @@ Files index(const fs::path& directory){
         require(archive::relative_path(relative),"Invalid content path");
         require(out.emplace(lower(relative),e.path().string()).second,"Duplicate content path (case insensitive)");
     }
-    require(!out.empty(),"Content mod contains no files");return out;
+    return out;
 }
 void activate(Files files){
     std::lock_guard guard(map_mu);

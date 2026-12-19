@@ -25,7 +25,7 @@ Sources: [NSMBU manual — Story, Challenges, Boost Rush, Coin Battle](https://c
 | `11-1`, `12-3`, `18-8` | **not** supported (world number must be a single digit `1`–`9`) |
 | `title`, `map`, `fileselect` | place keywords in [scripting.md](../script/scripting.md) |
 
-Challenge and coin archives still live under `content/Common/course_res_pack/` (see [levels.md — Special packs](../world/levels.md#special-packs-not-overworld-stages)).
+Challenge and coin archives still live under `content/Common/course_res_pack/` (see [levels.md — Special packs](../world/levels.md#special-packs)).
 Boot them through the in-game mode menus, not `goto("11-1")`.
 
 `shader_tour.py` only walks packs `goto` accepts (worlds 1–9).
@@ -50,7 +50,7 @@ Collectibles and midway flags: [progress.md](progress.md).
 | Pack prefix | Manual category | Examples in filenames |
 | --- | --- | --- |
 | `12-*` | Time Attack | The Boo Ballet, Full Speed Ahead |
-| `13-*` | Coin Collection | Triple Jump for Coins, 200 Clifftop Coins |
+| `13-*` | Coin Collection | Triple-Jump for Coins, 200 Clifftop Coins |
 | `14-*` | 1-Up Rally | Stone-Eye Koopas, Penguin Bowling |
 | `15-*` | Special | Mole to Goal Returns, Bubble Up |
 | `16-*` | Boost Mode (two players) | Fuzzy Alert!, Icicle Falls |
@@ -74,7 +74,9 @@ Unlock packs by story progress (manual).
 ## Coin Battle
 
 **Compete for the most coins** (2–5 players).
-Pack files use prefix **`11-1` … `11-8`** (display **Coin-1** … **Coin-8** on [Zenith file list](https://zenith.nsmbu.net/wiki/Filesystem/content/Common/course_res_pack)).
+Pack files use prefix **`11-1` … `11-8`**.
+The Mods tab shows **Coin Courses-1** … **Coin Courses-8**.
+The [Zenith file list](https://zenith.nsmbu.net/wiki/Filesystem/content/Common/course_res_pack) uses **Coin-1** … **Coin-8**.
 **Coin Edit** layouts save only inside this mode.
 
 Scripts cannot `goto` these tokens today.

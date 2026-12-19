@@ -1,7 +1,8 @@
 # Modding
 
 The Mods tab installs Cemu graphics packs, shader packs, and content packs that replace game files.
-**New level mod** copies one stock course pack into a new content mod.
+**New mod** opens a dialog, then creates an empty content mod.
+**Add level** inside that mod copies stock course packs into it.
 
 ## Install a pack
 

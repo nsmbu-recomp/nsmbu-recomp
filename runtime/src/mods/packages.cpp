@@ -33,6 +33,7 @@ struct Manifest {
     std::vector<Option> options;
     std::shared_ptr<cemu::Pack> graphics;
     content::Files files;
+    std::string content_dir;
 };
 struct Record {Manifest manifest;fs::path path;bool active=false,loading=false;std::string status,error;Value startup_config;};
 std::mutex mutex;
@@ -89,6 +90,40 @@ std::string course_label(const std::string& pack){
     if(english.empty())return pack;
     return pack+" "+std::string(english);
 }
+std::string slug_id(std::string name){
+    for(char& c:name)if(c>='A'&&c<='Z')c+='a'-'A';
+    for(char& c:name)if(!((c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='-'||c=='_'))c='-';
+    while(!name.empty()&&name.front()=='-')name.erase(name.begin());
+    while(!name.empty()&&name.back()=='-')name.pop_back();
+    if(name.size()>55)name.resize(55);
+    while(!name.empty()&&name.back()=='-')name.pop_back();
+    return name;
+}
+fs::path stock_course_pack(const std::string& pack){
+    require(pack_token_ok(pack),"Pick a level pack");
+    auto game=content::game_root();
+    require(!game.empty(),"Game folder is not set");
+    auto source=game/"content"/"Common"/"course_res_pack"/(pack+".szs");
+    require(fs::is_regular_file(source)&&!fs::is_symlink(source),"Stock level pack is missing");
+    require(fs::file_size(source)<=archive::kFileLimit,"Stock level pack is oversized");
+    std::ifstream input(source,std::ios::binary);char magic[4]{};input.read(magic,4);
+    require(std::string(magic,4)=="SARC"||std::string(magic,4)=="Yaz0","Stock level pack is not a SARC/Yaz0 archive");
+    return source;
+}
+void refuse_owned_pack(const std::string& pack,const std::string& skip_id){
+    auto guest=course_guest_path(pack);
+    for(const auto& [id,record]:records){
+        if(id==skip_id||!wanted(id)||record.manifest.kind!="content")continue;
+        if(record.manifest.files.contains(guest))
+            throw std::runtime_error(record.manifest.name+" already replaces "+pack);
+    }
+}
+void copy_pack_into(const fs::path& folder,const std::string& content_dir,const std::string& pack){
+    require(!content_dir.empty()&&archive::relative_path(content_dir),"Invalid content directory");
+    auto dest_dir=folder/content_dir/"Common"/"course_res_pack";
+    fs::create_directories(dest_dir);
+    fs::copy_file(stock_course_pack(pack),dest_dir/(pack+".szs"));
+}
 content::Files enabled_content_files(const std::set<std::string>& enabled){
     content::Files files;
     auto sequence=order(enabled);
@@ -127,7 +162,6 @@ void index_content_dir(Manifest& m,const fs::path& path,const std::string& folde
     auto checked=path;for(const auto& part:fs::path(folder)){checked/=part;require(!fs::is_symlink(checked),"Content paths may not use symlinks");}
     m.files=content::index(path/folder);
 }
-bool has_content_files(const Manifest& m){return !m.files.empty();}
 Manifest manifest(const fs::path& path,Value v){
     require(v.type==Value::Object,"Manifest must be an object");
     Manifest m;m.id=string_field(v,"id",false,64);require(id_ok(m.id),"Invalid mod ID");
@@ -152,8 +186,9 @@ Manifest manifest(const fs::path& path,Value v){
         auto schema=cemu::options(*m.graphics);if(v.get("options").type==Value::Null)v["options"]=schema;else require(v.get("options")==schema,"Cemu preset options do not match rules.txt");
     } else {
         auto folder=string_field(v,"content_dir",true,512);
-        if(!folder.empty())index_content_dir(m,path,folder);
-        require(has_content_files(m),"Content package requires a content_dir with files");
+        m.content_dir=folder;
+        require(!folder.empty(),"Content package requires a content_dir");
+        index_content_dir(m,path,folder);
     }
     const auto& deps=v.get("dependencies");require(deps.type==Value::Null||deps.type==Value::Array,"Dependencies must be an array");
     for(const auto& dep:deps.array){Requirement r;r.id=string_field(dep,"id",false,80);r.version=string_field(dep,"minimum_version",true,64);if(r.version.empty())r.version="0.0.0";version(r.version);require(!r.id.starts_with("builtin:"),"Unknown built-in mod: "+r.id);require(id_ok(r.id),"Invalid dependency ID");m.dependencies.push_back(r);}
@@ -178,7 +213,7 @@ bool wanted(const std::string& id){const auto& v=database.get("enabled").get(id)
 Value config(const Manifest& m){Value out;out.type=Value::Object;for(const auto& o:m.options){const auto& saved=database.get("config").get(m.id).get(o.id);Value v=valid_option(o,saved)?saved:o.default_value;if(o.type=="number"&&v.type==Value::Number)v.number=snap_number(o,v.number);out[o.id]=v;}return out;}
 void strip_legacy(){database.object.erase("active");database.object.erase("profiles");database.object.erase("builtins");database.object.erase("builtin_options");}
 void save(){if(!ready)return;strip_legacy();fs::create_directories(root);auto tmp=root/"mods.json.tmp";std::ofstream f(tmp,std::ios::binary|std::ios::trunc);f<<json::dump(database,2)<<'\n';f.close();require(bool(f)&&host::replace_file(tmp.string(),(root/"mods.json").string()),"Cannot save mods.json");std::error_code ec;fs::remove(root/"profiles.json",ec);}
-void defaults(){database=Value{};database["format_version"]=1;database["hot_reload"]=false;database["enabled"].type=Value::Object;}
+void defaults(){database=Value{};database["format_version"]=1;database["hot_reload"]=false;database["enabled"].type=Value::Object;database["watch_levels"].type=Value::Object;}
 void normalize_database(){
     require(database.get("format_version").type==Value::Number&&database.get("format_version").number==1,"Unsupported mods.json format");
     if(database.get("profiles").type==Value::Object&&!database.get("profiles").object.empty()){
@@ -196,6 +231,7 @@ void normalize_database(){
     }
     if(database.get("enabled").type!=Value::Object)database["enabled"].type=Value::Object;
     if(database.get("config").type!=Value::Object)database["config"].type=Value::Object;
+    if(database.get("watch_levels").type!=Value::Object)database["watch_levels"].type=Value::Object;
     if(database.get("hot_reload").type!=Value::Bool)database["hot_reload"]=false;
     strip_legacy();
 }
@@ -364,6 +400,8 @@ void watch_level_files(){
     std::map<std::string,fs::file_time_type> next;
     for(const auto& [id,record]:records){
         if(!record.active||record.manifest.kind!="content")continue;
+        const auto& watch=database.get("watch_levels").get(id);
+        bool watching=watch.type==Value::Bool&&watch.boolean;
         for(const auto& [guest,host]:record.manifest.files){
             if(guest.rfind("common/course_res_pack/",0)!=0||!guest.ends_with(".szs"))continue;
             std::error_code ec;
@@ -371,12 +409,11 @@ void watch_level_files(){
             if(ec)continue;
             next[host]=stamp;
             auto prev=watched_levels.find(host);
-            if(prev!=watched_levels.end()&&prev->second!=stamp){
+            if(watching&&prev!=watched_levels.end()&&prev->second!=stamp){
                 auto name=fs::path(guest).stem().string();
                 if(pack_token_ok(name))pending_level_reload=name;
             }
         }
-        (void)id;
     }
     watched_levels=std::move(next);
 }
@@ -438,7 +475,7 @@ void initialize(){
     }catch(const std::exception& e){last_problem=e.what();ready=false;records.clear();fprintf(stderr,"[mod-manager] %s\n",e.what());}
 }
 std::string directory(){std::lock_guard guard(mutex);return ready?(root/"mods").string():"";}
-std::vector<View> list(){std::lock_guard guard(mutex);std::vector<View> out;for(const auto& [id,r]:records){const auto& m=r.manifest;View v;v.id=id;v.name=m.name;v.version=m.version;v.author=m.author;v.description=m.description;v.kind=m.kind;v.folder=r.path.string();v.restart_required=content_lifecycle(m);v.enabled=wanted(id);v.active=r.active;v.compatible=m.problem.empty();v.reason=m.problem.empty()?r.error:m.problem;v.status=r.status;if(m.graphics){auto diagnostics=cemu::runtime_status(id);if(!diagnostics.empty())v.status+=". "+diagnostics;}v.options=m.options;auto cfg=config(m);v.pending_restart=v.restart_required&&(v.enabled!=v.active||(m.graphics&&v.active&&!(r.startup_config==cfg)));if(m.graphics&&!m.graphics->shaders.empty()&&!cemu::vulkan()){v.active=false;v.compatible=false;v.reason="GLSL shader packs require Vulkan; choose it in Graphics and restart";}for(auto& o:v.options)o.value=cfg.get(o.id);for(const auto& dep:m.dependencies)v.dependencies.push_back(dep.id+">="+dep.version);v.conflicts=m.conflicts;for(const auto& [guest,host]:m.files)v.files.push_back({guest,host});out.push_back(std::move(v));}return out;}
+std::vector<View> list(){std::lock_guard guard(mutex);std::vector<View> out;for(const auto& [id,r]:records){const auto& m=r.manifest;View v;v.id=id;v.name=m.name;v.version=m.version;v.author=m.author;v.description=m.description;v.kind=m.kind;v.folder=r.path.string();v.restart_required=content_lifecycle(m);v.enabled=wanted(id);v.active=r.active;v.compatible=m.problem.empty();v.reason=m.problem.empty()?r.error:m.problem;v.status=r.status;if(m.graphics){auto diagnostics=cemu::runtime_status(id);if(!diagnostics.empty())v.status+=". "+diagnostics;}v.options=m.options;auto cfg=config(m);v.pending_restart=v.restart_required&&(v.enabled!=v.active||(m.graphics&&v.active&&!(r.startup_config==cfg)));if(m.graphics&&!m.graphics->shaders.empty()&&!cemu::vulkan()){v.active=false;v.compatible=false;v.reason="GLSL shader packs require Vulkan; choose it in Graphics and restart";}for(auto& o:v.options)o.value=cfg.get(o.id);for(const auto& dep:m.dependencies)v.dependencies.push_back(dep.id+">="+dep.version);v.conflicts=m.conflicts;for(const auto& [guest,host]:m.files)v.files.push_back({guest,host});const auto& watch=database.get("watch_levels").get(id);v.watch_levels=watch.type==Value::Bool&&watch.boolean;out.push_back(std::move(v));}return out;}
 bool install(const std::string& source,std::string& error,std::string* installed_id_out){return operation(error,[&]{
     auto nonce=std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());auto stage=root/(".stage-"+nonce),backup=root/(".backup-"+nonce);fs::path target;bool backed=false,moved=false;
     try{auto named=fs::path(source).lexically_normal();if(named.filename().empty())named=named.parent_path();
@@ -453,7 +490,7 @@ bool install(const std::string& source,std::string& error,std::string* installed
         }auto m=manifest(stage);require(m.problem.empty()||m.problem.starts_with("GLSL shader packs require Vulkan"),m.problem);target=root/"mods"/m.id;auto it=records.find(m.id);require(it==records.end()||(!wanted(m.id)&&!it->second.active&&!it->second.loading),it!=records.end()&&content_lifecycle(it->second.manifest)?"Disable this graphics pack and restart before updating":"Disable this mod and wait for it to unload before updating");fs::create_directories(target.parent_path());if(fs::exists(target)){fs::rename(target,backup);backed=true;}fs::rename(stage,target);moved=true;m=manifest(target);Record r;r.path=target;r.manifest=std::move(m);auto installed_id=r.manifest.id;records[installed_id]=std::move(r);if(installed_id_out)*installed_id_out=installed_id;if(backed){std::error_code cleanup;fs::remove_all(backup,cleanup);}dirty=true;
     }catch(...){if(moved)fs::remove_all(target);if(backed)fs::rename(backup,target);if(fs::exists(stage))fs::remove_all(stage);throw;}
 });}
-bool remove(const std::string& id,std::string& error){return operation(error,[&]{auto it=records.find(id);require(it!=records.end(),"Mod not found");require(!wanted(id)&&!it->second.active&&!it->second.loading,content_lifecycle(it->second.manifest)?"Disable this graphics pack and restart before removing":"Disable this mod and wait for it to unload before removing");for(const auto& [other,r]:records)if(wanted(other))for(const auto& d:r.manifest.dependencies)require(d.id!=id,r.manifest.name+" depends on this mod");auto previous=database;database["enabled"].object.erase(id);database["config"].object.erase(id);try{save();}catch(...){database=previous;throw;}fs::remove_all(it->second.path);records.erase(it);dirty=true;});}
+bool remove(const std::string& id,std::string& error){return operation(error,[&]{auto it=records.find(id);require(it!=records.end(),"Mod not found");require(!wanted(id)&&!it->second.active&&!it->second.loading,content_lifecycle(it->second.manifest)?"Disable this graphics pack and restart before removing":"Disable this mod and wait for it to unload before removing");for(const auto& [other,r]:records)if(wanted(other))for(const auto& d:r.manifest.dependencies)require(d.id!=id,r.manifest.name+" depends on this mod");auto previous=database;database["enabled"].object.erase(id);database["config"].object.erase(id);database["watch_levels"].object.erase(id);try{save();}catch(...){database=previous;throw;}fs::remove_all(it->second.path);records.erase(it);dirty=true;});}
 bool enable(const std::string& id,bool on,std::string& error){return operation(error,[&]{require(records.contains(id),"Mod not found");auto enabled=enabled_set();if(on){
     std::set<std::string> visiting;
     std::function<void(const std::string&)> add=[&](const std::string& current){require(!visiting.contains(current),"Dependency cycle at "+current);require(records.contains(current),"Missing dependency: "+current);const auto& graphics=records.at(current).manifest.graphics;if(graphics&&!graphics->shaders.empty())require(cemu::vulkan(),"GLSL shader packs require Vulkan; choose it in Graphics and restart");if(enabled.contains(current))return;visiting.insert(current);for(const auto& d:records.at(current).manifest.dependencies)add(d.id);visiting.erase(current);enabled.insert(current);};add(id);
@@ -487,36 +524,27 @@ std::vector<CoursePack> list_course_packs(){
     });
     return out;
 }
-bool create_level_mod(const std::string& pack,const std::string& name,std::string& error,std::string* installed_id){return operation(error,[&]{
-    require(pack_token_ok(pack),"Pick a level pack");
-    auto game=content::game_root();
-    require(!game.empty(),"Game folder is not set");
-    auto source=game/"content"/"Common"/"course_res_pack"/(pack+".szs");
-    require(fs::is_regular_file(source)&&!fs::is_symlink(source),"Stock level pack is missing");
-    require(fs::file_size(source)<=archive::kFileLimit,"Stock level pack is oversized");
-    {
-        std::ifstream input(source,std::ios::binary);char magic[4]{};input.read(magic,4);
-        require(std::string(magic,4)=="SARC"||std::string(magic,4)=="Yaz0","Stock level pack is not a SARC/Yaz0 archive");
-    }
-    auto guest=course_guest_path(pack);
-    for(const auto& [id,record]:records){
-        if(!wanted(id)||record.manifest.kind!="content")continue;
-        if(record.manifest.files.contains(guest))
-            throw std::runtime_error(record.manifest.name+" already replaces "+pack);
-    }
-    std::string id="level-"+pack;
-    for(int n=2;records.contains(id)||fs::exists(root/"mods"/id);++n)id="level-"+pack+"-"+std::to_string(n);
+bool create_level_mod(const std::string& name,const std::string& author,const std::string& version_text,const std::string& description,std::string& error,std::string* installed_id){return operation(error,[&]{
+    std::string display=name;
+    require(!display.empty(),"Mod name is empty");
+    if(display.size()>128)display.resize(128);
+    require(author.size()<=256,"Author is too long");
+    require(description.size()<=8192,"Description is too long");
+    std::string pack_version=version_text.empty()?"1.0.0":version_text;
+    version(pack_version);
+    std::string base=slug_id(display);
+    if(base.empty())base="level-mod";
+    std::string id=base;
+    for(int n=2;records.contains(id)||fs::exists(root/"mods"/id);++n)id=base+"-"+std::to_string(n);
     require(id_ok(id),"Invalid mod ID");
     auto folder=root/"mods"/id;
     fs::create_directories(folder/"content"/"Common"/"course_res_pack");
     try{
-        fs::copy_file(source,folder/"content"/"Common"/"course_res_pack"/(pack+".szs"));
-        std::string display=name;
-        if(display.empty())display=course_label(pack);
-        if(display.size()>128)display.resize(128);
-        Value meta;meta["format_version"]=2;meta["id"]=id;meta["name"]=display;meta["version"]="1.0.0";
+        Value meta;meta["format_version"]=2;meta["id"]=id;meta["name"]=display;meta["version"]=pack_version;
         meta["game_id"]=kGameId;meta["kind"]="content";meta["content_dir"]="content";
         meta["minimum_manager_version"]=kManagerVersion;
+        if(!author.empty())meta["author"]=author;
+        if(!description.empty())meta["description"]=description;
         std::ofstream out(folder/"manifest.json");out<<json::dump(meta,2)<<'\n';out.close();
         require(bool(out),"Cannot write manifest");
         Record record;record.path=folder;record.manifest=manifest(folder);
@@ -533,6 +561,34 @@ bool create_level_mod(const std::string& pack,const std::string& name,std::strin
         throw;
     }
 });}
+bool create_level_mod(const std::string& name,std::string& error,std::string* installed_id){return create_level_mod(name,"","1.0.0","",error,installed_id);}
+bool add_level_mod(const std::string& id,const std::string& pack,std::string& error){return operation(error,[&]{
+    require(records.contains(id),"Mod not found");
+    auto& record=records.at(id);
+    require(record.manifest.kind=="content","This mod cannot take a level pack");
+    require(!record.manifest.content_dir.empty(),"This mod has no content folder");
+    stock_course_pack(pack);
+    auto guest=course_guest_path(pack);
+    require(!record.manifest.files.contains(guest),record.manifest.name+" already has "+pack);
+    refuse_owned_pack(pack,id);
+    auto dest=record.path/record.manifest.content_dir/"Common"/"course_res_pack"/(pack+".szs");
+    try{
+        copy_pack_into(record.path,record.manifest.content_dir,pack);
+        record.manifest=manifest(record.path);
+        if(wanted(id)){
+            auto enabled=enabled_set();
+            order(enabled);
+            validate_conflicts(enabled);
+            remount_content(enabled);
+        }
+        dirty=true;
+    }catch(...){
+        std::error_code cleanup;fs::remove(dest,cleanup);
+        try{record.manifest=manifest(record.path);}catch(...){}
+        throw;
+    }
+});}
+bool set_level_watch(const std::string& id,bool on,std::string& error){return operation(error,[&]{require(records.contains(id),"Mod not found");require(records.at(id).manifest.kind=="content","This mod cannot watch level files");auto previous=database;database["watch_levels"][id]=on;try{save();}catch(...){database=previous;throw;}dirty=true;});}
 void request_level_reload(const std::string& pack){std::lock_guard guard(mutex);if(pack_token_ok(pack))pending_level_reload=pack;}
 bool take_level_reload(std::string& pack){std::lock_guard guard(mutex);if(pending_level_reload.empty())return false;pack=pending_level_reload;pending_level_reload.clear();return true;}
 bool refresh(std::string& error){return operation(error,[&]{

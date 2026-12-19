@@ -3,6 +3,15 @@
 Pack tokens, English titles, map labels, and node names for USA 1.3.0.
 Use the **pack** column in scripts and `--open`.
 
+Story titles are the USA 1.3.0 strings in `content/US/English/course_name.msbt`.
+Challenge titles are the USA 1.3.0 strings in `content/US/English/challenge_mode.msbt`.
+Toad houses, ambushes, the title screen, the credits, and Boost Rush results have no title in `course_name.msbt`.
+Those rows use the role on the [course pack list](https://zenith.nsmbu.net/wiki/Filesystem/content/Common/course_res_pack).
+Coin Battle packs use the world name `Coin Courses` from `world_name.msbt` plus the course number.
+Europe English differs for three story titles.
+`3-21` is Giant Spike Pillar Tower, `6-2` is Porcu-Puffer Falls, and `9-2` is Run For It.
+The Mods tab uses the USA titles.
+
 ## World names
 
 | World | Overworld name |
@@ -74,7 +83,7 @@ Towers and castles on the same world use `T0` / `C0` node ids while the pack tok
 | --- | --- | --- | --- |
 | `2-1` | 2-1 | Stone-Eye Zone | |
 | `2-2` | 2-2 | Perilous Pokey Cave | |
-| `2-3` | 2-3 | Fire Snake Cavers | |
+| `2-3` | 2-3 | Fire Snake Cavern | |
 | `2-4` | 2-4 | Spike's Spouting Sands | secret exit |
 | `2-5` | 2-5 | Dry Desert Mushrooms | |
 | `2-6` | 2-6 | Blooming Lakitus | |
@@ -184,26 +193,106 @@ Towers and castles on the same world use `T0` / `C0` node ids while the pack tok
 
 ---
 
-## Special packs (not overworld stages)
+## Toad houses and ambushes
 
-| Pack | Role |
+These packs have a `.szs` and no row in `course_name.msbt`.
+Several packs share one role.
+The pack token is the name that distinguishes them.
+
+| Pack | English name | Notes |
+| --- | --- | --- |
+| `1-25` | Acorn Plains Toad House | world 1 |
+| `1-26` … `1-31` | Toad House | shared role |
+| `1-32` … `1-34`, `1-55` | Piranha Plant Ambush | `1-55` is unused |
+| `1-47` … `1-49` | Toad House | second group |
+| `1-58` | Secret Island Toad House | records house |
+| `2-25` … `2-28` | Baby Yoshi Toad House | |
+| `2-32` … `2-34` | Goomba Ambush | |
+| `2-55` … `2-57` | Fire Bro Ambush | |
+| `3-25` | 1-Up Blast Toad House | |
+| `3-32` … `3-34`, `3-55` | Porcupuffer Ambush | `3-55` is unused |
+| `4-25` | Unused Toad House | |
+| `4-32` … `4-34`, `4-55` … `4-57` | Cooligan Ambush | `4-55` … `4-57` are unused |
+| `5-32` … `5-34`, `5-55`, `5-56` | Boo Ambush | `5-55` and `5-56` are unused |
+| `7-32` … `7-34`, `7-55` | Fuzzy Ambush | `7-55` is unused |
+
+## Special packs
+
+| Pack | English name | Notes |
+| --- | --- | --- |
+| `1-39` | Title Screen | |
+| `1-41` | Credits | |
+| `1-46` | Boost Rush Results | result screen |
+
+## Coin Battle
+
+| Pack | English name |
 | --- | --- |
-| `1-39` | title screen |
-| `1-41` | credits |
-| `1-46` | Boost Rush results |
-| `11-1` … `11-8` | Coin Battle (`Coin-1` … `Coin-8`) |
-| `12-*` | Time Attack challenges |
-| `13-*` | Coin collection challenges |
-| `14-*` | 1-Up Rally challenges |
-| `15-*` | Special challenges |
-| `16-*` | Boost Mode challenges |
-| `17-*` | Boost Mode and Special mixes |
-| `18-*` | more Special and 1-Up Rally |
+| `11-1` | Coin Courses-1 |
+| `11-2` | Coin Courses-2 |
+| `11-3` | Coin Courses-3 |
+| `11-4` | Coin Courses-4 |
+| `11-5` | Coin Courses-5 |
+| `11-6` | Coin Courses-6 |
+| `11-7` | Coin Courses-7 |
+| `11-8` | Coin Courses-8 |
 
-Toad houses, ambushes, and unused slots share the `25`–`57` slot ranges on each world.
-They have a `.szs` file but no separate row on the tables above.
-See the [full file list](https://zenith.nsmbu.net/wiki/Filesystem/content/Common/course_res_pack).
-Mode menus and scripting limits for `11-*`–`18-*` are in [modes.md](../modes/README.md).
+## Challenges
+
+These titles are the challenge names, not the story course they reuse.
+Packs marked unused have no title in `challenge_mode.msbt`.
+Mode menus and scripting limits are in [modes.md](../modes/README.md).
+
+| Pack | English name | Category |
+| --- | --- | --- |
+| `12-1` | The Boo Ballet | Time Attack |
+| `12-2` | Full Speed Ahead | Time Attack |
+| `12-3` | Mini Mountaineer | Time Attack |
+| `12-4` | Time Attack Trial | Time Attack |
+| `13-1` | Triple-Jump for Coins | Coin Collection |
+| `13-2` | Unused Level | |
+| `13-3` | 200 Clifftop Coins | Coin Collection |
+| `13-4` | Unused Level | |
+| `13-5` | Lakitu's Cloud Heist | Coin Collection |
+| `13-6` | The Haunted Propeller | Time Attack |
+| `13-7` | Unused Level | |
+| `13-8` | Hot-Air Yoshi Ride | Coin Collection |
+| `14-1` | Stone-Eye Koopas | 1-Up Rally |
+| `14-2` | Star Connection | 1-Up Rally |
+| `14-4` | Paratroopa Panic | 1-Up Rally |
+| `14-5` | The Goombrat Stomp | 1-Up Rally |
+| `14-6` | Penguin Bowling | 1-Up Rally |
+| `14-7` | Goomba Bounce Bash | 1-Up Rally |
+| `14-8` | Three Dry Bones | 1-Up Rally |
+| `15-1` | Mole to Goal Returns | Special |
+| `15-2` | Seriously! Fire, Bro! | Special |
+| `15-3` | Spin Jump, Get Dizzy | Special |
+| `15-4` | Balancing Act | Special |
+| `15-5` | Wobble and Rock | Special |
+| `15-6` | Attack of the Bob-ombs | Coin Collection |
+| `15-7` | Bubble Up | Special |
+| `16-1` | Unused Level | |
+| `16-2` | Unused Level | |
+| `16-3` | Fuzzy Alert! | Boost Mode |
+| `16-4` | Thwomp Castle Cash Flow | Boost Mode |
+| `16-5` | Cloudy with a Chance of Fire | Boost Mode |
+| `16-6` | Icicle Falls | Boost Mode |
+| `16-7` | When Waddlewings Attack | Boost Mode |
+| `16-8` | Ultimate Boost Blast | Boost Mode |
+| `17-1` | Three-Legged Lava Race | Boost Mode |
+| `17-2` | Fuzzy Cliff Climb | Boost Mode |
+| `17-3` | The Perpetual Shell | Boost Mode |
+| `17-4` | The Trial of Bullet Bill Hill | Special |
+| `17-5` | Big Goomba Bounce Bash | 1-Up Rally |
+| `17-6` | Marathon Glide | Special |
+| `18-1` | Unused Level | |
+| `18-2` | Bullet Bill 1-Up Bounce | 1-Up Rally |
+| `18-3` | Nonstop Flight | Special |
+| `18-4` | Graceful Glide | Special |
+| `18-5` | Fire, Bro! | Special |
+| `18-6` | Mole to Goal | Special |
+| `18-7` | Coins in the Forecast | Boost Mode |
+| `18-8` | Piranha Plant Hideaway | Boost Mode |
 
 ## Quick examples
 

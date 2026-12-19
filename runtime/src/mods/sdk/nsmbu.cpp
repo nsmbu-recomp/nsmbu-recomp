@@ -1764,6 +1764,13 @@ void service_level_reload() {
         SceneReport scene;
         scene_report(scene);
         if (!scene.course || scene.pack != pack) return;
+        std::string inplace_err;
+        if (soft_reload_inplace(inplace_err)) {
+            std::fprintf(stderr, "[mod-manager] reloaded level %s in place\n", pack.c_str());
+            return;
+        }
+        std::fprintf(stderr, "[mod-manager] in-place reload failed for %s: %s\n", pack.c_str(),
+                     inplace_err.c_str());
         g_level_reload = {};
         g_level_reload.phase = LevelReload::Leave;
         g_level_reload.pack = pack;

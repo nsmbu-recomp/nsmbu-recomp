@@ -95,46 +95,47 @@ Do not call `ResMgr::loadCourseResPack` from a mod without the `setCourse_Story`
 
 This path shipped.
 Pyamoto is the editor.
-The Mods tab creates the mod folder, copies one stock pack into it, and opens that copy in Pyamoto.
+The Mods tab creates an empty named mod folder.
+**Add level** inside that mod copies stock packs into it, lists those levels, and opens each copy in Pyamoto.
 
 This path is for a desktop window.
-Android and iOS hide **New level mod** and **Open in Pyamoto**.
+Android and iOS hide **New mod**, **Add level**, and the Pyamoto buttons.
 
 ### Mods tab controls
 
-**Settings → Mods** has **New level mod** beside **Open mods folder**.
-**New level mod** opens a picker of packs that exist in the active dump.
+**Settings → Mods** has **New mod** beside **Open mods folder**.
+**New mod** opens a dialog for **Name**, **Author**, **Version**, and **Description**.
+**Create** writes an empty content package with those values and expands that row.
 
-The picker lists every `.szs` under `content/Common/course_res_pack` in the game folder.
-Each row shows the pack token and the English name from [level and map names](../game/world/levels.md) when that page has one.
-A pack with no English name shows the token alone.
+**Add level** sits under the list of levels in the expanded row.
+The picker lists every `.szs` under `content/Common/course_res_pack` in the game folder that is not already in this mod.
+Each row shows the pack token and the English name from [level and map names](../game/world/levels.md).
 The first cut uses the active NSMBU dump on USA or Europe.
 New Super Luigi U packs under `content/RDashRes` wait until that dump path is checked on a combo build.
-
-The player picks one pack.
-The name field defaults to the pack token and the English name.
-Create then writes a new content package under the mods folder.
+**Add** copies that stock pack into the same folder.
 
 ### Folder the create step writes
 
-Copy the stock file.
+Create writes the empty content folder.
+Add copies the stock file.
 Leave the dump file unchanged.
 
-Example for pack `1-1`:
+Example for a mod named **Level mod** with packs `1-1` and `1-2`:
 
 ```text
-mods/level-1-1/
+mods/level-mod/
   manifest.json
   content/Common/course_res_pack/1-1.szs
+  content/Common/course_res_pack/1-2.szs
 ```
 
 `manifest.json` uses `kind: content`, `format_version` 2, `content_dir` `content`, and `game_id` `nsmbu-usa`.
-The `id` is a slug such as `level-1-1`.
-If that folder already exists, use `level-1-1-2` and so on.
+The `id` is a slug of the mod name, such as `level-mod`.
+If that folder already exists, use `level-mod-2` and so on.
 The copied `.szs` comes from the player's dump.
 The repository and published packages never store that file.
 
-If another enabled package already replaces the same guest path, create refuses and names the other package.
+If another enabled package already replaces the same guest path, add refuses and names the other package.
 
 After the write, the new package is enabled, content remounts, and the Mods tab expands that row.
 
@@ -154,13 +155,14 @@ If none of those exist, keep the new mod and show the copied path.
 Pyamoto still needs its own game path for tilesets.
 The Mods tab leaves Pyamoto settings unchanged.
 
-Each listed level on an expanded mod row gets **Open in Pyamoto**.
-That button opens the replacement `.szs` in the mod folder, not the stock dump file.
+Each listed level on an expanded mod row gets **Open** and **Reload**.
+**Open** opens the replacement `.szs` in the mod folder, not the stock dump file.
 
 ### What the expanded mod row shows
 
 `packages::View` lists the indexed content paths.
 When the player expands a content pack, each replaced `course_res_pack/<pack>.szs` shows as the pack token and English name.
+**Add level** sits under that list on desktop.
 Other replacement files stay in a short path list under those levels.
 A graphics pack keeps its preset controls and does not grow a level list.
 
@@ -180,8 +182,11 @@ Shipped for this loop:
 2. Phase 2b inject opens `mods::content::replacement` when that path is mapped, else the stock dump file.
    Phase 1 `reload_pack` and Phase 2a `soft_reload` re-enter through the guest file path, which already reads the replacement.
 
-When the live course is the pack that just changed, the Mods tab queues a Phase 2a reload.
-**Reload level** is the manual path.
+**Reload on save** sits under the expanded mod and starts off.
+When that box is on and the live course is the pack that just changed, the Mods tab runs a Phase 2b in-place reload.
+That reload keeps `CourseTask` and skips the world-map transition.
+If the in-place reload fails, the Mods tab falls back to the Phase 2a leave and re-enter.
+**Reload** is the manual path for that pack.
 If Mario is on the world map, the next course enter is enough.
 
 The restart banner stays only for graphics packs.
@@ -191,13 +196,14 @@ The restart banner stays only for graphics packs.
 The Mods tab strings in `tab_mods` and `package_controls` now use this list.
 The author's own package description stays.
 
-- Buttons **Open mods folder** and **New level mod**.
+- Buttons **Open mods folder** and **New mod**.
+- New mod dialog: **Name**, **Author**, **Version**, **Description**, **Create**, and **Cancel**.
 - Empty list: **No mods in the mods folder.**
-- Content pack that replaces one or more levels: **Level files**.
+- Content pack that replaces one or more levels, or an empty content pack: **Level files**.
 - Other content pack: **Game files**.
 - Graphics pack: **Graphics pack**.
 - Row state: **Off**, **On**, or **Restart**.
-- Expanded content pack: the replaced level names, then **Open in Pyamoto** on each level, then **Reload level**.
+- Expanded content pack: **Reload on save**, then the replaced level names, then **Open** on each level, then **Reload**, then **Add level**.
 - Restart line, only while a graphics change still needs it: **Restart to apply.**
 - Restart button: **Restart**.
 
