@@ -36,6 +36,7 @@ import argparse
 import getpass
 import glob
 import hashlib
+import errno
 import json
 import os
 import queue
@@ -954,6 +955,64 @@ def save_compiler_cache(tc, tdir):
         shutil.rmtree(longpath(cache), ignore_errors=True)
         shutil.rmtree(longpath(cache + ".partial"), ignore_errors=True)
 
+UNPACK_ATTEMPTS = 6  # retries when a delete, extract, or replace hits a busy or locked file
+
+def compiler_path_busy(err):
+    """True when a compiler file operation failed because the path is locked, denied, or still present."""
+    if isinstance(err, (PermissionError, FileExistsError)):
+        return True
+    if getattr(err, "winerror", None) in (5, 32, 33):  # access denied, sharing violation, lock violation
+        return True
+    return getattr(err, "errno", None) in (errno.EACCES, errno.EPERM, errno.ENOTEMPTY, errno.EEXIST)
+
+def compiler_unpack_error(path):
+    return SetupError("cannot unpack the compiler: access denied for %s.\n"
+                      "Close programs that use that folder and run setup again." % plain_path(path))
+
+def retry_compiler_op(path, op, attempts=UNPACK_ATTEMPTS, wait=0.2):
+    """Runs op(); retries a busy or locked compiler path, then raises a player-facing SetupError."""
+    for attempt in range(attempts):
+        try:
+            return op()
+        except SetupError:
+            raise
+        except OSError as e:
+            if not compiler_path_busy(e) or attempt == attempts - 1:
+                if compiler_path_busy(e):
+                    raise compiler_unpack_error(path) from e
+                raise
+            pause = wait * (2 ** attempt)
+            say("  Compiler folder busy (%s); retrying in %g s (attempt %d of %d)..."
+                % (plain_text(e), pause, attempt + 2, attempts))
+            time.sleep(pause)
+    raise compiler_unpack_error(path)
+
+def remove_compiler_path(path):
+    """Deletes a compiler file or folder. A missing path is already gone."""
+    target = longpath(path)
+    if os.path.isdir(target) and not os.path.islink(target):
+        shutil.rmtree(target)
+    elif os.path.lexists(target):
+        os.remove(target)
+
+def replace_compiler_path(src, dst, attempts=UNPACK_ATTEMPTS, wait=0.2):
+    retry_compiler_op(dst, lambda: os.replace(longpath(src), longpath(dst)), attempts=attempts, wait=wait)
+
+def extract_compiler_archive(arc, tmp, attempts=UNPACK_ATTEMPTS, wait=0.2):
+    """Clears unpack.tmp and extracts the compiler archive into it."""
+    def op():
+        remove_compiler_path(tmp)
+        os.makedirs(longpath(tmp))
+        if arc.endswith(".zip"):
+            with zipfile.ZipFile(arc) as z:
+                z.extractall(longpath(tmp))
+        elif shutil.which("tar"):
+            run_logged(["tar", "-xf", arc, "-C", tmp], what="unpacking the compiler")
+        else:
+            with tarfile.open(arc) as t:
+                t.extractall(longpath(tmp))
+    retry_compiler_op(tmp, op, attempts=attempts, wait=wait)
+
 def get_toolchain(name, data_dir, ui):
     tcs = load_toolchains()["toolchains"]
     if name not in tcs:
@@ -987,26 +1046,17 @@ def get_toolchain(name, data_dir, ui):
             arc = os.path.join(root, os.path.basename(tc["url"].split("?")[0]))
             download(tc["url"], arc, tc["sha256"], tc.get("size"), "compiler")
             tmp = os.path.join(root, "unpack.tmp")
-            shutil.rmtree(longpath(tmp), ignore_errors=True)
-            os.makedirs(longpath(tmp))
             say("  Unpacking...")
-            if arc.endswith(".zip"):
-                with zipfile.ZipFile(arc) as z:
-                    z.extractall(longpath(tmp))
-            elif shutil.which("tar"):
-                run_logged(["tar", "-xf", arc, "-C", tmp], what="unpacking the compiler")
-            else:
-                with tarfile.open(arc) as t:
-                    t.extractall(longpath(tmp))
+            extract_compiler_archive(arc, tmp)
             src = os.path.join(tmp, tc["dir"])
             if not os.path.isdir(longpath(src)):
                 raise SetupError("unexpected compiler archive layout")
-            shutil.rmtree(longpath(tdir), ignore_errors=True)
-            os.replace(longpath(src), longpath(tdir))
-            shutil.rmtree(longpath(tmp), ignore_errors=True)
-            os.remove(arc)
+            retry_compiler_op(tdir, lambda: remove_compiler_path(tdir))
+            replace_compiler_path(src, tdir)
+            retry_compiler_op(tmp, lambda: remove_compiler_path(tmp))
             with open(longpath(os.path.join(tdir, ".nsmbu-toolchain")), "w") as f:
                 f.write(tc["sha256"] + "\n")
+            retry_compiler_op(arc, lambda: os.remove(longpath(arc)))
             save_compiler_cache(tc, tdir)
     if kind == "llvm-mingw":
         program = os.path.join(tdir, compiler_program(tc))

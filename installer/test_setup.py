@@ -9,6 +9,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+import zipfile
 from contextlib import contextmanager
 from unittest import mock
 
@@ -1215,6 +1216,101 @@ class LongPaths(unittest.TestCase):
                 self.assertIn("x86_64-w64-mingw32-clang.exe exists=yes", text)
                 self.assertIn("compiler cache:", text)
                 self.assertIn("ready=no", text)
+
+class CompilerUnpack(unittest.TestCase):
+    """Compiler unpack retries a busy folder and keeps the zip when unpack still fails (issue #143)."""
+
+    def fixture(self):
+        top = tempfile.mkdtemp()
+        self.addCleanup(lambda: self.cleanup(top))
+        arc = os.path.join(top, "src.zip")
+        with zipfile.ZipFile(arc, "w") as z:
+            z.writestr("llvm-mingw-test/bin/x86_64-w64-mingw32-clang.exe", b"cc")
+        sha = setup.file_sha256(arc)
+        pins = {"toolchains": {"test-mingw": {"kind": "llvm-mingw", "url": "https://example.invalid/llvm-mingw-test.zip",
+                                              "sha256": sha, "size": os.path.getsize(arc), "dir": "llvm-mingw-test"}}}
+        data = os.path.join(top, "data")
+        os.makedirs(data)
+        env = {k: v for k, v in os.environ.items() if k != "NSMBU_TOOLCHAIN_DIR"}
+        env["NSMBU_TOOLCHAIN_CACHE"] = os.path.join(top, "cache")
+        fetch = lambda url, dst, *a, **k: shutil.copyfile(arc, dst)
+        return top, data, pins, env, fetch
+
+    def cleanup(self, top):
+        for dirpath, _, _ in os.walk(top):
+            try:
+                os.chmod(dirpath, 0o755)
+            except OSError:
+                pass
+        shutil.rmtree(setup.longpath(top), ignore_errors=True)
+
+    def lock_dir(self, path):
+        os.makedirs(path)
+        with open(os.path.join(path, "held"), "w", encoding="utf-8") as handle:
+            handle.write("x")
+        os.chmod(path, 0)
+
+    def run_get(self, data, pins, env, fetch):
+        with mock.patch.object(setup, "load_toolchains", return_value=pins), \
+                mock.patch.object(setup, "download", fetch), \
+                mock.patch.dict(os.environ, env, clear=True), \
+                mock.patch.object(setup, "say"), \
+                mock.patch.object(setup.time, "sleep"):
+            return setup.get_toolchain("test-mingw", data, setup.UI(False))
+
+    def test_leftover_compiler_tree_without_marker_is_replaced(self):
+        top, data, pins, env, fetch = self.fixture()
+        old = os.path.join(data, "toolchain", "llvm-mingw-test", "bin")
+        os.makedirs(old)
+        with open(os.path.join(old, "old.exe"), "w", encoding="utf-8") as handle:
+            handle.write("old")
+        tc = self.run_get(data, pins, env, fetch)
+        clang = os.path.join(data, "toolchain", "llvm-mingw-test", "bin", "x86_64-w64-mingw32-clang.exe")
+        with open(clang, "rb") as handle:
+            self.assertEqual(handle.read(), b"cc")
+        self.assertEqual(tc.cc, [clang])
+        self.assertFalse(os.path.exists(os.path.join(old, "old.exe")))
+
+    def test_locked_leftover_unpack_tmp_names_the_folder(self):
+        top, data, pins, env, fetch = self.fixture()
+        root = os.path.join(data, "toolchain")
+        os.makedirs(root)
+        self.lock_dir(os.path.join(root, "unpack.tmp", "locked"))
+        with self.assertRaises(setup.SetupError) as raised:
+            self.run_get(data, pins, env, fetch)
+        self.assertIn("cannot unpack the compiler: access denied", str(raised.exception))
+        self.assertIn("unpack.tmp", str(raised.exception))
+        self.assertTrue(os.path.isfile(os.path.join(root, "llvm-mingw-test.zip")))
+
+    def test_locked_leftover_compiler_tree_names_the_folder(self):
+        top, data, pins, env, fetch = self.fixture()
+        root = os.path.join(data, "toolchain")
+        self.lock_dir(os.path.join(root, "llvm-mingw-test", "locked"))
+        with self.assertRaises(setup.SetupError) as raised:
+            self.run_get(data, pins, env, fetch)
+        self.assertIn("cannot unpack the compiler: access denied", str(raised.exception))
+        self.assertIn("llvm-mingw-test", str(raised.exception))
+        self.assertTrue(os.path.isfile(os.path.join(root, "llvm-mingw-test.zip")))
+
+    def test_replace_retries_after_a_transient_permission_error(self):
+        top, data, pins, env, fetch = self.fixture()
+        real_replace = os.replace
+        calls = []
+
+        def flaky(src, dst):
+            src_text, dst_text = str(src), str(dst)
+            if "unpack.tmp" in src_text and dst_text.endswith("llvm-mingw-test"):
+                calls.append(dst_text)
+                if len(calls) == 1:
+                    raise PermissionError(13, "Access is denied")
+            return real_replace(src, dst)
+
+        with mock.patch.object(setup.os, "replace", flaky):
+            self.run_get(data, pins, env, fetch)
+        self.assertEqual(len(calls), 2)
+        clang = os.path.join(data, "toolchain", "llvm-mingw-test", "bin", "x86_64-w64-mingw32-clang.exe")
+        with open(clang, "rb") as handle:
+            self.assertEqual(handle.read(), b"cc")
 
 class TranslationHooks(unittest.TestCase):
     """Setup translates the game by running recomp.py. A refused hook makes that process exit,

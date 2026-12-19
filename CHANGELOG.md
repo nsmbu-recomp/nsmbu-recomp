@@ -8,7 +8,7 @@ Each update opens with a short summary, then New, Changed, and Fixed.
 
 ## [Unreleased]
 
-The GamePad world map keeps its HUD and course pane in 1 Player, the GamePad window starts shown, Boost Mode A opens the course on the TV, the game asks which controller to use, Boost Mode touch works when the GamePad is not player 1, and Windows setup can get the compiler when the secure connection check fails (#142).
+The GamePad world map keeps its HUD and course pane in 1 Player, the GamePad window starts shown, Boost Mode A opens the course on the TV, the game asks which controller to use, Boost Mode touch works when the GamePad is not player 1, Windows setup can get the compiler when the secure connection check fails (#142), and setup can unpack the compiler when a leftover compiler folder is locked (#143).
 Sprites, backgrounds, and menus stay correct after a pipe exit, a level finish, death, or a return to the world map on phones with low memory (#137).
 
 ### Changed
@@ -52,6 +52,13 @@ Sprites, backgrounds, and menus stay correct after a pipe exit, a level finish, 
   If the download is interrupted, setup retries and continues from where it stopped.
   If setup still cannot download the compiler, put the file in the NSMBU folder and run setup again.
   Setup checks the file and uses it.
+
+- **Windows setup compiler unpack (#143).**
+  Setup could stop with a permission error while it unpacked the compiler.
+  A leftover compiler folder from an earlier try could stay locked, and setup then failed.
+  Setup now retries that unpack.
+  If the folder stays locked, setup names the folder and asks you to close programs that use it, then run setup again.
+  The downloaded compiler zip stays in place, so the next run does not download it again.
 
 ## [0.16.0] - 2026-12-17
 
