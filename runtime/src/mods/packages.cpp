@@ -563,6 +563,32 @@ bool create_level_mod(const std::string& name,const std::string& author,const st
     }
 });}
 bool create_level_mod(const std::string& name,std::string& error,std::string* installed_id){return create_level_mod(name,"","1.0.0","",error,installed_id);}
+bool update_level_mod(const std::string& id,const std::string& name,const std::string& author,const std::string& version_text,const std::string& description,std::string& error){return operation(error,[&]{
+    require(records.contains(id),"Mod not found");
+    auto& record=records.at(id);
+    require(record.manifest.kind=="content","This mod cannot be edited");
+    std::string display=name;
+    require(!display.empty(),"Mod name is empty");
+    if(display.size()>128)display.resize(128);
+    require(author.size()<=256,"Author is too long");
+    require(description.size()<=8192,"Description is too long");
+    std::string pack_version=version_text.empty()?"1.0.0":version_text;
+    version(pack_version);
+    auto path=record.path/"manifest.json";
+    require(fs::is_regular_file(path)&&!fs::is_symlink(path),"Missing manifest");
+    Value meta=json::parse(read_text(path));
+    require(meta.type==Value::Object,"Manifest must be an object");
+    require(string_field(meta,"id")==id,"Mod ID changed");
+    meta["name"]=display;
+    meta["version"]=pack_version;
+    if(author.empty())meta.object.erase("author");else meta["author"]=author;
+    if(description.empty())meta.object.erase("description");else meta["description"]=description;
+    auto tmp=record.path/"manifest.json.tmp";
+    {std::ofstream out(tmp);out<<json::dump(meta,2)<<'\n';out.close();require(bool(out),"Cannot write manifest");}
+    require(host::replace_file(tmp.string(),path.string()),"Cannot write manifest");
+    record.manifest=manifest(record.path);
+    dirty=true;
+});}
 bool add_level_mod(const std::string& id,const std::string& pack,std::string& error){return operation(error,[&]{
     require(records.contains(id),"Mod not found");
     auto& record=records.at(id);

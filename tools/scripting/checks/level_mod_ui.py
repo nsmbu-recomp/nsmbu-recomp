@@ -1,4 +1,4 @@
-"""Create an empty level mod, add packs, then check Reload on save.
+"""Create an empty level mod, add packs, then check Hot reload level on change.
 
     nsmbu-agent py -s levelmod checks/level_mod_ui.py
 """
@@ -61,6 +61,13 @@ def overlay_names():
     return names
 
 
+def overlay_ids():
+    state = nsmbu.overlay()
+    ids = [item.get("id", "") for item in state.items]
+    print(f"overlay ids={ids}", flush=True)
+    return ids
+
+
 def wait_overlay_name(name, timeout=8):
     deadline = time.time() + timeout
     last = []
@@ -76,6 +83,32 @@ def click_overlay(name):
     """Queue one overlay click, then wait until that click finishes."""
     nsmbu.overlay_click(name)
     nsmbu.wait_frames(10)
+
+
+def missing_level_buttons(names, ids=None):
+    hidden = []
+    if ids is None:
+        ids = overlay_ids()
+    for pack in ("1-1", "1-2", "1-25"):
+        for prefix in ("Edit##", "Open##", "Reload##"):
+            label = prefix + pack
+            if label in ids:
+                hidden.append(label)
+    if "Hot reload level on change" in names:
+        hidden.append("Hot reload level on change")
+    return hidden
+
+
+def reveal_edit_controls():
+    wait_overlay_name("Edit mod")
+    nsmbu.wait_overlay("Edit mod", checked=0)
+    names = overlay_names()
+    shown = missing_level_buttons(names)
+    if shown:
+        fail(f"level buttons visible before Edit mod: {shown}")
+    click_overlay("Edit mod")
+    nsmbu.wait_overlay("Edit mod", checked=1)
+    wait_overlay_name("Hot reload level on change")
 
 
 def stock_pack(pack):
@@ -227,11 +260,52 @@ def main():
             fail(f"manifest missing {needle}: {text}")
 
     wait_overlay_name("Add level")
+    wait_overlay_name("Edit mod")
     names = overlay_names()
-    if "1-1  Acorn Plains Way" in names or "Open" in names or "Edit" in names:
+    ids = overlay_ids()
+    if "Edit##details-level-mod" not in ids:
+        fail(f"expanded mod missing Edit: {ids}")
+    if "1-1  Acorn Plains Way" in names or missing_level_buttons(names, ids):
         fail(f"empty mod already lists a level: {names}")
+    nsmbu.wait_overlay("Edit mod", checked=0)
     nsmbu.wait_frames(15)
     overlay_shot("02-empty-mod.png")
+
+    click_overlay("Edit##details-level-mod")
+    wait_overlay_name("Save")
+    names = overlay_names()
+    for needle in ("Name", "Author", "Version", "Description", "Save", "Cancel"):
+        if needle not in names:
+            fail(f"edit mod dialog missing {needle}: {names}")
+    if "Create" in names:
+        fail(f"edit mod dialog still shows Create: {names}")
+    nsmbu.wait_frames(15)
+    overlay_shot("02b-edit-mod-dialog.png")
+    click_overlay("Cancel")
+    wait_overlay_name("Add level")
+    text = manifest.read_text()
+    if '"name": "Level mod"' not in text or '"id": "level-mod"' not in text:
+        fail(f"Cancel changed the manifest: {text}")
+
+    original = manifest.read_text()
+    click_overlay("Edit##details-level-mod")
+    wait_overlay_name("Save")
+    manifest.write_text(original.replace('"name": "Level mod"', '"name": "Other mod"'))
+    click_overlay("Save")
+    deadline = time.time() + 10
+    text = manifest.read_text()
+    while time.time() < deadline and '"name": "Level mod"' not in text:
+        time.sleep(0.2)
+        text = manifest.read_text()
+    if '"name": "Level mod"' not in text:
+        fail(f"Save did not write the dialog name: {text}")
+    if '"id": "level-mod"' not in text:
+        fail(f"Save changed the mod id: {text}")
+    if not MOD_DIR.is_dir() or (MODS / "mods" / "other-mod").exists():
+        fail("Save renamed the mod folder")
+    wait_overlay_name("Add level")
+    nsmbu.wait_frames(15)
+    overlay_shot("02c-edit-mod-saved.png")
 
     click_overlay("Add level")
     wait_overlay_name(PICK)
@@ -241,6 +315,13 @@ def main():
     click_overlay("Add")
     wait_copy(COPY, stock_bytes, stock, "1-1")
     wait_editor(COPY)
+    wait_overlay_name("1-1  Acorn Plains Way")
+    names = overlay_names()
+    if missing_level_buttons(names):
+        fail(f"level buttons visible before Edit mod: {names}")
+    nsmbu.wait_frames(15)
+    overlay_shot("04-level-mod-row-hidden.png")
+    reveal_edit_controls()
     wait_overlay_name("Edit")
     names = overlay_names()
     if "Open" not in names:
@@ -257,14 +338,22 @@ def main():
     overlay_shot("04-level-mod-row.png")
 
     add_pack(PICK2, COPY2, stock2, stock2_bytes, "1-2")
+    nsmbu.wait_overlay("Edit mod", checked=1)
     wait_overlay_name("Edit")
     names = overlay_names()
     if "1-1  Acorn Plains Way" not in names:
         fail(f"collection missing 1-1: {names}")
     if "1-2  Tilted Tunnel" not in names:
         fail(f"collection missing 1-2: {names}")
-    if names.count("Edit") < 2 or names.count("Open") < 2 or names.count("Reload") < 2:
-        fail(f"collection missing Edit, Open, or Reload: {names}")
+    ids = overlay_ids()
+    if "Edit##1-1" not in ids or "Edit##1-2" not in ids:
+        fail(f"collection missing level Edit: {ids}")
+    if "Open##1-1" not in ids or "Open##1-2" not in ids:
+        fail(f"collection missing Open: {ids}")
+    if "Reload##1-1" not in ids or "Reload##1-2" not in ids:
+        fail(f"collection missing Reload: {ids}")
+    if "Edit##details-level-mod" not in ids:
+        fail(f"collection missing mod Edit: {ids}")
     if "Open 1-2 in Pyamoto" in names or "Reload 1-2" in names:
         fail(f"level buttons still name the pack: {names}")
     nsmbu.wait_frames(15)
@@ -299,13 +388,15 @@ def main():
     shot("06-course-before-edit.png")
 
     nsmbu.overlay_open("mods")
+    wait_overlay_name("Edit mod")
+    nsmbu.wait_overlay("Edit mod", checked=1)
     wait_overlay_name("Reload")
-    nsmbu.wait_overlay("Reload on save", checked=0)
+    nsmbu.wait_overlay("Hot reload level on change", checked=0)
     names = overlay_names()
-    if "Reload on save" not in names:
-        fail(f"expanded mod missing Reload on save: {names}")
+    if "Hot reload level on change" not in names:
+        fail(f"expanded mod missing Hot reload level on change: {names}")
     nsmbu.wait_frames(15)
-    overlay_shot("11-reload-on-save-off.png")
+    overlay_shot("11-hot-reload-off.png")
     if not MODIFIED.is_file():
         fail(f"modified pack missing: {MODIFIED}")
     COPY.write_bytes(MODIFIED.read_bytes())
@@ -317,18 +408,20 @@ def main():
         time.sleep(0.1)
     lines = reload_lines()
     if lines:
-        fail(f"save reloaded while Reload on save was off: {lines}")
+        fail(f"save reloaded while Hot reload level on change was off: {lines}")
     nsmbu.overlay_close()
     after_off = standing_course()
     print(f"after_off={after_off}", flush=True)
     shot("07-course-after-save-watch-off.png")
 
     nsmbu.overlay_open("mods")
-    wait_overlay_name("Reload on save")
-    click_overlay("Reload on save")
-    nsmbu.wait_overlay("Reload on save", checked=1)
+    wait_overlay_name("Edit mod")
+    nsmbu.wait_overlay("Edit mod", checked=1)
+    wait_overlay_name("Hot reload level on change")
+    click_overlay("Hot reload level on change")
+    nsmbu.wait_overlay("Hot reload level on change", checked=1)
     nsmbu.wait_frames(15)
-    overlay_shot("12-reload-on-save-on.png")
+    overlay_shot("12-hot-reload-on.png")
     COPY.write_bytes(MODIFIED.read_bytes())
     lines = wait_reload_count(1)
     print(f"watch_reload={lines[-1]}", flush=True)
@@ -338,6 +431,8 @@ def main():
     shot("13-course-after-watch-reload.png")
 
     nsmbu.overlay_open("mods")
+    wait_overlay_name("Edit mod")
+    nsmbu.wait_overlay("Edit mod", checked=1)
     wait_overlay_name("Reload")
     click_overlay("Reload##1-1")
     lines = wait_reload_count(2)

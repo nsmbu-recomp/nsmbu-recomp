@@ -1,5 +1,6 @@
 #include "hostui.h"
 
+#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -218,6 +219,7 @@ bool launch_editor(const std::string& level_path, std::string& error) {
         error = "Pyamoto was not found";
         return false;
     }
+    std::fprintf(stderr, "[editor] launch %s\n", level.c_str());
     return spawn_editor(editor, level, error);
 #endif
 }

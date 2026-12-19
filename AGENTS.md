@@ -16,6 +16,9 @@
 - One-shot live control uses `python3 tools/cli/nsmbu_agent.py` or `nsmbu-agent` after `just install-agent` (nsmbu-agent skill).
 - Run a live script with `nsmbu-agent py -s NAME FILE`.
   The file calls the bound `nsmbu` API.
+- Drive live UI through `nsmbu-agent` and the bound `nsmbu` API.
+  Never use direct mouse control.
+  If you need to click UI, edit the CLI and the scripting library so that click is supported.
 - Quit a live scripted game with `nsmbu-agent py -s NAME checks/close.py`, `nsmbu.close()`, or `nsmbu-agent -s NAME session stop`; never `pkill` the binary (scripting skill).
 - Before you finish a change, run an automated script that can fail it.
   Read the log and each screenshot that script writes.

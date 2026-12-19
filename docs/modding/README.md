@@ -2,6 +2,7 @@
 
 The Mods tab installs Cemu graphics packs, shader packs, and content packs that replace game files.
 **New mod** opens a dialog, then creates an empty content mod.
+**Edit** on that mod reopens the dialog to update the name, author, version, and description.
 **Add level** inside that mod copies stock course packs into it.
 
 ## Install a pack
@@ -9,6 +10,7 @@ The Mods tab installs Cemu graphics packs, shader packs, and content packs that 
 | Page | What it covers |
 | --- | --- |
 | [mod-manager.md](mod-manager.md) | In-game Mods tab, level mods, install path, storage, and shared manifest fields |
+| [meta-xml.md](meta-xml.md) | Wii U `meta/meta.xml` in mod folders (fields, NSMBU values, what the port reads) |
 | [cemu.md](cemu.md) | `kind: cemu` graphics packs and shader packs |
 
 ## Boot skip notes

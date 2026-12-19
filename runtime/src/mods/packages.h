@@ -44,6 +44,7 @@ void disable_all();
 std::vector<CoursePack> list_course_packs();
 bool create_level_mod(const std::string& name,std::string& error,std::string* installed_id=nullptr);
 bool create_level_mod(const std::string& name,const std::string& author,const std::string& version,const std::string& description,std::string& error,std::string* installed_id=nullptr);
+bool update_level_mod(const std::string& id,const std::string& name,const std::string& author,const std::string& version,const std::string& description,std::string& error);
 bool add_level_mod(const std::string& id,const std::string& pack,std::string& error);
 bool set_level_watch(const std::string& id,bool on,std::string& error);
 void request_level_reload(const std::string& pack);

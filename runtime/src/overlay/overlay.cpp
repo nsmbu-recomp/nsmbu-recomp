@@ -230,6 +230,13 @@ struct ScriptRequest {
 
 std::string g_expand_mod;
 std::string g_add_level_mod;
+std::string g_edit_mod;
+bool g_mod_dialog = false;
+char g_mod_name[129] = "Level mod";
+char g_mod_author[257] = "";
+char g_mod_version[65] = "1.0.0";
+char g_mod_description[1025] = "";
+std::string g_mod_dialog_error;
 bool g_picking_level = false;
 int g_level_pick = 0;
 std::mutex g_script_mu;
@@ -1424,9 +1431,30 @@ void package_controls() {
             if (!mod.author.empty()) note("By %s", mod.author.c_str());
             if (!mod.description.empty()) ImGui::TextWrapped("%s", mod.description.c_str());
             if (!mod.reason.empty()) ImGui::TextWrapped("%s", mod.reason.c_str());
+            if (mod.kind == "content" && hostui::can_launch_editor()) {
+                std::string edit_details = "Edit##details-" + mod.id;
+                if (ov_button(edit_details.c_str())) {
+                    g_picking_level = false;
+                    g_add_level_mod.clear();
+                    std::snprintf(g_mod_name, sizeof g_mod_name, "%s", mod.name.c_str());
+                    std::snprintf(g_mod_author, sizeof g_mod_author, "%s", mod.author.c_str());
+                    std::snprintf(g_mod_version, sizeof g_mod_version, "%s",
+                                  mod.version.empty() ? "1.0.0" : mod.version.c_str());
+                    std::snprintf(g_mod_description, sizeof g_mod_description, "%s", mod.description.c_str());
+                    g_mod_dialog_error.clear();
+                    g_edit_mod = mod.id;
+                    g_mod_dialog = true;
+                }
+            }
+            bool editing = false;
             if (level_mod) {
-                bool watch = mod.watch_levels;
-                if (ov_checkbox("Reload on save", &watch)) set_level_watch(mod.id, watch, error);
+                static std::map<std::string, bool> edit_mod;
+                editing = edit_mod[mod.id];
+                if (ov_checkbox("Edit mod", &editing)) edit_mod[mod.id] = editing;
+                if (editing) {
+                    bool watch = mod.watch_levels;
+                    if (ov_checkbox("Hot reload level on change", &watch)) set_level_watch(mod.id, watch, error);
+                }
             }
             for (const auto& file : mod.files) {
                 std::string pack;
@@ -1434,28 +1462,31 @@ void package_controls() {
                 ImGui::PushID(pack.c_str());
                 ImGui::TextUnformatted(level_row_label(pack).c_str());
                 track_item(level_row_label(pack).c_str());
-                if (hostui::can_launch_editor()) {
-                    ImGui::SameLine();
-                    std::string edit_label = "Edit##" + pack;
-                    if (ov_button(edit_label.c_str())) {
-                        std::string launch_error;
-                        if (!hostui::launch_editor(file.host, launch_error)) {
-                            error = launch_error;
-                            copied_path = file.host;
-                        } else {
-                            error.clear();
+                if (editing) {
+                    if (hostui::can_launch_editor()) {
+                        ImGui::SameLine();
+                        std::string edit_label = "Edit##" + pack;
+                        if (ov_button(edit_label.c_str())) {
+                            std::fprintf(stderr, "[overlay] Edit pressed %s\n", pack.c_str());
+                            std::string launch_error;
+                            if (!hostui::launch_editor(file.host, launch_error)) {
+                                error = launch_error;
+                                copied_path = file.host;
+                            } else {
+                                error.clear();
+                            }
                         }
                     }
+                    ImGui::SameLine();
+                    std::string open_label = "Open##" + pack;
+                    if (ov_button(open_label.c_str())) {
+                        request_level_open(pack);
+                        set_open(false);
+                    }
+                    ImGui::SameLine();
+                    std::string reload_label = "Reload##" + pack;
+                    if (ov_button(reload_label.c_str())) request_level_reload(pack);
                 }
-                ImGui::SameLine();
-                std::string open_label = "Open##" + pack;
-                if (ov_button(open_label.c_str())) {
-                    request_level_open(pack);
-                    set_open(false);
-                }
-                ImGui::SameLine();
-                std::string reload_label = "Reload##" + pack;
-                if (ov_button(reload_label.c_str())) request_level_reload(pack);
                 ImGui::PopID();
             }
             if (mod.kind == "content" && hostui::can_launch_editor()) {
@@ -1720,55 +1751,65 @@ void tab_mods() {
     } else if (!path.empty()) {
         note("Mods folder: %s", path.c_str());
     }
-    static std::string create_error;
-    static bool creating_mod = false;
-    static char create_name[129] = "Level mod";
-    static char create_author[257] = "";
-    static char create_version[65] = "1.0.0";
-    static char create_description[1025] = "";
     if (hostui::can_launch_editor()) {
         if (hostui::can_open_folder()) ImGui::SameLine();
         if (ov_button("New mod")) {
             g_picking_level = false;
             g_add_level_mod.clear();
-            std::snprintf(create_name, sizeof create_name, "Level mod");
-            create_author[0] = 0;
-            std::snprintf(create_version, sizeof create_version, "1.0.0");
-            create_description[0] = 0;
-            create_error.clear();
-            creating_mod = true;
+            g_edit_mod.clear();
+            std::snprintf(g_mod_name, sizeof g_mod_name, "Level mod");
+            g_mod_author[0] = 0;
+            std::snprintf(g_mod_version, sizeof g_mod_version, "1.0.0");
+            g_mod_description[0] = 0;
+            g_mod_dialog_error.clear();
+            g_mod_dialog = true;
             ImGui::OpenPopup("New mod##new-mod-dialog");
         }
-        if (ImGui::BeginPopupModal("New mod##new-mod-dialog", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-            creating_mod = true;
-            ov_input("Name", create_name, sizeof create_name);
-            ov_input("Author", create_author, sizeof create_author);
-            ov_input("Version", create_version, sizeof create_version);
-            ov_input_multiline("Description", create_description, sizeof create_description);
-            if (!create_error.empty()) ImGui::TextWrapped("%s", create_error.c_str());
-            if (ov_button("Create")) {
-                std::string installed;
-                if (create_level_mod(create_name, create_author, create_version, create_description,
-                                     create_error, &installed)) {
-                    g_expand_mod = installed;
-                    create_error.clear();
-                    creating_mod = false;
+    }
+    package_controls();
+    if (hostui::can_launch_editor()) {
+        const bool editing = !g_edit_mod.empty();
+        const char* popup = editing ? "Edit mod##edit-mod-dialog" : "New mod##new-mod-dialog";
+        if (g_mod_dialog) ImGui::OpenPopup(popup);
+        if (ImGui::BeginPopupModal(popup, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            g_mod_dialog = true;
+            ov_input("Name", g_mod_name, sizeof g_mod_name);
+            ov_input("Author", g_mod_author, sizeof g_mod_author);
+            ov_input("Version", g_mod_version, sizeof g_mod_version);
+            ov_input_multiline("Description", g_mod_description, sizeof g_mod_description);
+            if (!g_mod_dialog_error.empty()) ImGui::TextWrapped("%s", g_mod_dialog_error.c_str());
+            if (ov_button(editing ? "Save" : "Create")) {
+                bool ok = false;
+                if (editing) {
+                    ok = update_level_mod(g_edit_mod, g_mod_name, g_mod_author, g_mod_version,
+                                          g_mod_description, g_mod_dialog_error);
+                    if (ok) g_expand_mod = g_edit_mod;
+                } else {
+                    std::string installed;
+                    ok = create_level_mod(g_mod_name, g_mod_author, g_mod_version, g_mod_description,
+                                          g_mod_dialog_error, &installed);
+                    if (ok) g_expand_mod = installed;
+                }
+                if (ok) {
+                    g_mod_dialog_error.clear();
+                    g_mod_dialog = false;
+                    g_edit_mod.clear();
                     ImGui::CloseCurrentPopup();
                 }
             }
             ImGui::SameLine();
             if (ov_button("Cancel")) {
-                create_error.clear();
-                creating_mod = false;
+                g_mod_dialog_error.clear();
+                g_mod_dialog = false;
+                g_edit_mod.clear();
                 ImGui::CloseCurrentPopup();
             }
             ImGui::EndPopup();
-        } else if (creating_mod) {
-            ImGui::OpenPopup("New mod##new-mod-dialog");
+        } else if (g_mod_dialog) {
+            ImGui::OpenPopup(popup);
         }
     }
-    if (!create_error.empty() && !creating_mod) ImGui::TextWrapped("%s", create_error.c_str());
-    package_controls();
+    if (!g_mod_dialog_error.empty() && !g_mod_dialog) ImGui::TextWrapped("%s", g_mod_dialog_error.c_str());
 }
 
 enum { kColKey0, kColKey1, kColPad, kColAny };

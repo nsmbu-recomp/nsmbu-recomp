@@ -99,13 +99,15 @@ The Mods tab creates an empty named mod folder.
 **Add level** inside that mod copies stock packs into it, lists those levels, edits each copy in Pyamoto, and opens that course.
 
 This path is for a desktop window.
-Android and iOS hide **New mod**, **Add level**, and **Edit**.
+Android and iOS hide **New mod**, **Add level**, the mod **Edit** button, and the level **Edit** button.
 
 ### Mods tab controls
 
 **Settings → Mods** has **New mod** beside **Open mods folder**.
 **New mod** opens a dialog for **Name**, **Author**, **Version**, and **Description**.
 **Create** writes an empty content package with those values and expands that row.
+**Edit** on that expanded mod reopens the dialog with the current values.
+**Save** updates those fields and keeps the package `id`.
 
 **Add level** sits under the list of levels in the expanded row.
 The picker lists every `.szs` under `content/Common/course_res_pack` in the game folder that is not already in this mod.
@@ -155,7 +157,9 @@ If none of those exist, keep the new mod and show the copied path.
 Pyamoto still needs its own game path for tilesets.
 The Mods tab leaves Pyamoto settings unchanged.
 
-Each listed level on an expanded mod row gets **Edit**, **Open**, and **Reload**.
+**Edit mod** starts off.
+While it is off, each listed level shows only the pack token and English name.
+Check **Edit mod** to show **Edit**, **Open**, and **Reload** on each listed level.
 **Edit** opens the replacement `.szs` in the mod folder, not the stock dump file.
 **Open** starts that course the same way `--open` does.
 
@@ -183,7 +187,8 @@ Shipped for this loop:
 2. Phase 2b inject opens `mods::content::replacement` when that path is mapped, else the stock dump file.
    Phase 1 `reload_pack` and Phase 2a `soft_reload` re-enter through the guest file path, which already reads the replacement.
 
-**Reload on save** sits under the expanded mod and starts off.
+**Hot reload level on change** sits under **Edit mod** and starts off.
+It shows only while **Edit mod** is on.
 When that box is on and the live course is the pack that just changed, the Mods tab runs a Phase 2b in-place reload.
 That reload keeps `CourseTask` and skips the world-map transition.
 If the in-place reload fails, the Mods tab falls back to the Phase 2a leave and re-enter.
@@ -199,12 +204,13 @@ The author's own package description stays.
 
 - Buttons **Open mods folder** and **New mod**.
 - New mod dialog: **Name**, **Author**, **Version**, **Description**, **Create**, and **Cancel**.
+- Edit mod dialog: the same fields, then **Save** and **Cancel**.
 - Empty list: **No mods in the mods folder.**
 - Content pack that replaces one or more levels, or an empty content pack: **Level files**.
 - Other content pack: **Game files**.
 - Graphics pack: **Graphics pack**.
 - Row state: **Off**, **On**, or **Restart**.
-- Expanded content pack: **Reload on save**, then the replaced level names, then **Edit** and **Open** on each level, then **Reload**, then **Add level**.
+- Expanded content pack: **Edit**, then **Edit mod**, then **Hot reload level on change** while that box is on, then the replaced level names, then **Edit**, **Open**, and **Reload** on each level while **Edit mod** is on, then **Add level**.
 - Restart line, only while a graphics change still needs it: **Restart to apply.**
 - Restart button: **Restart**.
 

@@ -217,6 +217,10 @@ static bool overlay_event(const SDL_Event& event){
   if(b<0)return overlay::captures();
   int w=1,h=1;SDL_GetWindowSize(g_prompt_window,&w,&h);
   overlay::mouse_move(event.button.x/std::max(1,w),event.button.y/std::max(1,h));
+  std::fprintf(stderr, "[overlay] mouse %s button=%d which=%u clicks=%u x=%.1f y=%.1f\n",
+               event.type==SDL_EVENT_MOUSE_BUTTON_DOWN ? "down" : "up",
+               b, (unsigned)event.button.which, (unsigned)event.button.clicks,
+               event.button.x, event.button.y);
   return overlay::mouse_button(b,event.type==SDL_EVENT_MOUSE_BUTTON_DOWN);
  }
  case SDL_EVENT_MOUSE_WHEEL:{

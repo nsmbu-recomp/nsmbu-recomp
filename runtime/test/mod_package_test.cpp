@@ -250,6 +250,31 @@ int main(int argc, char** argv) {
         assert(text.find("\"description\": \"A world pack\"")!=std::string::npos);
         assert(text.find("\"version\": \"1.2.3\"")!=std::string::npos);
     }
+    assert(!update_level_mod("world-1","","Ann","1.2.3","A world pack",error));
+    assert(!update_level_mod("world-1","World 1","Ann","1.2","A world pack",error));
+    assert(!update_level_mod("missing","World 1","Ann","1.2.3","A world pack",error));
+    assert(update_level_mod("world-1","World One","Bea","2.0.0","Updated pack",error));
+    {auto v=view("world-1");
+        assert(v.id=="world-1"&&v.name=="World One"&&v.author=="Bea"&&v.version=="2.0.0"&&v.description=="Updated pack");}
+    {
+        std::ifstream in(root/"storage"/"mods"/"world-1"/"manifest.json");
+        std::string text((std::istreambuf_iterator<char>(in)),std::istreambuf_iterator<char>());
+        assert(text.find("\"id\": \"world-1\"")!=std::string::npos);
+        assert(text.find("\"name\": \"World One\"")!=std::string::npos);
+        assert(text.find("\"author\": \"Bea\"")!=std::string::npos);
+        assert(text.find("\"description\": \"Updated pack\"")!=std::string::npos);
+        assert(text.find("\"version\": \"2.0.0\"")!=std::string::npos);
+        assert(fs::is_directory(root/"storage"/"mods"/"world-1"));
+        assert(!fs::exists(root/"storage"/"mods"/"world-one"));
+    }
+    assert(update_level_mod("world-1","World One","","2.0.0","",error));
+    {auto v=view("world-1");assert(v.author.empty()&&v.description.empty()&&v.id=="world-1");}
+    {
+        std::ifstream in(root/"storage"/"mods"/"world-1"/"manifest.json");
+        std::string text((std::istreambuf_iterator<char>(in)),std::istreambuf_iterator<char>());
+        assert(text.find("\"author\"")==std::string::npos);
+        assert(text.find("\"description\"")==std::string::npos);
+    }
     assert(add_level_mod("world-1","1-1",error));
     assert(fs::is_regular_file(root/"storage"/"mods"/"world-1"/"content"/"Common"/"course_res_pack"/"1-1.szs"));
     {auto v=view("world-1");
@@ -282,6 +307,11 @@ int main(int argc, char** argv) {
         assert(!view("world-1").watch_levels);
     }
     assert(add_level_mod("world-1","1-2",error));
+    assert(fs::is_regular_file(root/"storage"/"mods"/"world-1"/"content"/"Common"/"course_res_pack"/"1-1.szs"));
+    assert(fs::is_regular_file(root/"storage"/"mods"/"world-1"/"content"/"Common"/"course_res_pack"/"1-2.szs"));
+    assert(update_level_mod("world-1","World Pack","Cara","2.1.0","Kept levels",error));
+    assert(view("world-1").id=="world-1"&&view("world-1").name=="World Pack");
+    assert(fs::is_regular_file(root/"storage"/"mods"/"world-1"/"content"/"Common"/"course_res_pack"/"1-1.szs"));
     assert(fs::is_regular_file(root/"storage"/"mods"/"world-1"/"content"/"Common"/"course_res_pack"/"1-2.szs"));
     {auto v=view("world-1");
         bool one=false,two=false;
@@ -297,7 +327,7 @@ int main(int argc, char** argv) {
     assert(create_level_mod("Again",error,&created));
     assert(created=="again");
     assert(!add_level_mod("again","1-1",error));
-    assert(error.find("World 1")!=std::string::npos||error.find("already replaces")!=std::string::npos);
+    assert(error.find("World Pack")!=std::string::npos||error.find("already replaces")!=std::string::npos);
     assert(enable("world-1",false,error));
     assert(add_level_mod("again","1-1",error));
     assert(create_level_mod("Second",error,&created));

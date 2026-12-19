@@ -56,6 +56,10 @@ On desktop, **New mod** opens a dialog for **Name**, **Author**, **Version**, an
 **Create** writes an empty content mod with those values, enables it, and remounts content.
 The Mods tab expands the new row.
 **Cancel** closes the dialog and writes nothing.
+On desktop, **Edit** on the expanded content mod reopens that dialog with the current **Name**, **Author**, **Version**, and **Description**.
+**Save** writes those values into `manifest.json`.
+The package `id` and folder stay the same when the display name changes.
+**Cancel** leaves the manifest unchanged.
 **Add level** sits under the list of levels in that row.
 The picker lists every `.szs` under `content/Common/course_res_pack` in the active dump that is not already in this mod.
 Each row shows the pack token and the English name from [level and map names](../game/world/levels.md).
@@ -78,15 +82,18 @@ If that folder already exists, the next id is `level-mod-2`.
 If another enabled package already replaces that guest path, add refuses and names the other package.
 
 The expanded row lists every level in that collection.
+**Edit mod** starts off.
+While it is off, the level buttons and **Hot reload level on change** stay hidden.
+Check **Edit mod** to show those controls.
 **Edit** opens that copied `.szs` in Pyamoto, not the dump file.
 The editor is resolved from a saved `pyamotoPath`, then `pyamoto` on `PATH`, then a desktop entry or AppImage.
 If Pyamoto is missing, the mod stays and the tab shows the copied path.
 **Open** starts that course the same way `--open` does.
-Android and iOS hide **New mod**, **Add level**, and **Edit**.
+Android and iOS hide **New mod**, **Add level**, the mod **Edit** button, and the level **Edit** button.
 
-**Reload on save** sits under the expanded mod and starts off.
-When it is off, a save of the copied `.szs` does not reload the live course.
-When it is on and the live course is that pack, a save reloads the course in place.
+**Hot reload level on change** sits under **Edit mod** and starts off.
+When it is off, a change to the copied `.szs` does not reload the live course.
+When it is on and the live course is that pack, a change reloads the course in place.
 The world-map transition does not play.
 **Reload** is the manual path for that pack.
 If the in-place reload cannot run, the game leaves the course and enters it again.
@@ -112,6 +119,8 @@ It needs an explicit `NSMBU_MOD_MANAGER_DIR`, so it never applies to a player's 
 
 There is no separate manifest schema file.
 The fields below are what the manager reads.
+Legacy Cemu and Loadiine packs often include `meta/meta.xml` (Wii U title metadata).
+That file is **not** this manifest; see [meta-xml.md](meta-xml.md) for every `meta.xml` field and what this port uses.
 
 | Field | Meaning |
 | --- | --- |
@@ -158,6 +167,7 @@ The same test installs synthetic Cemu packs: preset validation and the restart-o
 Content packs install, remount without a restart, and list replacement files on `View`.
 `create_level_mod` writes an empty named collection and remounts it.
 The create call stores name, author, version, and description in `manifest.json`.
+`update_level_mod` rewrites those fields, keeps the package `id`, and leaves copied level files in place.
 `add_level_mod` copies a stock pack into that folder, lists the replacement on `View`, and refuses a second enabled owner of that path.
 A new mod starts with `watch_levels` off.
 A file change then does not queue a reload until `set_level_watch` turns that flag on.

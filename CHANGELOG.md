@@ -8,9 +8,13 @@ Each update opens with a short summary, then New, Changed, and Fixed.
 
 ## [Unreleased]
 
-Settings → Mods can create an empty mod from a dialog for name, author, version, and description, add stock levels inside it, edit each copy in Pyamoto, open that course the same way `--open` does, and show an English name for every stock level.
-**Reload on save** starts off.
-When it is on, a save reloads the live course in place and skips the world-map transition.
+Settings → Mods can create an empty mod from a dialog for name, author, version, and description, reopen that dialog to update those fields, add stock levels inside it, and show an English name for every stock level.
+**Edit mod** starts off and hides **Edit**, **Open**, **Reload**, and **Hot reload level on change**.
+Check **Edit mod** to show those controls.
+On desktop, **Edit** opens that copy in Pyamoto.
+**Open** starts that course the same way `--open` does.
+**Hot reload level on change** starts off.
+When it is on, a change reloads the live course in place and skips the world-map transition.
 On a desktop with display scaling, the window draws at the screen pixel size, so the picture and Settings stay sharp.
 
 ### New
@@ -19,12 +23,18 @@ On a desktop with display scaling, the window draws at the screen pixel size, so
   **Settings → Mods** has **New mod**.
   A dialog asks for **Name**, **Author**, **Version**, and **Description**.
   **Create** writes an empty content mod with those values and turns it on.
+  **Edit** on that mod reopens the same dialog with the current values.
+  **Save** updates the name, author, version, and description.
+  The mod folder stays the same.
   **Add level** inside that mod copies a stock level from your game files.
   The expanded row lists every level in that mod, with the English name beside the pack token.
+  **Edit mod** starts off.
+  While it is off, **Edit**, **Open**, **Reload**, and **Hot reload level on change** stay hidden.
+  Check **Edit mod** to show those controls.
   On desktop, **Edit** opens that copied level in Pyamoto.
   **Open** starts that course the same way `--open` does.
-  **Reload on save** sits under the mod and starts off.
-  Turn it on to reload the live course when you save that pack.
+  **Hot reload level on change** sits under **Edit mod** and starts off.
+  Turn it on to reload the live course when that pack changes.
   The reload stays in place.
   The world-map transition does not play.
   **Reload** does the same reload.
