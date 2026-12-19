@@ -271,6 +271,13 @@ int main(int argc, char** argv) {
         fs::last_write_time(pack_path,fs::last_write_time(pack_path)+std::chrono::seconds(1));
         frame(0);
         assert(take_level_reload(pending)&&pending=="1-1");
+        request_level_open("1-2");
+        assert(take_level_open(pending)&&pending=="1-2");
+        assert(!take_level_open(pending));
+        request_level_reload("1-1");
+        request_level_open("1-2");
+        assert(!take_level_reload(pending));
+        assert(take_level_open(pending)&&pending=="1-2");
         assert(set_level_watch("world-1",false,error));
         assert(!view("world-1").watch_levels);
     }

@@ -228,7 +228,7 @@ def main():
 
     wait_overlay_name("Add level")
     names = overlay_names()
-    if "1-1  Acorn Plains Way" in names or "Open" in names:
+    if "1-1  Acorn Plains Way" in names or "Open" in names or "Edit" in names:
         fail(f"empty mod already lists a level: {names}")
     nsmbu.wait_frames(15)
     overlay_shot("02-empty-mod.png")
@@ -241,8 +241,10 @@ def main():
     click_overlay("Add")
     wait_copy(COPY, stock_bytes, stock, "1-1")
     wait_editor(COPY)
-    wait_overlay_name("Open")
+    wait_overlay_name("Edit")
     names = overlay_names()
+    if "Open" not in names:
+        fail(f"expanded row missing Open: {names}")
     if "Reload" not in names:
         fail(f"expanded row missing Reload: {names}")
     if "Open 1-1 in Pyamoto" in names or "Reload 1-1" in names:
@@ -255,14 +257,14 @@ def main():
     overlay_shot("04-level-mod-row.png")
 
     add_pack(PICK2, COPY2, stock2, stock2_bytes, "1-2")
-    wait_overlay_name("Open")
+    wait_overlay_name("Edit")
     names = overlay_names()
     if "1-1  Acorn Plains Way" not in names:
         fail(f"collection missing 1-1: {names}")
     if "1-2  Tilted Tunnel" not in names:
         fail(f"collection missing 1-2: {names}")
-    if names.count("Open") < 2 or names.count("Reload") < 2:
-        fail(f"collection missing Open or Reload: {names}")
+    if names.count("Edit") < 2 or names.count("Open") < 2 or names.count("Reload") < 2:
+        fail(f"collection missing Edit, Open, or Reload: {names}")
     if "Open 1-2 in Pyamoto" in names or "Reload 1-2" in names:
         fail(f"level buttons still name the pack: {names}")
     nsmbu.wait_frames(15)
@@ -288,7 +290,7 @@ def main():
     overlay_shot("09-toad-house-row.png")
 
     EDITOR_LOG.write_text("")
-    click_overlay("Open##1-1")
+    click_overlay("Edit##1-1")
     wait_editor(COPY)
 
     nsmbu.overlay_close()

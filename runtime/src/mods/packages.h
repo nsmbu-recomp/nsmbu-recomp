@@ -48,6 +48,8 @@ bool add_level_mod(const std::string& id,const std::string& pack,std::string& er
 bool set_level_watch(const std::string& id,bool on,std::string& error);
 void request_level_reload(const std::string& pack);
 bool take_level_reload(std::string& pack);
+void request_level_open(const std::string& pack);
+bool take_level_open(std::string& pack);
 
 void frame(uint64_t step);
 void scene_change(uint32_t factory);

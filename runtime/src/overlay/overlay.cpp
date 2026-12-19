@@ -1436,8 +1436,8 @@ void package_controls() {
                 track_item(level_row_label(pack).c_str());
                 if (hostui::can_launch_editor()) {
                     ImGui::SameLine();
-                    std::string open_label = "Open##" + pack;
-                    if (ov_button(open_label.c_str())) {
+                    std::string edit_label = "Edit##" + pack;
+                    if (ov_button(edit_label.c_str())) {
                         std::string launch_error;
                         if (!hostui::launch_editor(file.host, launch_error)) {
                             error = launch_error;
@@ -1446,6 +1446,12 @@ void package_controls() {
                             error.clear();
                         }
                     }
+                }
+                ImGui::SameLine();
+                std::string open_label = "Open##" + pack;
+                if (ov_button(open_label.c_str())) {
+                    request_level_open(pack);
+                    set_open(false);
                 }
                 ImGui::SameLine();
                 std::string reload_label = "Reload##" + pack;

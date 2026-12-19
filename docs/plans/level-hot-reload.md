@@ -96,10 +96,10 @@ Do not call `ResMgr::loadCourseResPack` from a mod without the `setCourse_Story`
 This path shipped.
 Pyamoto is the editor.
 The Mods tab creates an empty named mod folder.
-**Add level** inside that mod copies stock packs into it, lists those levels, and opens each copy in Pyamoto.
+**Add level** inside that mod copies stock packs into it, lists those levels, edits each copy in Pyamoto, and opens that course.
 
 This path is for a desktop window.
-Android and iOS hide **New mod**, **Add level**, and the Pyamoto buttons.
+Android and iOS hide **New mod**, **Add level**, and **Edit**.
 
 ### Mods tab controls
 
@@ -155,8 +155,9 @@ If none of those exist, keep the new mod and show the copied path.
 Pyamoto still needs its own game path for tilesets.
 The Mods tab leaves Pyamoto settings unchanged.
 
-Each listed level on an expanded mod row gets **Open** and **Reload**.
-**Open** opens the replacement `.szs` in the mod folder, not the stock dump file.
+Each listed level on an expanded mod row gets **Edit**, **Open**, and **Reload**.
+**Edit** opens the replacement `.szs` in the mod folder, not the stock dump file.
+**Open** starts that course the same way `--open` does.
 
 ### What the expanded mod row shows
 
@@ -203,7 +204,7 @@ The author's own package description stays.
 - Other content pack: **Game files**.
 - Graphics pack: **Graphics pack**.
 - Row state: **Off**, **On**, or **Restart**.
-- Expanded content pack: **Reload on save**, then the replaced level names, then **Open** on each level, then **Reload**, then **Add level**.
+- Expanded content pack: **Reload on save**, then the replaced level names, then **Edit** and **Open** on each level, then **Reload**, then **Add level**.
 - Restart line, only while a graphics change still needs it: **Restart to apply.**
 - Restart button: **Restart**.
 

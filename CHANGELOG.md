@@ -8,7 +8,7 @@ Each update opens with a short summary, then New, Changed, and Fixed.
 
 ## [Unreleased]
 
-Settings → Mods can create an empty mod from a dialog for name, author, version, and description, add stock levels inside it, open each copy in Pyamoto, and show an English name for every stock level.
+Settings → Mods can create an empty mod from a dialog for name, author, version, and description, add stock levels inside it, edit each copy in Pyamoto, open that course the same way `--open` does, and show an English name for every stock level.
 **Reload on save** starts off.
 When it is on, a save reloads the live course in place and skips the world-map transition.
 On a desktop with display scaling, the window draws at the screen pixel size, so the picture and Settings stay sharp.
@@ -21,7 +21,8 @@ On a desktop with display scaling, the window draws at the screen pixel size, so
   **Create** writes an empty content mod with those values and turns it on.
   **Add level** inside that mod copies a stock level from your game files.
   The expanded row lists every level in that mod, with the English name beside the pack token.
-  On desktop, **Open** opens that copied level.
+  On desktop, **Edit** opens that copied level in Pyamoto.
+  **Open** starts that course the same way `--open` does.
   **Reload on save** sits under the mod and starts off.
   Turn it on to reload the live course when you save that pack.
   The reload stays in place.

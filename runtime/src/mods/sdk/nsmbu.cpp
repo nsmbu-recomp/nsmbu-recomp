@@ -1755,9 +1755,89 @@ struct LevelReload {
     uint64_t started = 0;
 };
 LevelReload g_level_reload;
+
+struct LevelOpen {
+    enum Phase { Idle, Leave, WaitLeft, Enter, WaitCourse } phase = Idle;
+    std::string pack;
+    uint64_t started = 0;
+};
+LevelOpen g_level_open;
+
+bool in_live_course(const SceneReport& scene) {
+    return scene.area || scene.scene == "CourseTask" || scene.scene == "Menu";
+}
+
+bool map_ready_for_open(const SceneReport& scene) {
+    return scene.map && !scene.area && !scene.course;
+}
+}
+
+void service_level_open() {
+    if (g_level_open.phase == LevelOpen::Idle) {
+        std::string pack;
+        if (!mods::packages::take_level_open(pack)) return;
+        g_level_reload = {};
+        g_level_open = {};
+        g_level_open.phase = LevelOpen::Enter;
+        g_level_open.pack = pack;
+        g_level_open.started = interp::logic_steps();
+        SceneReport scene;
+        scene_report(scene);
+        if (in_live_course(scene)) {
+            g_level_open.phase = LevelOpen::Leave;
+            return;
+        }
+    }
+    if (interp::logic_steps() - g_level_open.started > 60ull * 180ull) {
+        std::fprintf(stderr, "[mod-manager] level open timed out for %s\n", g_level_open.pack.c_str());
+        g_level_open.phase = LevelOpen::Idle;
+        return;
+    }
+    std::string err;
+    SceneReport scene;
+    scene_report(scene);
+    if (g_level_open.phase == LevelOpen::Leave) {
+        if (!in_live_course(scene)) {
+            g_level_open.phase = LevelOpen::WaitLeft;
+        } else if (!leave_course(err)) {
+            if (err.rfind("scene busy", 0) == 0) return;
+            if (err == "no course") {
+                g_level_open.phase = LevelOpen::WaitLeft;
+            } else {
+                std::fprintf(stderr, "[mod-manager] level open leave failed: %s\n", err.c_str());
+                g_level_open.phase = LevelOpen::Idle;
+                return;
+            }
+        } else {
+            g_level_open.phase = LevelOpen::WaitLeft;
+            return;
+        }
+    }
+    if (g_level_open.phase == LevelOpen::WaitLeft) {
+        if (in_live_course(scene) || !map_ready_for_open(scene)) return;
+        g_level_open.phase = LevelOpen::Enter;
+    }
+    if (g_level_open.phase == LevelOpen::Enter) {
+        if (!open_place(g_level_open.pack, err)) {
+            if (err.rfind("scene busy", 0) == 0 || err == "leaving course" || err == "flow task missing")
+                return;
+            std::fprintf(stderr, "[mod-manager] level open enter failed: %s\n", err.c_str());
+            g_level_open.phase = LevelOpen::Idle;
+            return;
+        }
+        g_level_open.phase = LevelOpen::WaitCourse;
+        return;
+    }
+    if (g_level_open.phase == LevelOpen::WaitCourse) {
+        interp::PlayerSnapshot snap;
+        if (!scene.course || scene.pack != g_level_open.pack || !interp::player_snapshot(snap, 0)) return;
+        std::fprintf(stderr, "[mod-manager] opened level %s\n", g_level_open.pack.c_str());
+        g_level_open.phase = LevelOpen::Idle;
+    }
 }
 
 void service_level_reload() {
+    if (g_level_open.phase != LevelOpen::Idle) return;
     if (g_level_reload.phase == LevelReload::Idle) {
         std::string pack;
         if (!mods::packages::take_level_reload(pack)) return;

@@ -78,10 +78,11 @@ If that folder already exists, the next id is `level-mod-2`.
 If another enabled package already replaces that guest path, add refuses and names the other package.
 
 The expanded row lists every level in that collection.
-**Open** opens that copied `.szs`, not the dump file.
+**Edit** opens that copied `.szs` in Pyamoto, not the dump file.
 The editor is resolved from a saved `pyamotoPath`, then `pyamoto` on `PATH`, then a desktop entry or AppImage.
 If Pyamoto is missing, the mod stays and the tab shows the copied path.
-Android and iOS hide **New mod**, **Add level**, and the Pyamoto buttons.
+**Open** starts that course the same way `--open` does.
+Android and iOS hide **New mod**, **Add level**, and **Edit**.
 
 **Reload on save** sits under the expanded mod and starts off.
 When it is off, a save of the copied `.szs` does not reload the live course.
