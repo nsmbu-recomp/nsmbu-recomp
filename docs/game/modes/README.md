@@ -83,6 +83,9 @@ Use multiplayer menu flow by hand if you must capture them.
 ## Boost Mode (GamePad helper)
 
 While others play with Wii Remotes or Pro Controllers, one player can use the GamePad to place **Boost Blocks** in Story, Boost Rush, and Coin Battle.
+Pick **1-5 Players** on the boot cards for that split.
+The GamePad then does not control Mario.
+GamePad touch still places Boost Blocks.
 This is not a separate `goto` place.
 The port does not script Boost Block placement.
 

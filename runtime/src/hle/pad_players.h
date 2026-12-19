@@ -10,30 +10,33 @@ extern "C" bool nsmbu_hold_gamepad_clear();
 
 // MainGame + 0x14 is the game's single-player GamePad flag (SysController id 0).
 // Non-zero: id 0 is the GamePad, and ids 1..3 are controller channels 1..3.
-// Zero: ids 0..3 are controller channels 0..3, and the GamePad is not a player.
-// The game clears the flag while the GamePad screen is off. Player 1 then arrives
-// on a controller channel, so the boot popup sees the wrong buttons and stick.
-// Put the flag back while this port is set to the GamePad.
-inline void restore_host_gamepad() {
-    if (!input::gamepad_controller() || nsmbu_hold_gamepad_clear()) return;
-    const uint32_t game = ld32(GD(0x101E7D7C));
-    if (game && ld8(game + 0x14) == 0) st8(game + 0x14, 1);
+// Zero: ids 0..3 are controller channels 0..3, and the GamePad is Boost Mode.
+// The play-log byte is the choice from the boot cards and Change Controller.
+// A door, the world map, or GamePad screen Off can clear the live flag while
+// that choice is still GamePad. Put the live flag back only in that case.
+// The map can drop the play-log object. Keep the last known choice then.
+void restore_host_gamepad();
+bool gamepad_is_player_one();
+
+// Restore the live flag when the stored choice is GamePad, the flag is clear,
+// and no second player has joined. A hold leaves a directed return clear.
+inline bool should_restore_gamepad(bool play_log_gamepad, bool flag_set, int entered, bool hold) {
+    if (hold || flag_set || entered > 1) return false;
+    return play_log_gamepad;
 }
 
-inline bool gamepad_is_player_one() {
-    const uint32_t game = ld32(GD(0x101E7D7C));
-    if (!input::gamepad_controller()) {
-        if (game && ld8(game + 0x14)) st8(game + 0x14, 0);
-        return false;
-    }
-    restore_host_gamepad();
-    if (!game) return true;
-    return ld8(game + 0x14) != 0;
-}
-
-// Host player for a KPAD channel. -1 means that channel stays disconnected.
+// Host player for a KPAD channel. -1 means that channel is not a character pad.
 inline int kpad_player(uint32_t chan, bool gamepad_player) {
     if (chan >= (uint32_t)input::kMaxPlayers) return -1;
     if (gamepad_player && chan == 0) return -1;
     return (int)chan;
+}
+
+// Host player whose buttons a KPAD channel reads.
+// Channel 0 still reads player 0 while the GamePad is player one, so pause
+// Change Controller can see a Wii Remote or Pro Controller button.
+inline int kpad_source(uint32_t chan, bool gamepad_player) {
+    if (chan >= (uint32_t)input::kMaxPlayers) return -1;
+    if (gamepad_player && chan == 0) return 0;
+    return kpad_player(chan, gamepad_player);
 }

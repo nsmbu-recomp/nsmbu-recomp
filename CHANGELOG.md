@@ -8,8 +8,18 @@ Each update opens with a short summary, then New, Changed, and Fixed.
 
 ## [Unreleased]
 
-Windows setup can get the compiler when the secure connection check fails (#142).
+The game asks which controller to use, Boost Mode touch works when the GamePad is not player 1, and Windows setup can get the compiler when the secure connection check fails (#142).
 Sprites, backgrounds, and menus stay correct after a pipe exit, a level finish, death, or a return to the world map on phones with low memory (#137).
+
+### Changed
+
+- **Controller choice.**
+  **Settings → Controls** no longer asks each player for a controller type.
+  The boot cards **Which controller will you play with?** choose **1 Player** with the Wii U GamePad, or **1-5 Players** with a Wii Remote or a Wii U Pro Controller.
+  The disc picks Remote or Pro.
+  In multiplayer the GamePad is Boost Mode and does not control Mario.
+  Pause **Change Controller** follows that same choice.
+  When the game asks you to pick up the Wii Remote or Wii U Pro Controller, a button on that controller confirms the switch.
 
 ### Fixed
 
@@ -18,6 +28,11 @@ Sprites, backgrounds, and menus stay correct after a pipe exit, a level finish, 
   Backgrounds and menu panels could go blank.
   This could happen after a pipe exit, a level finish, or a return to the world map.
   The game now reloads each picture when it needs it again.
+
+- **Boost Mode touch.**
+  A click or touch on the GamePad picture now reaches the game when the GamePad is not player 1.
+  Pause **Continue** can close from that picture.
+  After **Change Controller**, the GamePad picture still takes that touch.
 
 - **Windows setup compiler download (#142).**
   Setup stopped when it could not check the certificate for the compiler download.

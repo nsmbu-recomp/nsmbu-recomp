@@ -291,11 +291,6 @@ static NsmbuStateMenu* g_state_menu;
 - (void)openSettings:(NSMenuItem*)item { overlay::set_open(!overlay::is_open()); }
 - (void)setRenderer:(NSMenuItem*)item { choose_renderer((render::Api)item.tag); }
 - (void)recordSound:(NSMenuItem*)item { gfx::menu_hotkey(kVK_ANSI_9); }
-- (void)setController:(NSMenuItem*)item {
-    input::set_pro_controller(item.tag == 1);
-    gfx::show_drc_window(item.tag == 0);
-    gfx::set_host_setting("proController", item.tag == 1 ? "1" : "0");
-}
 - (void)setFaceLayout:(NSMenuItem*)item {
 
     input_map::Mapping m = input_map::current();
@@ -317,8 +312,6 @@ static NsmbuStateMenu* g_state_menu;
         if (!render::compiled(a)) return NO;
         return YES;
     }
-    if (item.action == @selector(setController:))
-        item.state = (item.tag == 1) == input::pro_controller() ? NSControlStateValueOn : NSControlStateValueOff;
     if (item.action == @selector(setFaceLayout:)) {
         input_map::FaceLayout fl = input_map::face_layout(input_map::current());
         bool on = fl == (item.tag == 1 ? input_map::FaceLayout::kLabels : input_map::FaceLayout::kPosition);
@@ -421,9 +414,6 @@ void install_menu(NSWindow* tv) {
 
     NSMenuItem* inItem = [bar addItemWithTitle:@"Input" action:nil keyEquivalent:@""];
     NSMenu* in = [[NSMenu alloc] initWithTitle:@"Input"];
-    [in addItemWithTitle:@"Keyboard and controllers act as" action:nil keyEquivalent:@""].enabled = NO;
-    add(in, @"    Wii U GamePad", @selector(setController:), @"", 0);
-    add(in, @"    Wii U Pro Controller", @selector(setController:), @"", 1);
     [in addItemWithTitle:@"Face buttons drive the Wii U's A/B/X/Y" action:nil keyEquivalent:@""].enabled = NO;
     add(in, @"    By position (Nintendo)", @selector(setFaceLayout:), @"", 0).toolTip =
         @"The bottom face button is B and the right one is A (Nintendo layout)";

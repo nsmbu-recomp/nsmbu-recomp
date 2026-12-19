@@ -50,17 +50,30 @@ See [menus.md](menus.md#course-pause-flow-player-path).
 
 ## Player-one identity (GamePad vs Pro)
 
-Retail single-player treats **player 1** as the **GamePad** when that role is active.
-Other controllers map to KPAD channels.
-The title “Press 2!” prompt follows that identity.
+The boot cards **Which controller will you play with?**
+choose the role.
+**1 Player** uses the Wii U GamePad.
+**1-5 Players** uses a Wii Remote or a Wii U Pro Controller.
+The disc picks Remote or Pro.
+USA and Europe 1.3.0, and the combo packs, use a Pro Controller.
+USA and Europe base discs use a Wii Remote.
+
+In **1 Player**, the GamePad controls Mario.
+The keyboard, the mouse, and a lone controller can act as that GamePad.
+In **1-5 Players**, character pads run the players.
+The GamePad is **Boost Mode** and does not control Mario.
+GamePad touch still reaches the GamePad.
+
+**Settings → Controls** has no controller-type radios.
+Pause **Change Controller** follows the same game choice.
 
 | Situation | What helps |
 | --- | --- |
-| Pro Controller only, GamePad window hidden | **Settings → Controls** or env `NSMBU_PRO_CONTROLLER` (saved as a controls choice) |
-| Title ignores face buttons | Keyboard **A**; confirm GamePad-as-player-one is restored in current builds ([#103](https://github.com/nsmbu-recomp/nsmbu-recomp/issues/103)) |
+| Title ignores face buttons | Keyboard **A**; confirm the GamePad player flag is restored in current builds ([#103](https://github.com/nsmbu-recomp/nsmbu-recomp/issues/103)) |
 | File select confirm goes “back” | Wrong confirm mapping; see [#105](https://github.com/nsmbu-recomp/nsmbu-recomp/issues/105), [#114](https://github.com/nsmbu-recomp/nsmbu-recomp/issues/114) |
+| Base-disc Remote path in a test | env `NSMBU_PRO_CONTROLLER=remote` forces Wii Remote samples |
 
-Scripting defaults on Linux use keyboard as GamePad unless you configured a gamepad in Settings.
+Scripting defaults on Linux use keyboard as the GamePad player in **1 Player**.
 The TV window does not need focus for `press` / `stick` injection.
 
 ## Map View shoulder button

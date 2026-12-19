@@ -4,6 +4,7 @@
 #include "input/input_map.h"
 #include "input/motion/motion.h"
 #include "core/runtime.h"
+#include "hle/pad_players.h"
 #include "hle/pro_hold.h"
 #include "hle/remote_hold.h"
 
@@ -34,7 +35,7 @@ extern "C" void site_02512088(Cpu* c) {
 }
 
 extern "C" void site_0261864C(Cpu* c) {
-    if (c->r[3] != 0 && !input::gamepad_controller() && motion::drives_gamepad()) c->r[3] = 0;
+    if (c->r[3] != 0 && !gamepad_is_player_one() && motion::drives_gamepad()) c->r[3] = 0;
 }
 
 extern "C" void f_0250ECAC_orig(Cpu* c);

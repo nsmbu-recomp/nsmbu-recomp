@@ -9,12 +9,10 @@ The other sections are the save layout and the course addresses for that path.
 ## Usage
 
 The runtime has a native boot skip.
-`nsmbu run W-C`, `nsmbu launch W-C`, and `nsmbu open W-C`
-pass `--open W-C`.
+`nsmbu run W-C`, `nsmbu launch W-C`, and `nsmbu open W-C` pass `--open W-C`.
 The native skip uses save file 1 by default.
 `--save` selects file 1, 2, or 3.
-It presses A on the boot GamePad popup, forces the title if needed, applies the save,
-and enters the pack.
+It presses A on the boot GamePad popup, forces the title if needed, applies the save, and enters the pack.
 The native skip writes `[open]` log lines.
 
 ## Flow
@@ -26,7 +24,8 @@ The native skip runs on each logic step:
 3. Press A up to four times.
 4. If the popup remains, force `kCreatorTitle`.
 5. Wait for `BootScene` (`kCreatorBoot`) to end.
-6. Apply save file 1 by default with `apply_save_file`. `--save` selects file 1, 2, or 3.
+6. Apply save file 1 by default with `apply_save_file`.
+   `--save` selects file 1, 2, or 3.
 7. Call `scene_load_story_transition` for the requested pack.
 8. Stop when `CourseTask` is current.
 
@@ -92,7 +91,9 @@ It sits after the application flow task `0x0297B9F8` (`scene.flow_phase()`) and 
 Do not use `open_file_select()` or `confirm_file()` for this popup.
 
 `MainGame.mIsSinglePlayerDRC` (`MainGame::sInstance` `0x101E7D7C` + `0x14`) is the GamePad vs Pro flag for single-player input after the map loads.
-`apply_save` already writes that field from the host Pro / GamePad setting.
+Directed open skips the boot cards, so `apply_save_file` writes that flag and the play-log byte as **1 Player / GamePad**.
+Those cards live in `GameSetupScene`, which also creates the play log.
+If the play-log pointer is still 0, directed open creates that object on a heap that can hold it before it writes the byte.
 That write does not dismiss the boot popup.
 
 ### What the native skip does
@@ -124,21 +125,17 @@ The decide chain, decoded:
 1. The task state (enter at `0x0298A300` / `0x0298A428`, execute at `0x0298A33C` / `0x0298A464`) resets the
    `CommonWindowMgr` trigger state each enter: trigger index `+0x22B0` = 0, flags `+0x22B4`, `+0x1AB8` = 1,
    pane id `+0x1AA0` = `0x29` (page 1) or `0x2A` (page 2), `+0x1147` = 0, `+0x1AC4` = 0, gate `+0x12C` = 0.
-2. While the window is active (`+0x1ABA` != 0), `processPadTrig_OneButton` reads the trigger bitfield for the
-   current trigger index (`cwm + 0x22B0` into the array at `cwm + 0x1ACC`, stride `0x194`).
-   The bitfield is set by the layout animation, not by pad code directly:
-   bit `0x2000` = decide, bit `0x4000` = a second trigger.
+2. While the window is active (`+0x1ABA` != 0), `processPadTrig_OneButton` reads the trigger bitfield for the current trigger index (`cwm + 0x22B0` into the array at `cwm + 0x1ACC`, stride `0x194`).
+   The bitfield is set by the layout animation, not by pad code directly: bit `0x2000` = decide, bit `0x4000` = a second trigger.
    `0x1146`/`0x1147`/`0x114A` are per-window consume flags; when set, the call returns 2 or 3 without a decide.
 3. On decide: `PaCursor::triggerDecide` pulses the `PaCursor` singleton (`cwm + 0xEE8`, sets `+0x25F` = 1) and
    the task sets its gate `+0x12C` = `1`.
 4. While the gate is set, the state keeps calling `triggerDecide` as long as `this->u32_0x130 & 0x2000` is clear.
-5. A wait state (`0x0298A3F8` / `0x0298A404`) calls `SaveMgr::startWriteGame` (`0x029D8304`) and then stays
-   current until `SaveMgr.mStatus` (`0x101E7DA4` instance `+0x14`) is no longer `cStatus_Writing`.
+5. A wait state (`0x0298A3F8` / `0x0298A404`) calls `SaveMgr::startWriteGame` (`0x029D8304`) and then stays current until `SaveMgr.mStatus` (`0x101E7DA4` instance `+0x14`) is no longer `cStatus_Writing`.
    Confirming the popup kicks a full `save://rp_savedata.dat` write before the flow moves on.
 
 The native skip uses `pad_inject::press` with the A button mask.
-That press reaches the game through the padscore HLE sampling
-(`runtime/src/mods/pad_inject.cpp`), which drives the layout animation that sets the `0x2000` bit.
+That press reaches the game through the padscore HLE sampling (`runtime/src/mods/pad_inject.cpp`), which drives the layout animation that sets the `0x2000` bit.
 The writer of that bit inside the layout stack is not traced yet.
 
 ### Boot save-file load
@@ -154,7 +151,7 @@ The task state `0x0298A054` runs the boot save chain:
 
 1. Confirm from logs whether A or the title transition clears the popup.
 2. If A does not advance the window, try other buttons or a layout-specific decide path.
-3. Keep writing `mIsSinglePlayerDRC` through `apply_save_file` so the map matches host GamePad vs Pro.
+3. Keep writing `mIsSinglePlayerDRC` through `apply_save_file` so directed open starts as the GamePad player.
 
 Do not use `open_file_select()`, `0x0202B61C`, or `0x0297D58C` for this screen.
 
@@ -167,8 +164,7 @@ Addresses are USA v1.3.0.
 
 ### `SaveMgr` (singleton `0x101E7DA4`)
 
-A delegate thread at `+0x10` runs a state machine; the kickers only run when `mStatus` (`+0x14`) is
-`cStatus_Ready` (0), then set `mStatus` and signal the thread with the state id.
+A delegate thread at `+0x10` runs a state machine; the kickers only run when `mStatus` (`+0x14`) is `cStatus_Ready` (0), then set `mStatus` and signal the thread with the state id.
 `mReadError` is `+0x18`, `mWriteError` is `+0x1C`.
 `+0x20` holds a work parameter written by the kickers (the challenge replay slot for states 3/4).
 `+0x24` is the `rp_savedata` buffer (`SaveData`, 0xB134), `+0x28` the `rp_personal_savedata` buffer (8 bytes).
@@ -186,9 +182,7 @@ The personal file layout and version field are in [personal-savedata.md](../deve
 `0x029D8304` also updates a byte at `savedata + 0xAEC0` through `0x024E87DC` (a play-log manager at
 `0x101D2CCC` copies 0xA-byte entries into `savedata + 0xAEC1`) before kicking the write.
 
-State 2 (`saveSavedata`) chains a challenge replay write when `SaveMgr._30 != -1`:
-after the file write it calls `startWriteChallengeReplay(_30)` (`0x029D8E88`, state 4), which consumes the
-pending request and resets `_30 = -1`.
+State 2 (`saveSavedata`) chains a challenge replay write when `SaveMgr._30 != -1`: after the file write it calls `startWriteChallengeReplay(_30)` (`0x029D8E88`, state 4), which consumes the pending request and resets `_30 = -1`.
 That pending-request field is what `isSaving()` checks.
 
 After a successful main load the state normalizes counters
@@ -198,9 +192,7 @@ After a successful main load the state normalizes counters
 
 ### `SaveData` blocks
 
-Every block ends with a CRC32 trailer (poly `0xEDB88320`):
-`checkSavedataBlockCrc` (`0x029E2924`) hashes `block[0 .. size-4)` and compares with the trailer after a
-runtime-selected transform (the table at `0x101929B8`, indexed by `0x105FAA78`; one choice is a byte swap).
+Every block ends with a CRC32 trailer (poly `0xEDB88320`): `checkSavedataBlockCrc` (`0x029E2924`) hashes `block[0 .. size-4)` and compares with the trailer after a runtime-selected transform (the table at `0x101929B8`, indexed by `0x105FAA78`; one choice is a byte swap).
 `writeSavedataBlockCrc` (`0x029E2994`) recomputes and stores it.
 
 | Offset | Size | Content |
@@ -214,10 +206,8 @@ runtime-selected transform (the table at `0x101929B8`, indexed by `0x105FAA78`; 
 | `0xAE2C` | 0x94 | u32 at `+0` = total play seconds (≤ 999999999) |
 | `0xAEC0` | 0x274 | save counter byte (≤ 0x3E) + play log entries (0xA bytes each) |
 
-Load validation: size must be 0xB134, header CRC must pass before the record checks run, version must be
-`1.0`, magic must be `'RPSD'`, and any block or record CRC failure makes the whole load invalid.
-On any failure the state wipes the savedata to defaults through `SaveMgr::initSavedata` (`0x029D6E8C`)
-and still reports the error, so a missing or corrupt file never leaves stale data in memory.
+Load validation: size must be 0xB134, header CRC must pass before the record checks run, version must be `1.0`, magic must be `'RPSD'`, and any block or record CRC failure makes the whole load invalid.
+On any failure the state wipes the savedata to defaults through `SaveMgr::initSavedata` (`0x029D6E8C`) and still reports the error, so a missing or corrupt file never leaves stale data in memory.
 
 ### Per-file record (0x204)
 
@@ -252,9 +242,7 @@ and still reports the error, so a missing or corrupt file never leaves stale dat
    (`0x029CF590`).
 
 The apply-gate byte (`0x101E7D9C` instance `+0x11`) only selects between those two player tables.
-The native callers pair `SaveMgr::setLastFile` (`0x029D714C`, writes `header.last_file`) with this apply,
-then call `0x029D7CC8`, which writes the default game data back into the records (the fresh-file write-back
-the native skip path skips).
+The native callers pair `SaveMgr::setLastFile` (`0x029D714C`, writes `header.last_file`) with this apply, then call `0x029D7CC8`, which writes the default game data back into the records (the fresh-file write-back the native skip path skips).
 
 ### Save continue (`0x029872BC`, `kOpenFirstSave`)
 
@@ -262,10 +250,8 @@ Called with the src task; the SDK's `open_first_save` runs `apply_save` first, t
 
 1. Reads `header.last_file` and that file's main record exists flag (`savedata + file*0x204 + 0x10`).
 2. Record exists → `setNextScene(src, kCourseSelectTaskFactory)` and `mIsNewGame = 0`.
-   Empty → `setNextScene(src, 0x0202B570)` (a wrapper task that creates the `MenuScene` save-slot task)
-   and `mIsNewGame = 1`.
-   This corrects the boot table row for `0x0202B570`: it is the MenuScene wrapper for an empty file, not
-   "pre-course".
+   Empty → `setNextScene(src, 0x0202B570)` (a wrapper task that creates the `MenuScene` save-slot task) and `mIsNewGame = 1`.
+   This corrects the boot table row for `0x0202B570`: it is the MenuScene wrapper for an empty file, not "pre-course".
 3. For each of the four players: an entered player with `cPlayerCharacter_Mario` gets
    `cPlayerMode_Normal`.
 4. Writes `0x00020002` to `Scene + 0x6C`, clears `FieldGameData + 0x14C`, copies a byte from the play-log

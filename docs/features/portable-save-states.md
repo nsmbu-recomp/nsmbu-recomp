@@ -152,6 +152,7 @@ On macOS they also show in the window title.
 
 `controller = 1` means the GamePad.
 `controller = 2` means the Pro Controller.
-A load restores that host input mode.
-A missing value or `0` leaves the current mode.
+The game choice now follows the boot cards and pause **Change Controller**.
+A load still reads the stored value.
+A missing value or `0` leaves the current host value.
 The reader refuses an unknown value.

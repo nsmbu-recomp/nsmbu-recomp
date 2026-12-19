@@ -246,7 +246,7 @@ static bool host_only(int i) { return kControls[i].kind != kStick && kControls[i
         const CGRect stick = _frames[kStickIndex];
         const bool onStick = CGRectContainsPoint(CGRectInset(stick, -stick.size.height * 0.15, -stick.size.height * 0.15), p);
         float tx, ty;
-        if (!(onStick && !_stickTouch && !_shapes[kStickIndex].hidden) && !input::pro_controller() &&
+        if (!(onStick && !_stickTouch && !_shapes[kStickIndex].hidden) &&
             [self gamePadPoint:p tx:&tx ty:&ty clamp:false]) {
             [_owners setObject:@(kGamePadTouch) forKey:t];
             input::set_touch(true, tx, ty);

@@ -56,6 +56,7 @@ static std::map<SDL_JoystickID,SDL_Gamepad*> g_controllers;
 static std::set<SDL_JoystickID> g_rumble_controllers;
 static std::array<SDL_JoystickID,input::kMaxPlayers> g_slot{};
 static std::array<std::string,input::kMaxPlayers> g_slot_name;
+static std::array<SDL_JoystickID,input::kMaxPlayers> g_scripting_virtual{};
 static std::mutex g_pads_mu;
 static SDL_Window* g_prompt_window=nullptr;
 static std::function<void(bool,std::u16string)> g_pending,g_done;
@@ -389,6 +390,69 @@ std::vector<ControllerDevice> controllers(){
  }
  std::sort(out.begin(),out.end(),[](const ControllerDevice& a,const ControllerDevice& b){return a.id<b.id;});
  return out;
+}
+bool scripting_owns_player(int player){
+ if(player<0||player>=input::kMaxPlayers)return false;
+ std::lock_guard lk(g_pads_mu);
+ return g_scripting_virtual[player]!=0;
+}
+static bool scripting_open_virtual(SDL_JoystickID id){
+ if(!id||g_controllers.contains(id))return true;
+ if(auto* pad=SDL_OpenGamepad(id)){
+  g_controllers[id]=pad;
+  if(SDL_RumbleGamepad(pad,0,0,0))g_rumble_controllers.insert(id);
+  if(g_sensors_on)set_sensors_locked(pad,true);
+  return true;
+ }
+ return false;
+}
+bool scripting_connect_player(int player){
+ if(player<=0||player>=input::kMaxPlayers)return false;
+ std::lock_guard lk(g_pads_mu);
+ if(g_scripting_virtual[player]){assign_controller(player,(uint32_t)g_scripting_virtual[player]);return true;}
+ static char names[input::kMaxPlayers][48];
+ std::snprintf(names[player],sizeof names[player],"nsmbu-agent player %d",player+1);
+ SDL_VirtualJoystickDesc desc;SDL_INIT_INTERFACE(&desc);
+ desc.type=SDL_JOYSTICK_TYPE_GAMEPAD;
+ desc.vendor_id=0x057e;
+ desc.product_id=(uint16_t)(0x2100u+(unsigned)player);
+ desc.naxes=SDL_GAMEPAD_AXIS_COUNT;
+ desc.nbuttons=SDL_GAMEPAD_BUTTON_COUNT;
+ desc.name=names[player];
+ const SDL_JoystickID id=SDL_AttachVirtualJoystick(&desc);
+ if(!id){LOG("[input] scripting player %d attach failed: %s",player+1,SDL_GetError());return false;}
+ if(!scripting_open_virtual(id)){
+  SDL_DetachVirtualJoystick(id);
+  LOG("[input] scripting player %d open failed",player+1);
+  return false;
+ }
+ g_scripting_virtual[player]=id;
+ assign_controller(player,(uint32_t)id);
+ LOG("[input] scripting player %d connected (id %u)",player+1,(unsigned)id);
+ return true;
+}
+bool scripting_disconnect_player(int player){
+ if(player<=0||player>=input::kMaxPlayers)return false;
+ std::lock_guard lk(g_pads_mu);
+ const SDL_JoystickID id=g_scripting_virtual[player];
+ if(!id){
+  if(g_slot[player])assign_controller(player,0);
+  return true;
+ }
+ assign_controller(player,0);
+ auto it=g_controllers.find(id);
+ if(it!=g_controllers.end()){
+  SDL_CloseGamepad(it->second);
+  g_controllers.erase(it);
+ }
+ g_rumble_controllers.erase(id);
+ g_accel.erase(id);
+ g_sensor_seen.erase(id);
+ g_sensor_kick.erase(id);
+ SDL_DetachVirtualJoystick(id);
+ g_scripting_virtual[player]=0;
+ LOG("[input] scripting player %d disconnected",player+1);
+ return true;
 }
 void assign_controller(int player,uint32_t id){
  if(player<0||player>=input::kMaxPlayers)return;
@@ -1479,16 +1543,19 @@ PadState read(int player) {
         s.buttons |= k.buttons;
         if (k.lx || k.ly) { s.lx = k.lx; s.ly = k.ly; }
         if (k.rx || k.ry) { s.rx = k.rx; s.ry = k.ry; }
-        scripting_ctl::apply_pad(s);
+        scripting_ctl::apply_pad(s, 0);
         s.touch = g_touch;
         s.tx = g_tx;
         s.ty = g_ty;
+        scripting_ctl::apply_touch(s);
 
         static uint32_t last_buttons = 0;
         if (log_detail::on(log_detail::kInput) && s.buttons != last_buttons) {
             LOG("[input] frame %llu buttons %04X", (unsigned long long)render::frame_count(), s.buttons);
             last_buttons = s.buttons;
         }
+    } else {
+        scripting_ctl::apply_pad(s, player);
     }
     if (overlay::blocks_input()) s = PadState{};
     if (player == 0) record_pad(s);

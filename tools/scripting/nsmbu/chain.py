@@ -34,17 +34,32 @@ class Game:
         self._status_line = "closed"
         return self
 
-    def press(self, button, frames=20):
-        self._session.press(button, frames=frames)
+    def press(self, button, frames=20, player=1):
+        self._session.press(button, frames=frames, player=player)
         return self
 
-    def stick(self, x, y, frames=20):
-        self._session.stick(x, y, frames=frames)
+    def stick(self, x, y, frames=20, player=1):
+        self._session.stick(x, y, frames=frames, player=player)
         return self
 
-    def rstick(self, x, y, frames=20):
-        self._session.rstick(x, y, frames=frames)
+    def rstick(self, x, y, frames=20, player=1):
+        self._session.rstick(x, y, frames=frames, player=player)
         return self
+
+    def touch(self, x, y, frames=20):
+        self._session.touch(x, y, frames=frames)
+        return self
+
+    def player_connect(self, player, join=False):
+        self._session.player_connect(player, join=join)
+        return self
+
+    def player_disconnect(self, player):
+        self._session.player_disconnect(player)
+        return self
+
+    def players(self):
+        return self._session.players()
 
     def leave(self):
         self._session.leave()

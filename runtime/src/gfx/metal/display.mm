@@ -459,7 +459,7 @@ static void create_windows() {
             if (drc.screen && !is_fullscreen(drc)) g_settings[@"drcScreen"] = drc.screen.localizedName;
         }];
     }
-    g_shown = input::gamepad_controller();
+    g_shown = true;
     apply_drc_window();
     if (hidden_windows()) {
 

@@ -1,5 +1,6 @@
 #include "scripting/scripting_ctl.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -26,11 +27,12 @@
 #endif
 
 #include "gfx/renderer.h"
-#ifdef NSMBU_VULKAN
+#ifdef NSMBU_HAS_VULKAN
 #include "gfx/vulkan/api.h"
 #endif
 #include "hooks/cheats.h"
 #include "hooks/interp.h"
+#include "input/input.h"
 #include "hooks/map_menu_settings.h"
 #include "mods/mod_json.h"
 #include "mods/sdk/nsmbu.h"
@@ -53,7 +55,15 @@ struct PadOverlay {
     uint64_t until = 0;
     int samples = 0;
 };
-PadOverlay g_pad;
+PadOverlay g_pad[input::kMaxPlayers];
+
+struct TouchOverlay {
+    bool down = false;
+    float x = 0;
+    float y = 0;
+    uint64_t until = 0;
+};
+TouchOverlay g_touch;
 
 struct ShotWait {
     int id = 0;
@@ -209,6 +219,43 @@ int request_frames(const mods::json::Value& req, int fallback) {
     const auto& fv = req.get("frames");
     if (fv.type == mods::json::Value::Number && fv.number > 0) return int(fv.number);
     return fallback;
+}
+
+int request_player(const mods::json::Value& req, int fallback = 0) {
+    const auto& pv = req.get("player");
+    if (pv.type != mods::json::Value::Number) return fallback;
+    const int p = int(pv.number);
+    if (p < 0 || p >= input::kMaxPlayers) return fallback;
+    return p;
+}
+
+struct ScriptPlayerJob {
+    int id = 0;
+    bool connect = true;
+    int player = 0;
+    bool join = false;
+};
+std::deque<ScriptPlayerJob> g_player_jobs;
+
+std::string players_json(int id) {
+    mods::json::Value v;
+    v.type = mods::json::Value::Object;
+    v.object["id"] = id;
+    v.object["ok"] = true;
+    mods::json::Value arr;
+    arr.type = mods::json::Value::Array;
+    for (int i = 0; i < input::kMaxPlayers; i++) {
+        mods::json::Value row;
+        row.type = mods::json::Value::Object;
+        row.object["player"] = i + 1;
+        row.object["connected"] = input::controller_connected(i);
+        row.object["scripting"] = input::scripting_owns_player(i);
+        const std::string name = input::controller_name(i);
+        if (!name.empty()) row.object["name"] = name;
+        arr.array.push_back(std::move(row));
+    }
+    v.object["players"] = std::move(arr);
+    return mods::json::dump(v);
 }
 
 std::string handle_status(int id) {
@@ -392,34 +439,48 @@ std::string handle_log(int id, const std::string& tag) {
     return mods::json::dump(v);
 }
 
-void apply_press(uint32_t bits, int frames, bool tap) {
+void apply_press(uint32_t bits, int frames, bool tap, int player) {
+    player = std::clamp(player, 0, input::kMaxPlayers - 1);
     std::lock_guard<std::mutex> lk(g_mu);
-    g_pad.buttons = bits;
-    g_pad.stick = false;
-    g_pad.rstick = false;
+    PadOverlay& pad = g_pad[player];
+    pad.buttons = bits;
+    pad.stick = false;
+    pad.rstick = false;
     if (tap) {
-        g_pad.samples = 1;
-        g_pad.until = 0;
+        pad.samples = 1;
+        pad.until = 0;
     } else {
-        g_pad.samples = 0;
-        g_pad.until = interp::logic_steps() + uint64_t(frames);
+        pad.samples = 0;
+        pad.until = interp::logic_steps() + uint64_t(frames);
     }
 }
 
-void apply_stick(float x, float y, int frames, bool right) {
+void apply_touch(float x, float y, int frames) {
     const uint64_t until = interp::logic_steps() + uint64_t(frames);
     std::lock_guard<std::mutex> lk(g_mu);
+    g_touch.down = true;
+    g_touch.x = std::clamp(x, 0.0f, 1.0f);
+    g_touch.y = std::clamp(y, 0.0f, 1.0f);
+    g_touch.until = until;
+    LOG("[display] script touch 1 x=%.3f y=%.3f frames=%d", g_touch.x, g_touch.y, frames);
+}
+
+void apply_stick(float x, float y, int frames, bool right, int player) {
+    const uint64_t until = interp::logic_steps() + uint64_t(frames);
+    player = std::clamp(player, 0, input::kMaxPlayers - 1);
+    std::lock_guard<std::mutex> lk(g_mu);
+    PadOverlay& pad = g_pad[player];
     if (right) {
-        g_pad.rx = x;
-        g_pad.ry = y;
-        g_pad.rstick = true;
+        pad.rx = x;
+        pad.ry = y;
+        pad.rstick = true;
     } else {
-        g_pad.lx = x;
-        g_pad.ly = y;
-        g_pad.stick = true;
+        pad.lx = x;
+        pad.ly = y;
+        pad.stick = true;
     }
-    g_pad.samples = 0;
-    g_pad.until = until;
+    pad.samples = 0;
+    pad.until = until;
 }
 
 void handle_request(const mods::json::Value& req) {
@@ -460,17 +521,65 @@ void handle_request(const mods::json::Value& req) {
         }
         const auto& tapv = req.get("tap");
         const bool tap = tapv.type == mods::json::Value::Bool && tapv.boolean;
-        apply_press(uint32_t(bv.number), request_frames(req, 20), tap);
+        apply_press(uint32_t(bv.number), request_frames(req, 20), tap, request_player(req));
         queue_line(response_ok(id));
         return;
     }
     if (cmd == "stick") {
-        apply_stick(float(req.get("x").number), float(req.get("y").number), request_frames(req, 20), false);
+        apply_stick(float(req.get("x").number), float(req.get("y").number), request_frames(req, 20), false,
+                    request_player(req));
         queue_line(response_ok(id));
         return;
     }
     if (cmd == "rstick") {
-        apply_stick(float(req.get("x").number), float(req.get("y").number), request_frames(req, 20), true);
+        apply_stick(float(req.get("x").number), float(req.get("y").number), request_frames(req, 20), true,
+                    request_player(req));
+        queue_line(response_ok(id));
+        return;
+    }
+    if (cmd == "player_connect") {
+        const int player = request_player(req, -1);
+        if (player < 1 || player >= input::kMaxPlayers) {
+            queue_line(response_err(id, "player_connect needs player 2, 3, or 4"));
+            return;
+        }
+        const auto& jv = req.get("join");
+        const bool join = jv.type == mods::json::Value::Bool && jv.boolean;
+        ScriptPlayerJob job;
+        job.id = id;
+        job.connect = true;
+        job.player = player;
+        job.join = join;
+        std::lock_guard<std::mutex> lk(g_mu);
+        g_player_jobs.push_back(job);
+        return;
+    }
+    if (cmd == "player_disconnect") {
+        const int player = request_player(req, -1);
+        if (player < 1 || player >= input::kMaxPlayers) {
+            queue_line(response_err(id, "player_disconnect needs player 2, 3, or 4"));
+            return;
+        }
+        ScriptPlayerJob job;
+        job.id = id;
+        job.connect = false;
+        job.player = player;
+        std::lock_guard<std::mutex> lk(g_mu);
+        g_player_jobs.push_back(job);
+        return;
+    }
+    if (cmd == "players") {
+        queue_line(players_json(id));
+        return;
+    }
+    if (cmd == "touch") {
+        const auto& xv = req.get("x");
+        const auto& yv = req.get("y");
+        if (xv.type != mods::json::Value::Number || yv.type != mods::json::Value::Number) {
+            queue_line(response_err(id, "touch needs x and y"));
+            return;
+        }
+        apply_touch(float(xv.number), float(yv.number), request_frames(req, 20));
         queue_line(response_ok(id));
         return;
     }
@@ -684,7 +793,33 @@ void handle_request(const mods::json::Value& req) {
 }
 
 void expire_pad(uint64_t frame) {
-    if (g_pad.until && g_pad.until <= frame) g_pad = {};
+    for (PadOverlay& pad : g_pad) {
+        if (pad.until && pad.until <= frame) pad = {};
+    }
+}
+
+void drain_player_jobs() {
+    std::deque<ScriptPlayerJob> batch;
+    {
+        std::lock_guard<std::mutex> lk(g_mu);
+        batch.swap(g_player_jobs);
+    }
+    for (const ScriptPlayerJob& job : batch) {
+        bool ok = job.connect ? input::scripting_connect_player(job.player)
+                              : input::scripting_disconnect_player(job.player);
+        if (ok && job.connect && job.join)
+            apply_press(input::kPlus, 90, false, job.player);
+        if (ok) queue_line(response_ok(job.id));
+        else
+            queue_line(response_err(job.id, job.connect ? "player_connect failed" : "player_disconnect failed"));
+    }
+}
+
+void expire_touch(uint64_t frame) {
+    if (g_touch.down && g_touch.until && g_touch.until <= frame) {
+        LOG("[display] script touch 0");
+        g_touch = {};
+    }
 }
 
 }
@@ -704,9 +839,11 @@ void shutdown() {
 
 void service() {
     if (!g_active.load()) return;
+    drain_player_jobs();
     {
         std::lock_guard<std::mutex> lk(g_mu);
         expire_pad(interp::logic_steps());
+        expire_touch(interp::logic_steps());
     }
     if (g_quit.exchange(false)) {
 #ifdef NSMBU_SDL_HOST
@@ -740,7 +877,7 @@ void service() {
         const bool drc = std::get<2>(shot);
         const int ahead = std::get<3>(shot);
         hostui::post([path, drc, ahead] {
-#ifdef NSMBU_VULKAN
+#ifdef NSMBU_HAS_VULKAN
             if (drc) gfxvk::request_drc_dump(path, ahead);
             else
 #endif
@@ -968,36 +1105,49 @@ void guest_observe() {
     }
 }
 
-void apply_pad(input::PadState& pad) {
+void apply_pad(input::PadState& pad, int player) {
     if (!g_active.load()) return;
+    player = std::clamp(player, 0, input::kMaxPlayers - 1);
     const uint64_t step = interp::logic_steps();
     std::lock_guard<std::mutex> lk(g_mu);
-    if (g_pad.samples > 0) {
+    PadOverlay& overlay = g_pad[player];
+    if (overlay.samples > 0) {
         if (interp::hold_pass()) return;
-        pad.buttons |= g_pad.buttons;
-        if (g_pad.stick) {
-            pad.lx = g_pad.lx;
-            pad.ly = g_pad.ly;
+        pad.buttons |= overlay.buttons;
+        if (overlay.stick) {
+            pad.lx = overlay.lx;
+            pad.ly = overlay.ly;
         }
-        if (g_pad.rstick) {
-            pad.rx = g_pad.rx;
-            pad.ry = g_pad.ry;
+        if (overlay.rstick) {
+            pad.rx = overlay.rx;
+            pad.ry = overlay.ry;
         }
-        g_pad.samples--;
-        if (g_pad.samples <= 0) g_pad = {};
+        overlay.samples--;
+        if (overlay.samples <= 0) overlay = {};
         return;
     }
     expire_pad(step);
-    if (!g_pad.until || g_pad.until <= step) return;
-    pad.buttons |= g_pad.buttons;
-    if (g_pad.stick) {
-        pad.lx = g_pad.lx;
-        pad.ly = g_pad.ly;
+    if (!overlay.until || overlay.until <= step) return;
+    pad.buttons |= overlay.buttons;
+    if (overlay.stick) {
+        pad.lx = overlay.lx;
+        pad.ly = overlay.ly;
     }
-    if (g_pad.rstick) {
-        pad.rx = g_pad.rx;
-        pad.ry = g_pad.ry;
+    if (overlay.rstick) {
+        pad.rx = overlay.rx;
+        pad.ry = overlay.ry;
     }
+}
+
+void apply_touch(input::PadState& pad) {
+    if (!g_active.load()) return;
+    const uint64_t step = interp::logic_steps();
+    std::lock_guard<std::mutex> lk(g_mu);
+    expire_touch(step);
+    if (!g_touch.down) return;
+    pad.touch = true;
+    pad.tx = g_touch.x;
+    pad.ty = g_touch.y;
 }
 
 bool active() { return g_active.load(); }

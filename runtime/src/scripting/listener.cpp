@@ -64,7 +64,8 @@ int next_id() {
 
 int timeout_for(const std::string& cmd) {
     if (cmd == "screenshot" || cmd == "picture") return 30000;
-    if (cmd == "press" || cmd == "stick" || cmd == "rstick" || cmd == "log") return 5000;
+    if (cmd == "press" || cmd == "stick" || cmd == "rstick" || cmd == "touch" || cmd == "log") return 5000;
+    if (cmd == "player_connect" || cmd == "player_disconnect") return 10000;
     return 10000;
 }
 

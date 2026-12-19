@@ -72,11 +72,12 @@ Use the same field when you script a multiplayer map check.
 
 The title may ask for a **Wii Remote button** (for example “Press 2!”) while keyboard or a Pro pad still works in courses.
 The game decides that from whether player 1 is the **GamePad** or a **Pro** channel.
+The boot cards and pause **Change Controller** set that choice.
 With the GamePad screen off, the port can restore the GamePad player flag so the south face button counts as **A** on the title.
 
 If face buttons do nothing on the title or file select but work in a level:
 
-1. Confirm **Settings → Controls** (Pro vs GamePad-as-player-one).
+1. Pick **1 Player / Wii U GamePad** on the boot cards.
 2. Try keyboard **A** / **Enter** for file select.
 3. See [controllers-and-input.md](../input/controllers-and-input.md).
 

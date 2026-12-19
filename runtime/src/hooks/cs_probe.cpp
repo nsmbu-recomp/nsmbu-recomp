@@ -7,6 +7,7 @@
 #include "mods/sdk/nsmbu.h"
 #include "guest_addr.h"
 #include "gfx/display_modes.h"
+#include "hle/guest_pad.h"
 #include "input/input.h"
 #include "input/input_map.h"
 
@@ -706,11 +707,13 @@ extern "C" void hook_02994164(Cpu* c) {
         g_map_unlock_sent = false;
     }
     if (factory == GC(0x0298AD3C))
-        LOG("[scene] FileSelect (controller %s)", input::act_as_name());
+        LOG("[scene] FileSelect (controller %s)", guest_has_pro_controller() ? "Pro Controller" : "Wii Remote");
     else if (factory == GC(0x0202B570))
-        LOG("[scene] empty save -> Begin Story Mode (controller %s)", input::act_as_name());
+        LOG("[scene] empty save -> Begin Story Mode (controller %s)",
+            guest_has_pro_controller() ? "Pro Controller" : "Wii Remote");
     else if (factory == GC(0x0202B86C))
-        LOG("[scene] CourseSelect from save (controller %s)", input::act_as_name());
+        LOG("[scene] CourseSelect from save (controller %s)",
+            guest_has_pro_controller() ? "Pro Controller" : "Wii Remote");
     nsmbu_note_scene_src(c->r[4], factory);
     input_map::set_menu_navigation(factory != GC(0x0202B4C8));
     f_02994164_orig(c);

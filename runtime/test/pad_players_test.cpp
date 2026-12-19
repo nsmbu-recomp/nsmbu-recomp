@@ -16,6 +16,18 @@ int main() {
     assert(kpad_player(3, false) == 3);
     assert(kpad_player(4, false) == -1);
 
+    assert(kpad_source(0, true) == 0);
+    assert(kpad_source(1, true) == 1);
+    assert(kpad_source(0, false) == 0);
+    assert(kpad_source(4, true) == -1);
+
+    assert(should_restore_gamepad(true, false, 0, false));
+    assert(should_restore_gamepad(true, false, 1, false));
+    assert(!should_restore_gamepad(true, true, 1, false));
+    assert(!should_restore_gamepad(true, false, 2, false));
+    assert(!should_restore_gamepad(true, false, 1, true));
+    assert(!should_restore_gamepad(false, false, 1, false));
+
     assert(pro_button_hold(0) == 0);
     assert(pro_button_hold(0x1) == 0);
     assert(pro_button_hold(0x10000) == 0);

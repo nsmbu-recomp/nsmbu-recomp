@@ -236,7 +236,6 @@ bool drc_shown() { return gfx::drc_window_shown(); }
 void show_drc(bool on) { gfx::show_drc_window(on); }
 void set_act_as(int kind) {
     input::set_act_as((input::ActAs)kind);
-    gfx::show_drc_window(input::gamepad_controller());
 }
 void set_pro_controller(bool on) {
     set_act_as(on ? (int)input::ActAs::Pro : (int)input::ActAs::GamePad);

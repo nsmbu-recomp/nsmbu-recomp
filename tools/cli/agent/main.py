@@ -16,6 +16,9 @@ from .live import (
     cmd_picture_take,
     cmd_place_goto,
     cmd_place_leave,
+    cmd_player_connect,
+    cmd_player_disconnect,
+    cmd_player_list,
     cmd_player_teleport,
     cmd_screenshot_take,
     cmd_session_list,
@@ -84,6 +87,9 @@ class Opts:
         self.resource = None
         self.action = None
         self.command = "help"
+        self.pad_player = 1
+        self.slot_player = None
+        self.join = False
 
 
 def take_globals(argv):
@@ -204,10 +210,12 @@ def configure(parser, command):
     elif command == "pad.press":
         parser.add_argument("button")
         parser.add_argument("--frames", type=int, default=20)
+        parser.add_argument("--player", type=int, dest="pad_player", default=1)
     elif command in ("pad.stick", "pad.rstick"):
         parser.add_argument("x", type=float)
         parser.add_argument("y", type=float)
         parser.add_argument("--frames", type=int, default=20)
+        parser.add_argument("--player", type=int, dest="pad_player", default=1)
     elif command == "wait.scene":
         parser.add_argument("scene")
         parser.add_argument("--pack")
@@ -238,6 +246,13 @@ def configure(parser, command):
         parser.add_argument("x", type=float)
         parser.add_argument("y", type=float)
         parser.add_argument("z", type=float, nargs="?")
+    elif command == "player.connect":
+        parser.add_argument("slot_player", type=int, dest="slot_player")
+        parser.add_argument("--join", action="store_true")
+    elif command == "player.disconnect":
+        parser.add_argument("slot_player", type=int, dest="slot_player")
+    elif command == "player.list":
+        return
     elif command == "script.run":
         parser.add_argument("file")
         parser.add_argument("args", nargs=argparse.REMAINDER)
@@ -249,6 +264,7 @@ def configure(parser, command):
         "overlay.get",
         "overlay.close",
         "place.leave",
+        "player.list",
         "script.list",
     ):
         return
@@ -283,6 +299,9 @@ HANDLERS = {
     "settings.set": cmd_settings_set,
     "place.goto": cmd_place_goto,
     "place.leave": cmd_place_leave,
+    "player.connect": cmd_player_connect,
+    "player.disconnect": cmd_player_disconnect,
+    "player.list": cmd_player_list,
     "player.teleport": cmd_player_teleport,
     "script.list": cmd_script_list,
     "script.run": cmd_script_run,

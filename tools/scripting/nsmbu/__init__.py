@@ -59,16 +59,32 @@ def close():
     return handle().close()
 
 
-def press(button, frames=20):
-    return handle().press(button, frames=frames)
+def press(button, frames=20, player=1):
+    return handle().press(button, frames=frames, player=player)
 
 
-def stick(x, y, frames=20):
-    return handle().stick(x, y, frames=frames)
+def stick(x, y, frames=20, player=1):
+    return handle().stick(x, y, frames=frames, player=player)
 
 
-def rstick(x, y, frames=20):
-    return handle().rstick(x, y, frames=frames)
+def rstick(x, y, frames=20, player=1):
+    return handle().rstick(x, y, frames=frames, player=player)
+
+
+def touch(x, y, frames=20):
+    return handle().touch(x, y, frames=frames)
+
+
+def player_connect(player, join=False):
+    return handle().player_connect(player, join=join)
+
+
+def player_disconnect(player):
+    return handle().player_disconnect(player)
+
+
+def players():
+    return handle().players()
 
 
 def leave():
@@ -240,6 +256,9 @@ __all__ = [
     "overlay_open",
     "paths",
     "picture",
+    "player_connect",
+    "player_disconnect",
+    "players",
     "press",
     "profile_name",
     "profile_row",
@@ -259,6 +278,7 @@ __all__ = [
     "status_line",
     "stick",
     "teleport",
+    "touch",
     "transport",
     "ui",
     "wait",

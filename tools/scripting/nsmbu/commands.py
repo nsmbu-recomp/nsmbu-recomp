@@ -54,26 +54,58 @@ def debug_dump(session):
     return reply.get("path") or ""
 
 
-def press(session, button, frames=20):
-    payload = {"cmd": "press", "bits": button_bits(button)}
+def _player_index(player):
+    """Map human player 1–4 to guest index 0–3."""
+    who = int(player)
+    if who < 1 or who > 4:
+        raise GameError(f"bad player {player} (want 1–4)")
+    return who - 1
+
+
+def press(session, button, frames=20, player=1):
+    payload = {"cmd": "press", "bits": button_bits(button), "player": _player_index(player)}
     if frames is not None:
         payload["frames"] = int(frames)
     exchange(session, payload)
 
 
-def _hold_stick(session, cmd, x, y, frames):
-    payload = {"cmd": cmd, "x": float(x), "y": float(y)}
+def _hold_stick(session, cmd, x, y, frames, player=1):
+    payload = {"cmd": cmd, "x": float(x), "y": float(y), "player": _player_index(player)}
     if frames is not None:
         payload["frames"] = int(frames)
     exchange(session, payload)
 
 
-def stick(session, x, y, frames=20):
-    _hold_stick(session, "stick", x, y, frames)
+def stick(session, x, y, frames=20, player=1):
+    _hold_stick(session, "stick", x, y, frames, player=player)
 
 
-def rstick(session, x, y, frames=20):
-    _hold_stick(session, "rstick", x, y, frames)
+def rstick(session, x, y, frames=20, player=1):
+    _hold_stick(session, "rstick", x, y, frames, player=player)
+
+
+def touch(session, x, y, frames=20):
+    payload = {"cmd": "touch", "x": float(x), "y": float(y)}
+    if frames is not None:
+        payload["frames"] = int(frames)
+    exchange(session, payload)
+
+
+def player_connect(session, player, join=False):
+    """Attach a virtual Pro pad for human player 2–4. Optional join presses + once."""
+    payload = {"cmd": "player_connect", "player": _player_index(player)}
+    if join:
+        payload["join"] = True
+    exchange(session, payload)
+
+
+def player_disconnect(session, player):
+    payload = {"cmd": "player_disconnect", "player": _player_index(player)}
+    exchange(session, payload)
+
+
+def players(session):
+    return exchange(session, {"cmd": "players"}).get("players") or []
 
 
 def screenshot(session, path=None):

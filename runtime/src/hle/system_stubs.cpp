@@ -150,7 +150,13 @@ HLE(vpad, VPADRead) {
         }
         LOG("%s", buf);
     }
-    if (chan != 0 || !st || (int32_t)count <= 0 || !gamepad_is_player_one()) {
+    const bool player_one = gamepad_is_player_one();
+    static int last_role = -1;
+    if ((int)player_one != last_role) {
+        LOG("[vpad] deliver samples role=%s", player_one ? "GamePad player" : "Boost Mode");
+        last_role = player_one ? 1 : 0;
+    }
+    if (chan != 0 || !st || (int32_t)count <= 0) {
         if (err) st32(err, (uint32_t)-2);
         ret(c, 0);
         return;
@@ -210,6 +216,13 @@ HLE(vpad, VPADRead) {
         st16(st + tp + 2, last_ty);
         st16(st + tp + 4, p.touch ? 1 : 0);
         st16(st + tp + 6, p.touch ? 0 : 3);
+    }
+    {
+        static int last_touch = -1;
+        if ((int)p.touch != last_touch) {
+            LOG("[vpad] touch %d tx=%.3f ty=%.3f raw=%u,%u hold=%08X", p.touch ? 1 : 0, p.tx, p.ty, last_tx, last_ty, hold);
+            last_touch = p.touch ? 1 : 0;
+        }
     }
     st8(st + 0xA0, 0xFF); st8(st + 0xA3, 0xFF);
     st8(st + 0xA1, 0xC0);

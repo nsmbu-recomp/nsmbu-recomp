@@ -164,20 +164,40 @@ class Session:
 
         return commands.debug_dump(self)
 
-    def press(self, button, frames=20):
+    def press(self, button, frames=20, player=1):
         from . import commands
 
-        return commands.press(self, button, frames=frames)
+        return commands.press(self, button, frames=frames, player=player)
 
-    def stick(self, x, y, frames=20):
+    def stick(self, x, y, frames=20, player=1):
         from . import commands
 
-        return commands.stick(self, x, y, frames=frames)
+        return commands.stick(self, x, y, frames=frames, player=player)
 
-    def rstick(self, x, y, frames=20):
+    def rstick(self, x, y, frames=20, player=1):
         from . import commands
 
-        return commands.rstick(self, x, y, frames=frames)
+        return commands.rstick(self, x, y, frames=frames, player=player)
+
+    def touch(self, x, y, frames=20):
+        from . import commands
+
+        return commands.touch(self, x, y, frames=frames)
+
+    def player_connect(self, player, join=False):
+        from . import commands
+
+        return commands.player_connect(self, player, join=join)
+
+    def player_disconnect(self, player):
+        from . import commands
+
+        return commands.player_disconnect(self, player)
+
+    def players(self):
+        from . import commands
+
+        return commands.players(self)
 
     def screenshot(self, path=None):
         from . import commands

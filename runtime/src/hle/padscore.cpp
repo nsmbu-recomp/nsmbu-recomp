@@ -1,6 +1,7 @@
 #include "mods/mods.h"
 
 #include "crash/crashrec.h"
+#include "core/env.h"
 #include "core/runtime.h"
 #include "hle/guest_pad.h"
 #include "hle/pad_players.h"
@@ -19,11 +20,31 @@ constexpr int32_t kKpadErrNone = 0, kKpadErrNoController = -2;
 constexpr uint8_t kDevCore = 0, kDevURCC = 31, kDevNone = 253, kFormatCore = 0, kFormatURCC = 22;
 
 int player_for_channel(uint32_t chan) {
-    return kpad_player(chan, gamepad_is_player_one());
+    const bool gamepad_player = gamepad_is_player_one();
+    const int player = kpad_player(chan, gamepad_player);
+    static int last_map[4] = {-2, -2, -2, -2};
+    if (chan < 4 && last_map[chan] != player) {
+        LOG("[pad] kpad channel %u -> player %d (%s)", chan, player,
+            gamepad_player ? "GamePad player" : "Boost Mode");
+        last_map[chan] = player;
+    }
+    return player;
+}
+
+int source_for_channel(uint32_t chan) {
+    const bool gamepad_player = gamepad_is_player_one();
+    const int player = kpad_source(chan, gamepad_player);
+    static int last_source[4] = {-2, -2, -2, -2};
+    if (chan < 4 && last_source[chan] != player) {
+        LOG("[pad] kpad channel %u reads player %d (%s)", chan, player,
+            gamepad_player ? "GamePad player" : "Boost Mode");
+        last_source[chan] = player;
+    }
+    return player;
 }
 
 bool connected(uint32_t chan) {
-    const int player = player_for_channel(chan);
+    const int player = source_for_channel(chan);
     if (player < 0) return false;
     if (player == 0) return true;
     return input::controller_connected(player);
@@ -44,7 +65,10 @@ uint32_t pro_buttons(uint32_t v) {
 }
 
 bool kpad_is_remote() {
-    if (input::act_as() == input::ActAs::Remote) return true;
+    const char* forced = env::PRO_CONTROLLER();
+    if (forced && (std::strcmp(forced, "2") == 0 || std::strcmp(forced, "remote") == 0 ||
+                   std::strcmp(forced, "wiimote") == 0))
+        return true;
     return !guest_has_pro_controller();
 }
 }
@@ -58,9 +82,10 @@ HLE(padscore, WPADDisconnect) {}
 
 HLE(padscore, WPADControlMotor) {
     uint32_t chan = arg(c, 0), cmd = arg(c, 1);
-    if (connected(chan)) {
+    const int player = player_for_channel(chan);
+    if (player >= 0 && connected(chan)) {
         TRACE("[pad] WPADControlMotor(%u, %u) -> %s", chan, cmd, cmd ? "rumble" : "stop");
-        rumble::pro_motor((uint32_t)player_for_channel(chan), cmd != 0);
+        rumble::pro_motor((uint32_t)player, cmd != 0);
     }
     ret(c, (uint32_t)kWpadErrNone);
 }
@@ -82,7 +107,7 @@ HLE(padscore, WPADProbe) {
 HLE(padscore, KPADReadEx) {
 
     uint32_t chan = arg(c, 0), st = arg(c, 1), count = arg(c, 2), err = arg(c, 3);
-    const int player = player_for_channel(chan);
+    const int player = source_for_channel(chan);
     TRACE("[pad] KPADReadEx(%u, %08X, %u) connected=%d", chan, st, count, connected(chan));
     if (!connected(chan) || !st || (int32_t)count <= 0) {
         remote_set_spin(chan, false);
@@ -103,6 +128,9 @@ HLE(padscore, KPADReadEx) {
                            : pro_buttons(p.buttons);
     const uint32_t pressed = hold & ~last[chan];
     const uint32_t released = last[chan] & ~hold;
+    if (chan < 4 && pressed != 0) {
+        LOG("[pad] kpad channel %u press %08X player %d", chan, pressed, player);
+    }
     memset(mem::ptr(st), 0, 0xF0);
     st8(st + 0x5C, remote ? kDevCore : kDevURCC);
     st8(st + 0x5D, 0);

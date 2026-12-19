@@ -183,8 +183,7 @@ The file name and the course id are the pack name `1-5`.
 A bare `1-5.szs` is read from `game/content/Common/course_res_pack/`.
 
 The command passes the pack to the native boot skip.
-The native skip applies save file 1, then runs the same story transition as
-`Scene.load_pack`.
+The native skip applies save file 1, then runs the same story transition as `Scene.load_pack`.
 `load_pack("1-5")` is `load_story(0, 4)`.
 
 ## Pack name
@@ -429,7 +428,11 @@ An empty record stores 1 there and clears the `u16` at `MainGame + 0x21E0A`.
 The host stores 0 at `FieldGameData + 0x15C`.
 A player slot whose entered byte is set and whose character word at `+0x0C` is 4 gets mode 1 at `+0x08`.
 `Scene + 0x6C` stays unchanged.
-The host then writes `MainGame + 0x14` from the Pro Controller setting.
+The host then writes `MainGame + 0x14` and the play-log byte as **1 Player / GamePad**.
+Directed open skips `GameSetupScene`, which normally creates the play log at `*(0x101D4D70)`.
+If that pointer is still 0, the host calls `0x025756D8` with a heap that can hold the play log and then writes the byte.
+Create reads the heap from `r3`.
+The current heap at directed open can be too small for that object, so the host walks parent heaps until an alloc of that size succeeds.
 `sub_029872BC` would replace that byte from the play log.
 `sync_directed_controller` clears it when the GamePad screen is off and a directed pack is active.
 
@@ -462,7 +465,8 @@ These keyboard steps do not run for `--open`:
 - `sub_029872BC` does not request `0x0202B570` for an empty file.
 - `sub_029872BC` does not write `Scene + 0x6C`.
 - The host does store the new-game flag from the exists byte, and it does store 0 at `FieldGameData + 0x15C`.
-- The host writes the checkpoint before `setCourse_Story`. The index stays `-1` unless slot 0 or 1 already matches this course.
+- The host writes the checkpoint before `setCourse_Story`.
+  The index stays `-1` unless slot 0 or 1 already matches this course.
 - `MainGame + 0x1AC`, `+0x1B0`, and `+0x1B4` stay at `-1` until the map camera hook runs.
   That hook writes the opened course's rail index into `+0x1B4`.
 
@@ -498,7 +502,8 @@ Later map frames do not write that rail again.
 The player stands on the pack node.
 The quit shot uses that same node's rail.
 The FieldGame checkpoint index stays `-1` on that quit unless the course collected a midway flag in slot 0 or 1.
-`0x0259A6B4` reads that index. An index of 0 or higher draws the red midway mark beside the coins.
+`0x0259A6B4` reads that index.
+An index of 0 or higher draws the red midway mark beside the coins.
 `CourseSelectCamera` at profile 857 stays at the origin.
 That origin is not the shot.
 
@@ -524,18 +529,15 @@ A course stage draws its data from two layers:
 | Course data | Blocks: environment, entrances, map actors, areas, rails | see below |
 
 The course data layer is a set of flat blocks.
-The struct that points at them is `CourseDataFile`
-(`decomp/include/map/CourseData.h`, 0x3B8 bytes).
-It holds for each block a pointer, a byte size, and an entry count
-(`mBlock`, `mBlockSize`, `mBlockEntryNum`, 15 entries, `cBlock_Num`).
+The struct that points at them is `CourseDataFile` (`decomp/include/map/CourseData.h`, 0x3B8 bytes).
+It holds for each block a pointer, a byte size, and an entry count (`mBlock`, `mBlockSize`, `mBlockEntryNum`, 15 entries, `cBlock_Num`).
 
 `CourseData` is a 4-slot array of `CourseDataFile`
 (0xEF0 bytes, 4 x 0x3B8) with the eraser/starter static pool at `+0xB0`.
 
 ## Normal flow: the pack
 
-`Scene.load_pack` (`f_029D3150`) is given the pack name `world-course`
-(for example `1-5`).
+`Scene.load_pack` (`f_029D3150`) is given the pack name `world-course` (for example `1-5`).
 It opens `Common/course_res_pack/1-5.szs` through the runtime file device.
 Replacing that `.szs` on disk loads a modified level.
 The Mods tab does not install file-replacement packs.
@@ -545,22 +547,17 @@ The Mods tab does not install file-replacement packs.
 The game itself has a second channel that loads course data from the
 save device, not from the pack:
 
-1. The account save mount (`save_act://`) can keep one record per
-   world-course.
-   That record channel is separate from the 8-byte
-   `rp_personal_savedata.dat` blob (see [personal-savedata.md](personal-savedata.md)).
-   The manager used for record lookup sits with `ResMgr::sInstance`
-   (`0x101E7D94`).
-   The record name is the pack name `world-course`
-   (built by the `%d-%d` site at `0x029CB3B0`, world and course + 1).
-2. Inside that record sit four files `course/course1.bin` .. `course4.bin`.
-   The format string is at `0x100E600C`; the index passed to the sprintf
-   call at `0x02699B30` is slot index + 1.
+1. The account save mount (`save_act://`) can keep one record per world-course.
+   That record channel is separate from the 8-byte `rp_personal_savedata.dat` blob (see [personal-savedata.md](personal-savedata.md)).
+   The manager used for record lookup sits with `ResMgr::sInstance` (`0x101E7D94`).
+   The record name is the pack name `world-course` (built by the `%d-%d` site at `0x029CB3B0`, world and course + 1).
+2. Inside that record sit four files `course/course1.bin` ..
+   `course4.bin`.
+   The format string is at `0x100E600C`; the index passed to the sprintf call at `0x02699B30` is slot index + 1.
 3. `CourseData::instance()` (`0x0269A1B0`) lazily builds the singleton
    into `0x101EB048` / `0x101EB04C` (ctor `0x0269A144`, static pool
    pre-cleanup at `0x02699394`).
-4. `CourseData::loadRecordCourseFiles` (`0x0269A244`) loops the four
-   slots.
+4. `CourseData::loadRecordCourseFiles` (`0x0269A244`) loops the four slots.
    Each slot calls the per-file loader (`0x02699AD4`):
    - format the name,
    - ask the personal savedata manager (`0x029D33EC`, vtbl-based,
@@ -593,12 +590,9 @@ Consumers read the slots through `CourseData::getFile(index)`
 (`0x0269A2DC`; null-safe pure read that returns the slot whose
 `cBlock_AreaData` block pointer at `+0x28` is set).
 
-`CourseDataFile::getMapActor` (`0x02699C08`) only serves the MapActor type
-`0x1E6` area-hook path in `AreaTask` (`setupMapActorAreaHook_1E6` /
-`findMapActorAreaHook_1E6ForCurrentArea`).
+`CourseDataFile::getMapActor` (`0x02699C08`) only serves the MapActor type `0x1E6` area-hook path in `AreaTask` (`setupMapActorAreaHook_1E6` / `findMapActorAreaHook_1E6ForCurrentArea`).
 It is not the level sprite spawn path.
-Level MapActor spawn goes through singleton `0x101C30C0`
-(`ActorCreateMgr`, beside `ActorMgr::sInstance` at `0x101C30C8`):
+Level MapActor spawn goes through singleton `0x101C30C0` (`ActorCreateMgr`, beside `ActorMgr::sInstance` at `0x101C30C8`):
 
 - Area enter (~`0x024B5D30`): `0x0200684C` or `0x02006F18`.
 - AreaTask calc (`0x024B75A8`): per-frame `0x02007A5C` (walks parse-built
@@ -608,8 +602,7 @@ Level MapActor spawn goes through singleton `0x101C30C0`
 - Box / region walk that calls spawn-one: `0x02004EC4`.
 
 `0x024BDEF0` is mid-`CourseTask::prepare` pack/file load, not MapActor spawn.
-World-map boot at `0x029CB390` still loads the four course files and registers
-map actors for every loaded slot against the map.
+World-map boot at `0x029CB390` still loads the four course files and registers map actors for every loaded slot against the map.
 
 ## What this means for a modified level file
 
@@ -618,11 +611,8 @@ Two working channels, in increasing invasiveness:
 1. Pack replacement: ship a new `Common/course_res_pack/<pack>.szs`.
    The runtime file device already routes this.
    No save data involved.
-2. The custom course record: put `course1.bin` under the
-   `world-course` record the game asks for, and the game parses it into
-   a `CourseDataFile` slot with the above parser.
-   Blocks are plain memory images, no SARC wrapper, which makes this channel attractive
-   for writing game-side edits (the style the coin-edit feature uses).
+2. The custom course record: put `course1.bin` under the `world-course` record the game asks for, and the game parses it into a `CourseDataFile` slot with the above parser.
+   Blocks are plain memory images, no SARC wrapper, which makes this channel attractive for writing game-side edits (the style the coin-edit feature uses).
 
 What is still open for 2:
 
@@ -666,14 +656,12 @@ The course HUD (`f_0252F900`, `f_0252D9C0` on a base disc, `f_025CF020`) returns
 `ResMgr::sInstance` is `0x101E7D94`.
 
 The course task and area task classes are not matching decompilation yet.
-Their headers and the generated C are enough to follow the load and teardown
-boundaries.
+Their headers and the generated C are enough to follow the load and teardown boundaries.
 
 ## Pack load path
 
 `ResMgr::loadCourseResPack` is `0x029D3150`.
-Do not use `0x029D30EC` for this function: that address is
-`CourseArchiveResHolder::CourseArchiveResHolder`.
+Do not use `0x029D30EC` for this function: that address is `CourseArchiveResHolder::CourseArchiveResHolder`.
 
 The load path is:
 
@@ -684,8 +672,8 @@ The load path is:
 3. The runtime file HLE opens the host file.
    `runtime/src/hle/fs.cpp` does not cache file contents.
 4. The sead SZS decompressor expands the file.
-5. The outer file is a SARC. Its entries are the inner `<world>-<course>` SARC,
-   actor archives, and tileset archives.
+5. The outer file is a SARC.
+   Its entries are the inner `<world>-<course>` SARC, actor archives, and tileset archives.
 6. `loadCourseResPackImpl_` loads the inner entries into
    `ResMgr::mResHolderTreeMap` by name.
 7. `ResMgr::mpCourseArchiveRes` points at the archive used for course files.
@@ -721,18 +709,13 @@ The inner `1-21` SARC holds the `course` folder with
 | `ChallengeResCacheMgr` | challenge tasks | cache heap | challenge mode can keep a course archive loaded |
 
 The important case is a cached inner archive.
-`loadCourseResPackImpl_` skips an entry when
-`isArchiveResLoaded(entry.name)` is true.
-A normal course exit destroys the course heap, which destroys the holders and
-removes those entries.
-If a holder survives on a persistent heap, an edited inner archive or actor
-archive can stay stale.
+`loadCourseResPackImpl_` skips an entry when `isArchiveResLoaded(entry.name)` is true.
+A normal course exit destroys the course heap, which destroys the holders and removes those entries.
+If a holder survives on a persistent heap, an edited inner archive or actor archive can stay stale.
 
 `Profile::loadResource` also loads `actor/<name>.szs`.
-An actor archive already loaded from the course pack wins because the key is
-already in `mResHolderTreeMap`.
-That is why actor edits inside the pack must refresh the course-scoped entry,
-not just the `actor/` file.
+An actor archive already loaded from the course pack wins because the key is already in `mResHolderTreeMap`.
+That is why actor edits inside the pack must refresh the course-scoped entry, not just the `actor/` file.
 
 ## Decompilation gaps
 
@@ -745,7 +728,5 @@ The useful next targets are:
 - The challenge cache path through `ChallengeResCacheMgr`.
 - Whether any persistent heap keeps a `ResHolder` for an actor or tileset.
 
-A matching decompilation only becomes necessary if stale archive entries are
-observed across a course transition.
-The product path for pack re-enter versus in-place soft reload is in
-[level hot reload](../plans/level-hot-reload.md).
+A matching decompilation only becomes necessary if stale archive entries are observed across a course transition.
+The product path for pack re-enter versus in-place soft reload is in [level hot reload](../plans/level-hot-reload.md).

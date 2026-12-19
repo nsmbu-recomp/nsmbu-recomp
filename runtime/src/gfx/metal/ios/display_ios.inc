@@ -32,7 +32,7 @@ static void create_windows() {
     load_settings();
     load_options();
     hostui::load_saved_options();
-    g_shown = !input::pro_controller();
+    g_shown = true;
 }
 
 static CAMetalLayer* attach_layer(int i) {

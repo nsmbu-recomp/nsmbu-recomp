@@ -437,7 +437,7 @@ void load_saved_options() {
     if (v.count("pipOpacity")) g_pip_opacity = std::clamp((float)num("pipOpacity"), 0.2f, 1.0f);
     display_env_overrides();
     if (!drc_mode_offered(g_mode) && g_mode == kDrcWindow) g_mode = kDrcOff;
-    g_shown = input::gamepad_controller();
+    g_shown = true;
     apply_drc_window();
     LOG("[display] GamePad screen mode: %s%s", kModeNames[g_mode], g_shown ? "" : " (hidden)");
     if (saved("runInBackground", {env::RUN_IN_BACKGROUND}))
@@ -589,7 +589,6 @@ void drc_window_closed() {
 }
 void set_act_as(int kind) {
     input::set_act_as((input::ActAs)kind);
-    show_drc(input::gamepad_controller());
 }
 void set_pro_controller(bool on) {
     set_act_as(on ? (int)input::ActAs::Pro : (int)input::ActAs::GamePad);

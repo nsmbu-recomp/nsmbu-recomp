@@ -224,6 +224,10 @@ void assign_controller(int player, uint32_t id) {
     if (other >= 0) g_slot[other] = mine;
 }
 
+bool scripting_connect_player(int) { return false; }
+bool scripting_disconnect_player(int) { return false; }
+bool scripting_owns_player(int) { return false; }
+
 std::string controller_name(int player) {
     std::lock_guard<std::mutex> lk(g_mu);
     if (player < 0 || player >= input::kMaxPlayers) return {};

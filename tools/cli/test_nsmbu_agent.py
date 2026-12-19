@@ -53,6 +53,7 @@ class JsonEnvelope(unittest.TestCase):
         self.assertEqual(payload["command"], "schema")
         self.assertIsNone(payload["error"])
         self.assertIn("status.get", payload["data"]["commands"])
+        self.assertIn("player.connect", payload["data"]["commands"])
         self.assertEqual(payload["meta"]["nextCursor"], None)
 
     def test_request_id_is_echoed(self):

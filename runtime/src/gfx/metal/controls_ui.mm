@@ -197,7 +197,7 @@ struct UIState {
 @property(strong) NsmbuPadView* padView;
 @property(strong) NSTextField* status;
 @property(strong) NSTextField* padInfo;
-@property(strong) NSSegmentedControl* which;
+@property(strong) NSTextField* which;
 @property(strong) NSSegmentedControl* faceLayout;
 @property(strong) NSSlider* deadzone;
 @property(strong) NSTextField* deadzoneValue;
@@ -933,7 +933,7 @@ static NSRect x_rect(NSRect chip) { return NSMakeRect(NSMaxX(chip) - 7, chip.ori
 - (instancetype)init {
     if (!(self = [super init])) return nil;
     _st.m = current();
-    _st.pro = input::pro_controller();
+    _st.pro = false;
     _gen = generation();
     memset(_localKeys, 0, sizeof _localKeys);
     [self build];
@@ -963,12 +963,10 @@ static NSTextField* label(NSString* s) {
     NsmbuRootView* root = [[NsmbuRootView alloc] init];
     w.contentView = root;
 
-    NSSegmentedControl* which = [NSSegmentedControl segmentedControlWithLabels:@[@"Wii U GamePad", @"Wii U Pro Controller"]
-                                                                  trackingMode:NSSegmentSwitchTrackingSelectOne
-                                                                        target:self
-                                                                        action:@selector(whichChanged:)];
-    which.toolTip = @"Which Wii U controller the keyboard and your controllers act as (same as the Input menu). "
-                    @"Both use the same mapping.";
+    NSTextField* which = label(@"The game asks which controller to use.");
+    which.textColor = NSColor.secondaryLabelColor;
+    which.toolTip = @"1 Player uses the Wii U GamePad. 1-5 Players uses a Wii U Pro Controller or a Wii Remote. "
+                    @"In multiplayer the GamePad is Boost Mode.";
     self.which = which;
     NSSegmentedControl* fl = [NSSegmentedControl segmentedControlWithLabels:@[@"Face by position", @"Face by label (Xbox)"]
                                                                 trackingMode:NSSegmentSwitchTrackingSelectOne
@@ -1054,7 +1052,7 @@ static NSTextField* label(NSString* s) {
 }
 
 - (void)syncWhich {
-    self.which.selectedSegment = _st.pro ? 1 : 0;
+    _st.pro = false;
     [self.padView invalidateGeo];
 }
 
@@ -1139,8 +1137,8 @@ static NSTextField* label(NSString* s) {
         [self syncOptions];
         dirty = true;
     }
-    if (!_freezeView && input::pro_controller() != _st.pro) {
-        _st.pro = input::pro_controller();
+    if (!_freezeView && _st.pro) {
+        _st.pro = false;
         [self syncWhich];
     }
     bool keys[256];
@@ -1379,15 +1377,6 @@ static bool modifier_down(uint16_t code, NSEventModifierFlags f, bool* known) {
     [self commit];
 }
 
-- (void)whichChanged:(NSSegmentedControl*)c {
-    bool pro = c.selectedSegment == 1;
-
-    input::set_pro_controller(pro);
-    gfx::show_drc_window(!pro);
-    _st.pro = pro;
-    [self syncWhich];
-    [self.window makeKeyWindow];
-}
 
 - (void)faceLayoutChanged:(NSSegmentedControl*)c {
 

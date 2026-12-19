@@ -3,6 +3,7 @@
 #include "mods/pad_inject.h"
 #include "mods/packages.h"
 #include "guest_addr.h"
+#include "hle/guest_pad.h"
 #include "hooks/cheats.h"
 #include "input/input.h"
 #include "core/runtime.h"
@@ -676,7 +677,64 @@ bool apply_save_file(uint32_t file, int32_t world, int32_t course, bool entry, s
         if (!guest::read_u32(player + kPlayerCharOff, character, err)) return false;
         if (character == kPlayerCharNumCore && !guest::write_u32(player + kPlayerModeOff, 1, err)) return false;
     }
-    if (!guest::write_u8(game + kSinglePlayerDrc, input::gamepad_controller() ? 1 : 0, err)) return false;
+    // Directed open skips the boot cards. Start as 1 Player / GamePad.
+    if (!guest::write_u8(game + kSinglePlayerDrc, 1, err)) return false;
+    uint32_t play_log = 0;
+    if (!guest::read_u32(GD(0x101D4D70), play_log, err)) return false;
+    if (play_log == 0) {
+        const uint32_t create = GC(0x025756D8);
+        const uint32_t current_heap_fn = GC(0x02A0D554);
+        if (!t_guest_cpu || !dispatch::lookup(create)) {
+            err = "play log is not ready";
+            return false;
+        }
+        // Create takes the heap in r3. The current heap at directed open can
+        // be too small for the play log, and then alloc returns 0.
+        const uint32_t play_log_size =
+            guest_has_pro_controller() ? 0xA1780u : 0xA09D0u;
+        const uint32_t alloc_fn = GC(0x029F18DC);
+        uint32_t heap = 0;
+        if (dispatch::lookup(current_heap_fn))
+            heap = guest_call(t_guest_cpu, current_heap_fn, {});
+        if (heap == 0) {
+            uint32_t heap_mgr = 0;
+            if (!guest::read_u32(kHeapMgrInstance, heap_mgr, err)) return false;
+            if (heap_mgr != 0 && game != 0)
+                heap = guest_call(t_guest_cpu, kHeapFindContain, {heap_mgr, game});
+        }
+        uint32_t chosen = 0;
+        uint32_t probe = 0;
+        for (int depth = 0; depth < 8 && heap != 0; depth++) {
+            probe = 0;
+            if (dispatch::lookup(alloc_fn)) {
+                probe = guest_call(t_guest_cpu, alloc_fn, {play_log_size, heap, 4u});
+                if (probe != 0) guest_call(t_guest_cpu, kHeapFree, {probe});
+            }
+            uint32_t parent = 0;
+            if (!guest::read_u32(heap + 0x20u, parent, err)) return false;
+            LOG("[pad] directed open: play log heap=%08X parent=%08X probe=%08X",
+                heap, parent, probe);
+            if (probe != 0) {
+                chosen = heap;
+                break;
+            }
+            if (parent == 0 || parent == heap) break;
+            heap = parent;
+        }
+        heap = chosen;
+        const uint32_t created = heap != 0 ? guest_call(t_guest_cpu, create, {heap}) : 0;
+        uint32_t owner = 0;
+        if (!guest::read_u32(GD(0x101D4D74), owner, err)) return false;
+        if (!guest::read_u32(GD(0x101D4D70), play_log, err)) return false;
+        LOG("[pad] directed open: created play log ptr=%08X owner=%08X heap=%08X probe=%08X r3=%08X",
+            play_log, owner, heap, probe, created);
+    }
+    if (play_log == 0) {
+        err = "play log is not ready";
+        return false;
+    }
+    if (!guest::write_u8(play_log + guest_play_log_drc_off(), 1, err)) return false;
+    LOG("[pad] directed open: GamePad player play-log=%08X", play_log);
     return true;
 }
 

@@ -172,28 +172,78 @@ def cmd_status_get(opts):
     return data, data["line"]
 
 
+def human_player(opts, min_player=1):
+    who = opts.slot_player if opts.slot_player is not None else opts.pad_player
+    if who < min_player or who > 4:
+        raise CliError(
+            f"player must be {min_player}–4",
+            code="USAGE",
+            exit_code=EXIT_USAGE,
+        )
+    return who
+
+
 def cmd_pad_press(opts):
     require_listener()
     nsmbu = bind_session(opts)
+    who = human_player(opts)
     try:
-        nsmbu.press(opts.button, frames=opts.frames)
+        nsmbu.press(opts.button, frames=opts.frames, player=who)
     except nsmbu.GameError as exc:
         raise from_game_error(exc) from exc
-    return {"button": opts.button, "frames": opts.frames}, f"press {opts.button}"
+    return {"button": opts.button, "frames": opts.frames, "player": who}, f"press P{who} {opts.button}"
 
 
 def cmd_pad_stick(opts, right=False):
     require_listener()
     nsmbu = bind_session(opts)
+    who = human_player(opts)
     try:
         if right:
-            nsmbu.rstick(opts.x, opts.y, frames=opts.frames)
+            nsmbu.rstick(opts.x, opts.y, frames=opts.frames, player=who)
         else:
-            nsmbu.stick(opts.x, opts.y, frames=opts.frames)
+            nsmbu.stick(opts.x, opts.y, frames=opts.frames, player=who)
     except nsmbu.GameError as exc:
         raise from_game_error(exc) from exc
     kind = "rstick" if right else "stick"
-    return {"x": opts.x, "y": opts.y, "frames": opts.frames}, f"{kind} {opts.x} {opts.y}"
+    return {
+        "x": opts.x,
+        "y": opts.y,
+        "frames": opts.frames,
+        "player": who,
+    }, f"{kind} P{who} {opts.x} {opts.y}"
+
+
+def cmd_player_connect(opts):
+    require_listener()
+    nsmbu = bind_session(opts)
+    who = human_player(opts, min_player=2)
+    try:
+        nsmbu.player_connect(who, join=opts.join)
+    except nsmbu.GameError as exc:
+        raise from_game_error(exc) from exc
+    return {"player": who, "join": opts.join}, f"connect P{who}"
+
+
+def cmd_player_disconnect(opts):
+    require_listener()
+    nsmbu = bind_session(opts)
+    who = human_player(opts, min_player=2)
+    try:
+        nsmbu.player_disconnect(who)
+    except nsmbu.GameError as exc:
+        raise from_game_error(exc) from exc
+    return {"player": who}, f"disconnect P{who}"
+
+
+def cmd_player_list(opts):
+    require_listener()
+    nsmbu = bind_session(opts)
+    try:
+        rows = nsmbu.players()
+    except nsmbu.GameError as exc:
+        raise from_game_error(exc) from exc
+    return rows, f"players={len(rows)}"
 
 
 def cmd_wait_scene(opts):
