@@ -22,6 +22,7 @@ Host-only tests (`ctest`, installer) stay in [automation.md](../../developer/aut
 | GamePad touch and controller role | `1-1` | pause Continue closes; Change Controller reaches Boost Mode and closes the pickup prompt; log has `[pad] role` | `probes/pad/gamepad_touch_check.py` | `-s padrole` |
 | Player 2 scripting pad | `1-1` | player 2 connects, A reaches KPAD, player 1 teleports, player 2 disconnects | `checks/player_connect.py` | `-s p2pad` |
 | New mod on Mods | `1-1` | opens the New mod dialog, creates empty `level-mod`, adds `1-1`, `1-2`, and `1-25`, shows the English name on each picker row, stub editor gets `-level` for each copy, a save stays put while **Reload on save** is off, then that box on lets a save reload `1-1` in place | `checks/level_mod_ui.py` | `-s levelmod` |
+| Scaled desktop window pixels | title | present capture matches the high-density pixel size, and Settings is on the picture | `checks/hidpi_present.py` | `-s hidpi` |
 
 Run with `nsmbu-agent py -s NAME FILE`.
 

@@ -1278,7 +1278,8 @@ static void make_swapchain(Screen &s) {
   vkGetSwapchainImagesKHR(R.device, sc, &n, nullptr);
   s.images.resize(n);
   vkGetSwapchainImagesKHR(R.device, sc, &n, s.images.data());
-  LOG("[vulkan] %s swapchain %u images, present mode %s, format %s", &s == &R.tv ? "TV" : "GamePad", n,
+  LOG("[vulkan] %s swapchain %ux%u, %u images, present mode %s, format %s",
+      &s == &R.tv ? "TV" : "GamePad", extent.width, extent.height, n,
       present_mode_name(s.presentMode), swap_format_name(format.format));
 #ifdef NSMBU_HDR_OUTPUT
   if (&s == &R.tv) {
@@ -3036,7 +3037,11 @@ void init() {
 
   SDL_SetHint(SDL_HINT_WINDOW_ACTIVATE_WHEN_SHOWN, "0");
   SDL_SetHint(SDL_HINT_WINDOW_ACTIVATE_WHEN_RAISED, "0");
+  // High pixel density: a scaled desktop gets a swapchain at the screen's pixel
+  // size. Without it the compositor stretches the logical-size buffer, and the
+  // picture and Settings text look soft.
   const SDL_WindowFlags windowFlags = SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE |
+                                      SDL_WINDOW_HIGH_PIXEL_DENSITY |
                                       (hidden_windows() ? SDL_WINDOW_HIDDEN : 0);
 #endif
   int windowW = 1280, windowH = 720;
@@ -3079,6 +3084,9 @@ void init() {
         throw std::runtime_error(SDL_GetError());
       s->width = width;
       s->height = height;
+      if (s == &R.tv)
+        LOG("[display] TV pixels %dx%d density %.2f", width, height,
+            SDL_GetWindowPixelDensity(s->window));
     }
   init_device(std::vector<const char *>(se, se + n), [] {
     if (!NSMBU_CREATE_WINDOW_SURFACE(R.tv.window, R.instance, nullptr,

@@ -11,6 +11,7 @@ Each update opens with a short summary, then New, Changed, and Fixed.
 Settings → Mods can create an empty mod from a dialog for name, author, version, and description, add stock levels inside it, open each copy in Pyamoto, and show an English name for every stock level.
 **Reload on save** starts off.
 When it is on, a save reloads the live course in place and skips the world-map transition.
+On a desktop with display scaling, the window draws at the screen pixel size, so the picture and Settings stay sharp.
 
 ### New
 
@@ -33,6 +34,13 @@ When it is on, a save reloads the live course in place and skips the world-map t
   The Mods tab lists **Level files**, **Game files**, or **Graphics pack**.
   A content pack turns on without a restart.
   A graphics pack still asks you to restart.
+
+### Fixed
+
+- **Soft picture and Settings on a scaled display.**
+  On a desktop with display scaling, the window drew at the smaller logical size and the desktop stretched it.
+  The picture and Settings text looked soft.
+  The window now draws at the display pixel size.
 
 ## [0.16.1] - 2026-12-19
 
