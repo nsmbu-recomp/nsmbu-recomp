@@ -64,6 +64,7 @@ bool leave_course(std::string& err);
 // area-enter. Keeps CourseTask / AreaTask (no world-map leave). Nested ResMgr
 // tree holders / bgdat may stay stale (isArchiveResLoaded).
 bool soft_reload_inplace(std::string& err);
+void service_level_reload();
 bool load_story_course(int32_t world, int32_t course, std::string& err);
 bool open_course_select(std::string& err);
 bool open_place(const std::string& place, std::string& err);

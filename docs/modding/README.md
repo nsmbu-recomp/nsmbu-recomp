@@ -1,13 +1,13 @@
 # Modding
 
-The Mods tab installs Cemu graphics packs and shader packs.
-It rejects every other package kind.
+The Mods tab installs Cemu graphics packs, shader packs, and content packs that replace game files.
+**New level mod** copies one stock course pack into a new content mod.
 
 ## Install a pack
 
 | Page | What it covers |
 | --- | --- |
-| [mod-manager.md](mod-manager.md) | In-game Mods tab, install path, storage, and shared manifest fields |
+| [mod-manager.md](mod-manager.md) | In-game Mods tab, level mods, install path, storage, and shared manifest fields |
 | [cemu.md](cemu.md) | `kind: cemu` graphics packs and shader packs |
 
 ## Boot skip notes

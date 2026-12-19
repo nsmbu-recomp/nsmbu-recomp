@@ -96,6 +96,7 @@ void set_clipboard(const std::string& text) {
     [pb setString:[NSString stringWithUTF8String:text.c_str()] forType:NSPasteboardTypeString];
 }
 bool can_open_folder() { return true; }
+bool can_launch_editor() { return true; }
 void open_folder(const std::string& path) {
     [[NSWorkspace sharedWorkspace] openURL:[NSURL fileURLWithPath:[NSString stringWithUTF8String:path.c_str()] isDirectory:YES]];
 }

@@ -199,7 +199,7 @@ def wait_png(path, size=None, timeout=8):
         time.sleep(0.05)
 
 
-def screenshot(session, path=None, drc=False, ahead=None, size=None, timeout=8):
+def screenshot(session, path=None, drc=False, ahead=None, size=None, timeout=8, present=False):
     if not path:
         shot = "game-shot.png" if session.name == "default" else f"game-shot-{session.name}.png"
         path = paths._temp(shot)
@@ -208,6 +208,8 @@ def screenshot(session, path=None, drc=False, ahead=None, size=None, timeout=8):
     payload = {"cmd": "screenshot", "path": path}
     if drc:
         payload["drc"] = True
+    if present:
+        payload["present"] = True
     if ahead is not None:
         payload["ahead"] = int(ahead)
     reply = exchange(session, payload)

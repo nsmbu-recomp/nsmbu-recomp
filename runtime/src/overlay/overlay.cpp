@@ -63,6 +63,7 @@ namespace gfxvk { bool buffer_cache_enabled(); }
 #include "../mods/mods.h"
 #include "../mods/sdk/nsmbu.h"
 #include "../mods/packages.h"
+#include "../mods/course_names.h"
 #include "../input/motion/motion.h"
 #include "../platform/keycodes.h"
 #include "audio/audio_out.h"
@@ -227,6 +228,7 @@ struct ScriptRequest {
     float x = 0, y = 0;
 };
 
+std::string g_expand_mod;
 std::mutex g_script_mu;
 std::vector<ScriptRequest> g_script_requests;
 std::mutex g_items_mu;
@@ -1353,9 +1355,23 @@ void ask_restart(const char* why);
 void restart_button(const char* why);
 void restart_confirm();
 
+bool level_guest_path(const std::string& guest, std::string& pack) {
+    const char* prefix = "common/course_res_pack/";
+    if (guest.rfind(prefix, 0) != 0 || guest.size() < 5 || guest.substr(guest.size() - 4) != ".szs") return false;
+    pack = guest.substr(std::char_traits<char>::length(prefix), guest.size() - std::char_traits<char>::length(prefix) - 4);
+    return !pack.empty();
+}
+
+std::string level_row_label(const std::string& pack) {
+    auto english = mods::packages::course_english_name(pack);
+    if (english.empty()) return pack;
+    return pack + "  " + std::string(english);
+}
+
 void package_controls() {
     using namespace mods::packages;
     static std::string error;
+    static std::string copied_path;
 
     static const char* test_enable = g_no_host ? env::TEST_MOD_ENABLE() : nullptr;
     {
@@ -1367,11 +1383,10 @@ void package_controls() {
             refresh(ignore);
         }
     }
-    heading("Installed packages");
-    note("Put each mod folder in the mods folder. Then enable it here.");
     if (!error.empty()) ImGui::TextWrapped("%s", error.c_str());
+    if (!copied_path.empty()) note("Copied level: %s", copied_path.c_str());
     auto installed = list();
-    if (installed.empty()) note("No packages in the mods folder yet.");
+    if (installed.empty()) note("No mods in the mods folder.");
     for (const auto& mod : installed) {
         ImGui::PushID(mod.id.c_str());
         bool on = mod.enabled;
@@ -1379,17 +1394,47 @@ void package_controls() {
         if (test_enable && mod.id == test_enable) { toggled = on = true; test_enable = nullptr; }
         if (toggled) enable(mod.id, on, error);
         ImGui::SameLine();
-        if (installed.size() == 1) ImGui::SetNextItemOpen(true, ImGuiCond_Once);
-        bool expanded = ImGui::TreeNode("details", "%s · %s", mod.name.c_str(), mod.version.c_str());
+        if (installed.size() == 1 || g_expand_mod == mod.id) ImGui::SetNextItemOpen(true, ImGuiCond_Once);
+        bool expanded = ImGui::TreeNode("details", "%s", mod.name.c_str());
         if (expanded) {
-            note("%s · %s",
-                 mod.kind == "cemu" ? "Cemu graphics / shader pack" :
-                 mod.kind == "content" ? "Cemu content / file replacement" : "Unsupported package",
-                 mod.pending_restart ? "Restart required" : mod.active ? "Active" : mod.enabled ? "Waiting for game update" : "Disabled");
+            bool has_level = false;
+            for (const auto& file : mod.files) {
+                std::string pack;
+                if (level_guest_path(file.guest, pack)) has_level = true;
+            }
+            const char* kind = mod.kind == "cemu" ? "Graphics pack" : has_level ? "Level files" : "Game files";
+            const char* state = mod.pending_restart ? "Restart" : mod.enabled ? "On" : "Off";
+            note("%s · %s", kind, state);
             if (!mod.author.empty()) note("By %s", mod.author.c_str());
-            ImGui::TextWrapped("%s", mod.description.c_str());
+            if (!mod.description.empty()) ImGui::TextWrapped("%s", mod.description.c_str());
             if (!mod.reason.empty()) ImGui::TextWrapped("%s", mod.reason.c_str());
-            if (!mod.status.empty()) ImGui::TextWrapped("%s", mod.status.c_str());
+            for (const auto& file : mod.files) {
+                std::string pack;
+                if (!level_guest_path(file.guest, pack)) continue;
+                ImGui::PushID(pack.c_str());
+                ImGui::TextUnformatted(level_row_label(pack).c_str());
+                track_item(level_row_label(pack).c_str());
+                if (hostui::can_launch_editor()) {
+                    ImGui::SameLine();
+                    if (ov_button("Open in Pyamoto")) {
+                        std::string launch_error;
+                        if (!hostui::launch_editor(file.host, launch_error)) {
+                            error = launch_error;
+                            copied_path = file.host;
+                        } else {
+                            error.clear();
+                        }
+                    }
+                }
+                ImGui::SameLine();
+                if (ov_button("Reload level")) request_level_reload(pack);
+                ImGui::PopID();
+            }
+            for (const auto& file : mod.files) {
+                std::string pack;
+                if (level_guest_path(file.guest, pack)) continue;
+                note("%s", file.guest.c_str());
+            }
             for (const auto& dependency : mod.dependencies) note("Requires %s", dependency.c_str());
             for (const auto& conflict : mod.conflicts) note("Conflicts with %s", conflict.c_str());
             for (const auto& option : mod.options) {
@@ -1449,18 +1494,20 @@ void package_controls() {
                     wrapped_tooltip(option.description.c_str());
                 ImGui::PopID();
             }
-            if (mod.restart_required)
-                note("Content and graphics packs apply after a restart. Active files stay loaded until then.");
             ImGui::TreePop();
         }
         ImGui::PopID();
+    }
+    if (!g_expand_mod.empty()) {
+        for (const auto& mod : installed)
+            if (mod.id == g_expand_mod) g_expand_mod.clear();
     }
     bool any_restart = false;
     for (const auto& mod : installed)
         if (mod.pending_restart) any_restart = true;
     if (any_restart) {
-        warn("A content or graphics pack change needs a restart.");
-        restart_button("Apply mod changes.");
+        warn("Restart to apply.");
+        if (ov_button("Restart")) ask_restart("mods");
     }
 }
 
@@ -1570,8 +1617,8 @@ void tab_cheats() {
 }
 
 void tab_mods() {
-    heading("Mod manager");
-    auto path = mods::packages::directory();
+    using namespace mods::packages;
+    auto path = directory();
     if (hostui::can_open_folder() && !path.empty()) {
         if (ov_button("Open mods folder")) {
             hostui::post([path] { hostui::open_folder(path); });
@@ -1579,7 +1626,61 @@ void tab_mods() {
     } else if (!path.empty()) {
         note("Mods folder: %s", path.c_str());
     }
-    note("Installed packages start off. Enable a package to load it.");
+    static bool picking = false;
+    static int pick = 0;
+    static char name_buf[129] = "";
+    static std::string create_error;
+    if (hostui::can_launch_editor()) {
+        if (hostui::can_open_folder()) ImGui::SameLine();
+        if (ov_button("New level mod")) {
+            picking = true;
+            pick = 0;
+            name_buf[0] = 0;
+            create_error.clear();
+        }
+    }
+    if (picking && hostui::can_launch_editor()) {
+        auto packs = list_course_packs();
+        if (packs.empty()) {
+            note("No level packs in this game folder.");
+        } else {
+            if (pick < 0 || pick >= (int)packs.size()) pick = 0;
+            if (name_buf[0] == 0) snprintf(name_buf, sizeof name_buf, "%s", packs[pick].name.c_str());
+            ImGui::BeginChild("level-picks", ImVec2(0, 180), ImGuiChildFlags_Borders);
+            for (int i = 0; i < (int)packs.size(); ++i) {
+                if (ov_selectable(packs[i].name.c_str(), pick == i)) {
+                    pick = i;
+                    snprintf(name_buf, sizeof name_buf, "%s", packs[pick].name.c_str());
+                }
+            }
+            ImGui::EndChild();
+            ImGui::InputText("Name", name_buf, sizeof name_buf);
+            track_item("Name");
+            if (ov_button("Create")) {
+                std::string installed;
+                if (create_level_mod(packs[pick].token, name_buf, create_error, &installed)) {
+                    picking = false;
+                    g_expand_mod = installed;
+                    auto created = list();
+                    std::string host;
+                    for (const auto& mod : created) {
+                        if (mod.id != installed) continue;
+                        for (const auto& file : mod.files) {
+                            std::string pack;
+                            if (level_guest_path(file.guest, pack) && pack == packs[pick].token) host = file.host;
+                        }
+                    }
+                    if (!host.empty()) {
+                        std::string launch_error;
+                        if (!hostui::launch_editor(host, launch_error)) create_error = host;
+                    }
+                }
+            }
+            ImGui::SameLine();
+            if (ov_button("Cancel")) picking = false;
+        }
+        if (!create_error.empty()) ImGui::TextWrapped("%s", create_error.c_str());
+    }
     package_controls();
 }
 

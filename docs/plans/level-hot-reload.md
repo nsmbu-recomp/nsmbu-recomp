@@ -4,6 +4,7 @@ Reload edited level files without quitting the process.
 Addresses are USA v1.3.0 unless a section says otherwise.
 Load path, cache lifetimes, and address tables stay in [course runtime](../developer/course.md).
 This page is the product path for hot reload.
+It also covers the Mods tab path that copies a stock level into a mod folder and opens that copy in Pyamoto.
 
 ## Capability check
 
@@ -90,14 +91,127 @@ Still open before a finished in-place product:
 
 Do not call `ResMgr::loadCourseResPack` from a mod without the `setCourse_Story` → `CourseTask` path.
 
+## Create a level mod
+
+This path shipped.
+Pyamoto is the editor.
+The Mods tab creates the mod folder, copies one stock pack into it, and opens that copy in Pyamoto.
+
+This path is for a desktop window.
+Android and iOS hide **New level mod** and **Open in Pyamoto**.
+
+### Mods tab controls
+
+**Settings → Mods** has **New level mod** beside **Open mods folder**.
+**New level mod** opens a picker of packs that exist in the active dump.
+
+The picker lists every `.szs` under `content/Common/course_res_pack` in the game folder.
+Each row shows the pack token and the English name from [level and map names](../game/world/levels.md) when that page has one.
+A pack with no English name shows the token alone.
+The first cut uses the active NSMBU dump on USA or Europe.
+New Super Luigi U packs under `content/RDashRes` wait until that dump path is checked on a combo build.
+
+The player picks one pack.
+The name field defaults to the pack token and the English name.
+Create then writes a new content package under the mods folder.
+
+### Folder the create step writes
+
+Copy the stock file.
+Leave the dump file unchanged.
+
+Example for pack `1-1`:
+
+```text
+mods/level-1-1/
+  manifest.json
+  content/Common/course_res_pack/1-1.szs
+```
+
+`manifest.json` uses `kind: content`, `format_version` 2, `content_dir` `content`, and `game_id` `nsmbu-usa`.
+The `id` is a slug such as `level-1-1`.
+If that folder already exists, use `level-1-1-2` and so on.
+The copied `.szs` comes from the player's dump.
+The repository and published packages never store that file.
+
+If another enabled package already replaces the same guest path, create refuses and names the other package.
+
+After the write, the new package is enabled, content remounts, and the Mods tab expands that row.
+
+### Open the copy in Pyamoto
+
+Launch Pyamoto with `-level` and the absolute path of the copied `.szs`.
+Pyamoto reads that flag in `miyamoto/app.py` and calls `LoadLevel` on the path.
+
+Resolve the editor in this order:
+
+1. A saved Pyamoto path in settings (`pyamotoPath`).
+2. `pyamoto` on `PATH`.
+3. A desktop entry or AppImage the player already installed.
+
+If none of those exist, keep the new mod and show the copied path.
+
+Pyamoto still needs its own game path for tilesets.
+The Mods tab leaves Pyamoto settings unchanged.
+
+Each listed level on an expanded mod row gets **Open in Pyamoto**.
+That button opens the replacement `.szs` in the mod folder, not the stock dump file.
+
+### What the expanded mod row shows
+
+`packages::View` lists the indexed content paths.
+When the player expands a content pack, each replaced `course_res_pack/<pack>.szs` shows as the pack token and English name.
+Other replacement files stay in a short path list under those levels.
+A graphics pack keeps its preset controls and does not grow a level list.
+
+The Mods tab rescans about once a second while it is open.
+After create, that scan shows the new row without a restart of the overlay.
+
+## After Pyamoto saves
+
+This remount and replacement-path loop shipped.
+Host file opens already re-read bytes.
+A mapped replacement path sees a Pyamoto save on the next guest open.
+
+Shipped for this loop:
+
+1. After create, enable, or disable of a content pack, the live content map remounts without quitting.
+   `content::activate` accepts a new map after `deactivate`.
+2. Phase 2b inject opens `mods::content::replacement` when that path is mapped, else the stock dump file.
+   Phase 1 `reload_pack` and Phase 2a `soft_reload` re-enter through the guest file path, which already reads the replacement.
+
+When the live course is the pack that just changed, the Mods tab queues a Phase 2a reload.
+**Reload level** is the manual path.
+If Mario is on the world map, the next course enter is enough.
+
+The restart banner stays only for graphics packs.
+
+## Mods tab copy
+
+The Mods tab strings in `tab_mods` and `package_controls` now use this list.
+The author's own package description stays.
+
+- Buttons **Open mods folder** and **New level mod**.
+- Empty list: **No mods in the mods folder.**
+- Content pack that replaces one or more levels: **Level files**.
+- Other content pack: **Game files**.
+- Graphics pack: **Graphics pack**.
+- Row state: **Off**, **On**, or **Restart**.
+- Expanded content pack: the replaced level names, then **Open in Pyamoto** on each level, then **Reload level**.
+- Restart line, only while a graphics change still needs it: **Restart to apply.**
+- Restart button: **Restart**.
+
+Importer fallback text in `runtime/src/mods/content.cpp` is `Imported local content replacement.` The `Cemu pack version` sentence is added only when `rules.txt` has a version and no description.
+A title-id or missing-file error still names the fault.
+
 ## Failure modes
 
 - `loadCourseResPackImpl_` skips an entry when `isArchiveResLoaded(entry.name)` is true.
   A holder on a persistent heap leaves a stale archive.
 - `Profile::loadResource` loads `actor/<name>.szs`.
   An actor archive already loaded from the course pack wins on the same key.
-- `mods::content` fixes replacement paths for the nsmbu.
-  Mapped file bytes are re-read when the guest reopens the file.
+- Mapped file bytes are re-read when the guest reopens the file.
+  Content remount after create or enable is live.
 - Title demo and other paths with no live `AreaTask` reject `leave_course`.
 - Challenge cache can keep a course archive loaded across a leave that would clear a story course heap.
 
@@ -119,7 +233,9 @@ A matching decompilation for stale holders across a normal story transition only
 ## Out of scope
 
 - A full level editor UI in the port.
-- Installing Cemu file-replacement packs through the Mods tab.
+  Pyamoto stays the editor.
+- New Super Luigi U pack copies until a combo dump path is checked.
+- Challenge mode and `ChallengeResCacheMgr`.
 - Rewriting tiles while Midway or demo state is mid-transition.
-- Implementation code on this docs pass.
-  This page is the design record for a later coding task.
+- Finished in-place reload.
+  Nested `BgUnitGrid` free, `AreaTask` reset, and `ResMgr::unload` stay in the Phase 2b list above.

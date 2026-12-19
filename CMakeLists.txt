@@ -286,7 +286,7 @@ if(NSMBU_SETUP_GUI)
   include(cmake/SetupGui.cmake)
 endif()
 
-add_executable(mod_package_test runtime/test/mod_package_test.cpp runtime/src/mods/packages.cpp runtime/src/mods/mod_archive.cpp runtime/src/mods/content.cpp runtime/src/mods/cemu_pack.cpp runtime/src/core/guest_addr_identity.c runtime/src/core/env.cpp)
+add_executable(mod_package_test runtime/test/mod_package_test.cpp runtime/src/mods/packages.cpp runtime/src/mods/course_names.cpp runtime/src/mods/mod_archive.cpp runtime/src/mods/content.cpp runtime/src/mods/cemu_pack.cpp runtime/src/core/guest_addr_identity.c runtime/src/core/env.cpp)
 target_include_directories(mod_package_test PRIVATE runtime/src runtime/include)
 target_compile_options(mod_package_test PRIVATE -UNDEBUG)
 target_link_libraries(mod_package_test PRIVATE ZLIB::ZLIB Threads::Threads)

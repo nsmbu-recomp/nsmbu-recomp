@@ -90,6 +90,7 @@ nsmbu.overlay_click("Show controls window")  # example; verify with overlay() fi
 ```
 
 Saves and Mods are useful for manual checks.
+On desktop, **New level mod** copies a stock course pack into a new content mod.
 Automated tests usually use env flags instead of clicking Debug rows.
 See [env.md](../../developer/env.md).
 

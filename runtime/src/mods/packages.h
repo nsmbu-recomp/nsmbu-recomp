@@ -12,11 +12,18 @@ struct Option {
     double minimum=0,maximum=1,step=1;
     std::vector<std::string> choices, labels;
 };
+struct ViewFile {
+    std::string guest,host;
+};
+struct CoursePack {
+    std::string token,name;
+};
 struct View {
-    std::string id,name,version,author,description,kind,reason,status;
+    std::string id,name,version,author,description,kind,reason,status,folder;
     bool enabled=false,active=false,compatible=false,restart_required=false,pending_restart=false;
     std::vector<Option> options;
     std::vector<std::string> dependencies,conflicts;
+    std::vector<ViewFile> files;
 };
 
 void initialize();
@@ -33,6 +40,11 @@ bool enable(const std::string& id,bool on,std::string& error);
 
 bool configure(const std::string& id,const std::string& option,const json::Value& value,std::string& error);
 void disable_all();
+
+std::vector<CoursePack> list_course_packs();
+bool create_level_mod(const std::string& pack,const std::string& name,std::string& error,std::string* installed_id=nullptr);
+void request_level_reload(const std::string& pack);
+bool take_level_reload(std::string& pack);
 
 void frame(uint64_t step);
 void scene_change(uint32_t factory);

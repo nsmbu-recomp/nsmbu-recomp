@@ -201,9 +201,9 @@ def debug_dump():
     return current().debug_dump()
 
 
-def screenshot(path=None, drc=False, ahead=None, size=None, timeout=8):
+def screenshot(path=None, drc=False, ahead=None, size=None, timeout=8, present=False):
     return current().screenshot(
-        path=path, drc=drc, ahead=ahead, size=size, timeout=timeout
+        path=path, drc=drc, ahead=ahead, size=size, timeout=timeout, present=present
     )
 
 

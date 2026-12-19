@@ -1410,6 +1410,7 @@ HLE(gx2, GX2SwapScanBuffers) {
     if (!hold) {
         mods::scene::set_cpu(c);
         mods::packages::frame(steps);
+        mods::scene::service_level_reload();
         mods::scene::native_intro_skip_tick(steps);
         scripting_ctl::guest_service();
         debug_dump::service();

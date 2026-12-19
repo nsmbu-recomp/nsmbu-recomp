@@ -225,11 +225,11 @@ class Session:
 
         return commands.players(self)
 
-    def screenshot(self, path=None, drc=False, ahead=None, size=None, timeout=8):
+    def screenshot(self, path=None, drc=False, ahead=None, size=None, timeout=8, present=False):
         from . import commands
 
         return commands.screenshot(
-            self, path=path, drc=drc, ahead=ahead, size=size, timeout=timeout
+            self, path=path, drc=drc, ahead=ahead, size=size, timeout=timeout, present=present
         )
 
     def log(self, tag=None, lines=40):

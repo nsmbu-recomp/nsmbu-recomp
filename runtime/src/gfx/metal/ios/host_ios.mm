@@ -245,6 +245,7 @@ void set_clipboard(const std::string& text) { UIPasteboard.generalPasteboard.str
 // the folders are under the app's Documents, which the Files app shows
 bool can_open_folder() { return false; }
 void open_folder(const std::string&) {}
+bool can_launch_editor() { return false; }
 void run_posted() {}
 void load_saved_options() {}
 void toggle_drc() { show_drc(!drc_shown()); }

@@ -26,6 +26,7 @@
 #include <SDL3/SDL.h>
 #endif
 
+#include "gfx/display.h"
 #include "gfx/renderer.h"
 #ifdef NSMBU_HAS_VULKAN
 #include "gfx/vulkan/api.h"
@@ -71,6 +72,7 @@ struct ShotWait {
     std::chrono::steady_clock::time_point started;
     bool requested = false;
     bool drc = false;
+    bool present = false;
     int ahead = 2;
 };
 std::deque<ShotWait> g_shots;
@@ -610,6 +612,8 @@ void handle_request(const mods::json::Value& req) {
         }
         const bool drc = req.get("drc").type == mods::json::Value::Bool ? req.get("drc").boolean
                          : req.get("drc").type == mods::json::Value::Number && req.get("drc").number != 0;
+        const bool present = req.get("present").type == mods::json::Value::Bool ? req.get("present").boolean
+                             : req.get("present").type == mods::json::Value::Number && req.get("present").number != 0;
         int ahead = 2;
         if (req.get("ahead").type == mods::json::Value::Number) ahead = int(req.get("ahead").number);
         if (ahead < 0) ahead = 0;
@@ -618,7 +622,7 @@ void handle_request(const mods::json::Value& req) {
         std::filesystem::remove(path, ec);
         {
             std::lock_guard<std::mutex> lk(g_mu);
-            g_shots.push_back(ShotWait{id, path, std::chrono::steady_clock::now(), false, drc, ahead});
+            g_shots.push_back(ShotWait{id, path, std::chrono::steady_clock::now(), false, drc, present, ahead});
         }
         return;
     }
@@ -881,14 +885,14 @@ void service() {
         std::_Exit(0);
 #endif
     }
-    std::vector<std::tuple<int, std::string, bool, int>> to_request;
+    std::vector<std::tuple<int, std::string, bool, bool, int>> to_request;
     std::vector<PictureWait> pictures;
     {
         std::lock_guard<std::mutex> lk(g_mu);
         for (auto& s : g_shots)
             if (!s.requested) {
                 s.requested = true;
-                to_request.emplace_back(s.id, s.path, s.drc, s.ahead);
+                to_request.emplace_back(s.id, s.path, s.drc, s.present, s.ahead);
             }
         for (auto& p : g_pictures)
             if (!p.requested) {
@@ -899,8 +903,13 @@ void service() {
     for (const auto& shot : to_request) {
         const std::string path = std::get<1>(shot);
         const bool drc = std::get<2>(shot);
-        const int ahead = std::get<3>(shot);
-        hostui::post([path, drc, ahead] {
+        const bool present = std::get<3>(shot);
+        const int ahead = std::get<4>(shot);
+        hostui::post([path, drc, present, ahead] {
+            if (present) {
+                gfx::request_present_dump(path);
+                return;
+            }
 #ifdef NSMBU_HAS_VULKAN
             if (drc) gfxvk::request_drc_dump(path, ahead);
             else

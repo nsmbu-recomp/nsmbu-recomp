@@ -160,9 +160,9 @@ class Game:
     def debug_dump(self):
         return self._session.debug_dump()
 
-    def screenshot(self, path=None, drc=False, ahead=None, size=None, timeout=8):
+    def screenshot(self, path=None, drc=False, ahead=None, size=None, timeout=8, present=False):
         return self._session.screenshot(
-            path=path, drc=drc, ahead=ahead, size=size, timeout=timeout
+            path=path, drc=drc, ahead=ahead, size=size, timeout=timeout, present=present
         )
 
     def log(self, tag=None, lines=40):

@@ -541,7 +541,9 @@ It holds for each block a pointer, a byte size, and an entry count (`mBlock`, `m
 `Scene.load_pack` (`f_029D3150`) is given the pack name `world-course` (for example `1-5`).
 It opens `Common/course_res_pack/1-5.szs` through the runtime file device.
 Replacing that `.szs` on disk loads a modified level.
-The Mods tab does not install file-replacement packs.
+A content pack on the Mods tab can replace the same guest path.
+**New level mod** copies the stock pack into `mods/level-<pack>/content/Common/course_res_pack/<pack>.szs`.
+See [mod manager](../modding/mod-manager.md).
 
 ## Custom course channel: save device `course/course%d.bin`
 

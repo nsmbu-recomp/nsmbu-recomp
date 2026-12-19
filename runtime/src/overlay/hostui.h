@@ -47,6 +47,8 @@ const char* name();
 void set_clipboard(const std::string& text);
 bool can_open_folder();
 void open_folder(const std::string& path);
+bool can_launch_editor();
+bool launch_editor(const std::string& level_path, std::string& error);
 
 void run_posted();
 void load_saved_options();

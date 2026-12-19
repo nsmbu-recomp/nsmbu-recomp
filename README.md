@@ -15,7 +15,7 @@ The release includes the runtime, build tools, and installer.
 - Windows, macOS, Linux, Android, and iOS. System notes are under [Install](#install).
 - **Up to four players**, each with a controller.
 - **[Save states](docs/features/portable-save-states.md)** — <kbd>Shift</kbd>+<kbd>F1</kbd>–<kbd>F5</kbd> saves, <kbd>F1</kbd>–<kbd>F5</kbd> loads.
-- **[Mods](docs/modding/README.md)** for Cemu graphics packs and shader packs.
+- **[Mods](docs/modding/README.md)** for Cemu graphics packs, shader packs, and level files.
 - **[Cheats](docs/features/cheats.md)** — lives, coins, course time, player cheats, and a Yoshi to ride, under Settings → Cheats.
 - **[GamePad screen](docs/features/gamepad-screen.md)** in its own window, over the TV picture, or hidden.
 - **[On-screen controls](docs/features/on-screen-controls.md)** on Android and iOS.

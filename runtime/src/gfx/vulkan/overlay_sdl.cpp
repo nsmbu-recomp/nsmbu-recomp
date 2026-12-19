@@ -598,8 +598,10 @@ void set_clipboard(const std::string& text) { SDL_SetClipboardText(text.c_str())
 #ifdef __ANDROID__
 bool can_open_folder() { return false; }
 void open_folder(const std::string&) {}
+bool can_launch_editor() { return false; }
 #else
 bool can_open_folder() { return true; }
+bool can_launch_editor() { return true; }
 void open_folder(const std::string& path) {
 
     std::error_code ec;

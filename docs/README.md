@@ -5,7 +5,7 @@ Open the folder that matches the job.
 
 [Game](game/README.md) names levels and places for scripts (`1-1`, map nodes, English titles).
 [Features](features/README.md) is how to use what the port adds.
-[Modding](modding/README.md) is how to install a graphics pack, plus the `--open` notes.
+[Modding](modding/README.md) is how to install a graphics pack or a level mod, plus the `--open` notes.
 [Developer](developer/README.md) is how to build, check, and look up a host fact.
 [Plans](plans/README.md) are planned changes that are not in the port yet.
 

@@ -8,6 +8,24 @@ Each update opens with a short summary, then New, Changed, and Fixed.
 
 ## [Unreleased]
 
+Settings → Mods can copy a stock level into a new mod and open that copy in Pyamoto, and the Mods tab is shorter.
+
+### New
+
+- **New level mod.**
+  **Settings → Mods** has **New level mod**.
+  Pick a level from your game files.
+  The game copies that level into the mods folder and turns the new mod on.
+  On desktop, **Open in Pyamoto** opens the copied level.
+  After you save, the live course reloads that pack.
+
+### Changed
+
+- **Mods tab.**
+  The Mods tab lists **Level files**, **Game files**, or **Graphics pack**.
+  A content pack turns on without a restart.
+  A graphics pack still asks you to restart.
+
 ## [0.16.1] - 2026-12-19
 
 The GamePad world map keeps its HUD and course pane in 1 Player, the GamePad window starts shown, Boost Mode A opens the course on the TV, the game asks which controller to use, Boost Mode touch works when the GamePad is not player 1, Windows setup can get the compiler when the secure connection check fails (#142), and setup can unpack the compiler when a leftover compiler folder is locked (#143).

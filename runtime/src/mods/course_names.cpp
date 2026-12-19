@@ -1,0 +1,101 @@
+#include "course_names.h"
+
+namespace mods::packages {
+namespace {
+struct Name {
+    std::string_view pack;
+    std::string_view english;
+};
+constexpr Name kNames[] = {
+    {"1-1", "Acorn Plains Way"},
+    {"1-2", "Tilted Tunnel"},
+    {"1-3", "Yoshi Hill"},
+    {"1-4", "Mushroom Heights"},
+    {"1-5", "Rise of the Piranha Plants"},
+    {"1-13", "Blooper's Secret Lair"},
+    {"1-21", "Crushing-Cogs Tower"},
+    {"1-23", "Lemmy's Swingback Castle"},
+    {"2-1", "Stone-Eye Zone"},
+    {"2-2", "Perilous Pokey Cave"},
+    {"2-3", "Fire Snake Cavers"},
+    {"2-4", "Spike's Spouting Sands"},
+    {"2-5", "Dry Desert Mushrooms"},
+    {"2-6", "Blooming Lakitus"},
+    {"2-14", "Piranha Plants on Ice"},
+    {"2-21", "Stoneslide Tower"},
+    {"2-23", "Morton's Compactor Castle"},
+    {"3-1", "Waterspout Beach"},
+    {"3-2", "Tropical Refresher"},
+    {"3-3", "Above the Cheep Cheep Seas"},
+    {"3-4", "Urchin Shoals"},
+    {"3-5", "Dragoneel's Undersea Grotto"},
+    {"3-15", "Skyward Stalk"},
+    {"3-20", "Haunted Shipwreck"},
+    {"3-21", "Giant Skewer Tower"},
+    {"3-23", "Larry's Torpedo Castle"},
+    {"4-1", "Spinning-Star Sky"},
+    {"4-2", "Cooligan Fields"},
+    {"4-3", "Prickly Goombas!"},
+    {"4-4", "Scaling the Mountainside"},
+    {"4-5", "Icicle Caverns"},
+    {"4-16", "Fliprus Lake"},
+    {"4-20", "Swaying Ghost House"},
+    {"4-21", "Freezing-Rain Tower"},
+    {"4-23", "Wendy's Shifting Castle"},
+    {"5-1", "Jungle of the Giants"},
+    {"5-2", "Bridge over Poisoned Waters"},
+    {"5-3", "Bramball Woods"},
+    {"5-4", "Painted Swampland"},
+    {"5-5", "Deepsea Ruins"},
+    {"5-6", "Seesaw Bridge"},
+    {"5-7", "Wiggler Stampede"},
+    {"5-17", "Flight of the Para-Beetles"},
+    {"5-20", "Which-Way Labyrinth"},
+    {"5-21", "Snake Block Tower"},
+    {"5-23", "Iggy's Volcanic Castle"},
+    {"5-37", "The Mighty Cannonship"},
+    {"6-1", "Fuzzy Clifftop"},
+    {"6-2", "Porcupuffer Falls"},
+    {"6-3", "Waddlewing's Nest"},
+    {"6-4", "Light Blocks, Dark Tower"},
+    {"6-5", "Walking Piranha Plants!"},
+    {"6-6", "Thrilling Spine Coaster"},
+    {"6-7", "Shifting-Floor Cave"},
+    {"6-21", "Grinding-Stone Tower"},
+    {"6-22", "Screwtop Tower"},
+    {"6-23", "Roy's Conveyor Castle"},
+    {"7-1", "Land of Flying Blocks"},
+    {"7-2", "Seesaw Shrooms"},
+    {"7-3", "Switchback Hill"},
+    {"7-4", "Bouncy Cloud Boomerangs"},
+    {"7-5", "A Quick Dip in the Sky"},
+    {"7-6", "Snaking above Mist Valley"},
+    {"7-20", "Spinning Spirit House"},
+    {"7-21", "Slide Lift Tower"},
+    {"7-23", "Ludwig's Clockwork Castle"},
+    {"7-37", "Boarding the Airship"},
+    {"8-1", "Meteor Moat"},
+    {"8-2", "Magma-River Cruise"},
+    {"8-3", "Rising Tides of Lava"},
+    {"8-4", "Firefall Cliffs"},
+    {"8-42", "Red-Hot Elevator Ride"},
+    {"8-43", "The Final Battle"},
+    {"9-1", "Spine-Tingling Spine Coaster"},
+    {"9-2", "Run for It"},
+    {"9-3", "Swim for Your Life!"},
+    {"9-4", "Hammerswing Caverns"},
+    {"9-5", "Spinning Platforms of Doom"},
+    {"9-6", "Fire Bar Cliffs"},
+    {"9-7", "Lakitu! Lakitu! Lakitu!"},
+    {"9-8", "Pendulum Castle"},
+    {"9-9", "Follow That Shell!"},
+};
+}
+
+std::string_view course_english_name(std::string_view pack) {
+    for (const auto& row : kNames)
+        if (row.pack == pack) return row.english;
+    return {};
+}
+
+}

@@ -2,6 +2,7 @@
 #include "mod_archive.h"
 #include "content.h"
 #include "cemu_pack.h"
+#include "course_names.h"
 #include "../platform/host.h"
 #include <algorithm>
 #include <array>
@@ -43,6 +44,8 @@ fs::path root;
 bool ready=false;
 std::string last_problem;
 std::atomic<bool> dirty{false};
+std::map<std::string,fs::file_time_type> watched_levels;
+std::string pending_level_reload;
 void require(bool ok,const std::string& message){if(!ok)throw std::runtime_error(message);}
 bool id_ok(const std::string& s){return !s.empty()&&s.size()<=64&&s[0]!='.'&&std::all_of(s.begin(),s.end(),[](unsigned char c){return (c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='_'||c=='-'||c=='.';});}
 std::array<unsigned,3> version(const std::string& s) {
@@ -67,7 +70,58 @@ bool valid_option(const Option& o,const Value& v){
     if(o.type=="enum"||o.type=="radio")return v.type==Value::String&&std::find(o.choices.begin(),o.choices.end(),v.text)!=o.choices.end();
     return false;
 }
-bool content_lifecycle(const Manifest& m){return m.kind=="cemu"||m.kind=="content";}
+bool wanted(const std::string& id);
+std::vector<std::string> order(const std::set<std::string>& enabled);
+bool content_lifecycle(const Manifest& m){return m.kind=="cemu";}
+bool pack_token_ok(const std::string& pack){
+    auto dash=pack.find('-');
+    if(dash==std::string::npos||dash==0||dash+1>=pack.size()||pack.size()>16)return false;
+    for(size_t i=0;i<pack.size();i++){
+        if(i==dash)continue;
+        if(pack[i]<'0'||pack[i]>'9')return false;
+    }
+    return pack.find('-',dash+1)==std::string::npos;
+}
+std::string lower_copy(std::string s){for(char& c:s)if(c>='A'&&c<='Z')c+='a'-'A';return s;}
+std::string course_guest_path(const std::string& pack){return "common/course_res_pack/"+pack+".szs";}
+std::string course_label(const std::string& pack){
+    auto english=course_english_name(pack);
+    if(english.empty())return pack;
+    return pack+" "+std::string(english);
+}
+content::Files enabled_content_files(const std::set<std::string>& enabled){
+    content::Files files;
+    auto sequence=order(enabled);
+    for(const auto& id:sequence){
+        auto& record=records.at(id);
+        if(record.manifest.kind!="content")continue;
+        files.insert(record.manifest.files.begin(),record.manifest.files.end());
+    }
+    return files;
+}
+void remount_content(const std::set<std::string>& enabled){
+    auto files=enabled_content_files(enabled);
+    for(auto& [id,record]:records){
+        if(record.manifest.kind!="content")continue;
+        if(enabled.contains(id)){
+            record.active=true;
+            record.status=std::to_string(record.manifest.files.size())+" replacement files";
+            record.error.clear();
+        }else{
+            record.active=false;
+            record.status.clear();
+        }
+    }
+    content::deactivate();
+    content::activate(std::move(files));
+}
+bool graphics_busy(){
+    for(const auto& [id,r]:records){
+        (void)id;
+        if(r.manifest.kind=="cemu"&&(r.active||r.loading||wanted(r.manifest.id)))return true;
+    }
+    return false;
+}
 void index_content_dir(Manifest& m,const fs::path& path,const std::string& folder){
     require(archive::relative_path(folder),"Invalid content directory");
     auto checked=path;for(const auto& part:fs::path(folder)){checked/=part;require(!fs::is_symlink(checked),"Content paths may not use symlinks");}
@@ -271,6 +325,61 @@ void scan(){
     if(!extra.empty()&&!same)scan_tree(extra);
     if(!extra.empty())apply_launcher_mods(extra);
 }
+void collect_scan_ids(const fs::path& dir,std::set<std::string>& seen){
+    std::error_code ec;
+    if(!fs::is_directory(dir,ec)||ec)return;
+    for(const auto& e:fs::directory_iterator(dir,ec)){
+        if(ec)break;
+        auto folder=e.path().filename().string();
+        if(!e.is_directory(ec)||ec||folder.empty()||folder[0]=='.')continue;
+        Record r;r.path=fs::weakly_canonical(e.path(),ec);if(ec||r.path.empty())r.path=e.path();
+        try{r.manifest=load_manifest(r.path,folder);}catch(const std::exception& ex){r.manifest.id=folder;r.manifest.name=folder;r.manifest.problem=ex.what();}
+        if(records.contains(r.manifest.id)){
+            auto& existing=records.at(r.manifest.id);
+            if(existing.path==r.path&&existing.manifest.kind=="content"&&r.manifest.problem.empty()){
+                existing.manifest=std::move(r.manifest);
+            }
+            seen.insert(existing.manifest.id);
+            continue;
+        }
+        seen.insert(r.manifest.id);
+        records.emplace(r.manifest.id,std::move(r));
+    }
+}
+void scan_merge(){
+    if(!ready)return;
+    fs::create_directories(root/"mods");
+    std::set<std::string> seen;
+    collect_scan_ids(root/"mods",seen);
+    bool same=false;auto extra=launcher_mods_dir(same);
+    if(!extra.empty()&&!same)collect_scan_ids(extra,seen);
+    if(!extra.empty())apply_launcher_mods(extra);
+    for(auto it=records.begin();it!=records.end();){
+        if(seen.contains(it->first)){++it;continue;}
+        if(it->second.manifest.kind=="cemu"&&(it->second.active||it->second.loading||wanted(it->first))){++it;continue;}
+        it=records.erase(it);
+    }
+}
+void watch_level_files(){
+    std::map<std::string,fs::file_time_type> next;
+    for(const auto& [id,record]:records){
+        if(!record.active||record.manifest.kind!="content")continue;
+        for(const auto& [guest,host]:record.manifest.files){
+            if(guest.rfind("common/course_res_pack/",0)!=0||!guest.ends_with(".szs"))continue;
+            std::error_code ec;
+            auto stamp=fs::last_write_time(host,ec);
+            if(ec)continue;
+            next[host]=stamp;
+            auto prev=watched_levels.find(host);
+            if(prev!=watched_levels.end()&&prev->second!=stamp){
+                auto name=fs::path(guest).stem().string();
+                if(pack_token_ok(name))pending_level_reload=name;
+            }
+        }
+        (void)id;
+    }
+    watched_levels=std::move(next);
+}
 std::vector<std::string> order(const std::set<std::string>& enabled){
     std::map<std::string,int> mark;std::vector<std::string> result;
     std::function<void(const std::string&)> visit=[&](const std::string& id){require(mark[id]!=1,"Dependency cycle at "+id);if(mark[id]==2)return;mark[id]=1;auto it=records.find(id);require(it!=records.end(),"Missing dependency: "+id);const auto& m=it->second.manifest;require(m.problem.empty(),m.name+": "+m.problem);for(const auto& dep:m.dependencies){auto d=records.find(dep.id);require(d!=records.end(),"Missing dependency: "+dep.id);require(version(d->second.manifest.version)>=version(dep.version),"Dependency "+dep.id+" needs version "+dep.version);require(enabled.contains(dep.id),"Dependency is disabled: "+dep.id);visit(dep.id);}mark[id]=2;result.push_back(id);};
@@ -317,24 +426,19 @@ void initialize(){
     try{fs::create_directories(root);auto path=root/"mods.json";if(!fs::exists(path)&&fs::exists(root/"profiles.json"))path=root/"profiles.json";if(fs::exists(path)){database=json::parse(read_text(path));normalize_database();}
         scan();
         try { auto enabled=enabled_set();auto sequence=order(enabled);validate_conflicts(enabled);
-            content::Files files;
-            for(const auto& id:sequence){auto& record=records.at(id);if(record.manifest.kind=="content"){
-                files.insert(record.manifest.files.begin(),record.manifest.files.end());record.active=true;
-                record.status=std::to_string(record.manifest.files.size())+" replacement files";
-            }}
+            remount_content(enabled);
             std::vector<cemu::Selection> graphics;
             for(const auto& id:sequence){auto& record=records.at(id);if(record.manifest.graphics&&(record.manifest.graphics->shaders.empty()||cemu::vulkan())){
                 record.startup_config=config(record.manifest);graphics.push_back({id,*record.manifest.graphics,record.startup_config});
                 record.active=true;record.status=std::to_string(record.manifest.graphics->textures.size())+" texture rules, "+std::to_string(record.manifest.graphics->shaders.size())+" shader candidates";
             }}
             cemu::activate(graphics);
-            content::activate(std::move(files));
         } catch(const std::exception& e) {last_problem=e.what();}
         dirty=true;
     }catch(const std::exception& e){last_problem=e.what();ready=false;records.clear();fprintf(stderr,"[mod-manager] %s\n",e.what());}
 }
 std::string directory(){std::lock_guard guard(mutex);return ready?(root/"mods").string():"";}
-std::vector<View> list(){std::lock_guard guard(mutex);std::vector<View> out;for(const auto& [id,r]:records){const auto& m=r.manifest;View v;v.id=id;v.name=m.name;v.version=m.version;v.author=m.author;v.description=m.description;v.kind=m.kind;v.restart_required=content_lifecycle(m);v.enabled=wanted(id);v.active=r.active;v.compatible=m.problem.empty();v.reason=m.problem.empty()?r.error:m.problem;v.status=r.status;if(m.graphics){auto diagnostics=cemu::runtime_status(id);if(!diagnostics.empty())v.status+=". "+diagnostics;}v.options=m.options;auto cfg=config(m);v.pending_restart=v.restart_required&&(v.enabled!=v.active||(m.graphics&&v.active&&!(r.startup_config==cfg)));if(m.graphics&&!m.graphics->shaders.empty()&&!cemu::vulkan()){v.active=false;v.compatible=false;v.reason="GLSL shader packs require Vulkan; choose it in Graphics and restart";}for(auto& o:v.options)o.value=cfg.get(o.id);for(const auto& dep:m.dependencies)v.dependencies.push_back(dep.id+">="+dep.version);v.conflicts=m.conflicts;out.push_back(std::move(v));}return out;}
+std::vector<View> list(){std::lock_guard guard(mutex);std::vector<View> out;for(const auto& [id,r]:records){const auto& m=r.manifest;View v;v.id=id;v.name=m.name;v.version=m.version;v.author=m.author;v.description=m.description;v.kind=m.kind;v.folder=r.path.string();v.restart_required=content_lifecycle(m);v.enabled=wanted(id);v.active=r.active;v.compatible=m.problem.empty();v.reason=m.problem.empty()?r.error:m.problem;v.status=r.status;if(m.graphics){auto diagnostics=cemu::runtime_status(id);if(!diagnostics.empty())v.status+=". "+diagnostics;}v.options=m.options;auto cfg=config(m);v.pending_restart=v.restart_required&&(v.enabled!=v.active||(m.graphics&&v.active&&!(r.startup_config==cfg)));if(m.graphics&&!m.graphics->shaders.empty()&&!cemu::vulkan()){v.active=false;v.compatible=false;v.reason="GLSL shader packs require Vulkan; choose it in Graphics and restart";}for(auto& o:v.options)o.value=cfg.get(o.id);for(const auto& dep:m.dependencies)v.dependencies.push_back(dep.id+">="+dep.version);v.conflicts=m.conflicts;for(const auto& [guest,host]:m.files)v.files.push_back({guest,host});out.push_back(std::move(v));}return out;}
 bool install(const std::string& source,std::string& error,std::string* installed_id_out){return operation(error,[&]{
     auto nonce=std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());auto stage=root/(".stage-"+nonce),backup=root/(".backup-"+nonce);fs::path target;bool backed=false,moved=false;
     try{auto named=fs::path(source).lexically_normal();if(named.filename().empty())named=named.parent_path();
@@ -346,17 +450,97 @@ bool install(const std::string& source,std::string& error,std::string* installed
         if(!fs::exists(stage/"manifest.json")){
             if(graphics_tree(stage))cemu::import_legacy(stage,named.filename().string());
             else content::import_legacy(stage,named.filename().string());
-        }auto m=manifest(stage);require(m.problem.empty()||m.problem.starts_with("GLSL shader packs require Vulkan"),m.problem);target=root/"mods"/m.id;auto it=records.find(m.id);require(it==records.end()||(!wanted(m.id)&&!it->second.active&&!it->second.loading),it!=records.end()&&content_lifecycle(it->second.manifest)?"Disable this content mod and restart before updating":"Disable this mod and wait for it to unload before updating");fs::create_directories(target.parent_path());if(fs::exists(target)){fs::rename(target,backup);backed=true;}fs::rename(stage,target);moved=true;m=manifest(target);Record r;r.path=target;r.manifest=std::move(m);auto installed_id=r.manifest.id;records[installed_id]=std::move(r);if(installed_id_out)*installed_id_out=installed_id;if(backed){std::error_code cleanup;fs::remove_all(backup,cleanup);}dirty=true;
+        }auto m=manifest(stage);require(m.problem.empty()||m.problem.starts_with("GLSL shader packs require Vulkan"),m.problem);target=root/"mods"/m.id;auto it=records.find(m.id);require(it==records.end()||(!wanted(m.id)&&!it->second.active&&!it->second.loading),it!=records.end()&&content_lifecycle(it->second.manifest)?"Disable this graphics pack and restart before updating":"Disable this mod and wait for it to unload before updating");fs::create_directories(target.parent_path());if(fs::exists(target)){fs::rename(target,backup);backed=true;}fs::rename(stage,target);moved=true;m=manifest(target);Record r;r.path=target;r.manifest=std::move(m);auto installed_id=r.manifest.id;records[installed_id]=std::move(r);if(installed_id_out)*installed_id_out=installed_id;if(backed){std::error_code cleanup;fs::remove_all(backup,cleanup);}dirty=true;
     }catch(...){if(moved)fs::remove_all(target);if(backed)fs::rename(backup,target);if(fs::exists(stage))fs::remove_all(stage);throw;}
 });}
-bool remove(const std::string& id,std::string& error){return operation(error,[&]{auto it=records.find(id);require(it!=records.end(),"Mod not found");require(!wanted(id)&&!it->second.active&&!it->second.loading,content_lifecycle(it->second.manifest)?"Disable this content mod and restart before removing":"Disable this mod and wait for it to unload before removing");for(const auto& [other,r]:records)if(wanted(other))for(const auto& d:r.manifest.dependencies)require(d.id!=id,r.manifest.name+" depends on this mod");auto previous=database;database["enabled"].object.erase(id);database["config"].object.erase(id);try{save();}catch(...){database=previous;throw;}fs::remove_all(it->second.path);records.erase(it);dirty=true;});}
+bool remove(const std::string& id,std::string& error){return operation(error,[&]{auto it=records.find(id);require(it!=records.end(),"Mod not found");require(!wanted(id)&&!it->second.active&&!it->second.loading,content_lifecycle(it->second.manifest)?"Disable this graphics pack and restart before removing":"Disable this mod and wait for it to unload before removing");for(const auto& [other,r]:records)if(wanted(other))for(const auto& d:r.manifest.dependencies)require(d.id!=id,r.manifest.name+" depends on this mod");auto previous=database;database["enabled"].object.erase(id);database["config"].object.erase(id);try{save();}catch(...){database=previous;throw;}fs::remove_all(it->second.path);records.erase(it);dirty=true;});}
 bool enable(const std::string& id,bool on,std::string& error){return operation(error,[&]{require(records.contains(id),"Mod not found");auto enabled=enabled_set();if(on){
     std::set<std::string> visiting;
     std::function<void(const std::string&)> add=[&](const std::string& current){require(!visiting.contains(current),"Dependency cycle at "+current);require(records.contains(current),"Missing dependency: "+current);const auto& graphics=records.at(current).manifest.graphics;if(graphics&&!graphics->shaders.empty())require(cemu::vulkan(),"GLSL shader packs require Vulkan; choose it in Graphics and restart");if(enabled.contains(current))return;visiting.insert(current);for(const auto& d:records.at(current).manifest.dependencies)add(d.id);visiting.erase(current);enabled.insert(current);};add(id);
-    }else enabled.erase(id);order(enabled);validate_conflicts(enabled);auto previous=database;for(const auto& [key,r]:records)database["enabled"][key]=enabled.contains(key);try{save();}catch(...){database=previous;throw;}for(const auto& key:enabled)records.at(key).error.clear();dirty=true;});}
+    }else enabled.erase(id);order(enabled);validate_conflicts(enabled);auto previous=database;for(const auto& [key,r]:records)database["enabled"][key]=enabled.contains(key);try{save();}catch(...){database=previous;throw;}for(const auto& key:enabled)records.at(key).error.clear();remount_content(enabled);dirty=true;});}
 bool configure(const std::string& id,const std::string& option_id,const Value& value,std::string& error){return operation(error,[&]{require(records.contains(id),"Mod not found");auto& opts=records.at(id).manifest.options;auto it=std::find_if(opts.begin(),opts.end(),[&](const Option& o){return o.id==option_id;});require(it!=opts.end()&&valid_option(*it,value),"Invalid configuration value");Value stored=value;if(it->type=="number"&&stored.type==Value::Number)stored.number=snap_number(*it,stored.number);auto previous=database;database["config"][id][option_id]=stored;try{if(records.at(id).manifest.graphics)cemu::validate({{id,*records.at(id).manifest.graphics,config(records.at(id).manifest)}});if(wanted(id))validate_conflicts(enabled_set());save();}catch(...){database=previous;throw;}dirty=true;});}
-void disable_all(){std::string ignored;operation(ignored,[&]{auto previous=database;for(const auto& [id,r]:records)database["enabled"][id]=false;try{save();}catch(...){database=previous;throw;}dirty=true;});}
-bool refresh(std::string& error){return operation(error,[&]{for(const auto& [id,r]:records)require(!r.active&&!r.loading&&!wanted(id),content_lifecycle(r.manifest)?"Disable content mods and restart before rescanning":"Disable installed mods before rescanning");scan();dirty=true;});}
-void frame(uint64_t){}
+void disable_all(){std::string ignored;operation(ignored,[&]{auto previous=database;for(const auto& [id,r]:records)database["enabled"][id]=false;try{save();}catch(...){database=previous;throw;}remount_content({});dirty=true;});}
+std::vector<CoursePack> list_course_packs(){
+    std::vector<CoursePack> out;
+    auto root_game=content::game_root();
+    if(root_game.empty())return out;
+    std::error_code ec;
+    auto dir=root_game/"content"/"Common"/"course_res_pack";
+    if(!fs::is_directory(dir,ec)||ec)return out;
+    for(const auto& e:fs::directory_iterator(dir,ec)){
+        if(ec||!e.is_regular_file())continue;
+        auto name=e.path().filename().string();
+        if(!name.ends_with(".szs")&&!name.ends_with(".SZS"))continue;
+        auto token=e.path().stem().string();
+        if(!pack_token_ok(token))continue;
+        out.push_back({token,course_label(token)});
+    }
+    std::sort(out.begin(),out.end(),[](const CoursePack& a,const CoursePack& b){
+        auto split=[](const std::string& token){
+            auto dash=token.find('-');
+            int world=0,course=0;
+            std::from_chars(token.data(),token.data()+dash,world);
+            std::from_chars(token.data()+dash+1,token.data()+token.size(),course);
+            return std::pair<int,int>{world,course};
+        };
+        return split(a.token)<split(b.token);
+    });
+    return out;
+}
+bool create_level_mod(const std::string& pack,const std::string& name,std::string& error,std::string* installed_id){return operation(error,[&]{
+    require(pack_token_ok(pack),"Pick a level pack");
+    auto game=content::game_root();
+    require(!game.empty(),"Game folder is not set");
+    auto source=game/"content"/"Common"/"course_res_pack"/(pack+".szs");
+    require(fs::is_regular_file(source)&&!fs::is_symlink(source),"Stock level pack is missing");
+    require(fs::file_size(source)<=archive::kFileLimit,"Stock level pack is oversized");
+    {
+        std::ifstream input(source,std::ios::binary);char magic[4]{};input.read(magic,4);
+        require(std::string(magic,4)=="SARC"||std::string(magic,4)=="Yaz0","Stock level pack is not a SARC/Yaz0 archive");
+    }
+    auto guest=course_guest_path(pack);
+    for(const auto& [id,record]:records){
+        if(!wanted(id)||record.manifest.kind!="content")continue;
+        if(record.manifest.files.contains(guest))
+            throw std::runtime_error(record.manifest.name+" already replaces "+pack);
+    }
+    std::string id="level-"+pack;
+    for(int n=2;records.contains(id)||fs::exists(root/"mods"/id);++n)id="level-"+pack+"-"+std::to_string(n);
+    require(id_ok(id),"Invalid mod ID");
+    auto folder=root/"mods"/id;
+    fs::create_directories(folder/"content"/"Common"/"course_res_pack");
+    try{
+        fs::copy_file(source,folder/"content"/"Common"/"course_res_pack"/(pack+".szs"));
+        std::string display=name;
+        if(display.empty())display=course_label(pack);
+        if(display.size()>128)display.resize(128);
+        Value meta;meta["format_version"]=2;meta["id"]=id;meta["name"]=display;meta["version"]="1.0.0";
+        meta["game_id"]=kGameId;meta["kind"]="content";meta["content_dir"]="content";
+        meta["minimum_manager_version"]=kManagerVersion;
+        std::ofstream out(folder/"manifest.json");out<<json::dump(meta,2)<<'\n';out.close();
+        require(bool(out),"Cannot write manifest");
+        Record record;record.path=folder;record.manifest=manifest(folder);
+        records[id]=std::move(record);
+        auto enabled=enabled_set();enabled.insert(id);order(enabled);validate_conflicts(enabled);
+        auto previous=database;database["enabled"][id]=true;
+        try{save();}catch(...){database=previous;throw;}
+        remount_content(enabled);
+        if(installed_id)*installed_id=id;
+        dirty=true;
+    }catch(...){
+        records.erase(id);
+        std::error_code cleanup;fs::remove_all(folder,cleanup);
+        throw;
+    }
+});}
+void request_level_reload(const std::string& pack){std::lock_guard guard(mutex);if(pack_token_ok(pack))pending_level_reload=pack;}
+bool take_level_reload(std::string& pack){std::lock_guard guard(mutex);if(pending_level_reload.empty())return false;pack=pending_level_reload;pending_level_reload.clear();return true;}
+bool refresh(std::string& error){return operation(error,[&]{
+    if(graphics_busy())scan_merge();
+    else scan();
+    remount_content(enabled_set());
+    dirty=true;
+});}
+void frame(uint64_t){std::lock_guard guard(mutex);if(!ready)return;watch_level_files();}
 void scene_change(uint32_t){}
 }

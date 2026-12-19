@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <fstream>
 #include <map>
+#include <mutex>
 #include <sstream>
 #include <stdexcept>
 #include <vector>
@@ -15,6 +16,7 @@ namespace mods::content {
 namespace fs=std::filesystem;
 namespace {
 Files active;
+std::mutex map_mu;
 std::atomic<bool> present{false};
 std::string lower(std::string s){for(char& c:s)if(c>='A'&&c<='Z')c+= 'a'-'A';return s;}
 void require(bool ok,const char* reason){if(!ok)throw std::runtime_error(reason);}
@@ -91,11 +93,10 @@ json::Value content_manifest_value(const fs::path& stage,const std::string& fold
     std::string version="1.0.0";
     std::string description=def.description;
     if(!def.version_raw.empty()&&is_semver(def.version_raw))version=def.version_raw;
-    else if(!def.version_raw.empty()){
-        if(!description.empty())description+=" ";
-        description+="Cemu pack version "+def.version_raw+".";
+    else if(!def.version_raw.empty()&&description.empty()){
+        description="Cemu pack version "+def.version_raw+".";
     }
-    if(description.empty())description="Imported local content replacement. Requires restart. Model and archive compatibility must be checked in game.";
+    if(description.empty())description="Imported local content replacement.";
     if(!mapped.empty())description+=" Loose files placed at: "+mapped+".";
     if(!ignored.empty())description+=" Not used: "+ignored+".";
     json::Value m;m["format_version"]=2;m["id"]=id;m["name"]=name;m["version"]=version;m["game_id"]="nsmbu-usa";m["kind"]="content";m["minimum_manager_version"]="1.0.0";
@@ -124,18 +125,19 @@ std::string pack_language(const std::string& filename){
     return {};
 }
 namespace {
-fs::path game_root;
+fs::path game_root_path;
 
 std::multimap<std::string,std::string> game_names(){
     std::multimap<std::string,std::string> out;std::error_code ec;
-    if(game_root.empty())return out;
-    auto content=game_root/"content";if(!fs::is_directory(content,ec))return out;
+    if(game_root_path.empty())return out;
+    auto content=game_root_path/"content";if(!fs::is_directory(content,ec))return out;
     for(fs::recursive_directory_iterator it(content,ec),end;!ec&&it!=end;it.increment(ec))
         if(it->is_regular_file(ec))out.emplace(lower(it->path().filename().string()),it->path().lexically_relative(content).generic_string());
     return out;
 }
 }
-void set_game_root(const fs::path& game){game_root=game;}
+void set_game_root(const fs::path& game){game_root_path=game;}
+fs::path game_root(){return game_root_path;}
 json::Value synthesize_cemu_content(const fs::path& pack,const std::string& folder_name){
     std::vector<fs::path> candidates;
     std::error_code ec;
@@ -228,8 +230,16 @@ Files index(const fs::path& directory){
     }
     require(!out.empty(),"Content mod contains no files");return out;
 }
-void activate(Files files){require(!present.load(),"Content overrides already activated");active=std::move(files);present.store(!active.empty(),std::memory_order_release);}
-void deactivate(){active.clear();present.store(false,std::memory_order_release);}
+void activate(Files files){
+    std::lock_guard guard(map_mu);
+    active=std::move(files);
+    present.store(!active.empty(),std::memory_order_release);
+}
+void deactivate(){
+    std::lock_guard guard(map_mu);
+    active.clear();
+    present.store(false,std::memory_order_release);
+}
 std::string replacement(const std::string& guest,const std::string& mode){
     if(!present.load(std::memory_order_acquire))return {};
     if(mode!="r"&&mode!="rb")return {};
@@ -237,6 +247,8 @@ std::string replacement(const std::string& guest,const std::string& mode){
     if(relative.starts_with("/vol/content/"))relative.erase(0,13);
     else if(relative.empty()||relative.front()=='/')return {};
     if(!archive::relative_path(relative))return {};
+    std::lock_guard guard(map_mu);
+    if(!present.load(std::memory_order_relaxed))return {};
     auto key=lower(relative);auto it=active.find(key);if(it!=active.end())return it->second;
 
     auto slash=key.rfind('/');auto file=slash==std::string::npos?key:key.substr(slash+1);

@@ -90,11 +90,13 @@ int main(int argc, char** argv) {
     std::ofstream(migrate/"manifest.json")<<R"({"format_version":1,"id":"content.migrate","name":"Migrate","version":"1.0.0","game_id":"nsmbu-usa","kind":"content","content_dir":"content"})";
     initialize();
     std::string error;
-    {auto v=view("content.migrate");assert(v.compatible&&v.kind=="content"&&v.restart_required);
+    {auto v=view("content.migrate");assert(v.compatible&&v.kind=="content"&&!v.restart_required);
         std::ifstream mf(migrate/"manifest.json");std::string text{std::istreambuf_iterator<char>(mf),{}};
         assert(text.find("\"kind\":\"content\"")!=std::string::npos);}
-    assert(enable("content.migrate",true,error));assert(view("content.migrate").pending_restart);
-    assert(enable("content.migrate",false,error));assert(remove("content.migrate",error));
+    assert(enable("content.migrate",true,error));assert(view("content.migrate").active&&!view("content.migrate").pending_restart);
+    assert(!mods::content::replacement("Common/m.bin").empty());
+    assert(enable("content.migrate",false,error));assert(mods::content::replacement("Common/m.bin").empty());
+    assert(remove("content.migrate",error));
     auto cemu_package=[&](const char* id, const char* extra) {
         auto path=root/id;fs::create_directories(path);
         std::ofstream(path/"rules.txt")<<("[Definition]\nname="+std::string(id)+"\ntitleIds=0005000010101d00\nversion=4\n[Preset]\nname=Normal\n$scale=1\n[Preset]\nname=Double\n$scale=2\n[TextureRedefine]\nwidth=1280\nheight=720\noverwriteWidth=1280*$scale\n");
@@ -172,7 +174,7 @@ int main(int argc, char** argv) {
     auto legacy=root/"LegacyModel";fs::create_directories(legacy/"content"/"Object");
     std::ofstream(legacy/"content"/"Object"/"test.arc")<<"synthetic model archive";
     assert(install(legacy.string(),error));
-    assert(list().back().kind=="content"&&list().back().restart_required);
+    assert(list().back().kind=="content"&&!list().back().restart_required);
     assert(enable(list().back().id,false,error));assert(remove(list().back().id,error));
     auto loose=root/"permanent_3d.pack";std::ofstream(loose)<<"SARCsynthetic-fixture";
     assert(install(loose.string(),error));
@@ -196,8 +198,37 @@ int main(int argc, char** argv) {
     std::ofstream(cloudy/"content"/"Common"/"Course"/"1-1.szs")<<"level";
     std::ofstream(cloudy/"rules.txt")<<"[Definition]\nname = Cloudy Level Pack\ntitleIds = 0005000010101C00,0005000010101D00\ndescription = Test level pack\nversion = 6\n";
     assert(refresh(error));
-    {auto v=view("content.cloudy-level-pack");assert(v.compatible&&v.kind=="content"&&v.name=="Cloudy Level Pack");}
+    {auto v=view("content.cloudy-level-pack");assert(v.compatible&&v.kind=="content"&&v.name=="Cloudy Level Pack");
+        assert(!v.files.empty());}
+    assert(enable("content.cloudy-level-pack",true,error));
+    assert(refresh(error));
+    {auto v=view("content.cloudy-level-pack");assert(v.enabled&&v.active);}
+    assert(enable("content.cloudy-level-pack",false,error));
     fs::remove_all(cloudy);
+    assert(refresh(error));
+
+    auto game_packs=root/"game-packs";
+    fs::create_directories(game_packs/"content"/"Common"/"course_res_pack");
+    std::ofstream(game_packs/"content"/"Common"/"course_res_pack"/"1-1.szs")<<"Yaz0stock-1-1";
+    std::ofstream(game_packs/"content"/"Common"/"course_res_pack"/"1-2.szs")<<"Yaz0stock-1-2";
+    mods::content::set_game_root(game_packs);
+    auto packs=list_course_packs();
+    assert(packs.size()==2&&packs[0].token=="1-1"&&packs[0].name.find("Acorn Plains Way")!=std::string::npos);
+    std::string created;
+    assert(create_level_mod("1-1","",error,&created));
+    assert(created=="level-1-1");
+    assert(fs::is_regular_file(root/"storage"/"mods"/"level-1-1"/"content"/"Common"/"course_res_pack"/"1-1.szs"));
+    {auto v=view("level-1-1");assert(v.kind=="content"&&v.enabled&&v.active&&!v.restart_required);
+        bool listed=false;for(const auto& file:v.files)if(file.guest=="common/course_res_pack/1-1.szs")listed=true;
+        assert(listed);}
+    auto mapped=mods::content::replacement("/vol/content/Common/course_res_pack/1-1.szs");
+    assert(mapped.find("level-1-1")!=std::string::npos);
+    assert(!create_level_mod("1-1","Again",error,&created));
+    assert(error.find("level-1-1")!=std::string::npos||error.find("already replaces")!=std::string::npos);
+    assert(enable("level-1-1",false,error));
+    assert(create_level_mod("1-1","Second",error,&created));
+    assert(created=="level-1-1-2");
+    mods::content::set_game_root({});
 
     auto large_dir=root/"LargeFile";fs::create_directories(large_dir/"content");
     auto large=large_dir/"content"/"big.bin";

@@ -2,9 +2,11 @@
 #include "mods/guest_mem.h"
 #include "mods/pad_inject.h"
 #include "mods/packages.h"
+#include "mods/content.h"
 #include "guest_addr.h"
 #include "hle/guest_pad.h"
 #include "hooks/cheats.h"
+#include "hooks/interp.h"
 #include "input/input.h"
 #include "core/runtime.h"
 #include <algorithm>
@@ -1377,8 +1379,9 @@ bool inject_course_bins_from_disk_(uint32_t heap, uint32_t course_data, uint32_t
     }
     std::string pack;
     format_pack(world, course, pack);
-    const std::string path =
-        config::game_dir + "/content/Common/course_res_pack/" + pack + ".szs";
+    const std::string guest = "Common/course_res_pack/" + pack + ".szs";
+    std::string path = mods::content::replacement(guest);
+    if (path.empty()) path = config::game_dir + "/content/" + guest;
 
     std::vector<uint8_t> raw;
     if (!read_file_bytes_(path, raw, err)) return false;
@@ -1739,6 +1742,84 @@ bool open_place_at(const std::string& place, int area, int entrance, std::string
         nsmbu_set_story_entrance(static_cast<uint8_t>(area_n - 1), static_cast<uint8_t>(entrance));
     }
     return scene_load_story_transition(world, course, err);
+}
+
+namespace {
+struct LevelReload {
+    enum Phase { Idle, Leave, WaitLeft, Enter, WaitCourse, Pose } phase = Idle;
+    std::string pack;
+    int area = 0;
+    int entrance = -1;
+    float x = 0, y = 0, z = 0;
+    bool have_pose = false;
+    uint64_t started = 0;
+};
+LevelReload g_level_reload;
+}
+
+void service_level_reload() {
+    if (g_level_reload.phase == LevelReload::Idle) {
+        std::string pack;
+        if (!mods::packages::take_level_reload(pack)) return;
+        SceneReport scene;
+        scene_report(scene);
+        if (!scene.course || scene.pack != pack) return;
+        g_level_reload = {};
+        g_level_reload.phase = LevelReload::Leave;
+        g_level_reload.pack = pack;
+        g_level_reload.area = scene.course_file_known ? scene.course_file : 0;
+        g_level_reload.entrance = scene.entrance_known ? scene.entrance : -1;
+        interp::PlayerSnapshot snap;
+        if (interp::player_snapshot(snap, 0)) {
+            g_level_reload.have_pose = true;
+            g_level_reload.x = snap.x;
+            g_level_reload.y = snap.y;
+            g_level_reload.z = snap.z;
+        }
+        g_level_reload.started = interp::logic_steps();
+    }
+    if (interp::logic_steps() - g_level_reload.started > 60ull * 180ull) {
+        std::fprintf(stderr, "[mod-manager] level reload timed out for %s\n", g_level_reload.pack.c_str());
+        g_level_reload.phase = LevelReload::Idle;
+        return;
+    }
+    std::string err;
+    SceneReport scene;
+    scene_report(scene);
+    if (g_level_reload.phase == LevelReload::Leave) {
+        if (scene.course && !leave_course(err)) {
+            std::fprintf(stderr, "[mod-manager] level reload leave failed: %s\n", err.c_str());
+            g_level_reload.phase = LevelReload::Idle;
+            return;
+        }
+        g_level_reload.phase = LevelReload::WaitLeft;
+        return;
+    }
+    if (g_level_reload.phase == LevelReload::WaitLeft) {
+        if (scene.course) return;
+        g_level_reload.phase = LevelReload::Enter;
+    }
+    if (g_level_reload.phase == LevelReload::Enter) {
+        if (!open_place_at(g_level_reload.pack, g_level_reload.area, g_level_reload.entrance, err)) {
+            if (err.rfind("scene busy", 0) == 0) return;
+            std::fprintf(stderr, "[mod-manager] level reload enter failed: %s\n", err.c_str());
+            g_level_reload.phase = LevelReload::Idle;
+            return;
+        }
+        g_level_reload.phase = LevelReload::WaitCourse;
+        return;
+    }
+    if (g_level_reload.phase == LevelReload::WaitCourse) {
+        interp::PlayerSnapshot snap;
+        if (!scene.course || scene.pack != g_level_reload.pack || !interp::player_snapshot(snap, 0)) return;
+        g_level_reload.phase = LevelReload::Pose;
+    }
+    if (g_level_reload.phase == LevelReload::Pose) {
+        if (g_level_reload.have_pose)
+            cheats::teleport(g_level_reload.x, g_level_reload.y, g_level_reload.z, 0);
+        std::fprintf(stderr, "[mod-manager] reloaded level %s\n", g_level_reload.pack.c_str());
+        g_level_reload.phase = LevelReload::Idle;
+    }
 }
 
 const char* player_mode_name(int mode) {
