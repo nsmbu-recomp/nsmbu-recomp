@@ -148,15 +148,31 @@ Full API notes are in the [scripting skill](../../../.cursor/skills/scripting/SK
 ```python
 s = nsmbu.status()
 # frame, step, scene, course, map, pack, player
-
-full = nsmbu.exchange({"cmd": "status"})
-# adds node_name, map_lock, map_x, node_x, map_players on the map
+# also area, node_name, map_lock, map_x, node_x, map_players, banner, course_file
 ```
 
 See [scenes.md](../world/scenes.md) for every `scene` value, map fields, and wait recipes.
 
 Match `pack` before you trust a screenshot.
 A directed open can keep `scene=Map` while the course loads; see [course runtime](../../developer/course.md#opening-a-course).
+`nsmbu.wait_course` waits until that course is playable.
+`nsmbu.reach_map` walks the title and file-select menus to the world map.
+`nsmbu.menu_quit` leaves a live course through the pause menu.
+
+## Boot settings and screenshots
+
+```python
+nsmbu.clear_boot_cheats()
+nsmbu.boot_settings(resScale=2)
+nsmbu.open("1-1")
+nsmbu.wait_course(pack="1-1")
+nsmbu.fly_cheats()
+print(nsmbu.actor_rows(limit=16, radius=400))
+nsmbu.screenshot("shot.png", size=(1280, 720))
+```
+
+`boot_settings` writes the session `settings.ini` before launch.
+`screenshot(..., drc=True)` captures the GamePad.
 
 ## Save file index on open
 

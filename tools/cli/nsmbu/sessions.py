@@ -155,6 +155,19 @@ class Session:
             return None
         return os.path.join(paths.ROOT, "nsmbu", "sessions", self.name)
 
+    def settings_path(self):
+        """Session settings.ini. Named sessions keep it under nsmbu/sessions/NAME."""
+        override = os.environ.get("NSMBU_SETTINGS")
+        if override:
+            return override
+        user = self.user_dir()
+        if user:
+            return os.path.join(user, "settings.ini")
+        env_user = os.environ.get("NSMBU_USER_DIR")
+        if env_user:
+            return os.path.join(env_user, "settings.ini")
+        return os.path.join(paths.ROOT, "nsmbu", "settings.ini")
+
     def save_dir(self):
         """Directory passed as NSMBU_SAVE_DIR."""
         user = self.user_dir()
@@ -212,10 +225,12 @@ class Session:
 
         return commands.players(self)
 
-    def screenshot(self, path=None):
+    def screenshot(self, path=None, drc=False, ahead=None, size=None, timeout=8):
         from . import commands
 
-        return commands.screenshot(self, path=path)
+        return commands.screenshot(
+            self, path=path, drc=drc, ahead=ahead, size=size, timeout=timeout
+        )
 
     def log(self, tag=None, lines=40):
         from . import commands
@@ -300,10 +315,45 @@ class Session:
 
         return commands.settings(self, **values)
 
+    def boot_settings(self, **keys):
+        from . import commands
+
+        return commands.boot_settings(self, **keys)
+
+    def clear_boot_cheats(self):
+        from . import commands
+
+        return commands.clear_boot_cheats(self)
+
     def actors(self, limit=None, radius=None):
         from . import commands
 
         return commands.actors(self, limit=limit, radius=radius)
+
+    def actor_rows(self, limit=None, radius=None):
+        from . import commands
+
+        return commands.actor_rows(self, limit=limit, radius=radius)
+
+    def find_profile(self, profile, limit=None, radius=None):
+        from . import commands
+
+        return commands.find_profile(self, profile, limit=limit, radius=radius)
+
+    def reach_map(self, timeout=180):
+        from .play import reach_map as reach_fn
+
+        return reach_fn(self, timeout=timeout)
+
+    def menu_quit(self, timeout=20):
+        from .play import menu_quit as quit_fn
+
+        return quit_fn(self, timeout=timeout)
+
+    def fly_cheats(self):
+        from .play import fly_cheats as fly_fn
+
+        return fly_fn(self)
 
     def force_damage(self, profile):
         from . import commands
@@ -357,6 +407,41 @@ class Session:
         from .wait import wait as wait_fn
 
         return wait_fn(self, ready, **kwargs)
+
+    def wait_scene(self, scene, pack=None, timeout=180, **kwargs):
+        from .wait import wait_scene as wait_fn
+
+        return wait_fn(self, scene, pack=pack, timeout=timeout, **kwargs)
+
+    def wait_course(self, pack=None, timeout=180, **kwargs):
+        from .wait import wait_course as wait_fn
+
+        return wait_fn(self, pack=pack, timeout=timeout, **kwargs)
+
+    def wait_player(self, timeout=30, **kwargs):
+        from .wait import wait_player as wait_fn
+
+        return wait_fn(self, timeout=timeout, **kwargs)
+
+    def wait_map(self, node=None, timeout=180, **kwargs):
+        from .wait import wait_map as wait_fn
+
+        return wait_fn(self, node=node, timeout=timeout, **kwargs)
+
+    def wait_frames(self, n, timeout=None, **kwargs):
+        from .wait import wait_frames as wait_fn
+
+        return wait_fn(self, n, timeout=timeout, **kwargs)
+
+    def wait_step(self, n, timeout=None, **kwargs):
+        from .wait import wait_step as wait_fn
+
+        return wait_fn(self, n, timeout=timeout, **kwargs)
+
+    def wait_overlay(self, name=None, checked=None, timeout=10, **kwargs):
+        from .wait import wait_overlay as wait_fn
+
+        return wait_fn(self, name=name, checked=checked, timeout=timeout, **kwargs)
 
     def check(self, ready, message="goal not met", read=None):
         from .wait import check as check_fn

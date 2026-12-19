@@ -33,6 +33,24 @@ class HelpAndUsage(unittest.TestCase):
         self.assertIn("Commands:", proc.stdout)
         self.assertIn("Exit: 0 ok, 1 game, 2 usage, 4 not found, 5 conflict", proc.stdout)
         self.assertIn("session start --open 1-1 --json", proc.stdout)
+        self.assertIn("wait course", proc.stdout)
+        self.assertIn("wait map", proc.stdout)
+        self.assertIn("wait player", proc.stdout)
+        self.assertIn("wait frames", proc.stdout)
+        self.assertIn("wait overlay", proc.stdout)
+
+    def test_wait_course_schema(self):
+        proc = run_cli("schema", "wait", "course", "--json")
+        self.assertEqual(proc.returncode, 0)
+        payload = json.loads(proc.stdout)
+        self.assertIn("--pack PACK", payload["data"]["args"])
+        self.assertIn("--timeout SEC", payload["data"]["args"])
+
+    def test_wait_frames_schema(self):
+        proc = run_cli("schema", "wait", "frames", "--json")
+        self.assertEqual(proc.returncode, 0)
+        payload = json.loads(proc.stdout)
+        self.assertIn("N", payload["data"]["args"])
 
     def test_unknown_command_exits_usage(self):
         proc = run_cli("nope", "now")
@@ -59,6 +77,11 @@ class JsonEnvelope(unittest.TestCase):
         self.assertIn("pad.touch", payload["data"]["commands"])
         self.assertIn("place.reload", payload["data"]["commands"])
         self.assertIn("actors.profile", payload["data"]["commands"])
+        self.assertIn("wait.course", payload["data"]["commands"])
+        self.assertIn("wait.map", payload["data"]["commands"])
+        self.assertIn("wait.player", payload["data"]["commands"])
+        self.assertIn("wait.frames", payload["data"]["commands"])
+        self.assertIn("wait.overlay", payload["data"]["commands"])
         self.assertEqual(payload["meta"]["nextCursor"], None)
 
     def test_request_id_is_echoed(self):

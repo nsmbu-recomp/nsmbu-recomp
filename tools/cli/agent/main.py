@@ -36,6 +36,11 @@ from .live import (
     cmd_settings_set,
     cmd_status_get,
     cmd_ui_get,
+    cmd_wait_course,
+    cmd_wait_frames,
+    cmd_wait_map,
+    cmd_wait_overlay,
+    cmd_wait_player,
     cmd_wait_scene,
 )
 from .help_text import build_help
@@ -63,6 +68,9 @@ class Opts:
         self.z = None
         self.scene = None
         self.pack = None
+        self.node = None
+        self.checked = None
+        self.n = None
         self.timeout = 180
         self.path = None
         self.paths = []
@@ -252,6 +260,21 @@ def configure(parser, command):
         parser.add_argument("scene")
         parser.add_argument("--pack")
         parser.add_argument("--timeout", type=float, default=180)
+    elif command == "wait.course":
+        parser.add_argument("--pack")
+        parser.add_argument("--timeout", type=float, default=180)
+    elif command == "wait.map":
+        parser.add_argument("--node")
+        parser.add_argument("--timeout", type=float, default=180)
+    elif command == "wait.player":
+        parser.add_argument("--timeout", type=float, default=30)
+    elif command == "wait.frames":
+        parser.add_argument("n", type=int)
+        parser.add_argument("--timeout", type=float, default=30)
+    elif command == "wait.overlay":
+        parser.add_argument("name", nargs="?")
+        parser.add_argument("--checked", type=int, choices=(0, 1))
+        parser.add_argument("--timeout", type=float, default=10)
     elif command == "screenshot.take":
         parser.add_argument("path", nargs="?")
     elif command == "picture.take":
@@ -342,6 +365,11 @@ HANDLERS = {
     "pad.stick": lambda opts: cmd_pad_stick(opts, right=False),
     "pad.rstick": lambda opts: cmd_pad_stick(opts, right=True),
     "wait.scene": cmd_wait_scene,
+    "wait.course": cmd_wait_course,
+    "wait.map": cmd_wait_map,
+    "wait.player": cmd_wait_player,
+    "wait.frames": cmd_wait_frames,
+    "wait.overlay": cmd_wait_overlay,
     "screenshot.take": cmd_screenshot_take,
     "picture.take": cmd_picture_take,
     "log.get": cmd_log_get,

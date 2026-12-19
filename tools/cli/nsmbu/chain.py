@@ -120,6 +120,24 @@ class Game:
         self._session.settings(**values)
         return self
 
+    def boot_settings(self, **keys):
+        self._session.boot_settings(**keys)
+        return self
+
+    def clear_boot_cheats(self):
+        self._session.clear_boot_cheats()
+        return self
+
+    def fly_cheats(self):
+        self._session.fly_cheats()
+        return self
+
+    def reach_map(self, timeout=180):
+        return self._remember(self._session.reach_map(timeout=timeout))
+
+    def menu_quit(self, timeout=20):
+        return self._remember(self._session.menu_quit(timeout=timeout))
+
     def force_damage(self, profile):
         self._session.force_damage(profile)
         return self
@@ -142,8 +160,10 @@ class Game:
     def debug_dump(self):
         return self._session.debug_dump()
 
-    def screenshot(self, path=None):
-        return self._session.screenshot(path=path)
+    def screenshot(self, path=None, drc=False, ahead=None, size=None, timeout=8):
+        return self._session.screenshot(
+            path=path, drc=drc, ahead=ahead, size=size, timeout=timeout
+        )
 
     def log(self, tag=None, lines=40):
         return self._session.log(tag=tag, lines=lines)
@@ -157,6 +177,12 @@ class Game:
     def actors(self, limit=None, radius=None):
         return self._session.actors(limit=limit, radius=radius)
 
+    def actor_rows(self, limit=None, radius=None):
+        return self._session.actor_rows(limit=limit, radius=radius)
+
+    def find_profile(self, profile, limit=None, radius=None):
+        return self._session.find_profile(profile, limit=limit, radius=radius)
+
     def boss_demo(self, phase=None, skip_land=False):
         return self._session.boss_demo(phase=phase, skip_land=skip_land)
 
@@ -168,6 +194,27 @@ class Game:
 
     def wait(self, ready, **kwargs):
         return self._session.wait(ready, **kwargs)
+
+    def wait_scene(self, scene, pack=None, timeout=180, **kwargs):
+        return self._session.wait_scene(scene, pack=pack, timeout=timeout, **kwargs)
+
+    def wait_course(self, pack=None, timeout=180, **kwargs):
+        return self._session.wait_course(pack=pack, timeout=timeout, **kwargs)
+
+    def wait_player(self, timeout=30, **kwargs):
+        return self._session.wait_player(timeout=timeout, **kwargs)
+
+    def wait_map(self, node=None, timeout=180, **kwargs):
+        return self._session.wait_map(node=node, timeout=timeout, **kwargs)
+
+    def wait_frames(self, n, timeout=None, **kwargs):
+        return self._session.wait_frames(n, timeout=timeout, **kwargs)
+
+    def wait_step(self, n, timeout=None, **kwargs):
+        return self._session.wait_step(n, timeout=timeout, **kwargs)
+
+    def wait_overlay(self, name=None, checked=None, timeout=10, **kwargs):
+        return self._session.wait_overlay(name=name, checked=checked, timeout=timeout, **kwargs)
 
     def check(self, ready, message="goal not met", read=None):
         return self._session.check(ready, message=message, read=read)

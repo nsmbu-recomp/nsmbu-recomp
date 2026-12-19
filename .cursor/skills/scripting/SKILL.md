@@ -102,11 +102,16 @@ nsmbu-agent -s play session start --open 1-1
 nsmbu-agent -s play status get
 ```
 
-Wait until the status scene matches with:
+Wait until a named goal matches with:
 
 ```bash
 nsmbu-agent -s play wait scene Title
 nsmbu-agent -s play wait scene CourseTask --pack 1-1
+nsmbu-agent -s play wait course --pack 1-1
+nsmbu-agent -s play wait map --node W101
+nsmbu-agent -s play wait player
+nsmbu-agent -s play wait frames 90
+nsmbu-agent -s play wait overlay "Enable cheats" --checked 1
 ```
 
 ## Fail fast
@@ -118,7 +123,7 @@ It raises `GameError` with `no progress` when scene, pack, entering, course, and
 Boot, Flow, an empty scene, a set `entering` value, and Map or CourseSelect with `course` set keep that 12 second timer paused.
 `timeout` is the backstop.
 It is 90 seconds unless the call sets another one.
-`nsmbu-agent wait scene` uses 180 seconds because a course load can sit on Map.
+`nsmbu-agent wait scene`, `wait course`, and `wait map` use 180 seconds because a course load can sit on Map.
 `nsmbu.check(ready)` reads `status()` once and raises `GameError` when the goal is already missed.
 End the script on `wait` or `check` for the goal.
 Exit 0 means that goal happened.
@@ -150,7 +155,7 @@ Run the file under `timeout` set to that budget plus 15 seconds.
 timeout 105 nsmbu-agent py -s play checks/check.py
 ```
 
-`nsmbu-agent wait scene` uses a 180 second timeout because a course load can sit on Map.
+`nsmbu-agent wait scene`, `wait course`, and `wait map` use a 180 second timeout because a course load can sit on Map.
 Ask the tool to wait 20 seconds, then read the output.
 A new line means the run is moving: wait another 20 seconds, until `timeout` stops it.
 Fifteen seconds with no new line means the run is stuck: stop that process.
@@ -183,12 +188,20 @@ nsmbu.debug_dump()  # same as pressing L; writes logs/debug.txt
 nsmbu.fail_when(nsmbu.left_course, "mario died")
 nsmbu.watch(quiet=5)
 nsmbu.wait(lambda s: s.scene == "CourseTask" and s.pack == "1-1")
+nsmbu.wait_scene("CourseTask", pack="1-1")
+nsmbu.wait_course(pack="1-1")
+nsmbu.wait_player()
+nsmbu.wait_map(node="W101")
+nsmbu.wait_frames(90)
+nsmbu.wait_step(90)
+nsmbu.wait_overlay("Enable cheats", checked=1)
 nsmbu.check(lambda s: s.scene == "Title")
 nsmbu.press("A", frames=20)
 nsmbu.stick(0, 1, frames=20)
 nsmbu.rstick(0, -1)
 nsmbu.teleport(1000, -200)
 nsmbu.screenshot("shot.png")
+nsmbu.screenshot("pad.png", drc=True)
 nsmbu.log(tag="scripting", lines=40)
 nsmbu.leave()
 nsmbu.goto("1-1")
@@ -197,9 +210,16 @@ nsmbu.soft_reload()  # same, then teleport back to the old pose (Phase 2a)
 nsmbu.soft_reload(inplace=True)  # keep CourseTask; inject courseN.bin + Bg (Phase 2b)
 nsmbu.ui()
 nsmbu.actors(limit=16, radius=400)
+nsmbu.actor_rows(limit=16, radius=400)
+nsmbu.find_profile(442)
 nsmbu.profile_name(467)  # English name from actor_profiles.json
+nsmbu.boot_settings(resScale=2, drcMode=1)
+nsmbu.clear_boot_cheats()
 nsmbu.settings(cheatsEnabled=True, noclip=True, superStar=False)
 nsmbu.setting("infiniteTime", True)
+nsmbu.fly_cheats()
+nsmbu.reach_map()
+nsmbu.menu_quit()
 nsmbu.overlay()
 nsmbu.overlay_open("cheats")
 nsmbu.overlay_click("Yoshi by player 1")
@@ -210,6 +230,13 @@ nsmbu.close()
 
 `nsmbu.settings` / `nsmbu.setting` write `settings.ini` keys and apply live cheats without opening Settings.
 Use the overlay only for one-shot controls such as **Yoshi by player 1**.
+`nsmbu.boot_settings(**keys)` merges keys into that session `settings.ini` before `nsmbu.open`.
+Boot-only keys such as `resScale` and `drcMode` must be in the file before launch.
+`nsmbu.clear_boot_cheats()` writes `noclip=0` and `superStar=0` so the next launch can spawn Mario.
+`nsmbu.fly_cheats()` turns on cheats, Noclip, and Infinite time, and leaves Super Star off.
+`nsmbu.reach_map()` opens or attaches, then presses A through the menus until the world map has a node name.
+It returns at once when the map is already ready, and it raises when a course is live.
+`nsmbu.menu_quit()` quits a live course from the pause menu and waits for the map.
 
 `nsmbu.press` takes a button name or a hex value.
 `frames` defaults to 20.
@@ -237,8 +264,8 @@ That cheat plays the star music and paints the rainbow.
 
 Turn **Noclip** on after Mario is standing in the course.
 A saved `noclip=1` in `nsmbu/sessions/NAME/settings.ini` starts the next launch already flying, before he spawns.
-Write `noclip=0` and `superStar=0` in that file before `nsmbu.open` when this session flew last time.
-Prefer `nsmbu.settings(cheatsEnabled=True, noclip=True, superStar=False)` so Settings never flashes on screen.
+Call `nsmbu.clear_boot_cheats()` before `nsmbu.open` when this session flew last time.
+Prefer `nsmbu.fly_cheats()` so Settings never flashes on screen.
 Turn on **Infinite time** when the path is longer than the course timer.
 
 Positive `x` on `nsmbu.stick` is right and positive `y` is up.
@@ -246,11 +273,14 @@ Read `status().player` after the hold and hold again until `x` or `y` has reache
 `actors()` omits that player.
 A directed open can keep `scene=Map` and player `z` at 3000 while he is already on the floor.
 He is standing when `abs(x) > 50` and `y < -200`.
-The course is still up when `nsmbu.exchange({"cmd": "status"})` reports `area` and `course`.
+`nsmbu.wait_course` waits for that pose, and for `area` and `course` on `status()`.
 Turn **Noclip** off when a later check needs gravity or damage.
 
 `nsmbu.screenshot` writes a PNG and returns the path.
 With no path, the file is `game-shot-NAME.png` under the system temp `nsmbu-recomp` directory.
+Pass `drc=True` to capture the GamePad.
+The call waits until the PNG header is readable.
+Pass `size=(width, height)` when the capture must match that pixel size.
 `nsmbu.log` returns the newest lines.
 `tag` keeps lines that contain that log tag.
 `lines` defaults to 40.
@@ -267,9 +297,10 @@ It retries while the overlay or a tab is still drawing.
 `nsmbu.overlay_click(x=..., y=...)` clicks a point in the TV window from 0 to 1.
 The click holds the button one frame, then releases it.
 `nsmbu.actors` returns one actor on each line.
-`nsmbu.status` returns an object with `frame`, `step`, `scene`, `course`, `map`, `pack`, and `player`.
-That object drops map fields.
-`nsmbu.exchange({"cmd": "status"})` returns `node_name`, `map_lock`, `map_x`, `node_x`, and `map_players`.
+`nsmbu.actor_rows` returns those rows as dicts with `profile`, `x`, `y`, `z`, `vx`, `vy`, and `vz`.
+`nsmbu.find_profile(id)` returns the first matching row, or `None`.
+`nsmbu.status` returns an object with `frame`, `step`, `scene`, `course`, `map`, `pack`, `player`, `area`, `node_name`, `map_lock`, `map_x`, `node_x`, `map_players`, `banner`, and `course_file`.
+`print(nsmbu.status())` still prints the short line.
 File reads use the builtin `open`.
 Saved map-exit scripts are `tools/scripting/checks/map_exit_walk.py` and `tools/scripting/checks/map_exit_open.py`.
 Run the walk script first.

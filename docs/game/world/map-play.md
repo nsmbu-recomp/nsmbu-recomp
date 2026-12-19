@@ -8,12 +8,15 @@ Sources: [NSMBU manual — Quick Save and map](https://csassets.nintendo.com/noa
 
 ## Read the map in a script
 
-`print(nsmbu.status())` omits most map fields.
-Use raw status:
+`print(nsmbu.status())` prints a short line.
+Read map fields from the status object:
 
 ```python
-st = nsmbu.exchange({"cmd": "status"})
+st = nsmbu.status()
+print(st.node_name, st.map_x, st.map_lock)
 ```
+
+`nsmbu.wait_map` waits until `map` is set and `node_name` is present.
 
 | Field | Player meaning |
 | --- | --- |

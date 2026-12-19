@@ -113,30 +113,9 @@ def call_status():
     raise nsmbu.GameError("status failed: {}".format(last))
 
 
-def poll(timeout, label, pred):
-    deadline = time.time() + timeout
-    last = None
-    last_print = 0.0
-    while time.time() < deadline:
-        last = call_status()
-        now = time.time()
-        if now - last_print > 2.0:
-            log("{} {}".format(label, last))
-            last_print = now
-        if pred(last):
-            return last
-        time.sleep(0.2)
-    log("{} timeout {}".format(label, last))
-    return None
-
-
 def sit(seconds):
-    end = time.time() + seconds
-    last = call_status()
-    while time.time() < end:
-        time.sleep(0.5)
-        last = call_status()
-    return last
+    nsmbu.wait_frames(max(1, int(seconds * 60)))
+    return call_status()
 
 
 def reach_map():
@@ -154,15 +133,16 @@ def reach_map():
             log("boot {}".format(st))
             last_print = now
         if scene == "Map":
+            nsmbu.wait_map()
             sit(MAP_SIT_S)
-            return st
+            return call_status()
         if scene in ("FileSelect", "CourseSelect", "SaveSelect") and presses < 20:
             nsmbu.press("A", frames=20)
             presses += 1
             log("menu A {} {}".format(presses, scene))
-            time.sleep(0.5)
+            nsmbu.wait_frames(30)
             continue
-        time.sleep(0.3)
+        nsmbu.wait_frames(18)
     return None
 
 
@@ -176,15 +156,18 @@ def enter_pack(pack):
             text = str(exc)
             log("goto {} {}".format(pack, text))
             if "leaving course" in text or "busy" in text:
-                time.sleep(0.4)
+                nsmbu.wait_frames(24)
                 continue
             if "not open" in text or "Connection refused" in text or "did not answer" in text:
                 raise
             return text
-        arrived = poll(60, pack, lambda row, pack=pack: row.pack == pack)
-        if arrived:
-            sit(SIT_S)
-            return None
+        try:
+            nsmbu.wait_course(pack=pack, timeout=60)
+        except nsmbu.GameError as exc:
+            log("{} timeout {}".format(pack, exc))
+            continue
+        sit(SIT_S)
+        return None
     return "timeout"
 
 

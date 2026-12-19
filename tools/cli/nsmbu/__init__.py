@@ -21,6 +21,7 @@ transport.py   the loopback HTTP call to the listener
 formatting.py  the objects and text a script prints
 commands.py    one command (used by Session methods)
 wait.py        wait, check, pulse, fail helpers on a Session
+play.py        reach_map, menu_quit, and fly_cheats
 game.py        open() and close() for a Session
 headless.py    scripted_boot() for exit-at-frame runs
 """
@@ -43,7 +44,15 @@ from .paths import (
 from .profiles import profile_name, profile_row, profile_symbol
 from .sessions import Session, bind, cli_session, current, session
 from . import game, paths, sessions, transport
-from .wait import UNSET, left_course, left_pack, no_player
+from .wait import (
+    UNSET,
+    course_ready,
+    left_course,
+    left_pack,
+    map_ready,
+    no_player,
+    standing_player,
+)
 
 
 def handle():
@@ -148,6 +157,26 @@ def settings(**values):
     return handle().settings(**values)
 
 
+def boot_settings(**keys):
+    return handle().boot_settings(**keys)
+
+
+def clear_boot_cheats():
+    return handle().clear_boot_cheats()
+
+
+def fly_cheats():
+    return handle().fly_cheats()
+
+
+def reach_map(timeout=180):
+    return current().reach_map(timeout=timeout)
+
+
+def menu_quit(timeout=20):
+    return current().menu_quit(timeout=timeout)
+
+
 def force_damage(profile):
     return handle().force_damage(profile)
 
@@ -172,8 +201,10 @@ def debug_dump():
     return current().debug_dump()
 
 
-def screenshot(path=None):
-    return current().screenshot(path=path)
+def screenshot(path=None, drc=False, ahead=None, size=None, timeout=8):
+    return current().screenshot(
+        path=path, drc=drc, ahead=ahead, size=size, timeout=timeout
+    )
 
 
 def log(tag=None, lines=40):
@@ -192,6 +223,14 @@ def actors(limit=None, radius=None):
     return current().actors(limit=limit, radius=radius)
 
 
+def actor_rows(limit=None, radius=None):
+    return current().actor_rows(limit=limit, radius=radius)
+
+
+def find_profile(profile, limit=None, radius=None):
+    return current().find_profile(profile, limit=limit, radius=radius)
+
+
 def boss_demo(phase=None, skip_land=False):
     return current().boss_demo(phase=phase, skip_land=skip_land)
 
@@ -206,6 +245,34 @@ def exchange(payload):
 
 def wait(ready, **kwargs):
     return current().wait(ready, **kwargs)
+
+
+def wait_scene(scene, pack=None, timeout=180, **kwargs):
+    return current().wait_scene(scene, pack=pack, timeout=timeout, **kwargs)
+
+
+def wait_course(pack=None, timeout=180, **kwargs):
+    return current().wait_course(pack=pack, timeout=timeout, **kwargs)
+
+
+def wait_player(timeout=30, **kwargs):
+    return current().wait_player(timeout=timeout, **kwargs)
+
+
+def wait_map(node=None, timeout=180, **kwargs):
+    return current().wait_map(node=node, timeout=timeout, **kwargs)
+
+
+def wait_frames(n, timeout=None, **kwargs):
+    return current().wait_frames(n, timeout=timeout, **kwargs)
+
+
+def wait_step(n, timeout=None, **kwargs):
+    return current().wait_step(n, timeout=timeout, **kwargs)
+
+
+def wait_overlay(name=None, checked=None, timeout=10, **kwargs):
+    return current().wait_overlay(name=name, checked=checked, timeout=timeout, **kwargs)
 
 
 def check(ready, message="goal not met", read=None):
@@ -231,18 +298,24 @@ __all__ = [
     "Session",
     "Status",
     "UNSET",
+    "actor_rows",
     "actors",
     "bind",
+    "boot_settings",
     "boss_demo",
     "button_bits",
     "check",
+    "clear_boot_cheats",
     "clear_fails",
+    "course_ready",
     "cli_session",
     "close",
     "current",
     "debug_dump",
     "exchange",
     "fail_when",
+    "find_profile",
+    "fly_cheats",
     "force_damage",
     "format_actors",
     "format_ui",
@@ -255,6 +328,8 @@ __all__ = [
     "name",
     "left_pack",
     "log",
+    "map_ready",
+    "menu_quit",
     "no_player",
     "open",
     "overlay",
@@ -271,6 +346,7 @@ __all__ = [
     "profile_row",
     "profile_symbol",
     "pulse",
+    "reach_map",
     "reload_pack",
     "rstick",
     "save_from_launch",
@@ -281,6 +357,7 @@ __all__ = [
     "setting",
     "settings",
     "soft_reload",
+    "standing_player",
     "status",
     "status_line",
     "stick",
@@ -289,5 +366,12 @@ __all__ = [
     "transport",
     "ui",
     "wait",
+    "wait_course",
+    "wait_frames",
+    "wait_map",
+    "wait_overlay",
+    "wait_player",
+    "wait_scene",
+    "wait_step",
     "watch",
 ]

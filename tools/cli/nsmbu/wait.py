@@ -1,6 +1,8 @@
 """Stop a live wait when the game freezes, the screen stops changing, or a fail fires.
 
 `session.wait` polls status until the goal is true.
+Named helpers `wait_scene`, `wait_course`, `wait_player`, `wait_map`,
+`wait_frames`, `wait_step`, and `wait_overlay` wrap that loop for the usual goals.
 A frozen TV frame and guest step raise `stalled` after 20 seconds.
 A screen that is not a boot or a course load raises `no progress` after 12 seconds.
 `timeout` is only the backstop.
@@ -242,3 +244,206 @@ def pulse(session, sample=None, stall=UNSET, quiet=UNSET, clock=None, read=None,
     now = (clock or time.monotonic)()
     loading = screen_loading if use_still else (lambda _sample: True)
     return watch.tick(sample, now, loading=loading)
+
+
+STANDING_X = 50
+STANDING_Y = -200
+_COURSE_READY_SCENES = frozenset({"CourseTask", "Map"})
+
+
+def standing_player(sample):
+    """True when the player snapshot is on the course floor."""
+    player = _field(sample, "player")
+    if not isinstance(player, dict):
+        return False
+    try:
+        x = float(player.get("x"))
+        y = float(player.get("y"))
+    except (TypeError, ValueError):
+        return False
+    return abs(x) > STANDING_X and y < STANDING_Y
+
+
+def course_ready(sample, pack=None):
+    """True when the course is live and Mario is standing.
+
+    A directed open can keep scene=Map while area and course are already set.
+    """
+    if pack and (_field(sample, "pack") or "") != str(pack):
+        return False
+    if not _field(sample, "course") or not _field(sample, "area"):
+        return False
+    scene = _field(sample, "scene") or ""
+    if scene not in _COURSE_READY_SCENES:
+        return False
+    return standing_player(sample)
+
+
+def map_ready(sample, node=None):
+    """True when the overworld has a node name, optionally matching `node`."""
+    if not _field(sample, "map"):
+        return False
+    name = _field(sample, "node_name") or ""
+    if not name:
+        return False
+    if node and name != node:
+        return False
+    return True
+
+
+def map_progress(sample):
+    """Screen key plus the map node, so a settle wait can see the node appear."""
+    return screen_key(sample) + (_field(sample, "node_name") or "",)
+
+
+def pose_progress(sample):
+    """Screen key plus whether Mario is standing."""
+    return screen_key(sample) + (standing_player(sample),)
+
+
+def wait_scene(session, scene, pack=None, timeout=180, **kwargs):
+    """Wait until status.scene matches, and pack when given."""
+    want = str(scene)
+    want_pack = None if pack is None else str(pack)
+
+    def ready(sample):
+        if (_field(sample, "scene") or "") != want:
+            return False
+        if want_pack and (_field(sample, "pack") or "") != want_pack:
+            return False
+        return True
+
+    return wait(session, ready, timeout=timeout, **kwargs)
+
+
+def wait_course(session, pack=None, timeout=180, **kwargs):
+    """Wait until the course is live and Mario is standing."""
+    kwargs.setdefault("progress", pose_progress)
+    return wait(session, lambda sample: course_ready(sample, pack=pack), timeout=timeout, **kwargs)
+
+
+def wait_player(session, timeout=30, **kwargs):
+    """Wait until the player snapshot is present and standing."""
+    kwargs.setdefault("progress", pose_progress)
+    return wait(session, standing_player, timeout=timeout, **kwargs)
+
+
+def wait_map(session, node=None, timeout=180, **kwargs):
+    """Wait until the overworld reports a node name."""
+    kwargs.setdefault("progress", map_progress)
+    return wait(session, lambda sample: map_ready(sample, node=node), timeout=timeout, **kwargs)
+
+
+def wait_frames(session, n, timeout=None, **kwargs):
+    """Wait until the TV frame counter advances by `n`."""
+    count = int(n)
+    if count < 0:
+        raise GameError("wait_frames needs a non-negative count")
+    read = kwargs.pop("read", None) or session.status
+    start = read()
+    base = int(_field(start, "frame") or 0)
+    if timeout is None:
+        timeout = max(30.0, count / 10.0)
+
+    def ready(sample):
+        return int(_field(sample, "frame") or 0) >= base + count
+
+    kwargs.setdefault("progress", lambda sample: _field(sample, "frame"))
+    kwargs["read"] = read
+    return wait(session, ready, timeout=timeout, **kwargs)
+
+
+def wait_step(session, n, timeout=None, **kwargs):
+    """Wait until the guest step counter advances by `n`."""
+    count = int(n)
+    if count < 0:
+        raise GameError("wait_step needs a non-negative count")
+    read = kwargs.pop("read", None) or session.status
+    start = read()
+    base = int(_field(start, "step") or 0)
+    if timeout is None:
+        timeout = max(30.0, count / 10.0)
+
+    def ready(sample):
+        return int(_field(sample, "step") or 0) >= base + count
+
+    kwargs.setdefault("progress", lambda sample: _field(sample, "step"))
+    kwargs["read"] = read
+    return wait(session, ready, timeout=timeout, **kwargs)
+
+
+class OverlaySample:
+    """Status timers plus the overlay snapshot for wait_overlay."""
+
+    def __init__(self, status, overlay):
+        self.status = status
+        self.overlay = overlay
+        self.frame = _field(status, "frame")
+        self.step = _field(status, "step")
+        self.scene = _field(status, "scene") or ""
+        self.pack = _field(status, "pack") or ""
+        self.entering = _field(status, "entering") or ""
+        self.course = _field(status, "course")
+        self.map = _field(status, "map")
+        self.player = _field(status, "player")
+        self.open = bool(getattr(overlay, "open", False))
+        self.tab = getattr(overlay, "tab", "") or ""
+        self.items = list(getattr(overlay, "items", None) or [])
+
+    def find(self, name):
+        finder = getattr(self.overlay, "find", None)
+        if finder is not None:
+            return finder(name)
+        for item in self.items:
+            if item.get("name") == name or item.get("id") == name:
+                return item
+        return None
+
+    def __str__(self):
+        return f"{self.status}\n{self.overlay}"
+
+
+def overlay_progress(sample):
+    return (
+        bool(getattr(sample, "open", False)),
+        getattr(sample, "tab", "") or "",
+        tuple(
+            (item.get("name"), item.get("checked"))
+            for item in (getattr(sample, "items", None) or [])
+        ),
+    )
+
+
+def wait_overlay(session, name=None, checked=None, timeout=10, **kwargs):
+    """Wait until the settings overlay is open, optionally with one control."""
+    want_checked = None if checked is None else int(checked)
+    user_read = kwargs.pop("read", None)
+
+    def read():
+        overlay = user_read() if user_read is not None else session.overlay()
+        if isinstance(overlay, OverlaySample):
+            return overlay
+        if getattr(overlay, "frame", None) is not None and hasattr(overlay, "open"):
+            return overlay
+        return OverlaySample(session.status(), overlay)
+
+    def ready(sample):
+        if not getattr(sample, "open", False):
+            return False
+        if name is None:
+            return True
+        finder = getattr(sample, "find", None)
+        item = finder(name) if finder is not None else None
+        if item is None:
+            return False
+        if want_checked is None:
+            return True
+        try:
+            return int(item.get("checked")) == want_checked
+        except (TypeError, ValueError):
+            return False
+
+    kwargs.setdefault("quiet", None)
+    kwargs.setdefault("progress", overlay_progress)
+    kwargs["read"] = read
+    return wait(session, ready, timeout=timeout, **kwargs)

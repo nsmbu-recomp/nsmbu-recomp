@@ -6,6 +6,8 @@ from . import paths, transport
 from .errors import GameError
 from .formatting import Overlay, Status, format_actors, format_ui
 
+PNG_SIG = b"\x89PNG\r\n\x1a\n"
+
 BUTTONS = {
     "A": 0x8000,
     "B": 0x4000,
@@ -108,14 +110,112 @@ def players(session):
     return exchange(session, {"cmd": "players"}).get("players") or []
 
 
-def screenshot(session, path=None):
+def _ini_text(value):
+    if isinstance(value, bool):
+        return "1" if value else "0"
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    return str(value)
+
+
+def boot_settings(session, **keys):
+    """Merge keys into the session settings.ini before open.
+
+    Boot-only keys such as resScale and drcMode must be in that file before
+    launch. Live settings() cannot apply them after the game is up.
+    """
+    if not keys:
+        raise GameError("boot_settings needs at least one key")
+    path = session.settings_path()
+    parent = os.path.dirname(path)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    wanted = {str(key): _ini_text(value) for key, value in keys.items()}
+    rows = []
+    if os.path.isfile(path):
+        with open(path, encoding="utf-8") as handle:
+            for line in handle:
+                raw = line.rstrip("\n")
+                if not raw or raw.lstrip().startswith("#") or "=" not in raw:
+                    rows.append(("raw", raw, None))
+                    continue
+                key, _, value = raw.partition("=")
+                rows.append(("key", key.strip(), value.strip()))
+    seen = set()
+    out = []
+    if not rows:
+        out.append("# New Super Mario Bros. U settings")
+    for kind, key, value in rows:
+        if kind == "key" and key in wanted:
+            out.append(f"{key}={wanted[key]}")
+            seen.add(key)
+        elif kind == "key":
+            out.append(f"{key}={value}")
+        else:
+            out.append(key)
+    for key, value in wanted.items():
+        if key not in seen:
+            out.append(f"{key}={value}")
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write("\n".join(out) + "\n")
+    return path
+
+
+def clear_boot_cheats(session):
+    """Write noclip=0 and superStar=0 so the next launch can spawn Mario."""
+    return boot_settings(session, noclip=False, superStar=False)
+
+
+def png_size(path):
+    """Return (width, height) from a PNG IHDR, or None when the file is unreadable."""
+    try:
+        with open(path, "rb") as handle:
+            header = handle.read(24)
+    except OSError:
+        return None
+    if len(header) < 24 or header[:8] != PNG_SIG or header[12:16] != b"IHDR":
+        return None
+    width = int.from_bytes(header[16:20], "big")
+    height = int.from_bytes(header[20:24], "big")
+    if width <= 0 or height <= 0:
+        return None
+    return width, height
+
+
+def wait_png(path, size=None, timeout=8):
+    """Wait until path is a readable PNG, optionally matching size (width, height)."""
+    want = None if size is None else (int(size[0]), int(size[1]))
+    deadline = time.time() + float(timeout)
+    last = None
+    while True:
+        found = png_size(path)
+        if found is not None and (want is None or found == want):
+            return found
+        if found is not None:
+            last = f"size {found[0]}x{found[1]}"
+        if time.time() >= deadline:
+            detail = f" ({last})" if last else ""
+            raise GameError(f"screenshot not ready: {path}{detail}")
+        time.sleep(0.05)
+
+
+def screenshot(session, path=None, drc=False, ahead=None, size=None, timeout=8):
     if not path:
         shot = "game-shot.png" if session.name == "default" else f"game-shot-{session.name}.png"
         path = paths._temp(shot)
     else:
         path = os.path.abspath(path)
-    reply = exchange(session, {"cmd": "screenshot", "path": path})
-    return reply.get("path") or path
+    payload = {"cmd": "screenshot", "path": path}
+    if drc:
+        payload["drc"] = True
+    if ahead is not None:
+        payload["ahead"] = int(ahead)
+    reply = exchange(session, payload)
+    written = reply.get("path") or path
+    # Unit tests fake the reply and skip the file. Live dumps land on disk.
+    if os.path.isfile(written) or size is not None:
+        wait_png(written, size=size, timeout=timeout)
+    return written
 
 
 def log(session, tag=None, lines=40):
@@ -341,13 +441,45 @@ def settings(session, **values):
     exchange(session, {"cmd": "settings", "values": values})
 
 
-def actors(session, limit=None, radius=None):
+def _actors_payload(limit=None, radius=None):
     payload = {"cmd": "actors"}
     if limit is not None:
         payload["limit"] = int(limit)
     if radius is not None:
         payload["radius"] = float(radius)
-    return format_actors(exchange(session, payload))
+    return payload
+
+
+def actors(session, limit=None, radius=None):
+    return format_actors(exchange(session, _actors_payload(limit, radius)))
+
+
+def actor_rows(session, limit=None, radius=None):
+    """Return actor probe rows as dicts. actors() still returns the printed text."""
+    reply = exchange(session, _actors_payload(limit, radius))
+    rows = []
+    for actor in reply.get("actors") or []:
+        rows.append(
+            {
+                "profile": int(actor.get("profile") or 0),
+                "x": float(actor.get("x") or 0),
+                "y": float(actor.get("y") or 0),
+                "z": float(actor.get("z") or 0),
+                "vx": float(actor.get("vx") or 0),
+                "vy": float(actor.get("vy") or 0),
+                "vz": float(actor.get("vz") or 0),
+            }
+        )
+    return rows
+
+
+def find_profile(session, profile, limit=None, radius=None):
+    """Return the first actor row with that profile id, or None."""
+    want = int(profile)
+    for row in actor_rows(session, limit=limit, radius=radius):
+        if int(row["profile"]) == want:
+            return row
+    return None
 
 
 def force_damage(session, profile):

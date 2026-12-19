@@ -25,6 +25,8 @@ Pass `-s NAME` on every call that talks to a running game.
 ```bash
 nsmbu-agent -s play session start --open 1-1 --json
 nsmbu-agent -s play status get --json
+nsmbu-agent -s play wait course --pack 1-1 --json
+nsmbu-agent -s play wait map --node W101 --json
 nsmbu-agent -s play pad press A --json
 nsmbu-agent -s play pad touch 0.5 0.5 --json
 nsmbu-agent -s play debug dump --json

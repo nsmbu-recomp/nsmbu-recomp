@@ -247,25 +247,71 @@ def cmd_player_list(opts):
     return rows, f"players={len(rows)}"
 
 
-def cmd_wait_scene(opts):
+def _wait_status(opts, waiter):
     require_listener()
     nsmbu = bind_session(opts)
-    timeout = opts.timeout
-
-    def ready(sample):
-        if sample.scene != opts.scene:
-            return False
-        if opts.pack and sample.pack != opts.pack:
-            return False
-        return True
-
     try:
         with wait_output(opts):
-            sample = nsmbu.wait(ready, timeout=timeout)
+            sample = waiter(nsmbu)
     except nsmbu.GameError as exc:
         raise from_game_error(exc) from exc
     data = status_dict(nsmbu)
     data["line"] = str(sample)
+    return data, str(sample)
+
+
+def cmd_wait_scene(opts):
+    return _wait_status(
+        opts,
+        lambda nsmbu: nsmbu.wait_scene(opts.scene, pack=opts.pack, timeout=opts.timeout),
+    )
+
+
+def cmd_wait_course(opts):
+    return _wait_status(
+        opts,
+        lambda nsmbu: nsmbu.wait_course(pack=opts.pack, timeout=opts.timeout),
+    )
+
+
+def cmd_wait_map(opts):
+    return _wait_status(
+        opts,
+        lambda nsmbu: nsmbu.wait_map(node=opts.node, timeout=opts.timeout),
+    )
+
+
+def cmd_wait_player(opts):
+    return _wait_status(
+        opts,
+        lambda nsmbu: nsmbu.wait_player(timeout=opts.timeout),
+    )
+
+
+def cmd_wait_frames(opts):
+    return _wait_status(
+        opts,
+        lambda nsmbu: nsmbu.wait_frames(opts.n, timeout=opts.timeout),
+    )
+
+
+def cmd_wait_overlay(opts):
+    require_listener()
+    nsmbu = bind_session(opts)
+    try:
+        with wait_output(opts):
+            sample = nsmbu.wait_overlay(
+                name=opts.name, checked=opts.checked, timeout=opts.timeout
+            )
+    except nsmbu.GameError as exc:
+        raise from_game_error(exc) from exc
+    overlay = getattr(sample, "overlay", sample)
+    data = {
+        "open": bool(getattr(overlay, "open", False)),
+        "tab": getattr(overlay, "tab", "") or "",
+        "items": list(getattr(overlay, "items", None) or []),
+        "line": str(sample),
+    }
     return data, str(sample)
 
 

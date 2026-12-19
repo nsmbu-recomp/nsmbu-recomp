@@ -87,6 +87,10 @@ nsmbu.setting("noclip", True)
 
 Keys match the `settings.ini` names (`cheatsEnabled`, `noclip`, `superStar`, `infiniteTime`, and the rest).
 Bools become `"1"` or `"0"`.
+`nsmbu.boot_settings(**keys)` merges keys into that file before `nsmbu.open`.
+Use it for boot-only keys such as `resScale`.
+`nsmbu.clear_boot_cheats()` writes `noclip=0` and `superStar=0` before the next launch.
+`nsmbu.fly_cheats()` turns on cheats, Noclip, and Infinite time after Mario is standing.
 
 ## Settings overlay
 
@@ -127,8 +131,8 @@ Wait until that game is closed.
 Then run the open script.
 A second `nsmbu.open()` in the same script can fail while the first process still holds the listen port.
 
-`nsmbu.status()` omits the map fields.
-Each script calls `nsmbu.exchange({"cmd": "status"})` and reads `node_name`, `map_lock`, `map_x`, and `node_x`.
+`nsmbu.status()` includes `node_name`, `map_lock`, `map_x`, and `node_x`.
+`nsmbu.wait_map` waits until the overworld reports a node name.
 File reads use the builtin `open`.
 
 The 100% save starts on node `W1M0` at map x `-5440`.

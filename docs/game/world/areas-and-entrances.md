@@ -42,13 +42,13 @@ Host details are in [Opening a course](../../developer/course.md#opening-a-cours
 | --- | --- | --- |
 | `area` (script kwarg) | `open` / `goto` | Which `courseN.bin` to use (1–4) |
 | `entrance` (script kwarg) | `open` / `goto` | NextGoto id inside that file |
-| `area` (JSON status) | `nsmbu.exchange({"cmd": "status"})` | **Bool**: `AreaTask` is live (`true` when gameplay has mounted an area) |
-| `course` (JSON status) | same | **Bool**: `CourseTask` is active |
-| `course_file` (JSON status) | same | 1–4 for the live `courseN.bin` from `CourseInfo` |
-| `entrance` (JSON status) | same | Live NextGoto id from `CourseInfo` |
-| `area_no` (JSON status) | same | In-file area number from `CourseInfo` (not the bool `area`) |
+| `area` (status) | `nsmbu.status()` | **Bool**: `AreaTask` is live (`true` when gameplay has mounted an area) |
+| `course` (status) | same | **Bool**: `CourseTask` is active |
+| `course_file` (status) | same | 1–4 for the live `courseN.bin` from `CourseInfo` |
+| `entrance` (status) | same | Live NextGoto id from `CourseInfo` |
+| `area_no` (status) | same | In-file area number from `CourseInfo` (not the bool `area`) |
 
-Regression scripts such as `bowser_bridge.py` wait until `pack` matches, `course` is true, and exchange `area` is true.
+`nsmbu.wait_course` waits until `pack` matches, `course` and `area` are true, and Mario is standing.
 That pattern means “the sub-level is mounted,” not “you are in course file 3.”
 See [scenes.md](scenes.md#course-and-map-flags).
 

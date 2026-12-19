@@ -4,46 +4,7 @@
 
 A directed open can keep scene=Map while the course is already drawn.
 """
-import time
-
 import nsmbu
-
-def full_status():
-    return nsmbu.exchange({"cmd": "status"})
-
-
-def course_up(status, full):
-    return status.pack == "1-1" and bool(full.get("area")) and bool(full.get("course"))
-
-
-def player_xy(status):
-    player = status.player
-    if not player:
-        return None
-    x = float(player.get("x", 0))
-    y = float(player.get("y", 0))
-    if abs(x) <= 50 or y >= -200:
-        return None
-    return x, y
-
-
-def wait_ready(timeout=180):
-    deadline = time.monotonic() + timeout
-    last_print = 0.0
-    while True:
-        status = nsmbu.status()
-        full = full_status()
-        nsmbu.pulse(status)
-        pos = player_xy(status)
-        now = time.monotonic()
-        if now - last_print >= 2.0:
-            print(f"{status} area={full.get('area')} course={full.get('course')}", flush=True)
-            last_print = now
-        if course_up(status, full) and pos is not None:
-            return status
-        if now >= deadline:
-            raise SystemExit(f"timeout waiting for 1-1: {status}")
-        time.sleep(0.25)
 
 
 def near(a, b, tol=8):
@@ -51,7 +12,7 @@ def near(a, b, tol=8):
 
 
 print(nsmbu.open("1-1"), flush=True)
-start = wait_ready()
+start = nsmbu.wait_course(pack="1-1")
 p = start.player
 goal_x = float(p["x"]) + 200
 goal_y = float(p["y"]) + 80

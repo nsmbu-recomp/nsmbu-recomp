@@ -4,7 +4,7 @@ Run checks/map_exit_walk.py first, and wait until that game is closed.
 
     nsmbu-agent py -s NAME checks/map_exit_open.py
 
-nsmbu.status() omits map fields. raw_status uses nsmbu.exchange for node_name, map_lock, map_x, and node_x.
+nsmbu.status() now includes node_name, map_lock, map_x, and node_x.
 The course can be up while scene stays Map.
 Wait 90 frames after the map node appears. The first frame can be black.
 """
@@ -87,40 +87,9 @@ def brief(st):
     )
 
 
-def poll(timeout, label, pred):
-    deadline = time.time() + timeout
-    last = None
-    last_print = 0.0
-    while time.time() < deadline:
-        try:
-            last = raw_status()
-        except Exception as exc:
-            log("{} status error: {}".format(label, exc))
-            time.sleep(0.3)
-            continue
-        now = time.time()
-        if now - last_print > 2.0:
-            log("{} {}".format(label, brief(last)))
-            last_print = now
-        if pred(last):
-            log("{} ready {}".format(label, brief(last)))
-            return last
-        time.sleep(0.2)
-    raise TimeoutError("{} timeout {}".format(label, brief(last)))
-
-
 def wait_frames(n, timeout=30):
-    start = read_status()
-    base = int(start.get("frame") or 0)
-    deadline = time.time() + timeout
-    last = start
-    while time.time() < deadline:
-        last = read_status()
-        if int(last.get("frame") or 0) >= base + n:
-            return last
-        time.sleep(0.05)
-    log("frame wait incomplete {}".format(brief(last)))
-    return last
+    nsmbu.wait_frames(n, timeout=timeout)
+    return read_status()
 
 
 def course_up(st):
@@ -171,7 +140,11 @@ def menu_quit(label):
     wait_frames(25)
     nsmbu.press("A", frames=16)
     log("menu confirm {}".format(label))
-    return poll(20, label + "-menu", lambda row: map_settled(row) and not course_still(row))
+    nsmbu.wait_map(timeout=20)
+    st = read_status()
+    if course_still(st):
+        raise TimeoutError("{} still in course {}".format(label, brief(st)))
+    return st
 
 
 def map_settled(st):
@@ -211,7 +184,8 @@ try:
     except Exception as exc:
         results["open_exe_error"] = str(exc)
     log("listening {}".format(brief(first)))
-    opened = poll(120, "open-course", course_up)
+    nsmbu.wait_course(pack=PACK, timeout=120)
+    opened = read_status()
     results["open_course"] = opened
     log("open course {}".format(brief(opened)))
     print(nsmbu.status(), flush=True)
@@ -219,11 +193,11 @@ try:
     menu_quit("open")
     log("menu open")
     print(nsmbu.status(), flush=True)
-    st = poll(75, "open-exit", map_settled)
+    nsmbu.wait_map(timeout=75)
     st = wait_frames(90)
     if not map_settled(st):
         log("open-exit drifted {}".format(brief(st)))
-        st = poll(30, "open-exit-again", map_settled)
+        nsmbu.wait_map(timeout=30)
         st = wait_frames(90)
     shot(os.path.join(OUT, "open-exit.png"), st)
     st = read_status()

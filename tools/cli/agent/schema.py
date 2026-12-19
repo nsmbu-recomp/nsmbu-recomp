@@ -32,6 +32,31 @@ COMMANDS = {
         "args": ["SCENE", "--pack PACK", "--timeout SEC"],
         "returns": "status object",
     },
+    "wait.course": {
+        "summary": "Block until the course is live and Mario is standing",
+        "args": ["--pack PACK", "--timeout SEC"],
+        "returns": "status object",
+    },
+    "wait.map": {
+        "summary": "Block until the overworld reports a node name",
+        "args": ["--node NODE", "--timeout SEC"],
+        "returns": "status object",
+    },
+    "wait.player": {
+        "summary": "Block until the player is standing in the course",
+        "args": ["--timeout SEC"],
+        "returns": "status object",
+    },
+    "wait.frames": {
+        "summary": "Block until the TV frame counter advances by N",
+        "args": ["N", "--timeout SEC"],
+        "returns": "status object",
+    },
+    "wait.overlay": {
+        "summary": "Block until the settings overlay is open",
+        "args": ["[NAME]", "--checked 0|1", "--timeout SEC"],
+        "returns": "overlay object",
+    },
     "pad.press": {
         "summary": "Press a face or shoulder button",
         "args": ["BUTTON", "--frames N", "--player N"],
@@ -207,6 +232,11 @@ HELP_SECTIONS = [
         [
             "status.get",
             "wait.scene",
+            "wait.course",
+            "wait.map",
+            "wait.player",
+            "wait.frames",
+            "wait.overlay",
             "place.goto",
             "place.leave",
             "place.reload",

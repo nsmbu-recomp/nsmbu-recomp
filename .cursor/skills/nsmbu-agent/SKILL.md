@@ -34,6 +34,11 @@ Use `nsmbu-agent` for a single start, status, pad, wait, screenshot, or stop.
 ```bash
 nsmbu-agent -s play session start --open 1-1 --json
 nsmbu-agent -s play status get --json
+nsmbu-agent -s play wait course --pack 1-1 --json
+nsmbu-agent -s play wait map --node W101 --json
+nsmbu-agent -s play wait player --json
+nsmbu-agent -s play wait frames 90 --json
+nsmbu-agent -s play wait overlay "Enable cheats" --checked 1 --json
 nsmbu-agent -s play pad press A --json
 nsmbu-agent -s play pad touch 0.5 0.5 --json
 nsmbu-agent -s play debug dump --json
@@ -80,7 +85,7 @@ print(nsmbu.name())
 ## Fail fast
 
 A wait ends when the goal is met, the game freezes, the screen stops changing, or a registered fail fires.
-`wait scene` uses the same stall and no-progress timers as `nsmbu.wait`.
+`wait scene`, `wait course`, `wait map`, `wait player`, `wait frames`, and `wait overlay` use the same stall and no-progress timers as `nsmbu.wait`.
 End a check on that wait, or on `nsmbu.check`.
 Exit 0 means the goal happened.
 

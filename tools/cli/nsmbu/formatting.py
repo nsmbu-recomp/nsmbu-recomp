@@ -39,6 +39,23 @@ class Status:
         self.entering = reply.get("entering") or ""
         player = reply.get("player")
         self.player = player if isinstance(player, dict) else None
+        self.area = bool(reply.get("area"))
+        self.area_no = reply.get("area_no")
+        self.course_file = reply.get("course_file") or ""
+        self.entrance = reply.get("entrance")
+        self.file = reply.get("file")
+        self.cp = reply.get("cp")
+        self.node = reply.get("node")
+        self.world = reply.get("world")
+        self.node_name = reply.get("node_name") or ""
+        self.node_x = reply.get("node_x")
+        self.node_y = reply.get("node_y")
+        self.map_x = reply.get("map_x")
+        self.map_y = reply.get("map_y")
+        self.map_lock = reply.get("map_lock")
+        self.map_title = reply.get("map_title")
+        self.map_players = reply.get("map_players")
+        self.banner = reply.get("banner") or ""
         self._line = status_line(reply)
 
     def __str__(self):

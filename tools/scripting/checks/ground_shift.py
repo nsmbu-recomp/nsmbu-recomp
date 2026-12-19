@@ -14,7 +14,6 @@ import argparse
 import os
 import sys
 import tempfile
-import time
 
 _CHECK_DIR = os.path.dirname(os.path.abspath(__file__))
 _SCRIPTING = os.path.dirname(_CHECK_DIR)
@@ -59,23 +58,27 @@ def capture(paths):
         nsmbu.fail_when(nsmbu.left_course, "mario died")
         nsmbu.fail_when(nsmbu.left_pack("1-1"), "left 1-1")
         nsmbu.watch(quiet=5)
-        seen = None
-        hit = None
-        deadline = time.monotonic() + 90
-        while time.monotonic() < deadline:
-            st = nsmbu.status()
-            nsmbu.pulse(st)
+        nsmbu.wait_course(pack="1-1")
+        seen = {"x": None}
+
+        def scrolling(st):
             player = st.player
-            if player and st.pack == "1-1":
-                x = player.get("x") or 0
-                if seen is not None and x > 1500 and x > seen + 4:
-                    hit = st
-                    print("HIT", st, flush=True)
-                    break
-                seen = x
-            time.sleep(0.15)
-        if hit is None:
-            raise SystemExit("camera not scrolling")
+            if not player or st.pack != "1-1":
+                return False
+            x = player.get("x") or 0
+            prev = seen["x"]
+            seen["x"] = x
+            return prev is not None and x > 1500 and x > prev + 4
+
+        try:
+            hit = nsmbu.wait(
+                scrolling,
+                timeout=90,
+                progress=lambda st: (st.pack, None if not st.player else st.player.get("x")),
+            )
+        except nsmbu.GameError as error:
+            raise SystemExit(f"camera not scrolling: {error}")
+        print("HIT", hit, flush=True)
         print(nsmbu.picture(*paths), flush=True)
     finally:
         nsmbu.close()

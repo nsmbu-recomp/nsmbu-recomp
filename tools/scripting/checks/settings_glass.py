@@ -11,7 +11,7 @@ os.environ["NSMBU_TEST_OVERLAY"] = "open"
 nsmbu.open()
 
 try:
-    last = nsmbu.wait(lambda status: status.scene == "Title", timeout=180)
+    last = nsmbu.wait_scene("Title", timeout=180)
 except nsmbu.GameError as error:
     raise SystemExit(f"timeout waiting for scene Title: {error}")
 

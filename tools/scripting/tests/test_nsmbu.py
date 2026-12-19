@@ -437,6 +437,43 @@ class Format(unittest.TestCase):
     def test_status_no_player(self):
         self.assertIn("player=none", nsmbu.status_line({"frame": 1, "step": 1, "player": None}))
 
+    def test_status_keeps_map_and_course_fields(self):
+        sample = nsmbu.Status(
+            {
+                "frame": 9,
+                "step": 8,
+                "scene": "Map",
+                "course": True,
+                "map": True,
+                "pack": "1-1",
+                "area": True,
+                "area_no": 1,
+                "course_file": "course1.bin",
+                "entrance": 0,
+                "file": 0,
+                "cp": -1,
+                "node": 2,
+                "world": 0,
+                "node_name": "W101",
+                "node_x": 1.5,
+                "node_y": 2.5,
+                "map_x": 1.5,
+                "map_y": 2.5,
+                "map_lock": 0,
+                "map_title": 1,
+                "map_players": 1,
+                "banner": "1 1 255",
+                "player": {"x": 100, "y": -300, "z": 0},
+            }
+        )
+        self.assertTrue(sample.area)
+        self.assertEqual(sample.node_name, "W101")
+        self.assertEqual(sample.course_file, "course1.bin")
+        self.assertEqual(sample.banner, "1 1 255")
+        self.assertEqual(sample.map_x, 1.5)
+        self.assertNotIn("node_name", str(sample))
+        self.assertIn("pack=1-1", str(sample))
+
 
 class Session(unittest.TestCase):
     def tearDown(self):
@@ -599,7 +636,19 @@ class FullSave(unittest.TestCase):
 
 
 class _Sample:
-    def __init__(self, scene="Title", frame=1, step=1, pack="", entering="", course=False, map=False):
+    def __init__(
+        self,
+        scene="Title",
+        frame=1,
+        step=1,
+        pack="",
+        entering="",
+        course=False,
+        map=False,
+        area=False,
+        player=None,
+        node_name="",
+    ):
         self.scene = scene
         self.frame = frame
         self.step = step
@@ -607,6 +656,9 @@ class _Sample:
         self.entering = entering
         self.course = course
         self.map = map
+        self.area = area
+        self.player = player
+        self.node_name = node_name
 
     def __str__(self):
         return f"scene={self.scene} frame={self.frame}"
@@ -840,6 +892,159 @@ class WaitFailsFast(unittest.TestCase):
         self.session.fail_when(nsmbu.left_course, "mario died")
         self.session.clear_fails()
         self.session.pulse(self.sample, clock=self.clock)
+
+
+class NamedWait(unittest.TestCase):
+    def setUp(self):
+        reset_session()
+        self.session = nsmbu.session()
+        self.now = [0.0]
+        self.sample = _Sample()
+
+    def clock(self):
+        return self.now[0]
+
+    def wait_kwargs(self):
+        return {
+            "clock": self.clock,
+            "read": lambda: self.sample,
+            "pause": lambda _seconds: None,
+        }
+
+    def test_wait_scene_matches_pack(self):
+        self.sample = _Sample(scene="CourseTask", pack="1-1", course=True)
+        found = self.session.wait_scene("CourseTask", pack="1-1", **self.wait_kwargs())
+        self.assertEqual(found.pack, "1-1")
+
+    def test_wait_course_accepts_map_with_standing_player(self):
+        self.sample = _Sample(
+            scene="Map",
+            pack="1-1",
+            course=True,
+            area=True,
+            player={"x": 120, "y": -280, "z": 3000},
+        )
+        found = self.session.wait_course(pack="1-1", **self.wait_kwargs())
+        self.assertEqual(found.scene, "Map")
+        self.assertTrue(nsmbu.course_ready(found, pack="1-1"))
+
+    def test_wait_course_rejects_map_pose(self):
+        self.sample = _Sample(
+            scene="Map",
+            pack="1-1",
+            course=True,
+            area=True,
+            player={"x": 0, "y": 0, "z": 3000},
+        )
+        with self.assertRaises(nsmbu.GameError) as caught:
+            self.session.wait_course(pack="1-1", timeout=0, **self.wait_kwargs())
+        self.assertIn("timeout", str(caught.exception))
+
+    def test_wait_player_needs_standing_pose(self):
+        self.sample = _Sample(player={"x": 200, "y": -400, "z": 0})
+        found = self.session.wait_player(**self.wait_kwargs())
+        self.assertEqual(found.player["x"], 200)
+
+    def test_wait_map_matches_node(self):
+        self.sample = _Sample(scene="Map", map=True, node_name="W1M0")
+        found = self.session.wait_map(node="W1M0", **self.wait_kwargs())
+        self.assertEqual(found.node_name, "W1M0")
+
+    def test_wait_step_advances(self):
+        samples = [
+            _Sample(frame=10, step=10),
+            _Sample(frame=12, step=12),
+            _Sample(frame=20, step=20),
+        ]
+
+        def read():
+            sample = samples[0]
+            if len(samples) > 1:
+                samples.pop(0)
+            self.sample = sample
+            return sample
+
+        found = self.session.wait_step(
+            8,
+            clock=self.clock,
+            read=read,
+            pause=lambda _seconds: None,
+        )
+        self.assertEqual(found.step, 20)
+
+    def test_wait_frames_advances(self):
+        samples = [
+            _Sample(frame=10, step=10),
+            _Sample(frame=12, step=12),
+            _Sample(frame=20, step=20),
+        ]
+
+        def read():
+            sample = samples[0]
+            if len(samples) > 1:
+                samples.pop(0)
+            self.sample = sample
+            return sample
+
+        found = self.session.wait_frames(
+            8,
+            clock=self.clock,
+            read=read,
+            pause=lambda _seconds: None,
+        )
+        self.assertEqual(found.frame, 20)
+
+    def test_wait_overlay_uses_quiet_none(self):
+        closed = nsmbu.Overlay({"overlay": False, "tab": "", "items": []})
+        opened = nsmbu.Overlay(
+            {
+                "overlay": True,
+                "tab": "cheats",
+                "items": [{"name": "Enable cheats", "checked": 1}],
+            }
+        )
+        self.session.status = lambda: _Sample(
+            scene="CourseTask", frame=int(self.now[0]) + 4, step=int(self.now[0]) + 4
+        )
+        polls = [0]
+
+        def read():
+            polls[0] += 1
+            if self.now[0] >= 20:
+                return opened
+            return closed
+
+        def pause(_seconds):
+            self.now[0] += 20
+
+        found = self.session.wait_overlay(
+            "Enable cheats",
+            checked=1,
+            timeout=40,
+            clock=self.clock,
+            pause=pause,
+            stall=100,
+            read=read,
+        )
+        self.assertTrue(found.open)
+        item = found.find("Enable cheats")
+        self.assertEqual(item.get("checked"), 1)
+        self.assertGreaterEqual(self.now[0], 20)
+        self.assertGreaterEqual(polls[0], 2)
+
+    def test_wait_overlay_timeout_without_control(self):
+        overlay = nsmbu.Overlay({"overlay": True, "tab": "cheats", "items": []})
+        self.session.status = lambda: _Sample(frame=1, step=1)
+        with self.assertRaises(nsmbu.GameError) as caught:
+            self.session.wait_overlay(
+                "Enable cheats",
+                timeout=0,
+                clock=self.clock,
+                pause=lambda _seconds: None,
+                stall=100,
+                read=lambda: overlay,
+            )
+        self.assertIn("timeout", str(caught.exception))
 
 
 class SessionOwnership(unittest.TestCase):
@@ -1199,6 +1404,241 @@ class ModuleApi(unittest.TestCase):
 
         self.assertTrue(callable(game.open))
         self.assertTrue(hasattr(game, "_entrance_flags"))
+
+
+def _write_png(path, width, height):
+    import struct
+    import zlib
+
+    def chunk(tag, data):
+        crc = zlib.crc32(tag + data) & 0xFFFFFFFF
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", crc)
+
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    raw = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IEND", b"")
+    with open(path, "wb") as handle:
+        handle.write(raw)
+
+
+class LibraryHelpers(unittest.TestCase):
+    def setUp(self):
+        reset_session()
+        self.tmp = tempfile.mkdtemp()
+        self.session = nsmbu.session("libhelp")
+        self._exchange = nsmbu.commands.exchange
+        self.seen = []
+
+        def fake(_session, payload):
+            self.seen.append(payload)
+            if payload["cmd"] == "screenshot":
+                return {"ok": True, "path": payload["path"]}
+            if payload["cmd"] == "actors":
+                return {
+                    "ok": True,
+                    "actors": [
+                        {
+                            "profile": 467,
+                            "x": 10,
+                            "y": -20,
+                            "z": 0,
+                            "vx": 1,
+                            "vy": 0,
+                            "vz": 0,
+                        },
+                        {
+                            "profile": 442,
+                            "x": 30,
+                            "y": -40,
+                            "z": 0,
+                            "vx": 0,
+                            "vy": 0,
+                            "vz": 0,
+                        },
+                    ],
+                }
+            if payload["cmd"] == "settings":
+                return {"ok": True}
+            return {"ok": True}
+
+        nsmbu.commands.exchange = fake
+
+    def tearDown(self):
+        nsmbu.commands.exchange = self._exchange
+        shutil.rmtree(self.tmp, ignore_errors=True)
+        reset_session()
+
+    def test_named_settings_path(self):
+        path = self.session.settings_path()
+        self.assertTrue(path.endswith(os.path.join("nsmbu", "sessions", "libhelp", "settings.ini")))
+
+    def test_boot_settings_merges_and_writes_bools(self):
+        path = os.path.join(self.tmp, "settings.ini")
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write("# keep\nresScale=1\nnoclip=1\n")
+        self.session.settings_path = lambda: path
+        written = self.session.boot_settings(resScale=2, noclip=False, superStar=False)
+        self.assertEqual(written, path)
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
+        self.assertIn("# keep", text)
+        self.assertIn("resScale=2", text)
+        self.assertIn("noclip=0", text)
+        self.assertIn("superStar=0", text)
+
+    def test_clear_boot_cheats(self):
+        path = os.path.join(self.tmp, "settings.ini")
+        self.session.settings_path = lambda: path
+        self.session.clear_boot_cheats()
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
+        self.assertIn("noclip=0", text)
+        self.assertIn("superStar=0", text)
+
+    def test_screenshot_sends_drc_and_ahead(self):
+        path = os.path.join(self.tmp, "pad.png")
+        self.session.screenshot(path, drc=True, ahead=4)
+        self.assertEqual(self.seen[0]["cmd"], "screenshot")
+        self.assertTrue(self.seen[0]["drc"])
+        self.assertEqual(self.seen[0]["ahead"], 4)
+
+    def test_screenshot_waits_for_png_size(self):
+        path = os.path.join(self.tmp, "tv.png")
+
+        def fake(_session, payload):
+            self.seen.append(payload)
+            _write_png(payload["path"], 1280, 720)
+            return {"ok": True, "path": payload["path"]}
+
+        nsmbu.commands.exchange = fake
+        written = self.session.screenshot(path, size=(1280, 720), timeout=1)
+        self.assertEqual(written, path)
+        self.assertEqual(nsmbu.commands.png_size(path), (1280, 720))
+
+    def test_screenshot_size_mismatch_fails(self):
+        path = os.path.join(self.tmp, "tv.png")
+
+        def fake(_session, payload):
+            _write_png(payload["path"], 640, 360)
+            return {"ok": True, "path": payload["path"]}
+
+        nsmbu.commands.exchange = fake
+        with self.assertRaises(nsmbu.GameError) as caught:
+            self.session.screenshot(path, size=(1280, 720), timeout=0.2)
+        self.assertIn("screenshot not ready", str(caught.exception))
+
+    def test_actor_rows_and_find_profile(self):
+        rows = self.session.actor_rows(limit=8, radius=400)
+        self.assertEqual(self.seen[0]["limit"], 8)
+        self.assertEqual(rows[0]["profile"], 467)
+        found = self.session.find_profile(442, limit=8)
+        self.assertEqual(found["x"], 30)
+        self.assertIsNone(self.session.find_profile(1, limit=8))
+        text = self.session.actors(limit=8)
+        self.assertIn("profile=467", text)
+
+    def test_fly_cheats_sets_live_keys(self):
+        self.session.fly_cheats()
+        self.assertEqual(self.seen[0]["cmd"], "settings")
+        self.assertEqual(
+            self.seen[0]["values"],
+            {
+                "cheatsEnabled": True,
+                "noclip": True,
+                "infiniteTime": True,
+                "superStar": False,
+            },
+        )
+
+    def test_reach_map_returns_when_already_ready(self):
+        ready = nsmbu.Status(
+            {
+                "frame": 10,
+                "step": 10,
+                "scene": "Map",
+                "map": True,
+                "course": False,
+                "node_name": "W101",
+            }
+        )
+        self.session.open = lambda *a, **k: ready
+        self.session.status = lambda: ready
+        found = self.session.reach_map()
+        self.assertEqual(found.node_name, "W101")
+
+    def test_reach_map_raises_when_course_live(self):
+        live = nsmbu.Status(
+            {
+                "frame": 10,
+                "step": 10,
+                "scene": "Map",
+                "map": False,
+                "course": True,
+                "area": True,
+                "pack": "1-1",
+                "player": {"x": 120, "y": -280, "z": 3000},
+            }
+        )
+        self.session.open = lambda *a, **k: live
+        self.session.status = lambda: live
+        with self.assertRaises(nsmbu.GameError) as caught:
+            self.session.reach_map()
+        self.assertIn("course is live", str(caught.exception))
+
+    def test_menu_quit_sends_pause_sequence(self):
+        poses = [
+            nsmbu.Status(
+                {
+                    "frame": 1,
+                    "step": 1,
+                    "scene": "CourseTask",
+                    "course": True,
+                    "player": {"x": 100, "y": -300, "z": 0},
+                }
+            ),
+            nsmbu.Status(
+                {
+                    "frame": 2,
+                    "step": 2,
+                    "scene": "CourseTask",
+                    "course": True,
+                    "player": {"x": 100, "y": -300, "z": 0},
+                }
+            ),
+        ]
+        mapped = nsmbu.Status(
+            {
+                "frame": 3,
+                "step": 3,
+                "scene": "Map",
+                "map": True,
+                "course": False,
+                "node_name": "W102",
+            }
+        )
+        self.session.wait_frames = lambda n, timeout=None, **kwargs: mapped
+        self.session.status = lambda: poses.pop(0) if poses else mapped
+        pressed = []
+        self.session.press = lambda button, frames=20, player=1: pressed.append(button)
+        sticks = []
+        self.session.stick = lambda x, y, frames=20, player=1: sticks.append((x, y, frames))
+        self.session.wait_map = lambda timeout=20, **kwargs: mapped
+        found = self.session.menu_quit()
+        self.assertEqual(pressed, ["Plus", "A", "Right", "A"])
+        self.assertEqual(sticks, [(0, -1, 12)])
+        self.assertEqual(found.node_name, "W102")
+
+    def test_module_exports_new_helpers(self):
+        for name in (
+            "boot_settings",
+            "clear_boot_cheats",
+            "actor_rows",
+            "find_profile",
+            "reach_map",
+            "menu_quit",
+            "fly_cheats",
+            "wait_step",
+        ):
+            self.assertTrue(hasattr(nsmbu, name), name)
 
 
 if __name__ == "__main__":

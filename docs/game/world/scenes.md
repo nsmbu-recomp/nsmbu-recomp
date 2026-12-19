@@ -14,8 +14,7 @@ Menu clicks are in [menus.md](../input/menus.md).
 | Is gameplay inside a course? | `course` and `pack` |
 
 `print(nsmbu.status())` prints a short line.
-It omits map-only fields.
-Call `nsmbu.exchange({"cmd": "status"})` when you need the full object.
+The status object still carries map and course fields such as `area`, `node_name`, `map_x`, `banner`, and `course_file`.
 
 ## Scene names
 
@@ -35,7 +34,8 @@ It names the top-level mode, not the pause overlay.
 | `CourseTask` | inside a playable course |
 
 On a directed `--open` boot, `scene` can stay `Map` while `course=1` and `pack` already name the target course.
-Read `pack` and take screenshots only after `scene=CourseTask` unless you mean to capture loading.
+`nsmbu.wait_course` accepts that Map case when `area` and `course` are set and Mario is standing (`abs(x) > 50`, `y < -200`).
+Read `pack` and take screenshots only after the course is playable unless you mean to capture loading.
 Details are in [course runtime](../../developer/course.md#opening-a-course).
 
 ## Course and map flags
@@ -48,10 +48,10 @@ Details are in [course runtime](../../developer/course.md#opening-a-course).
 | `entering` | string | next pack when it differs from `pack` during a transition |
 | `file` | int | active save file index when known (`0` = first file) |
 | `cp` | int | checkpoint index in the course (`-1` when none) |
-| `area` | bool | (full status only) `AreaTask` mounted; not the script `area=` course-file number |
+| `area` | bool | `AreaTask` mounted; not the script `area=` course-file number |
 
 A stable in-level check is `scene == "CourseTask"` and `course` and `pack` match the level you opened.
-Script kwargs `area=3` pick `course3.bin`; exchange `area: true` only means a sub-level is live.
+Script kwargs `area=3` pick `course3.bin`; status `area` true only means a sub-level is live.
 See [areas-and-entrances.md](areas-and-entrances.md#status-fields-do-not-confuse-names).
 
 ## Overworld-only fields
@@ -91,7 +91,7 @@ The sentence beside the digits uses world and course tags in the game; see [cour
 
 Use `player` for movement checks inside a level.
 `nsmbu.teleport(x, y, z)` snaps to those coordinates; see [scripting.md](../script/scripting.md#teleport-in-a-course).
-On the map, prefer `map_x` / `map_y` from the full status object.
+On the map, prefer `status().map_x` and `status().map_y`.
 
 ## Wait recipes
 
@@ -107,7 +107,11 @@ nsmbu-agent py -s boot checks/wait_scene.py -- Title
 import nsmbu
 
 nsmbu.open("1-1")
-nsmbu.wait(lambda s: s.scene == "CourseTask" and s.pack == "1-1" and s.course)
+nsmbu.wait_course(pack="1-1")
+```
+
+```bash
+nsmbu-agent -s play wait course --pack 1-1
 ```
 
 `wait` raises `GameError` when the TV frame and the guest step stop, when the screen stays unchanged off a boot or a course load, when a `nsmbu.fail_when` pred matches, or when its budget ends.
@@ -119,6 +123,8 @@ The budget is 90 seconds unless the call passes `timeout`.
 ### On the overworld after quit
 
 Expect `scene` in (`Map`, `CourseSelect`), `map=1`, `course=0`, and a `node_name` on the course you left.
+`nsmbu.wait_map` waits until `map` is set and `node_name` is present.
+`nsmbu.reach_map` opens the game and presses A through the menus until that wait succeeds.
 `map_exit_walk.py` and `map_exit_open.py` document pause-to-map timing.
 [map-play.md](map-play.md) and [script-checks.md](../script/script-checks.md) list the expected nodes.
 

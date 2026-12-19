@@ -4,7 +4,7 @@ Run checks/map_exit_open.py after this one finishes.
 
     nsmbu-agent py -s NAME checks/map_exit_walk.py
 
-nsmbu.status() omits map fields. raw_status uses nsmbu.exchange for node_name, map_lock, map_x, and node_x.
+nsmbu.status() now includes node_name, map_lock, map_x, and node_x.
 A 90-frame stick from W1M0 walks past W102 and stops on W1K1. This script uses short steps.
 """
 import json
@@ -81,40 +81,9 @@ def brief(st):
     )
 
 
-def poll(timeout, label, pred):
-    deadline = time.time() + timeout
-    last = None
-    last_print = 0.0
-    while time.time() < deadline:
-        try:
-            last = raw_status()
-        except Exception as exc:
-            log("{} status error: {}".format(label, exc))
-            time.sleep(0.3)
-            continue
-        now = time.time()
-        if now - last_print > 2.0:
-            log("{} {}".format(label, brief(last)))
-            last_print = now
-        if pred(last):
-            log("{} ready {}".format(label, brief(last)))
-            return last
-        time.sleep(0.2)
-    raise TimeoutError("{} timeout {}".format(label, brief(last)))
-
-
 def wait_frames(n, timeout=30):
-    start = read_status()
-    base = int(start.get("frame") or 0)
-    deadline = time.time() + timeout
-    last = start
-    while time.time() < deadline:
-        last = read_status()
-        if int(last.get("frame") or 0) >= base + n:
-            return last
-        time.sleep(0.05)
-    log("frame wait incomplete {}".format(brief(last)))
-    return last
+    nsmbu.wait_frames(n, timeout=timeout)
+    return read_status()
 
 
 def player_dict(st):
@@ -264,14 +233,14 @@ def reach_map():
                 nsmbu.press("A", frames=20)
                 wait_frames(40)
             continue
-        time.sleep(0.3)
+        wait_frames(18)
     if not reached:
         st = read_status()
         results["stop"] = "scene stayed Boot or empty: {}".format(brief(st))
         results["last"] = st
         return None
 
-    st = poll(60, "map-entry", lambda row: bool(row.get("map")) and bool(row.get("node_name")))
+    nsmbu.wait_map(timeout=60)
     st = wait_frames(90)
     results["map_start"] = st
     log("map start {}".format(brief(st)))
@@ -309,18 +278,16 @@ def enter_course():
         presses += 1
         log("enter A {}".format(presses))
         print(nsmbu.status(), flush=True)
-        slice_end = time.time() + 2.0
-        while time.time() < slice_end:
-            st = read_status()
-            if course_up(st):
-                entered = st
-                break
-            time.sleep(0.2)
-        if entered:
+        try:
+            nsmbu.wait_course(timeout=2)
+            entered = read_status()
             break
+        except nsmbu.GameError:
+            continue
     if not entered:
         remain = max(5.0, deadline - time.time())
-        entered = poll(remain, "manual-course", course_up)
+        nsmbu.wait_course(timeout=remain)
+        entered = read_status()
     results["manual_a_presses"] = presses
     results["manual_course"] = entered
     log("manual course {}".format(brief(entered)))
@@ -329,11 +296,11 @@ def enter_course():
 
 
 def settle_exit(label):
-    st = poll(75, label, map_settled)
+    nsmbu.wait_map(timeout=75)
     st = wait_frames(90)
     if not map_settled(st):
         log("{} drifted after 90 frames: {}".format(label, brief(st)))
-        st = poll(30, label + "-again", map_settled)
+        nsmbu.wait_map(timeout=30)
         st = wait_frames(90)
     return st
 
@@ -382,7 +349,11 @@ def menu_quit(label):
     wait_frames(25)
     nsmbu.press("A", frames=16)
     log("menu confirm {}".format(label))
-    return poll(20, label + "-menu", lambda row: map_settled(row) and not course_still(row))
+    nsmbu.wait_map(timeout=20)
+    st = read_status()
+    if course_still(st):
+        raise TimeoutError("{} still in course {}".format(label, brief(st)))
+    return st
 
 
 def capture_exit(label, png):

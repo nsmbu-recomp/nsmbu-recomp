@@ -80,7 +80,7 @@ They use the same `world-course` file pattern but are not normal story nodes.
 ## Map node name
 
 On the overworld, each stop has a **node name** such as `W102` or `W1T0`.
-`nsmbu.exchange({"cmd": "status"})` can return `node_name`.
+`nsmbu.status().node_name` is that id when the map can read it.
 [Map nodes](world/levels.md#map-nodes) in [levels.md](world/levels.md) explains the pattern.
 Course nodes for ordinary levels follow `W` + world digit + two-digit course index, for example `W101` for pack `1-1`.
 
