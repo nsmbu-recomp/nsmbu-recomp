@@ -175,7 +175,7 @@ def main():
     time.sleep(1.5)
     pickup = drc_shot("05-pick-up.png")
     session.press("A", frames=20)
-    time.sleep(1.5)
+    time.sleep(6.0)
     switched = drc_shot("06-after-switch.png")
     session.touch(0.40, 0.55, frames=30)
     time.sleep(1.0)

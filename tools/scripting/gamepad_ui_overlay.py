@@ -1,11 +1,12 @@
-"""GamePad course pane on the world map.
+"""GamePad course pane on Meteor Moat.
 
     python tools/scripting/gamepad_ui_overlay.py -s gpui
 
-Boots GamePad only at 1440p, picks 1 Player, opens the world map, and
-presses A on the node. The GamePad scan should show the parchment course
-pane across the picture. The check fails when that pane is missing, or
-when a strip of the 3D map stays visible past the pane on the right.
+Boots GamePad only at 1440p, picks 1-5 Players so the GamePad is Boost
+Mode, opens 8-1, and leaves to Meteor Moat. A on that node should show
+the GamePad course pane across the picture. The check fails when that
+pane is missing, or when a strip of another picture stays visible past
+the pane on the right.
 """
 
 import os
@@ -42,6 +43,8 @@ def write_settings():
         "superStar": "0",
         "aspect": "16:9",
         "aspectStretch": "0",
+        "windowWidth": "1880",
+        "windowHeight": "1080",
     }
     seen = set()
     out = []
@@ -79,12 +82,20 @@ def open_png(path, timeout=8):
 
 def shot(name, drc=True):
     path = os.path.join(OUT, name)
-    if os.path.isfile(path):
-        os.remove(path)
-    session.exchange({"cmd": "screenshot", "path": path, "drc": drc})
-    im = open_png(path)
-    print(f"shot {path} {im.size[0]}x{im.size[1]} drc={int(drc)}", flush=True)
-    return path, im
+    last = None
+    for attempt in range(4):
+        if os.path.isfile(path):
+            os.remove(path)
+        try:
+            session.exchange({"cmd": "screenshot", "path": path, "drc": drc})
+            im = open_png(path)
+            print(f"shot {path} {im.size[0]}x{im.size[1]} drc={int(drc)}", flush=True)
+            return path, im
+        except Exception as exc:
+            last = exc
+            print(f"shot retry {name} {attempt+1}: {exc}", flush=True)
+            time.sleep(0.6)
+    raise SystemExit(f"screenshot failed {name}: {last}")
 
 
 def parchment_pixel(rgb):
@@ -92,7 +103,7 @@ def parchment_pixel(rgb):
     return r > 190 and g > 190 and b > 180 and abs(r - g) < 25 and abs(g - b) < 30
 
 
-def parchment_up(im):
+def pane_up(im):
     rgb = im.convert("RGB")
     w, h = rgb.size
     samples = []
@@ -122,6 +133,34 @@ def parchment_right(im):
     return last
 
 
+def looks_like_map_view(im):
+    rgb = im.convert("RGB")
+    w, h = rgb.size
+    blue = 0
+    n = 0
+    for y in range(int(h * 0.86), int(h * 0.96), 4):
+        for x in range(int(w * 0.62), int(w * 0.96), 4):
+            r, g, b = rgb.getpixel((x, y))
+            n += 1
+            if b > r + 40 and b > g + 20 and b > 120:
+                blue += 1
+    return blue / max(n, 1) >= 0.18
+
+
+def ice_right(im):
+    rgb = im.convert("RGB")
+    w, h = rgb.size
+    ice = 0
+    n = 0
+    for y in range(int(h * 0.12), int(h * 0.40), 4):
+        for x in range(int(w * 0.90), w, 4):
+            r, g, b = rgb.getpixel((x, y))
+            n += 1
+            if b > r + 20 and g > r + 10 and b > 140:
+                ice += 1
+    return ice / max(n, 1)
+
+
 def right_strip(im):
     w, _h = im.size
     edge = parchment_right(im)
@@ -136,13 +175,6 @@ def crop_right(im, path):
     crop = im.crop((int(w * 0.78), 0, w, h))
     crop.save(path)
     print(f"crop {path} {crop.size[0]}x{crop.size[1]}", flush=True)
-
-
-def read_log():
-    if not os.path.isfile(LOG):
-        raise SystemExit(f"missing log {LOG}")
-    with open(LOG, encoding="utf-8", errors="replace") as fh:
-        return fh.read()
 
 
 def open_game():
@@ -165,7 +197,37 @@ def press_a():
     time.sleep(1.4)
 
 
+def grass_bottom(im):
+    rgb = im.convert("RGB")
+    w, h = rgb.size
+    green = 0
+    n = 0
+    for y in range(int(h * 0.88), int(h * 0.96), 4):
+        for x in range(int(w * 0.20), int(w * 0.80), 8):
+            r, g, b = rgb.getpixel((x, y))
+            n += 1
+            if g > r + 20 and g > b + 20 and g > 80:
+                green += 1
+    return green / max(n, 1) >= 0.25
+
+
+def sky_top(im):
+    rgb = im.convert("RGB")
+    w, h = rgb.size
+    blue = 0
+    n = 0
+    for y in range(int(h * 0.04), int(h * 0.16), 4):
+        for x in range(int(w * 0.30), int(w * 0.70), 8):
+            r, g, b = rgb.getpixel((x, y))
+            n += 1
+            if b > r + 30 and b > g + 10 and b > 140:
+                blue += 1
+    return blue / max(n, 1) >= 0.45
+
+
 def looks_like_cards(im):
+    if grass_bottom(im) or looks_like_file_select(im) or not sky_top(im):
+        return False
     rgb = im.convert("RGB")
     w, h = rgb.size
     white = 0
@@ -195,17 +257,54 @@ def looks_like_file_select(im):
     return yellow / max(n, 1) >= 0.08
 
 
+def looks_like_count(im):
+    if looks_like_file_select(im) or grass_bottom(im) or not sky_top(im):
+        return False
+    rgb = im.convert("RGB")
+    w, h = rgb.size
+    white = 0
+    n = 0
+    for y in range(int(h * 0.38), int(h * 0.62), 8):
+        for x in range(int(w * 0.08), int(w * 0.92), 8):
+            r, g, b = rgb.getpixel((x, y))
+            n += 1
+            if r > 200 and g > 200 and b > 200:
+                white += 1
+    return white / max(n, 1) >= 0.28
+
+
+def looks_like_ok(im):
+    if looks_like_file_select(im) or grass_bottom(im) or not sky_top(im):
+        return False
+    rgb = im.convert("RGB")
+    w, h = rgb.size
+    white = 0
+    n = 0
+    for y in range(int(h * 0.55), int(h * 0.78), 8):
+        for x in range(int(w * 0.28), int(w * 0.72), 8):
+            r, g, b = rgb.getpixel((x, y))
+            n += 1
+            if r > 200 and g > 200 and b > 200:
+                white += 1
+    return white / max(n, 1) >= 0.28
+
+
 def reach_cards():
     deadline = time.time() + 100
     last_press = 0.0
     saw_files = False
     n = 0
+    titled = False
     while time.time() < deadline:
         st = raw_status()
         session.pulse(st)
         print(f"boot scene={st.get('scene') or '-'} pack={st.get('pack')}", flush=True)
         n += 1
         _path, im = shot(f"boot-{n:02d}.png", True)
+        if not titled and st.get("scene") == "Title":
+            shot("title-drc.png", True)
+            shot("title-tv.png", False)
+            titled = True
         if looks_like_cards(im):
             shot("cards.png", True)
             return
@@ -223,16 +322,42 @@ def reach_cards():
     raise SystemExit("controller cards did not open")
 
 
-def pick_one_player():
+def pick_boost_mode():
+    _path, cards = shot("cards.png", True)
+    if not looks_like_cards(cards):
+        raise SystemExit("controller cards were not on screen")
+    session.press("Left", frames=12)
+    time.sleep(0.6)
+    shot("cards-left.png", True)
     press_a()
-    shot("after-one-player.png", True)
-    for i in range(8):
+    shot("after-boost-pick.png", True)
+    deadline = time.time() + 20
+    while time.time() < deadline:
+        _path, im = shot("count-wait.png", True)
+        if looks_like_count(im):
+            break
+        time.sleep(0.4)
+    else:
+        raise SystemExit("controller count did not open")
+    press_a()
+    shot("after-count.png", True)
+    deadline = time.time() + 20
+    while time.time() < deadline:
+        _path, im = shot("ok-wait.png", True)
+        if looks_like_ok(im):
+            break
+        time.sleep(0.4)
+    else:
+        raise SystemExit("Boost Mode confirm did not open")
+    press_a()
+    shot("after-ok.png", True)
+    for i in range(16):
         press_a()
-        shot(f"after-one-a-{i+1:02d}.png", True)
+        shot(f"after-boost-a-{i+1:02d}.png", True)
         st = raw_status()
         if st.get("node_name"):
             return st
-    raise SystemExit("world map did not open after 1 Player")
+    raise SystemExit("world map did not open after 1-5 Players")
 
 
 def wait_map(timeout=90):
@@ -256,29 +381,63 @@ def wait_map(timeout=90):
         time.sleep(0.25)
 
 
+def wait_course(timeout=90):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        st = raw_status()
+        session.pulse(st)
+        pack = st.get("pack")
+        if pack == "8-1" and st.get("course") and st.get("area"):
+            time.sleep(1.0)
+            return st
+        time.sleep(0.25)
+    raise SystemExit(f"timeout waiting for 8-1: {raw_status()}")
+
+
 def leave_map_view():
+    path, im = shot("map-view-check.png", True)
+    if not looks_like_map_view(im):
+        return im
     session.press("B", frames=12)
-    time.sleep(1.0)
-    shot("after-map-b.png", True)
+    time.sleep(0.8)
+    path, im = shot("map-view-left.png", True)
+    if looks_like_map_view(im):
+        session.press("L", frames=12)
+        time.sleep(0.8)
+        path, im = shot("map-view-left-l.png", True)
+    return im
 
 
-def open_course_pane():
-    session.press("A", frames=14)
-    time.sleep(1.2)
-    shot("after-node-a.png", True)
-
-
-def wait_parchment(timeout=40):
+def wait_pane(timeout=8):
     deadline = time.monotonic() + timeout
     n = 0
+    last = None
     while time.monotonic() < deadline:
         n += 1
-        path, im = shot(f"wait-drc-{n:02d}.png", True)
-        print(f"parchment {int(parchment_up(im))} {raw_status().get('node_name')}", flush=True)
-        if parchment_up(im):
+        path, im = shot(f"pane-{n:02d}.png", True)
+        ice = ice_right(im)
+        up = pane_up(im)
+        print(
+            f"pane {int(up)} ice={ice:.3f} mapview={int(looks_like_map_view(im))} node={raw_status().get('node_name')}",
+            flush=True,
+        )
+        last = (path, im)
+        if up or ice >= 0.20:
+            shot(f"pane-{n:02d}-tv.png", False)
             return path, im
-        time.sleep(0.8)
+        time.sleep(0.25)
+    if last:
+        shot("pane-last-tv.png", False)
+        return last
     raise SystemExit("GamePad course pane did not appear")
+
+
+def pad_lines():
+    if not os.path.isfile(LOG):
+        return ""
+    with open(LOG, encoding="utf-8", errors="replace") as fh:
+        lines = [line.rstrip() for line in fh if "[pad]" in line]
+    return "\n".join(lines[-20:])
 
 
 def main():
@@ -287,36 +446,63 @@ def main():
     os.environ["NSMBU_DRC_MODE"] = "gamepad"
     open_game()
     reach_cards()
-    pick_one_player()
+    pick_boost_mode()
+    wait_map()
+    shot("boot-map-drc.png", True)
+    shot("boot-map-tv.png", False)
+    session.goto("8-1")
+    wait_course()
+    shot("course-drc.png", True)
+    shot("course-tv.png", False)
+    session.leave()
     full = wait_map()
     print(f"map node {full.get('node_name')}", flush=True)
-    shot("map-wide-drc.png", True)
-    shot("map-wide-tv.png", False)
-    leave_map_view()
-    open_course_pane()
-    wait_parchment()
-    drc_path, drc = shot("map-drc.png", True)
-    tv_path, tv = shot("map-tv.png", False)
-    crop_right(drc, os.path.join(OUT, "map-drc-right.png"))
-    crop_right(tv, os.path.join(OUT, "map-tv-right.png"))
-    edge, strip, frac = right_strip(drc)
+    print(pad_lines(), flush=True)
+    time.sleep(2.0)
+    path, im = shot("moat-map-drc.png", True)
+    shot("moat-map-tv.png", False)
+    crop_right(im, os.path.join(OUT, "moat-map-drc-right.png"))
+    im = leave_map_view()
+    if pane_up(im) or ice_right(im) >= 0.20:
+        print("pane already on the map", flush=True)
+        path = os.path.join(OUT, "map-view-check.png")
+    else:
+        session.touch(0.50, 0.68, frames=16)
+        path, im = wait_pane()
+        shot("pane-tv-touch.png", False)
+        if not pane_up(im) and ice_right(im) < 0.20:
+            leave_map_view()
+            session.press("A", frames=8)
+            path, im = wait_pane()
+            shot("pane-tv.png", False)
+            if looks_like_map_view(im):
+                leave_map_view()
+                session.press("A", frames=20)
+                path, im = wait_pane()
+                shot("pane-tv-2.png", False)
+    shot("moat-tv.png", False)
+    crop_right(im, os.path.join(OUT, "moat-drc-right.png"))
+    dump = session.debug_dump()
+    print(f"dump {dump}", flush=True)
+    edge, strip, frac = right_strip(im)
+    ice = ice_right(im)
     print(
-        f"drc parchment right={edge} strip={strip} frac={frac:.3f} size={drc.size}",
+        f"drc pane right={edge} strip={strip} frac={frac:.3f} ice={ice:.3f} size={im.size}",
         flush=True,
     )
-    log = read_log()
-    if "[pad] role GamePad player" not in log:
-        raise SystemExit("1 Player never reached GamePad player")
-    if drc.size[0] < 800 or drc.size[1] < 400:
-        raise SystemExit(f"GamePad scan too small {drc.size}")
-    if not parchment_up(drc):
-        raise SystemExit("GamePad scan is not the parchment course pane")
+    print(pad_lines(), flush=True)
+    if im.size[0] < 800 or im.size[1] < 400:
+        raise SystemExit(f"GamePad scan too small {im.size}")
+    if ice >= 0.20:
+        raise SystemExit(f"GamePad course pane leaves a right-side ice strip ({ice:.1%})")
+    if not pane_up(im):
+        raise SystemExit("GamePad scan is not the course pane")
     if frac >= 0.04:
         raise SystemExit(
             f"GamePad course pane leaves a right-side strip {strip}px ({frac:.1%}) at x={edge}"
         )
     print("GamePad course pane covers the right side", flush=True)
-    print(f"shots {drc_path} {tv_path}", flush=True)
+    print(f"shots {path}", flush=True)
 
 
 if __name__ == "__main__":

@@ -30,25 +30,9 @@ from .live import (
     cmd_ui_get,
     cmd_wait_scene,
 )
-from .schema import cmd_schema, cmd_skills
+from .help_text import build_help
+from .schema import COMMANDS, cmd_schema
 from .scripting import cmd_py, cmd_script_list, cmd_script_run
-
-HELP = """nsmbu-agent: drive one live NSMBU debug game.
-
-Usage:
-  python3 tools/cli/nsmbu_agent.py -s NAME [--json] <noun> <verb> [args]
-
-Session: -s NAME   JSON: --json   Fields: --fields a,b
-Exit: 0 ok, 1 game, 2 usage, 4 not found, 5 conflict
-
-Examples:
-  python3 tools/cli/nsmbu_agent.py -s play session start --open 1-1 --json
-  python3 tools/cli/nsmbu_agent.py -s play status get --json
-  python3 tools/cli/nsmbu_agent.py -s play py -c 'print(nsmbu.status())'
-  python3 tools/cli/nsmbu_agent.py -s play session stop --json
-
-Run schema for one command contract, or skills for the workflow.
-"""
 
 
 class Opts:
@@ -142,11 +126,8 @@ def parse_command(opts, rest):
         opts.command = "help"
         return opts
     noun = rest[0]
-    if noun in ("-h", "--help"):
+    if noun in ("-h", "--help", "help"):
         opts.command = "help"
-        return opts
-    if noun == "skills":
-        opts.command = "skills"
         return opts
     if noun == "py":
         return parse_py(opts, rest[1:])
@@ -165,7 +146,15 @@ def parse_command(opts, rest):
     verb = rest[1]
     args = rest[2:]
     opts.command = f"{noun}.{verb}"
-    parser = argparse.ArgumentParser(prog=f"nsmbu-agent {noun} {verb}", add_help=True)
+    meta = COMMANDS.get(opts.command, {})
+    parser = argparse.ArgumentParser(
+        prog=f"nsmbu-agent {noun} {verb}",
+        description=meta.get("summary"),
+        add_help=True,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="Global options: -s NAME, --json, --fields a,b  "
+        "(place before the command).  Full list: nsmbu-agent --help",
+    )
     try:
         configure(parser, opts.command)
         parsed = parser.parse_args(args)
@@ -183,7 +172,12 @@ def parse_command(opts, rest):
 
 def parse_py(opts, args):
     opts.command = "py"
-    parser = argparse.ArgumentParser(prog="nsmbu-agent py")
+    parser = argparse.ArgumentParser(
+        prog="nsmbu-agent py",
+        description=COMMANDS["py"].get("summary"),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="Pass -s NAME before py.  Full list: nsmbu-agent --help",
+    )
     parser.add_argument("-c", dest="code")
     parser.add_argument("file", nargs="?")
     try:
@@ -307,13 +301,12 @@ HANDLERS = {
     "script.run": cmd_script_run,
     "py": cmd_py,
     "schema": cmd_schema,
-    "skills": cmd_skills,
 }
 
 
 def dispatch(opts):
     if opts.command == "help":
-        print(HELP.rstrip())
+        print(build_help())
         return EXIT_OK
     handler = HANDLERS.get(opts.command)
     if handler is None:

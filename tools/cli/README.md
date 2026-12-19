@@ -13,11 +13,8 @@ just install-agent
 ```
 
 That writes `nsmbu-agent` to `~/.local/bin` (or `--prefix` / `install_agent.py --prefix DIR`).
-Keep that directory on `PATH`, or invoke the entry script directly:
-
-```bash
-python3 tools/cli/nsmbu_agent.py -s play session start --open 1-1 --json
-```
+Keep that directory on `PATH`.
+If the shell cannot find the command, run `just install-agent` again from the repo root.
 
 ## Usage
 
@@ -50,8 +47,9 @@ Discovery:
 ```bash
 nsmbu-agent --help
 nsmbu-agent schema session start --json
-nsmbu-agent skills
 ```
+
+Agent workflow lives in [.cursor/skills/nsmbu-agent/SKILL.md](../../.cursor/skills/nsmbu-agent/SKILL.md), not in a CLI subcommand.
 
 Multi-step checks belong in `tools/scripting/`.
 Run a file with `script run`, or a short snippet with `py`:
@@ -71,7 +69,7 @@ nsmbu-agent -s play py -c 'print(nsmbu.status())'
 | `agent/main.py` | Argument parsing and dispatch |
 | `agent/live.py` | HTTP calls to the debug scripting listener |
 | `agent/scripting.py` | `script run`, `script list`, and `py` |
-| `agent/schema.py` | `schema` and `skills` metadata |
+| `agent/schema.py` | `schema` command metadata |
 | `test_nsmbu_agent.py` | Golden CLI checks (no live game required) |
 
 ## Docs

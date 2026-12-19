@@ -29,7 +29,8 @@ class HelpAndUsage(unittest.TestCase):
         proc = run_cli("--help")
         self.assertEqual(proc.returncode, 0)
         self.assertIn("nsmbu-agent", proc.stdout)
-        self.assertIn("-s NAME", proc.stdout)
+        self.assertIn("--session", proc.stdout)
+        self.assertIn("Commands:", proc.stdout)
         self.assertIn("Exit: 0 ok, 1 game, 2 usage, 4 not found, 5 conflict", proc.stdout)
         self.assertIn("session start --open 1-1 --json", proc.stdout)
 
@@ -144,17 +145,6 @@ class ScriptAndPy(unittest.TestCase):
         proc = run_cli("-s", SESSION, "py", "-", stdin="print('stdin-ok')\n")
         self.assertEqual(proc.returncode, 0)
         self.assertEqual(proc.stdout.strip(), "stdin-ok")
-
-
-class Skills(unittest.TestCase):
-    def test_skills_prints_workflow(self):
-        proc = run_cli("skills")
-        self.assertEqual(proc.returncode, 0)
-        self.assertIn("-s", proc.stdout)
-        self.assertIn("session stop", proc.stdout)
-        self.assertIn("docs/game/", proc.stdout)
-        self.assertIn("just install-agent", proc.stdout)
-        self.assertNotIn("python3 tools/cli/nsmbu_agent.py", proc.stdout)
 
 
 class InstallAgent(unittest.TestCase):

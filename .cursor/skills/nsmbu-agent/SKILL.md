@@ -99,8 +99,11 @@ Read status before you judge a screenshot.
 
 ## Discovery
 
-`--help` prints the synopsis, required flags, one example, and the exit codes.
-`schema RESOURCE ACTION --json` returns the contract for one command.
-`skills` prints this workflow.
+`nsmbu-agent --help` lists global options, command groups, examples, and exit codes.
+`nsmbu-agent <group> <command> --help` describes one command.
+`schema RESOURCE ACTION --json` returns the machine-readable contract for one command.
+
+This file is the workflow skill.
+Read it from `.cursor/skills/nsmbu-agent/SKILL.md` in the repo (or load the `nsmbu-agent` skill in Cursor).
 
 The listener is not built for Windows.

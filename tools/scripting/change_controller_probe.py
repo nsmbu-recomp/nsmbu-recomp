@@ -72,8 +72,10 @@ def dump_change_log():
         print(f"missing log {LOG}", flush=True)
         return
     with open(LOG, encoding="utf-8", errors="replace") as fh:
-        lines = [line.rstrip() for line in fh if "[pad] change " in line or "[pad] kpad channel " in line
-                 or "[pad] role " in line or "[pad] play-log choice" in line]
+        lines = [line.rstrip() for line in fh if "[pad] pause " in line or "[pad] kpad channel " in line
+                 or "[pad] role " in line or "[pad] play-log choice" in line
+                 or "[pad] flag clear" in line or "[pad] style " in line
+                 or "[pad] parent " in line or "[pad] remote " in line or "[pad] sys " in line]
     print("change log:", flush=True)
     for line in lines[-80:]:
         print(line, flush=True)
@@ -92,6 +94,9 @@ def main():
     write_settings()
     os.environ["NSMBU_DRC_MODE"] = "gamepad"
     session.open("1-1")
+    session.fail_when(nsmbu.left_course, "mario died")
+    session.fail_when(nsmbu.left_pack("1-1"), "left 1-1")
+    session.watch(quiet=8)
     wait_course()
     session.press("Plus", frames=10)
     time.sleep(1.0)
@@ -101,11 +106,11 @@ def main():
     drc_shot("probe-02-change.png")
     dump_change_log()
     session.touch(0.50, 0.71, frames=30)
-    time.sleep(1.5)
+    time.sleep(2.0)
     drc_shot("probe-03-pickup.png")
     dump_change_log()
     session.press("A", frames=20)
-    time.sleep(1.5)
+    time.sleep(6.0)
     drc_shot("probe-04-after-a.png")
     dump_change_log()
     print(session.status(), flush=True)
