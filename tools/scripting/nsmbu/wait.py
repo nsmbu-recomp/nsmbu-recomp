@@ -233,6 +233,11 @@ def pulse(session, sample=None, stall=UNSET, quiet=UNSET, clock=None, read=None,
         session._pulse_watch = watch
     if sample is None:
         sample = (read or session.status)()
+    line = str(sample)
+    last = getattr(session, "_pulse_status_line", None)
+    if line != last:
+        print(line, flush=True)
+        session._pulse_status_line = line
     check_fails(session, sample)
     now = (clock or time.monotonic)()
     loading = screen_loading if use_still else (lambda _sample: True)

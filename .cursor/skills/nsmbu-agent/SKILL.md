@@ -106,4 +106,11 @@ Read status before you judge a screenshot.
 This file is the workflow skill.
 Read it from `.cursor/skills/nsmbu-agent/SKILL.md` in the repo (or load the `nsmbu-agent` skill in Cursor).
 
+## Status logs
+
+While the scripting listener is up, the game writes **`[status]`** lines to `nsmbu.log` only when scene, pack, map/course flags, overlay, or pause-menu focus change.
+Set `NSMBU_STATUS_LOG=1` to keep those lines without a listener.
+Filter with `nsmbu-agent -s NAME log get --tag status`.
+`session.pulse()` in a script prints the status line to the terminal only when it changes.
+
 The listener is not built for Windows.

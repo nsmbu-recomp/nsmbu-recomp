@@ -596,6 +596,7 @@ void handle_request(const mods::json::Value& req) {
         if (ahead < 0) ahead = 0;
         std::error_code ec;
         std::filesystem::create_directories(std::filesystem::path(path).parent_path(), ec);
+        std::filesystem::remove(path, ec);
         {
             std::lock_guard<std::mutex> lk(g_mu);
             g_shots.push_back(ShotWait{id, path, std::chrono::steady_clock::now(), false, drc, ahead});
@@ -619,6 +620,7 @@ void handle_request(const mods::json::Value& req) {
             }
             std::error_code ec;
             std::filesystem::create_directories(std::filesystem::path(paths.array[i].text).parent_path(), ec);
+            std::filesystem::remove(paths.array[i].text, ec);
             wait.paths.push_back(paths.array[i].text);
             int ahead = 2 + int(i);
             if (aheads.type == mods::json::Value::Array && i < aheads.array.size() &&

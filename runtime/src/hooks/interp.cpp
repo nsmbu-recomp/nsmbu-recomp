@@ -25,6 +25,7 @@
 #include "core/runtime.h"
 #include "core/write_watch.h"
 #include "save/savestate.h"
+#include "scripting/status_log.h"
 #include "test/status_trace.h"
 
 #include "core/env.h"
@@ -1768,6 +1769,7 @@ extern "C" void hook_029C52CC(Cpu* c) {
             nsmbu_align_map_camera(c);
             finish_logic_pass();
             finish_wake();
+            status_log::on_logic_step(logic_steps());
             status_trace::on_logic_step(logic_steps());
             return;
         }
@@ -1835,6 +1837,7 @@ extern "C" void hook_029C52CC(Cpu* c) {
     note_present_share(false);
     finish_logic_pass();
     finish_wake();
+    status_log::on_logic_step(g_logic_steps);
     status_trace::on_logic_step(g_logic_steps);
     static uint64_t n = 0, t0 = timebase::now(), f0 = 0;
     if (++n % 300 == 0) {

@@ -51,6 +51,9 @@ nsmbu-agent schema session start --json
 
 Agent workflow lives in [.cursor/skills/nsmbu-agent/SKILL.md](../../.cursor/skills/nsmbu-agent/SKILL.md), not in a CLI subcommand.
 
+While a session listener is active, `nsmbu.log` gets sparse **`[status]`** lines when the scene, level pack, map/course flags, overlay, or menu cursor change (`log get --tag status`).
+Set `NSMBU_STATUS_LOG=1` to force the same logging without the listener.
+
 Multi-step checks belong in `tools/scripting/`.
 Run a file with `script run`, or a short snippet with `py`:
 

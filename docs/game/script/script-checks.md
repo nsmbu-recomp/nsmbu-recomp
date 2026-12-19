@@ -18,7 +18,7 @@ Host-only tests (`ctest`, installer) stay in [automation.md](../../developer/aut
 | Invisible Bowser ([#77](https://github.com/nsmbu-recomp/nsmbu-recomp/issues/77)) | `8-43` area 3 entrance 11 | profile 374/725 in the final arena; do not use entrance 7 on directed open | `bowser_bridge.py` | `-s bowser77` |
 | Noclip does not kill | `1-1` | stays in the course below the floor, then rises | `noclip_alive.py` | `-s noclip` |
 | 1-1 ground step at 120 fps | `1-1` | yellow-block deltas / `class:` line | `ground_shift.py` | `-s ground` |
-| GamePad touch and controller role | `1-1` | pause Continue closes; Change Controller reaches Boost Mode; log has `[pad] role` | `gamepad_touch_check.py` | `-s padrole` |
+| GamePad touch and controller role | `1-1` | pause Continue closes; Change Controller reaches Boost Mode and closes the pickup prompt; log has `[pad] role` | `gamepad_touch_check.py` | `-s padrole` |
 
 Run with `-s NAME` unless the script fixes the session (last column).
 

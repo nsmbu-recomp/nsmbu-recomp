@@ -19,7 +19,7 @@ Sprites, backgrounds, and menus stay correct after a pipe exit, a level finish, 
   The disc picks Remote or Pro.
   In multiplayer the GamePad is Boost Mode and does not control Mario.
   Pause **Change Controller** follows that same choice.
-  When the game asks you to pick up the Wii Remote or Wii U Pro Controller, a button on that controller confirms the switch.
+  When the game asks you to pick up the Wii Remote or Wii U Pro Controller, the switch finishes once that controller is connected.
 
 ### Fixed
 

@@ -87,6 +87,8 @@ def wait_course(timeout=180):
 
 def drc_shot(name):
     path = os.path.join(OUT, name)
+    if os.path.isfile(path):
+        os.remove(path)
     session.exchange({"cmd": "screenshot", "path": path, "drc": True})
     print(f"shot {path}", flush=True)
     return path
@@ -97,6 +99,13 @@ def pause_sheet_up(path):
     w, h = im.size
     r, g, b = im.getpixel((w // 2, int(h * TOUCH_Y)))[:3]
     return r > 200 and g > 200 and b > 200
+
+
+def pickup_prompt_up(path):
+    im = Image.open(path)
+    w, h = im.size
+    r, g, b = im.getpixel((w // 2, int(h * TOUCH_Y)))[:3]
+    return r < 20 and 80 < g < 130 and b > 180
 
 
 def read_log():
@@ -177,6 +186,9 @@ def main():
     session.press("A", frames=20)
     time.sleep(6.0)
     switched = drc_shot("06-after-switch.png")
+    if pickup_prompt_up(switched):
+        session.close()
+        raise SystemExit("pickup prompt stayed up after Change Controller")
     session.touch(0.40, 0.55, frames=30)
     time.sleep(1.0)
     boost = drc_shot("07-boost-touch.png")

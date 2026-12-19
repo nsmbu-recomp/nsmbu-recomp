@@ -398,9 +398,14 @@ def leave_map_view():
     path, im = shot("map-view-check.png", True)
     if not looks_like_map_view(im):
         return im
-    session.press("B", frames=12)
+    # Hide Posts sits on the lower right of the GamePad Map View.
+    session.touch(0.82, 0.90, frames=20)
     time.sleep(0.8)
     path, im = shot("map-view-left.png", True)
+    if looks_like_map_view(im):
+        session.press("B", frames=12)
+        time.sleep(0.8)
+        path, im = shot("map-view-left-b.png", True)
     if looks_like_map_view(im):
         session.press("L", frames=12)
         time.sleep(0.8)
@@ -447,32 +452,43 @@ def main():
     open_game()
     reach_cards()
     pick_boost_mode()
-    wait_map()
+    boot = wait_map()
+    print(
+        f"boot map node={boot.get('node_name')} lock={boot.get('map_lock')} "
+        f"x={boot.get('map_x')} node_x={boot.get('node_x')}",
+        flush=True,
+    )
     shot("boot-map-drc.png", True)
     shot("boot-map-tv.png", False)
-    session.goto("8-1")
-    wait_course()
-    shot("course-drc.png", True)
-    shot("course-tv.png", False)
-    session.leave()
-    full = wait_map()
-    print(f"map node {full.get('node_name')}", flush=True)
-    print(pad_lines(), flush=True)
-    time.sleep(2.0)
-    path, im = shot("moat-map-drc.png", True)
-    shot("moat-map-tv.png", False)
-    crop_right(im, os.path.join(OUT, "moat-map-drc-right.png"))
-    im = leave_map_view()
+    leave_map_view()
+    session.press("A", frames=16)
+    path, im = wait_pane()
+    shot("boot-pane-tv.png", False)
     if pane_up(im) or ice_right(im) >= 0.20:
-        print("pane already on the map", flush=True)
-        path = os.path.join(OUT, "map-view-check.png")
+        print("pane opened on the boot map node", flush=True)
     else:
-        session.touch(0.50, 0.68, frames=16)
-        path, im = wait_pane()
-        shot("pane-tv-touch.png", False)
-        if not pane_up(im) and ice_right(im) < 0.20:
-            leave_map_view()
-            session.press("A", frames=8)
+        session.goto("8-1")
+        wait_course()
+        shot("course-drc.png", True)
+        shot("course-tv.png", False)
+        session.leave()
+        full = wait_map()
+        print(
+            f"map node={full.get('node_name')} lock={full.get('map_lock')} "
+            f"x={full.get('map_x')} node_x={full.get('node_x')}",
+            flush=True,
+        )
+        print(pad_lines(), flush=True)
+        time.sleep(2.0)
+        path, im = shot("moat-map-drc.png", True)
+        shot("moat-map-tv.png", False)
+        crop_right(im, os.path.join(OUT, "moat-map-drc-right.png"))
+        im = leave_map_view()
+        if pane_up(im) or ice_right(im) >= 0.20:
+            print("pane already on the map", flush=True)
+            path = os.path.join(OUT, "map-view-check.png")
+        else:
+            session.press("A", frames=16)
             path, im = wait_pane()
             shot("pane-tv.png", False)
             if looks_like_map_view(im):

@@ -67,6 +67,8 @@ The game writes `nsmbu/sessions/` and leaves `game/scripting-save/` alone.
 `session.close()` quits it.
 A debug build listens on `127.0.0.1`.
 The log line `[scripting]` names the URL.
+With the listener up, `nsmbu.log` also gets `[status]` lines when scene, pack, map/course, overlay, or menu focus change (`NSMBU_STATUS_LOG=1` forces the same without a listener).
+Filter with `nsmbu-agent -s NAME log get --tag status`.
 The listener is not built for Windows.
 
 ## Settings without the overlay
