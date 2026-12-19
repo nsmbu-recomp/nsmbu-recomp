@@ -25,7 +25,8 @@ USA 1.3.0 alone is the default reference for guest addresses in docs.
 
 On a combo disc the title lets you pick:
 
-- **New Super Mario Bros. U** story (Mario, nine worlds in [levels.md](../world/levels.md)).
+- **New Super Mario Bros.
+  U** story (Mario, nine worlds in [levels.md](../world/levels.md)).
 - **New Super Luigi U** story (Luigi, shorter campaign, different course layouts).
 
 Each side has **three save files** ([players-and-saves.md](../player/players-and-saves.md)).
@@ -70,7 +71,7 @@ Infer mode from save, title scene, or pack content timing.
 - Cannot ride Yoshi or carry Baby Yoshis.
 - Picks up items for 1-Ups at the goal.
 
-Scripts that spawn Yoshi ([spawn_yoshi.py](../../tools/scripting/spawn_yoshi.py)) target Mario/Luigi/Toad courses on the scripting save, not Nabbit-specific behavior.
+Scripts that spawn Yoshi ([spawn_yoshi.py](../../../tools/scripting/checks/spawn_yoshi.py)) target Mario/Luigi/Toad courses on the scripting save, not Nabbit-specific behavior.
 
 ## What to run per version
 

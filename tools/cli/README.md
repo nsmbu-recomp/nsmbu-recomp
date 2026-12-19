@@ -26,6 +26,10 @@ Pass `-s NAME` on every call that talks to a running game.
 nsmbu-agent -s play session start --open 1-1 --json
 nsmbu-agent -s play status get --json
 nsmbu-agent -s play pad press A --json
+nsmbu-agent -s play pad touch 0.5 0.5 --json
+nsmbu-agent -s play debug dump --json
+nsmbu-agent -s play place reload --json
+nsmbu-agent actors profile 467 --json
 nsmbu-agent -s play player connect 2 --join --json
 nsmbu-agent -s play pad press A --player 2 --json
 nsmbu-agent -s play player list --json
@@ -55,12 +59,13 @@ While a session listener is active, `nsmbu.log` gets sparse **`[status]`** lines
 Set `NSMBU_STATUS_LOG=1` to force the same logging without the listener.
 
 Multi-step checks belong in `tools/scripting/`.
-Run a file with `script run`, or a short snippet with `py`:
+Run a file or a short snippet with `py`.
+`py` requires `-s NAME`.
 
 ```bash
 nsmbu-agent script list
-nsmbu-agent -s play script run noclip_alive.py
-nsmbu-agent -s play py -c 'print(nsmbu.status())'
+nsmbu-agent py -s play checks/noclip_alive.py
+nsmbu-agent py -s play -c 'print(nsmbu.status())'
 ```
 
 ## Layout
@@ -69,6 +74,7 @@ nsmbu-agent -s play py -c 'print(nsmbu.status())'
 | --- | --- |
 | `nsmbu_agent.py` | Entry script |
 | `install_agent.py` | PATH installer (`just install-agent`) |
+| `nsmbu/` | Shared live-game library used by the CLI and by `tools/scripting` files |
 | `agent/main.py` | Argument parsing and dispatch |
 | `agent/live.py` | HTTP calls to the debug scripting listener |
 | `agent/scripting.py` | `script run`, `script list`, and `py` |

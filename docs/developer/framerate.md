@@ -27,7 +27,7 @@ At 1280×720 that half step is about 4 px on the ground.
 
 The opening of 1-1 locks the camera.
 The first scroll is a catch-up, and the ground moves much faster there.
-`python tools/scripting/ground_shift.py -s ground` captures six frames when player x passes 1500, which is that catch-up.
+`nsmbu-agent py -s ground checks/ground_shift.py` captures six frames when player x passes 1500, which is that catch-up.
 A large yellow-block delta from that script is the unlock, not the steady half step.
 The pad timeline is `tools/scripting/replays/course_1_1.py`.
 

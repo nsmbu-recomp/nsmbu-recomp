@@ -1,4 +1,5 @@
 """Live session commands that talk to the debug listener."""
+import json
 import os
 import sys
 from contextlib import contextmanager
@@ -442,3 +443,129 @@ def cmd_player_teleport(opts):
     except nsmbu.GameError as exc:
         raise from_game_error(exc) from exc
     return {"x": opts.x, "y": opts.y, "z": opts.z}, f"teleport {opts.x} {opts.y}"
+
+
+def cmd_pad_touch(opts):
+    require_listener()
+    nsmbu = bind_session(opts)
+    try:
+        nsmbu.touch(opts.x, opts.y, frames=opts.frames)
+    except nsmbu.GameError as exc:
+        raise from_game_error(exc) from exc
+    return {"x": opts.x, "y": opts.y, "frames": opts.frames}, f"touch {opts.x} {opts.y}"
+
+
+def cmd_debug_dump(opts):
+    require_listener()
+    nsmbu = bind_session(opts)
+    try:
+        path = nsmbu.debug_dump()
+    except nsmbu.GameError as exc:
+        raise from_game_error(exc) from exc
+    return {"path": path}, path or "debug dump"
+
+
+def cmd_place_reload(opts):
+    require_listener()
+    nsmbu = bind_session(opts)
+    try:
+        with wait_output(opts):
+            sample = nsmbu.current().reload_pack(
+                pack=opts.pack,
+                area=opts.area,
+                entrance=opts.entrance,
+                wait=not opts.no_wait,
+                timeout=opts.timeout,
+            )
+    except nsmbu.GameError as exc:
+        raise from_game_error(exc) from exc
+    data = status_dict(nsmbu)
+    data["line"] = str(sample)
+    return data, str(sample)
+
+
+def cmd_place_soft_reload(opts):
+    require_listener()
+    nsmbu = bind_session(opts)
+    try:
+        with wait_output(opts):
+            sample = nsmbu.current().soft_reload(
+                pack=opts.pack,
+                area=opts.area,
+                entrance=opts.entrance,
+                restore_pose=not opts.no_restore,
+                timeout=opts.timeout,
+                inplace=opts.inplace,
+            )
+    except nsmbu.GameError as exc:
+        raise from_game_error(exc) from exc
+    data = status_dict(nsmbu)
+    data["line"] = str(sample)
+    data["inplace"] = opts.inplace
+    return data, str(sample)
+
+
+def cmd_player_damage(opts):
+    require_listener()
+    nsmbu = bind_session(opts)
+    try:
+        nsmbu.force_damage(opts.profile)
+    except nsmbu.GameError as exc:
+        raise from_game_error(exc) from exc
+    return {"profile": opts.profile}, f"damage {opts.profile}"
+
+
+def cmd_boss_demo(opts):
+    require_listener()
+    nsmbu = bind_session(opts)
+    try:
+        reply = nsmbu.boss_demo(phase=opts.phase, skip_land=opts.skip_land)
+    except nsmbu.GameError as exc:
+        raise from_game_error(exc) from exc
+    data = dict(reply)
+    data.pop("ok", None)
+    return data, json.dumps(data, sort_keys=True)
+
+
+def cmd_actors_profile(opts):
+    nsmbu = ensure_nsmbu()
+    row = nsmbu.profile_row(opts.profile_id)
+    if row is None:
+        raise CliError(
+            f"unknown profile: {opts.profile_id}",
+            code="NOT_FOUND",
+            exit_code=EXIT_NOT_FOUND,
+            suggested_action="Pass a profile id from actor_profiles.json.",
+        )
+    data = dict(row)
+    data["name"] = nsmbu.profile_name(opts.profile_id)
+    data["symbol"] = nsmbu.profile_symbol(opts.profile_id)
+    name = data["name"] or data["symbol"] or str(opts.profile_id)
+    return data, f"{opts.profile_id}\t{name}"
+
+
+def cmd_exchange_send(opts):
+    require_listener()
+    nsmbu = bind_session(opts)
+    try:
+        payload = json.loads(opts.payload)
+    except json.JSONDecodeError as exc:
+        raise CliError(
+            f"exchange send needs JSON: {exc}",
+            code="USAGE",
+            exit_code=EXIT_USAGE,
+            suggested_action='Pass a JSON object such as \'{"cmd":"status"}\'.',
+        ) from exc
+    if not isinstance(payload, dict) or not payload.get("cmd"):
+        raise CliError(
+            "exchange send needs a JSON object with cmd",
+            code="USAGE",
+            exit_code=EXIT_USAGE,
+            suggested_action='Pass a JSON object such as \'{"cmd":"status"}\'.',
+        )
+    try:
+        reply = nsmbu.exchange(payload)
+    except nsmbu.GameError as exc:
+        raise from_game_error(exc) from exc
+    data = dict(reply)
+    return data, json.dumps(data, sort_keys=True)

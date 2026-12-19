@@ -41,7 +41,7 @@ See [scenes.md](../world/scenes.md).
 Launch with env vars, then boot as usual:
 
 ```bash
-NSMBU_ASPECT=21:9 NSMBU_ASPECT_STRETCH=0 python tools/scripting/status.py -s wide Title
+NSMBU_ASPECT=21:9 NSMBU_ASPECT_STRETCH=0 nsmbu-agent py -s wide checks/status.py -- Title
 ```
 
 Confirm stretch-off in Settings when the env var is not enough for your session.

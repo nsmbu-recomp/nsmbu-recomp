@@ -80,7 +80,7 @@ They are not full mechanic docs.
 
 | Kind | Gameplay | Script hook |
 | --- | --- | --- |
-| Rideable Yoshi | egg hatch; can leave the level on foot | Cheats → **Yoshi by player 1**; see `tools/scripting/spawn_yoshi.py` |
+| Rideable Yoshi | egg hatch; can leave the level on foot | Cheats → **Yoshi by player 1**; see `tools/scripting/checks/spawn_yoshi.py` |
 | Balloon Baby Yoshi | float; carried; map in worlds 1 and 3 | map pickup, not a `power_name` |
 | Bubble Baby Yoshi | bubbles turn enemies to coins/items | map in worlds 4 and 6 |
 | Glowing Baby Yoshi | lights dark areas | only inside certain courses |

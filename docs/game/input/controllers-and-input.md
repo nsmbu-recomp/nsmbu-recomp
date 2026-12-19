@@ -1,13 +1,13 @@
 # Controllers and script input
 
-Maps **physical controls** to `session.press`, `session.stick`, and common env toggles.
+Maps **physical controls** to `nsmbu.press`, `nsmbu.stick`, and common env toggles.
 Pause menu labels are in [menus.md](menus.md).
 
 Sources: [NSMBU manual — menus and controllers](https://csassets.nintendo.com/noaext/image/private/t_KA_PDF_MIN/manual-WiiU-New_Super_Mario_Bros_U?_a=DATAg1AAZAA0).
 
-## `session.press` button names
+## `nsmbu.press` button names
 
-These strings are the first argument to `session.press("A")`.
+These strings are the first argument to `nsmbu.press("A")`.
 You can also pass a hex bitmask.
 
 | Name | Typical use in scripts |
@@ -22,18 +22,18 @@ You can also pass a hex bitmask.
 | `Up`, `Down`, `Left`, `Right` | D-pad |
 
 `frames` defaults to 20.
-Example: `session.press("Plus", frames=10)` opens the pause sheet.
+Example: `nsmbu.press("Plus", frames=10)` opens the pause sheet.
 
 Host bit layout (for hex): `A=0x8000`, `B=0x4000`, `Down=0x0100`, `Plus=0x0008`, `Right=0x0400`.
 
 ## Sticks
 
 ```python
-session.stick(x, y, frames=20)    # left stick, -1..1
-session.rstick(x, y, frames=20)   # right stick
+nsmbu.stick(x, y, frames=20)    # left stick, -1..1
+nsmbu.rstick(x, y, frames=20)   # right stick
 ```
 
-`session.press` replaces button bits and **clears** the stick overlay for that command.
+`nsmbu.press` replaces button bits and **clears** the stick overlay for that command.
 Do not expect a held stick to survive a `press` in the same frame unless you send stick again after.
 
 ### Course pause: use the stick, not D-pad Down
@@ -79,7 +79,7 @@ The TV window does not need focus for `press` / `stick` injection.
 ## Map View shoulder button
 
 On the overworld, retail uses **L** to toggle **Map View** zoom.
-Scripts use `session.press("L")` the same way.
+Scripts use `nsmbu.press("L")` the same way.
 A **second** **L** may not exit zoom on all binds; the port also accepts **B** to leave zoom after the 0.15.0 map-view fix.
 
 Details: [map-play.md](../world/map-play.md#map-view-zoom).
@@ -87,7 +87,7 @@ Details: [map-play.md](../world/map-play.md#map-view-zoom).
 ## Settings overlay from the game
 
 **Settings** on the port overlay is not a `press` name.
-Open it with `session.overlay_open()` or the map-start **Settings** row from `session.ui()` when enabled.
+Open it with `nsmbu.overlay_open()` or the map-start **Settings** row from `nsmbu.ui()` when enabled.
 
 ## Related pages
 

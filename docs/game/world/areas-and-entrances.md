@@ -19,9 +19,8 @@ Pack tokens and map names stay in [levels.md](levels.md).
 | `entrance` | NextGoto **id** inside that file (required whenever `area` is set) |
 
 ```python
-session = nsmbu.session("play")
-session.open("8-43", area=3, entrance=11)
-session.goto("8-43", area=3, entrance=11)
+nsmbu.open("8-43", area=3, entrance=11)
+nsmbu.goto("8-43", area=3, entrance=11)
 ```
 
 ```bash
@@ -116,8 +115,7 @@ Other profiles watched in `bowser_bridge.py`: 714, 715, 689, 690, 691, 716, 265.
 Recommended scripted entry (skips bridge Bowser):
 
 ```python
-session = nsmbu.session("bowser77")
-session.open("8-43", area=3, entrance=11)
+nsmbu.open("8-43", area=3, entrance=11)
 ```
 
 Spawn is near bin (384, 976) after the checkpoint places Mario on the arena floor (live **y** ≈ −976).
@@ -133,8 +131,8 @@ Walking right reaches FinalKoopa near bin **x** ≈ 2768.
 
 | Script | Session | What it proves |
 | --- | --- | --- |
-| `tools/scripting/bowser_bridge.py` | `-s bowser77` | Area 3 loads; profile **374** or **725** appears ([#77](https://github.com/nsmbu-recomp/nsmbu-recomp/issues/77)) |
-| `tools/scripting/bowser_arena_hold.py` | `-s bowser77` | Same open, leaves the game running for manual capture |
+| `tools/scripting/probes/bowser/bowser_bridge.py` | `-s bowser77` | Area 3 loads; profile **374** or **725** appears ([#77](https://github.com/nsmbu-recomp/nsmbu-recomp/issues/77)) |
+| `tools/scripting/probes/bowser/bowser_arena_hold.py` | `-s bowser77` | Same open, leaves the game running for manual capture |
 
 See [script-checks.md](../script/script-checks.md).
 

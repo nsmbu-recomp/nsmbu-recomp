@@ -90,7 +90,7 @@ The sentence beside the digits uses world and course tags in the game; see [cour
 | `step` | guest step counter |
 
 Use `player` for movement checks inside a level.
-`session.teleport(x, y, z)` snaps to those coordinates; see [scripting.md](../script/scripting.md#teleport-in-a-course).
+`nsmbu.teleport(x, y, z)` snaps to those coordinates; see [scripting.md](../script/scripting.md#teleport-in-a-course).
 On the map, prefer `map_x` / `map_y` from the full status object.
 
 ## Wait recipes
@@ -98,7 +98,7 @@ On the map, prefer `map_x` / `map_y` from the full status object.
 ### Cold boot to title
 
 ```bash
-python tools/scripting/wait_scene.py -s boot Title
+nsmbu-agent py -s boot checks/wait_scene.py -- Title
 ```
 
 ### Open a course and wait until playable
@@ -106,14 +106,13 @@ python tools/scripting/wait_scene.py -s boot Title
 ```python
 import nsmbu
 
-session = nsmbu.session("play")
-session.open("1-1")
-session.wait(lambda s: s.scene == "CourseTask" and s.pack == "1-1" and s.course)
+nsmbu.open("1-1")
+nsmbu.wait(lambda s: s.scene == "CourseTask" and s.pack == "1-1" and s.course)
 ```
 
-`wait` raises `GameError` when the TV frame and the guest step stop, when the screen stays unchanged off a boot or a course load, when a `session.fail_when` pred matches, or when its budget ends.
-Register death and other wasteful exits up front with `session.fail_when(nsmbu.left_course, "mario died")`.
-Shorten the still-screen timer with `session.watch(quiet=5)`.
+`wait` raises `GameError` when the TV frame and the guest step stop, when the screen stays unchanged off a boot or a course load, when a `nsmbu.fail_when` pred matches, or when its budget ends.
+Register death and other wasteful exits up front with `nsmbu.fail_when(nsmbu.left_course, "mario died")`.
+Shorten the still-screen timer with `nsmbu.watch(quiet=5)`.
 The budget is 90 seconds unless the call passes `timeout`.
 `wait_scene.py` uses a 180 second budget for the same check after `open` already passed `1-1`.
 
@@ -131,7 +130,7 @@ Use [menus.md](../input/menus.md) when you need the same path a player uses.
 ## Pause and start menus (in-game UI)
 
 Course pause is usually `scene=Menu` while the pause sheet is up.
-`session.ui()` reports layout rows from the guest pause and map menus.
+`nsmbu.ui()` reports layout rows from the guest pause and map menus.
 
 | `ui()` field | Meaning |
 | --- | --- |
@@ -142,16 +141,16 @@ Course pause is usually `scene=Menu` while the pause sheet is up.
 
 Button `name` strings come from the game (USA English on the canonical dump).
 Saved quit scripts assume pause opens on **Plus**, the cursor moves to **Quit**, then **A**, then the map prompt highlights **Cancel** until **Right** selects **OK**.
-See `tools/scripting/map_exit_open.py`.
+See `tools/scripting/checks/map_exit_open.py`.
 
 The overworld **start menu** (optional **Settings** tile) uses the same `ui()` probe when `map_menu_settings` is enabled in the port.
 Names such as **Settings** appear in `buttons[].name`.
 
 ## Scene vs place keywords
 
-`session.goto("map")` loads the overworld.
+`nsmbu.goto("map")` loads the overworld.
 It does not set `scene` by itself; poll until `map` is true.
-`session.goto("1-1")` loads a pack like `--open`.
+`nsmbu.goto("1-1")` loads a pack like `--open`.
 Pair `goto` with the waits above.
 
 Place keywords are listed in [scripting.md](../script/scripting.md#jump-without-restarting).

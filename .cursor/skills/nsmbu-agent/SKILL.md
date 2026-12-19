@@ -1,6 +1,6 @@
 ---
 name: nsmbu-agent
-description: "Drive one named live NSMBU debug game with nsmbu-agent. Use for session start, status, pad, wait, screenshot, script run, or py. Pass -s NAME and stop only that session. Name places from docs/game/."
+description: "Drive one named live NSMBU debug game with nsmbu-agent. Use for session start, status, pad, wait, screenshot, or py. Pass -s NAME and stop only that session. Name places from docs/game/."
 ---
 
 # nsmbu-agent
@@ -35,6 +35,10 @@ Use `nsmbu-agent` for a single start, status, pad, wait, screenshot, or stop.
 nsmbu-agent -s play session start --open 1-1 --json
 nsmbu-agent -s play status get --json
 nsmbu-agent -s play pad press A --json
+nsmbu-agent -s play pad touch 0.5 0.5 --json
+nsmbu-agent -s play debug dump --json
+nsmbu-agent -s play place reload --json
+nsmbu-agent actors profile 467 --json
 nsmbu-agent -s play screenshot take --json
 nsmbu-agent -s play session stop --json
 ```
@@ -49,35 +53,29 @@ Diagnostics stay on stderr.
 A second `session stop` is safe when that session is already gone.
 Prefer that named stop, and leave other live sessions running.
 
-## Script run and py
+## py
 
 Write a multi-step check as a file in `tools/scripting/`.
-Run that file with `script run`.
+Run that file with `py`.
+`py` requires `-s NAME`.
 The file must live in `tools/scripting/`.
-`script run` forwards the same `-s` to the child.
-
-```bash
-nsmbu-agent script list
-nsmbu-agent -s play script run noclip_alive.py
-```
-
-Use `py` for a short snippet.
-The runner imports `nsmbu` and binds the `-s` session.
+The runner imports `nsmbu` and binds that session.
 It does not inject a bare `open` name.
 File reads still use the builtin `open`.
 
 ```bash
-nsmbu-agent -s play py -c 'print(nsmbu.status())'
+nsmbu-agent script list
+nsmbu-agent py -s play checks/noclip_alive.py
+nsmbu-agent py -s play -c 'print(nsmbu.status())'
 ```
 
-A snippet can call the module-level API:
+A snippet or file calls the module-level API:
 
 ```python
 nsmbu.open("1-1").press("A")
 print(nsmbu.status())
+print(nsmbu.name())
 ```
-
-Existing files can still bind `session = nsmbu.session(NAME)`.
 
 ## Fail fast
 
@@ -104,13 +102,13 @@ Read status before you judge a screenshot.
 `schema RESOURCE ACTION --json` returns the machine-readable contract for one command.
 
 This file is the workflow skill.
-Read it from `.cursor/skills/nsmbu-agent/SKILL.md` in the repo (or load the `nsmbu-agent` skill in Cursor).
+Load the `nsmbu-agent` skill for that workflow.
 
 ## Status logs
 
 While the scripting listener is up, the game writes **`[status]`** lines to `nsmbu.log` only when scene, pack, map/course flags, overlay, or pause-menu focus change.
 Set `NSMBU_STATUS_LOG=1` to keep those lines without a listener.
 Filter with `nsmbu-agent -s NAME log get --tag status`.
-`session.pulse()` in a script prints the status line to the terminal only when it changes.
+`nsmbu.pulse()` in a script prints the status line to the terminal only when it changes.
 
 The listener is not built for Windows.

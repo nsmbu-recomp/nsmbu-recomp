@@ -36,10 +36,9 @@ See [scenes.md](scenes.md).
 Scripts normally skip walking the map and use:
 
 ```python
-session = nsmbu.session("play")
-session.open("1-1")
+nsmbu.open("1-1")
 # or
-session.goto("1-1")
+nsmbu.goto("1-1")
 ```
 
 To simulate retail flow, boot to the map (`goto("map")`), read `node_name`, then enter from the node with stick + **A** (not documented step-by-step here; prefer `goto` for checks).
@@ -55,7 +54,8 @@ To simulate retail flow, boot to the map (`goto("map")`), read `node_name`, then
 `leave()` is what many automated tests use.
 Pause walks capture UI timing and map pose for `--open` quit parity.
 
-Session **`exitmatch`** and pack **`1-2`** are hard-coded in the exit scripts.
+Pass `-s exitmatch` when you run the exit scripts.
+Pack **`1-2`** is the course they open.
 Notes: [developer/commands.md](../../developer/commands.md).
 
 ## Map View zoom
@@ -65,14 +65,14 @@ Toggle with **L** on the map.
 
 | Step | Player action | Script hint |
 | --- | --- | --- |
-| Open zoom | **L** | `session.press("L")` |
+| Open zoom | **L** | `nsmbu.press("L")` |
 | Leave zoom | **B** (on-screen) or second **L** on some binds | `press("L")` again or `press("B")` |
 | Re-open | **L** again | used in `map_view_exit.py` |
 
 Saved check:
 
 ```bash
-python tools/scripting/map_view_exit.py -s mapview
+nsmbu-agent py -s mapview checks/map_view_exit.py
 ```
 
 Screenshots go under the system temp `nsmbu-recomp/map-view-exit/` folder.
@@ -84,7 +84,7 @@ When writing new scripts, prefer **B** to leave zoom if a second **L** does not 
 ## Map start menu
 
 The overworld **start** menu (item houses, **Quick Save**, **Number of Players**, optional **Settings**) appears from the map pause sheet.
-`session.ui()` lists button rows while that guest menu is open.
+`nsmbu.ui()` lists button rows while that guest menu is open.
 
 **Quick Save** is a temporary bookmark on the map (manual).
 The port does not expose a dedicated `quick_save` scripting command.

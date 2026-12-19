@@ -47,6 +47,11 @@ COMMANDS = {
         "args": ["X", "Y", "--frames N", "--player N"],
         "returns": "stick values, player",
     },
+    "pad.touch": {
+        "summary": "Touch the GamePad screen",
+        "args": ["X", "Y", "--frames N"],
+        "returns": "touch values",
+    },
     "player.connect": {
         "summary": "Attach a virtual pad for player 2–4",
         "args": ["PLAYER", "--join"],
@@ -67,6 +72,11 @@ COMMANDS = {
         "args": ["X", "Y", "Z"],
         "returns": "coordinates",
     },
+    "player.damage": {
+        "summary": "Zero a boss life value and start the battle-end demo",
+        "args": ["PROFILE"],
+        "returns": "profile",
+    },
     "screenshot.take": {
         "summary": "Write a TV or GamePad PNG",
         "args": ["PATH"],
@@ -86,6 +96,26 @@ COMMANDS = {
         "summary": "List actors near the player",
         "args": ["--limit N", "--radius N", "--fields a,b"],
         "returns": "actors",
+    },
+    "actors.profile": {
+        "summary": "Look up an actor profile id",
+        "args": ["ID"],
+        "returns": "profile row",
+    },
+    "debug.dump": {
+        "summary": "Write logs/debug.txt, same as pressing L",
+        "args": [],
+        "returns": "debug path",
+    },
+    "boss.demo": {
+        "summary": "Read or set FinalKoopa BattleEd demo fields",
+        "args": ["--phase N", "--skip-land"],
+        "returns": "demo fields",
+    },
+    "exchange.send": {
+        "summary": "Send one raw listener command",
+        "args": ["JSON"],
+        "returns": "listener reply",
     },
     "ui.get": {
         "summary": "Read focus and menu state",
@@ -127,8 +157,25 @@ COMMANDS = {
         "args": [],
         "returns": "left flag",
     },
+    "place.reload": {
+        "summary": "Leave and re-enter the current pack",
+        "args": ["--pack PACK", "--area N", "--entrance N", "--timeout SEC", "--no-wait"],
+        "returns": "status object",
+    },
+    "place.soft-reload": {
+        "summary": "Reload the pack and restore the player pose",
+        "args": [
+            "--pack PACK",
+            "--area N",
+            "--entrance N",
+            "--timeout SEC",
+            "--inplace",
+            "--no-restore",
+        ],
+        "returns": "status object",
+    },
     "script.list": {
-        "summary": "List files under tools/scripting",
+        "summary": "List live files under tools/scripting",
         "args": [],
         "returns": "file names",
     },
@@ -138,8 +185,8 @@ COMMANDS = {
         "returns": "script stdout",
     },
     "py": {
-        "summary": "Run a short Python snippet with nsmbu bound",
-        "args": ["-c CODE", "FILE", "-"],
+        "summary": "Run a snippet or a tools/scripting file with nsmbu bound",
+        "args": ["-s NAME", "-c CODE", "FILE", "-", "ARGS..."],
         "returns": "snippet stdout",
     },
 }
@@ -162,18 +209,32 @@ HELP_SECTIONS = [
             "wait.scene",
             "place.goto",
             "place.leave",
+            "place.reload",
+            "place.soft-reload",
             "ui.get",
             "actors.list",
+            "actors.profile",
             "log.get",
+            "debug.dump",
+            "boss.demo",
+            "exchange.send",
         ],
     ),
     (
         "Input",
-        ["pad.press", "pad.stick", "pad.rstick", "player.connect", "player.disconnect", "player.list"],
+        [
+            "pad.press",
+            "pad.stick",
+            "pad.rstick",
+            "pad.touch",
+            "player.connect",
+            "player.disconnect",
+            "player.list",
+        ],
     ),
     (
         "Player",
-        ["player.teleport"],
+        ["player.teleport", "player.damage"],
     ),
     (
         "Capture",

@@ -28,7 +28,7 @@ These map save files, sticks and buttons, map quit, and named scripts in `tools/
 Use them for Boost Rush, Star Coins, Luigi U dumps, and ultrawide playtests.
 
 **Tier 3** — [player/actors.md](player/actors.md): all **910** guest profile ids from vendored `ProfileInfo.cpp`, with English names for script-facing symbols in [actor-profiles.json](player/actor-profiles.json).
-Use `nsmbu.profile_name(id)` or `tools/scripting/profile_lookup.py` beside raw `profile=` greps.
+Use `nsmbu.profile_name(id)` or `tools/scripting/helpers/profile_lookup.py` beside raw `profile=` greps.
 
 ## Pages
 
@@ -61,7 +61,7 @@ The token matches:
 - the file stem `content/Common/course_res_pack/<pack>.szs`
 - `status().pack` in a live script
 - `--open <pack>` on launch, with `--save` when you need Mario save file 2 or 3
-- `session.open("<pack>")` and `session.goto("<pack>")`
+- `nsmbu.open("<pack>")` and `nsmbu.goto("<pack>")`
 
 The second number is the **course slot** in the file name.
 It is not always the small digit printed on the world-map icon.

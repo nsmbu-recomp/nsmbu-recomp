@@ -5,13 +5,14 @@ The game binary is the debug or release executable under `build/`.
 One-shot live control is `python3 tools/cli/nsmbu_agent.py -s NAME`.
 `just install-agent` writes `nsmbu-agent` to `~/.local/bin`.
 A multi-step live check is a file in `tools/scripting/` that imports `nsmbu`.
+That library lives in `tools/cli/nsmbu` and the CLI uses the same calls.
 Leave the file there.
-`python tools/scripting/<file>.py -s NAME` runs it on that game.
+`nsmbu-agent py -s NAME FILE` runs it on that game.
+`py` requires the session name.
 The same `-s` on the next script uses that process.
-`session = nsmbu.session(NAME)` in the file selects the game when the command omits `-s`.
-With `-s`, module-level calls such as `nsmbu.open` and `nsmbu.close` use that session.
-`python tools/scripting/close.py -s NAME` quits that game.
-`python3 tools/cli/nsmbu_agent.py -s NAME session stop` is the same quit.
+The file calls the bound `nsmbu` API.
+`nsmbu-agent py -s NAME checks/close.py` quits that game.
+`nsmbu-agent -s NAME session stop` is the same quit.
 
 ## Build and launch
 
@@ -30,9 +31,9 @@ just record door 1-1
 
 `just decomp` starts `build/decomp-debug/nsmbu`.
 `python3 tools/run/launch.py --decomp` is the same command.
-`session.open()` starts a muted debug game in the background.
+`nsmbu.open()` starts a muted debug game in the background.
 
-Headless exit-at-frame boots use `tools/scripting/headless_boot.py` (see [Headless boot](#headless-boot)).
+Headless exit-at-frame boots use `tools/scripting/helpers/headless_boot.py` (see [Headless boot](#headless-boot)).
 
 The same scripts:
 
@@ -61,10 +62,10 @@ A warm build, same compilers and flags, can run `cmake --build build/debug` only
 
 The script guide is `.cursor/skills/scripting/SKILL.md`.
 The one-shot CLI guide is `.cursor/skills/nsmbu-agent/SKILL.md`.
-`session.open()` starts one muted debug game in the background.
+`nsmbu.open()` starts one muted debug game in the background.
 It copies `game/scripting-save/` into that session's save first.
 The game writes `nsmbu/sessions/` and leaves `game/scripting-save/` alone.
-`session.close()` quits it.
+`nsmbu.close()` quits it.
 A debug build listens on `127.0.0.1`.
 The log line `[scripting]` names the URL.
 With the listener up, `nsmbu.log` also gets `[status]` lines when scene, pack, map/course, overlay, or menu focus change (`NSMBU_STATUS_LOG=1` forces the same without a listener).
@@ -73,16 +74,15 @@ The listener is not built for Windows.
 
 ## Settings without the overlay
 
-Prefer `session.setting` / `session.settings` when a script only needs to change a saved option.
+Prefer `nsmbu.setting` / `nsmbu.settings` when a script only needs to change a saved option.
 Those calls write the session `settings.ini` key and apply live cheat toggles.
 They do not open Settings.
 
 ```python
 import nsmbu
 
-session = nsmbu.session("play")
-session.settings(cheatsEnabled=True, infiniteTime=True, superStar=False, noclip=False)
-session.setting("noclip", True)
+nsmbu.settings(cheatsEnabled=True, infiniteTime=True, superStar=False, noclip=False)
+nsmbu.setting("noclip", True)
 ```
 
 Keys match the `settings.ini` names (`cheatsEnabled`, `noclip`, `superStar`, `infiniteTime`, and the rest).
@@ -91,24 +91,23 @@ Bools become `"1"` or `"0"`.
 ## Settings overlay
 
 Open Settings only when the script must click a control that has no `setting` key, such as a one-shot cheat button.
-`session.overlay()` returns the open state, the tab id, and one row for each control in the last drawn frame.
+`nsmbu.overlay()` returns the open state, the tab id, and one row for each control in the last drawn frame.
 Each row has `name`, `id`, the normalized rect, and `checked` when the control is a toggle.
 The rect is relative to the TV window, from 0 to 1.
-`session.overlay_open(tab)` opens Settings and selects a tab such as `cheats`.
-`session.overlay_close()` closes Settings.
-`session.overlay_click(name)` clicks a control by its visible name.
+`nsmbu.overlay_open(tab)` opens Settings and selects a tab such as `cheats`.
+`nsmbu.overlay_close()` closes Settings.
+`nsmbu.overlay_click(name)` clicks a control by its visible name.
 It resolves the name against the last drawn frame and retries while the overlay draws.
-`session.overlay_click(x=..., y=...)` clicks a point in the TV window.
+`nsmbu.overlay_click(x=..., y=...)` clicks a point in the TV window.
 The click holds the left button one frame, then releases it.
 
 ```python
 import nsmbu
 
-session = nsmbu.session("play")
-session.overlay_open("cheats")
-session.overlay_click("Yoshi by player 1")
-print(session.overlay())
-session.overlay_close()
+nsmbu.overlay_open("cheats")
+nsmbu.overlay_click("Yoshi by player 1")
+print(nsmbu.overlay())
+nsmbu.overlay_close()
 ```
 
 The overlay must be open before a click.
@@ -119,18 +118,17 @@ A control that is disabled, such as a cheat button while cheats are off, ignores
 Two scripts compare a quit after you enter course `1-2` from the map with a quit after `--open 1-2`.
 
 ```bash
-python tools/scripting/map_exit_walk.py
-python tools/scripting/map_exit_open.py
+nsmbu-agent py -s exitmatch checks/map_exit_walk.py
+nsmbu-agent py -s exitmatch checks/map_exit_open.py
 ```
 
 Run the walk script first.
 Wait until that game is closed.
 Then run the open script.
-A second `session.open()` in the same script can fail while the first process still holds the listen port.
-Each script calls `session = nsmbu.session("exitmatch")`.
+A second `nsmbu.open()` in the same script can fail while the first process still holds the listen port.
 
-`session.status()` omits the map fields.
-Each script calls `session.exchange({"cmd": "status"})` and reads `node_name`, `map_lock`, `map_x`, and `node_x`.
+`nsmbu.status()` omits the map fields.
+Each script calls `nsmbu.exchange({"cmd": "status"})` and reads `node_name`, `map_lock`, `map_x`, and `node_x`.
 File reads use the builtin `open`.
 
 The 100% save starts on node `W1M0` at map x `-5440`.
@@ -148,13 +146,13 @@ That prompt starts on Cancel.
 Right selects OK, then A.
 `nsmbu.leave()` is a course-out request.
 It skips that menu, so it is not this quit.
-`session.reload_pack()` leaves the live course and `goto`s the same pack again (Phase 1 level hot reload).
-Smoke: `python tools/scripting/reload_pack_smoke.py -s reload`.
-`session.soft_reload()` does the same re-enter, then teleports Mario back to the pre-reload pose (Phase 2a).
-Smoke: `python tools/scripting/soft_reload_smoke.py -s softreload`.
-`session.soft_reload(inplace=True)` keeps `CourseTask`, host-injects `courseN.bin` from the live `course_res_pack/<pack>.szs`, tears down non-player actors, rebuilds Bg tables, and re-enters MapActors (Phase 2b).
-Smoke: `python tools/scripting/soft_reload_inplace_smoke.py -s softreload2b`.
-Modified-pack demo: `python tools/scripting/soft_reload_modified_demo.py -s reloadmod`.
+`nsmbu.reload_pack()` leaves the live course and `goto`s the same pack again (Phase 1 level hot reload).
+Smoke: `nsmbu-agent py -s reload reload/reload_pack_smoke.py`.
+`nsmbu.soft_reload()` does the same re-enter, then teleports Mario back to the pre-reload pose (Phase 2a).
+Smoke: `nsmbu-agent py -s softreload reload/soft_reload_smoke.py`.
+`nsmbu.soft_reload(inplace=True)` keeps `CourseTask`, host-injects `courseN.bin` from the live `course_res_pack/<pack>.szs`, tears down non-player actors, rebuilds Bg tables, and re-enters MapActors (Phase 2b).
+Smoke: `nsmbu-agent py -s softreload2b reload/soft_reload_inplace_smoke.py`.
+Modified-pack demo: `nsmbu-agent py -s reloadmod reload/soft_reload_modified_demo.py`.
 Wait until the map has a node name, then wait 90 more frames before the screenshot.
 The first named frame can be black.
 
@@ -172,7 +170,7 @@ Pass a path to play an ad-hoc `.replay` file instead of a catalog name.
 Other words go to `tools/run/launch.py`, as in `just replay 1-1 -- --trace`.
 A file with no `course=` line needs a course token such as `1-1`.
 
-`python tools/scripting/ground_shift.py -s ground` captures the 1-1 camera unlock at 120 fps.
+`nsmbu-agent py -s ground checks/ground_shift.py` captures the 1-1 camera unlock at 120 fps.
 It plays the 1-1 timeline and prints the yellow-block deltas from that unlock.
 The steady camera step is in [Frame rate](framerate.md#measured-ground-step).
 
@@ -188,10 +186,10 @@ Other words go to `tools/run/launch.py`, as in `just record door 1-1 -- --trace`
 
 ## Headless boot
 
-`python3 tools/scripting/headless_boot.py NAME` runs one hidden boot.
+`python3 tools/scripting/helpers/headless_boot.py NAME` runs one hidden boot.
 Set `NSMBU_EXIT_AT_FRAME` or the script refuses.
 `NSMBU_PRESS` and `NSMBU_STICK` are the pad timeline.
-Custom checks belong in their own file under `tools/scripting/` and import `nsmbu` (live checks use `session.open()` or `nsmbu.open()` and `-s NAME`; see the scripting skill).
+Custom checks belong in their own file under `tools/scripting/` and import `nsmbu` (live checks use `nsmbu.open()` and `nsmbu-agent py -s NAME FILE`; see the scripting skill).
 One-shot live commands use `python3 tools/cli/nsmbu_agent.py`, or `nsmbu-agent` after `just install-agent`.
 Course pad timelines live in `tools/scripting/replays/`.
 `just replay 1-1` plays one of those.
@@ -207,7 +205,7 @@ The harness check is in [Decompile one function](decomp.md#check).
 ## Shader course list
 
 Refresh `tools/shadercache/courses.nsht` with [Refresh the shader course list](shader-tour.md).
-The script is `tools/scripting/shader_tour.py`.
+The script is `tools/scripting/checks/shader_tour.py`.
 The session name is `shadertour`.
 
 ## Other Python tools

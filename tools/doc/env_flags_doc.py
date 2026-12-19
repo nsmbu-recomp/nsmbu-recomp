@@ -113,7 +113,7 @@ DESCRIPTIONS: dict[str, str] = {
     "NSMBU_TEST_DEBUG": "Enables extra `[test]` logging for harness-driven runs.",
     "NSMBU_TEST_FIXED_SEED": "Resets scripted input timelines from the align TV frame (see [Compare two scripted runs](automation.md#compare-two-scripted-runs)).",
     "NSMBU_TEST_HOST_CRASH": "Crashes the host deliberately after startup (automation only; can quit).",
-    "NSMBU_TEST_TRIM": "Forces a full memory trim every frame so automation can exercise the Android low-memory path (see [issue137_trim.py](../../tools/scripting/issue137_trim.py)).",
+    "NSMBU_TEST_TRIM": "Forces a full memory trim every frame so automation can exercise the Android low-memory path (see [issue137_trim.py](../../tools/scripting/probes/issue137/issue137_trim.py)).",
 }
 
 GROUP_INTRO = {

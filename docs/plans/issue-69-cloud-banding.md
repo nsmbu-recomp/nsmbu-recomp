@@ -28,7 +28,7 @@ Session name: `cloud69`.
 Pack: `1-1`, area 2 (`course2.bin`), entrance 0.
 Pose: `(472, -608, 3000)` from the 2026-12-16 debug dump.
 
-Scripts under `tools/scripting/`:
+Scripts under `tools/scripting/probes/cloud69/`:
 
 | Script | Role |
 | --- | --- |
@@ -45,7 +45,7 @@ Scripts under `tools/scripting/`:
 Operational rules that burned time when skipped:
 
 - Clear `nsmbu/sessions/cloud69/shadercache` after shader rewrite changes (close the game first).
-- Quit with `python tools/scripting/close.py -s cloud69`, never `pkill` on the binary.
+- Quit with `nsmbu-agent py -s cloud69 checks/close.py`, never `pkill` on the binary.
 - A stale game can keep the old binary mapped (`Text file busy` on relaunch) even when the scripting URL is gone.
 - Do not open look PNGs with the `code` CLI unless the user asks.
 - Prefer medium magenta `vec4(0.55, 0, 0.55, 1)` for paint probes.
@@ -302,13 +302,13 @@ It is not a claimed fix.
 - `runtime/src/gfx/banding_dither.h` — soft-cloud PS rewrite and env knobs
 - `runtime/src/gfx/vulkan/shaders.cpp` — rewrite call + `packBase` + log kind
 - `runtime/src/gfx/vulkan/draw.cpp` — optional draw-target log
-- `tools/scripting/cloud69_*.py` — repro and isolation
+- `tools/scripting/probes/cloud69/cloud69_*.py` — repro and isolation
 - Look crops: `.tmp/game-verify/cloud69/look/`
 - GLSL dump: `/tmp/nsmbu-recomp/cloud69_soft_ps.glsl` (when dump env is set)
 - This page: keep the trial log current after every TV check
 
 ## Related
 
-- GitHub: https://github.com/nsmbu-recomp/nsmbu-recomp/issues/69
+- GitHub: <https://github.com/nsmbu-recomp/nsmbu-recomp/issues/69>
 - Internal resolution presets: [internal-resolution.md](../features/internal-resolution.md)
 - Cemu pack notes: [cemu.md](../modding/cemu.md)

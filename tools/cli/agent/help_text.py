@@ -54,7 +54,7 @@ def build_help():
             "  nsmbu-agent -s play session start --open 1-1 --json",
             "  nsmbu-agent -s play status get --json",
             "  nsmbu-agent -s play player connect 2 --join --json",
-            "  nsmbu-agent -s play py -c 'print(nsmbu.status())'",
+            "  nsmbu-agent py -s play -c 'print(nsmbu.status())'",
             "  nsmbu-agent schema session start --json",
             "",
             "Command help:  nsmbu-agent <group> <command> --help",

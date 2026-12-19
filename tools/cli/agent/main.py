@@ -6,6 +6,10 @@ from .envelope import emit, emit_error
 from .errors import CliError, EXIT_OK, EXIT_USAGE
 from .live import (
     cmd_actors_list,
+    cmd_actors_profile,
+    cmd_boss_demo,
+    cmd_debug_dump,
+    cmd_exchange_send,
     cmd_log_get,
     cmd_overlay_click,
     cmd_overlay_close,
@@ -13,10 +17,14 @@ from .live import (
     cmd_overlay_open,
     cmd_pad_press,
     cmd_pad_stick,
+    cmd_pad_touch,
     cmd_picture_take,
     cmd_place_goto,
     cmd_place_leave,
+    cmd_place_reload,
+    cmd_place_soft_reload,
     cmd_player_connect,
+    cmd_player_damage,
     cmd_player_disconnect,
     cmd_player_list,
     cmd_player_teleport,
@@ -38,6 +46,7 @@ from .scripting import cmd_py, cmd_script_list, cmd_script_run
 class Opts:
     def __init__(self):
         self.session = "default"
+        self.session_given = False
         self.json = False
         self.jsonl = False
         self.fields = None
@@ -74,6 +83,14 @@ class Opts:
         self.pad_player = 1
         self.slot_player = None
         self.join = False
+        self.no_wait = False
+        self.no_restore = False
+        self.inplace = False
+        self.profile = None
+        self.profile_id = None
+        self.phase = None
+        self.skip_land = False
+        self.payload = None
 
 
 def take_globals(argv):
@@ -89,6 +106,7 @@ def take_globals(argv):
             if i + 1 >= len(argv):
                 raise CliError("usage: -s NAME", code="USAGE", exit_code=EXIT_USAGE)
             opts.session = argv[i + 1]
+            opts.session_given = True
             i += 2
             continue
         if arg == "--json":
@@ -176,20 +194,36 @@ def parse_py(opts, args):
         prog="nsmbu-agent py",
         description=COMMANDS["py"].get("summary"),
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="Pass -s NAME before py.  Full list: nsmbu-agent --help",
+        epilog="Pass -s NAME.  Example: nsmbu-agent py -s play FILE",
     )
+    parser.add_argument("-s", "--session", dest="py_session")
     parser.add_argument("-c", dest="code")
     parser.add_argument("file", nargs="?")
+    parser.add_argument("args", nargs=argparse.REMAINDER)
     try:
         parsed = parser.parse_args(args)
     except SystemExit as exc:
         raise CliError(
-            "usage: py -c CODE | py FILE | py -",
+            "usage: py -s NAME -c CODE | py -s NAME FILE | py -s NAME -",
             code="USAGE",
             exit_code=EXIT_USAGE,
         ) from exc
+    if parsed.py_session:
+        if opts.session_given and opts.session != parsed.py_session:
+            raise CliError(
+                "py -s NAME does not match the earlier -s NAME",
+                code="USAGE",
+                exit_code=EXIT_USAGE,
+                suggested_action="Pass one session name.",
+            )
+        opts.session = parsed.py_session
+        opts.session_given = True
     opts.code = parsed.code
     opts.file = parsed.file
+    extra = list(parsed.args or [])
+    if extra and extra[0] == "--":
+        extra = extra[1:]
+    opts.args = extra
     return opts
 
 
@@ -210,6 +244,10 @@ def configure(parser, command):
         parser.add_argument("y", type=float)
         parser.add_argument("--frames", type=int, default=20)
         parser.add_argument("--player", type=int, dest="pad_player", default=1)
+    elif command == "pad.touch":
+        parser.add_argument("x", type=float)
+        parser.add_argument("y", type=float)
+        parser.add_argument("--frames", type=int, default=20)
     elif command == "wait.scene":
         parser.add_argument("scene")
         parser.add_argument("--pack")
@@ -236,10 +274,32 @@ def configure(parser, command):
         parser.add_argument("place")
         parser.add_argument("--area", type=int)
         parser.add_argument("--entrance", type=int)
+    elif command == "place.reload":
+        parser.add_argument("--pack")
+        parser.add_argument("--area", type=int)
+        parser.add_argument("--entrance", type=int)
+        parser.add_argument("--timeout", type=float, default=180)
+        parser.add_argument("--no-wait", action="store_true")
+    elif command == "place.soft-reload":
+        parser.add_argument("--pack")
+        parser.add_argument("--area", type=int)
+        parser.add_argument("--entrance", type=int)
+        parser.add_argument("--timeout", type=float, default=180)
+        parser.add_argument("--inplace", action="store_true")
+        parser.add_argument("--no-restore", action="store_true")
     elif command == "player.teleport":
         parser.add_argument("x", type=float)
         parser.add_argument("y", type=float)
         parser.add_argument("z", type=float, nargs="?")
+    elif command == "player.damage":
+        parser.add_argument("profile", type=int)
+    elif command == "boss.demo":
+        parser.add_argument("--phase", type=int)
+        parser.add_argument("--skip-land", action="store_true")
+    elif command == "actors.profile":
+        parser.add_argument("profile_id", type=int)
+    elif command == "exchange.send":
+        parser.add_argument("payload")
     elif command == "player.connect":
         parser.add_argument("slot_player", type=int, dest="slot_player")
         parser.add_argument("--join", action="store_true")
@@ -260,6 +320,7 @@ def configure(parser, command):
         "place.leave",
         "player.list",
         "script.list",
+        "debug.dump",
     ):
         return
     else:
@@ -297,6 +358,14 @@ HANDLERS = {
     "player.disconnect": cmd_player_disconnect,
     "player.list": cmd_player_list,
     "player.teleport": cmd_player_teleport,
+    "player.damage": cmd_player_damage,
+    "pad.touch": cmd_pad_touch,
+    "debug.dump": cmd_debug_dump,
+    "place.reload": cmd_place_reload,
+    "place.soft-reload": cmd_place_soft_reload,
+    "boss.demo": cmd_boss_demo,
+    "actors.profile": cmd_actors_profile,
+    "exchange.send": cmd_exchange_send,
     "script.list": cmd_script_list,
     "script.run": cmd_script_run,
     "py": cmd_py,

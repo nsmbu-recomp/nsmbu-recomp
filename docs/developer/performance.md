@@ -98,19 +98,20 @@ Linux, Intel Arc + ANV, from 2026-10-13 profiles.
 Use `nsmbu run 1-1` and `NSMBU_STATE_LOAD_AT=700:1` (slot 1) in How to profile for the current NSMBU repro.
 
 `nsmbu bench` opens one game and records a render trace for a named scenario (`nsmbu bench --list`).
-For headless save-state A/B comparisons with interleaved variants, the statistics and orchestration
-helpers live in `tools/bench/bench_lib.py` (unit tests only; not a supported CLI entry point).
-
+For headless save-state A/B comparisons with interleaved variants, the statistics and orchestration helpers live in `tools/bench/bench_lib.py` (unit tests only; not a supported CLI entry point).
 
 ## Metal narrow key report
 
-The before side is `NSMBU_MTL_WIDE_SHADER_KEYS=1`. The after side is the default narrow key.
+The before side is `NSMBU_MTL_WIDE_SHADER_KEYS=1`.
+The after side is the default narrow key.
 `NSMBU_SHADER_CACHE` is the `shaders.bin` file, not a directory.
 Set `NSMBU_HEADSTART=0` and `NSMBU_SYNC_SHADERS=1`.
-Use one Metal binary. Give each side an empty cache file.
+Use one Metal binary.
+Give each side an empty cache file.
 Read the last `[gfx shader key]` line.
 
-This session ran on Linux. `metal_draw.mm` is not in the Linux build.
+This session ran on Linux.
+`metal_draw.mm` is not in the Linux build.
 No Apple build was available, so the cells below are empty.
 Do not fill them from a Vulkan run.
 
@@ -129,7 +130,8 @@ Do not fill them from a Vulkan run.
 
 Checks, also not measured:
 
-- Verify violations on the narrow 1-1 run: not measured. A count above zero fails the change.
+- Verify violations on the narrow 1-1 run: not measured.
+  A count above zero fails the change.
 - Dumped frames: not compared.
 - Old wide-key cache on the narrow key: not replayed.
 
@@ -141,7 +143,7 @@ NSMBU_SHADER_CACHE=$WIDE \
 NSMBU_MTL_WIDE_SHADER_KEYS=1 NSMBU_HEADSTART=0 NSMBU_SYNC_SHADERS=1 \
 NSMBU_STATE_LOAD_AT=700:1 NSMBU_EXIT_AT_FRAME=1100 NSMBU_DUMP_FRAMES=1000 \
 NSMBU_RENDERER_RUNTIME=metal \
-  python3 tools/scripting/headless_boot.py shader-key-wide-11
+  python3 tools/scripting/helpers/headless_boot.py shader-key-wide-11
 ```
 
 `$WIDE` is the wide-key cache file.
@@ -155,10 +157,13 @@ Keep this lead open until both scenes show fewer translations, the pictures matc
 ## Linux shader-compile Fast, 2026-12-04
 
 Host: Linux, Intel Arc B580 (8086:e20b), Vulkan driver 26.3.1.
-Debug binary. `tools/run/profile.py` loads slot 1 at TV frame 700.
+Debug binary.
+`tools/run/profile.py` loads slot 1 at TV frame 700.
 Each side had an empty `NSMBU_VK_SHADER_CACHE` directory and an empty `NSMBU_VK_PIPELINE_CACHE` file.
-`NSMBU_RES_SCALE=1`, hidden windows, audio off. Present cap on this machine is 144 fps.
-Off is `NSMBU_BG_SHADERS=0`. Fast is `NSMBU_BG_SHADERS=fast`.
+`NSMBU_RES_SCALE=1`, hidden windows, audio off.
+Present cap on this machine is 144 fps.
+Off is `NSMBU_BG_SHADERS=0`.
+Fast is `NSMBU_BG_SHADERS=fast`.
 Both processes crashed with signal 11 at guest `02644620` after the frame 840 report, so the window stops there.
 Each side wrote its own log.
 
@@ -172,7 +177,8 @@ File select, still on the 15 title shaders:
 | draws left out | 0 | 9 in 4 frames |
 | budget waits | — | 16 ms, 9 ran out |
 
-Course load. The compile count goes from 15 to 66 on the hitch.
+Course load.
+The compile count goes from 15 to 66 on the hitch.
 
 | | Off | Fast |
 |---|---|---|
@@ -197,10 +203,9 @@ Settled course, frame 840, compile totals unchanged:
 | shader phase | 0.20 ms/frame | 0.21 ms/frame |
 
 Fast cut the shader portion of the course-load hitch from 1201 ms to 469 ms and left out 62 draws.
-The swap was still 1230 ms. Uniform work on that frame rose from 14 ms to 709 ms.
-The 120-frame average stayed about 19 ms. After the hitch both sides sit near 7 ms/frame.
-Late flip and even present were not compared. Even present stays off on Linux unless `NSMBU_INTERP_EVEN_PACING=1`.
-
+The swap was still 1230 ms. Uniform work on that frame rose from 14 ms to 709 ms. The 120-frame average stayed about 19 ms. After the hitch both sides sit near 7 ms/frame.
+Late flip and even present were not compared.
+Even present stays off on Linux unless `NSMBU_INTERP_EVEN_PACING=1`.
 
 ## Crash-recovery saves stop the picture (2026-11-07)
 
@@ -211,7 +216,8 @@ Crash recovery was on (`NSMBU_CRASH_RECOVERY=1` and `nsmbu/states/crash_recovery
 `crashrec::service` in `runtime/src/crash/crashrec.cpp` requests a save every 120 seconds.
 The automatic slots are 101 and 102 (`kAutoBase` is 100).
 `do_save` in `runtime/src/save/savestate.cpp` freezes the guest threads, copies heaps, files, audio, GX2 state, and guest RAM, then thaws the threads.
-The swap gap matches that copy. The disk write runs later on a background thread and does not freeze the picture again.
+The swap gap matches that copy.
+The disk write runs later on a background thread and does not freeze the picture again.
 `flips still pending after 300 ms` is the GX2 drain while the threads stay frozen.
 
 | | World map, after 1-1, ~121 s | Course 1-2, ~242 s |
@@ -220,7 +226,10 @@ The swap gap matches that copy. The disk write runs later on a background thread
 | Next swap | 823.8 ms (swap 19654) | 751.4 ms (swap 39353) |
 | Disk write | 382.4 MB, 1537 ms later | 383.4 MB, 1608 ms later |
 
-Shorter hitches in the same run were shader work. Boot swaps of 97 ms and 67 ms landed while the first shaders loaded. Opening course pack `1-39` took 162 ms and the shader count went from 15 to 66. Swap 32662 took 335 ms while pipeline create time in the running total jumped from 73 ms to 308 ms.
+Shorter hitches in the same run were shader work.
+Boot swaps of 97 ms and 67 ms landed while the first shaders loaded.
+Opening course pack `1-39` took 162 ms and the shader count went from 15 to 66.
+Swap 32662 took 335 ms while pipeline create time in the running total jumped from 73 ms to 308 ms.
 
 ## Ports from the Wind Waker tree
 
@@ -235,18 +244,45 @@ Repeat a change on 1-1 and the world map before you keep it.
 
 These are already in this port:
 
-- Late flip is the default. `NSMBU_VK_READY_FLIP_WAIT=0` or `NSMBU_VK_READY_FLIP_PARK=0` restores the sleep until the next tick. On an M3 Max with 15 ms of extra render work, Wind Waker output rose from about 30 flips/s to about 56, and logic steps from about 15/s to about 28/s. The same machine with no extra load stayed at 59.9 flips/s.
-- The even-present hold (`EvenSchedule` in `runtime/src/hooks/interp_pacing.h`) is on for Android and off elsewhere. `NSMBU_INTERP_EVEN_PACING=0` or `1` overrides that. The hold is one interval after the previous present, minus 1/128 of that interval. A late frame goes out at once, and no frame waits longer than one interval. On a Xiaomi 14, frames shown for two refreshes rose from about 67–76% to about 92–96%. On a Mac with an uneven test load, that share rose from 49% to 88–97%.
-- Shader compile Fast stays off unless `NSMBU_BG_SHADERS=fast`. The Linux measurement is above. On a Mac with empty caches, Wind Waker shader waits fell from 2.1–3.6 s to 0.4–0.5 s per first visit, and Fast omitted about 810 draws across 38 frames. Warm caches omitted none.
-- The narrow Metal key is in `runtime/src/gfx/metal/metal_draw.mm`. On one Wind Waker Outset route with empty caches, translations fell from 5,782 to 572 and `shaders.bin` fell from 6.8 MB to 0.69 MB. An old 82 MB cache still resolved. The NSMBU Mac report above is still empty.
-- Same-state draw runs join one-instance draws that differ only in vertex-shader uniform block addresses (`NSMBU_VK_BATCH_RUNS`, default on). Index runs join consecutive indexed triangle lists and strips (`NSMBU_VK_INDEX_RUNS`, default on). `NSMBU_VK_STATS` logs both. This is separate from `NSMBU_VK_DRAW_BATCH`, which batches submissions.
+- Late flip is the default.
+  `NSMBU_VK_READY_FLIP_WAIT=0` or `NSMBU_VK_READY_FLIP_PARK=0` restores the sleep until the next tick.
+  On an M3 Max with 15 ms of extra render work, Wind Waker output rose from about 30 flips/s to about 56, and logic steps from about 15/s to about 28/s.
+  The same machine with no extra load stayed at 59.9 flips/s.
+- The even-present hold (`EvenSchedule` in `runtime/src/hooks/interp_pacing.h`) is on for Android and off elsewhere.
+  `NSMBU_INTERP_EVEN_PACING=0` or `1` overrides that.
+  The hold is one interval after the previous present, minus 1/128 of that interval.
+  A late frame goes out at once, and no frame waits longer than one interval.
+  On a Xiaomi 14, frames shown for two refreshes rose from about 67–76% to about 92–96%.
+  On a Mac with an uneven test load, that share rose from 49% to 88–97%.
+- Shader compile Fast stays off unless `NSMBU_BG_SHADERS=fast`.
+  The Linux measurement is above.
+  On a Mac with empty caches, Wind Waker shader waits fell from 2.1–3.6 s to 0.4–0.5 s per first visit, and Fast omitted about 810 draws across 38 frames.
+  Warm caches omitted none.
+- The narrow Metal key is in `runtime/src/gfx/metal/metal_draw.mm`.
+  On one Wind Waker Outset route with empty caches, translations fell from 5,782 to 572 and `shaders.bin` fell from 6.8 MB to 0.69 MB.
+  An old 82 MB cache still resolved.
+  The NSMBU Mac report above is still empty.
+- Same-state draw runs join one-instance draws that differ only in vertex-shader uniform block addresses (`NSMBU_VK_BATCH_RUNS`, default on).
+  Index runs join consecutive indexed triangle lists and strips (`NSMBU_VK_INDEX_RUNS`, default on).
+  `NSMBU_VK_STATS` logs both.
+  This is separate from `NSMBU_VK_DRAW_BATCH`, which batches submissions.
 - A direct-mapped cache sits in front of the program-use and variant maps.
-- Window composition can use a plain shader, skip a clear when opaque quads cover the window, and skip a quad a later opaque quad covers (`NSMBU_VK_PRESENT_TRIM`, default on). `0` turns it off.
-- On Mali and PowerVR, a draw whose colour targets are a subset of the open pass stays in that pass (`NSMBU_VK_PASS_SUBSET`). Other GPUs leave it off. `1` forces it on and `0` forces it off.
-- A GPU with no depth clamp uses a vertex-shader variant that clamps depth at the near plane. `NSMBU_VK_FORCE_DEPTH_CLAMP_EMULATION=1` takes that path on a GPU that has the feature. This is the Mali black screen after the first cinematic (#124).
+- Window composition can use a plain shader, skip a clear when opaque quads cover the window, and skip a quad a later opaque quad covers (`NSMBU_VK_PRESENT_TRIM`, default on).
+  `0` turns it off.
+- On Mali and PowerVR, a draw whose colour targets are a subset of the open pass stays in that pass (`NSMBU_VK_PASS_SUBSET`).
+  Other GPUs leave it off.
+  `1` forces it on and `0` forces it off.
+- A GPU with no depth clamp uses a vertex-shader variant that clamps depth at the near plane.
+  `NSMBU_VK_FORCE_DEPTH_CLAMP_EMULATION=1` takes that path on a GPU that has the feature.
+  This is the Mali black screen after the first cinematic (#124).
 - Hint-stat counters in the write watch update only after a report asks for them.
 - On Mac, a pixel shader that writes depth has a second compiled form without that write, used when the pass has no depth buffer.
-- `skip_to`, `slot_step_start`, `wait_after_drop`, and `keep_window` live in `interp_pacing.h` and `runtime/test/interp_pacing_test.cpp` covers them. The course loop still uses `HoldShed`. One logic pass longer than a 60 fps step pauses every in-between frame until eight cheaper passes. Wind Waker instead skips only the in-between frames the deficit needs, which took a machine at about 45 fps from about 23 logic steps/s to about 30. That gain existed because Wind Waker was still drawing the extra frame. `HoldShed` already drops those frames.
+- `skip_to`, `slot_step_start`, `wait_after_drop`, and `keep_window` live in `interp_pacing.h` and `runtime/test/interp_pacing_test.cpp` covers them.
+  The course loop still uses `HoldShed`.
+  One logic pass longer than a 60 fps step pauses every in-between frame until eight cheaper passes.
+  Wind Waker instead skips only the in-between frames the deficit needs, which took a machine at about 45 fps from about 23 logic steps/s to about 30.
+  That gain existed because Wind Waker was still drawing the extra frame.
+  `HoldShed` already drops those frames.
 - The 4-tap audio resample is `runtime/src/hle/ax_resample.h`.
 - The shader crash journal is `runtime/src/gfx/vulkan/compile_journal.h`.
 - Memory trim is `runtime/src/platform/memory_trim.h`.
@@ -256,13 +292,23 @@ These are already in this port:
 
 Leave these in the Wind Waker tree:
 
-- The sun depth peek. NSMBU has no matching read.
-- CPU vertex conversion (`WWHD_VK_CPU_VERTICES`). That path is a driver diagnostic.
-- A 40 fps mode as a replacement for the current ladder. This port offers 30, 60, 120, 144, 165, 240, and a custom cap from 60 to 1000. Add 40 fps later if a 40 Hz or 80 Hz panel needs even refresh counts.
-- The surface interval index. Wind Waker measured invalidation under 0.30 ms per frame and skipped the index. This port already uses a sorted range list.
-- A submission pool of eight. The measurement kept four, in `runtime/src/gfx/vulkan/backend.h`. Eight slots added memory and did not raise the frame rate.
-- True 60 fps, cloth, and effect interpolation. Those hooks are Wind Waker actors.
-- The Windows ARM thread sampler. Pull `thread_sampler.cpp` when an ARM Windows machine is the profile target.
+- The sun depth peek.
+  NSMBU has no matching read.
+- CPU vertex conversion (`WWHD_VK_CPU_VERTICES`).
+  That path is a driver diagnostic.
+- A 40 fps mode as a replacement for the current ladder.
+  This port offers 30, 60, 120, 144, 165, 240, and a custom cap from 60 to 1000.
+  Add 40 fps later if a 40 Hz or 80 Hz panel needs even refresh counts.
+- The surface interval index.
+  Wind Waker measured invalidation under 0.30 ms per frame and skipped the index.
+  This port already uses a sorted range list.
+- A submission pool of eight.
+  The measurement kept four, in `runtime/src/gfx/vulkan/backend.h`.
+  Eight slots added memory and did not raise the frame rate.
+- True 60 fps, cloth, and effect interpolation.
+  Those hooks are Wind Waker actors.
+- The Windows ARM thread sampler.
+  Pull `thread_sampler.cpp` when an ARM Windows machine is the profile target.
 - Toon clouds (`runtime/src/gfx/vulkan/clouds.cpp`).
   Course clouds are guest shaders.
   Issue #69 is already fixed on main.
@@ -284,13 +330,27 @@ They run on the TV scene after FXAA and before the HUD.
 
 Still gated:
 
-- Dynamic resolution (`vendor/ZeldaWWHDRecomp/runtime/src/dynres.h`) lowers the internal scale while the GPU misses the frame rate. The floor is 75% or 50% of the chosen scale. The default is off. Neighbor scales stay allocated, about 35–55 MB at 1x. Add it only for a GPU-bound scene. A CPU-bound 1x replay must stay at the chosen scale.
+- Dynamic resolution (`vendor/ZeldaWWHDRecomp/runtime/src/dynres.h`) lowers the internal scale while the GPU misses the frame rate.
+  The floor is 75% or 50% of the chosen scale.
+  The default is off.
+  Neighbor scales stay allocated, about 35–55 MB at 1x.
+  Add it only for a GPU-bound scene.
+  A CPU-bound 1x replay must stay at the chosen scale.
   Include the Wind Waker #728 view rule in that port.
   Issue #109 is one candidate scene.
-- Recording Vulkan on a second thread (`record_worker.h`) moves `vkCmd*` calls off the render thread. The header defaults off. On a Xiaomi 14 the typical frame was about 0.6 ms faster and the slowest 1% of frames were about 3 ms slower. Port it only after a phone profile shows the render thread inside Vulkan recording. `NSMBU_VK_RECORD_WORKER=1` is the override to measure.
-- The texture budget (`texture_budget.h`) releases images the GPU has not sampled recently. The goal is GPU memory on a phone. It is not a frame-time cut. A desktop 1-1 run should not release a texture the next frame samples.
+- Recording Vulkan on a second thread (`record_worker.h`) moves `vkCmd*` calls off the render thread.
+  The header defaults off.
+  On a Xiaomi 14 the typical frame was about 0.6 ms faster and the slowest 1% of frames were about 3 ms slower.
+  Port it only after a phone profile shows the render thread inside Vulkan recording.
+  `NSMBU_VK_RECORD_WORKER=1` is the override to measure.
+- The texture budget (`texture_budget.h`) releases images the GPU has not sampled recently.
+  The goal is GPU memory on a phone.
+  It is not a frame-time cut.
+  A desktop 1-1 run should not release a texture the next frame samples.
 
-To check a pacing or renderer port, use one Release binary, a warm shader cache, and validation off. Run three times per side and keep the median. `[prof]` frame time can swing about 20% between single runs.
+To check a pacing or renderer port, use one Release binary, a warm shader cache, and validation off.
+Run three times per side and keep the median.
+`[prof]` frame time can swing about 20% between single runs.
 
 1. `nsmbu test replay-1-1` must report `player state matched`.
 2. Uncapped `nsmbu replay 1-1` at 1x and at 2x, with immediate present.
@@ -300,65 +360,42 @@ To check a pacing or renderer port, use one Release binary, a warm shader cache,
 
 ## CPU texture decode fast path and parallel save states (2026-10-12)
 
-`perf` (Linux, after `sysctl kernel.perf_event_paranoid=1`) on the slot 3 stage with all-draw phase
-sampling (`render_prof.cpp` now samples every draw op; regs keep the 1-in-64 mask) showed the GX2
-render thread burning ~45% of its samples in
-`LatteAddrLib::ComputeSurfaceAddrFromCoordMacroTiledCached` with ~13% in `gfxvk::upload_surface`
-plus xxHash and page faults. `NSMBU_UPLOAD_PROFILE=1` traced it to two CPU-written surfaces that the
-game rewrites every frame (2048x512 RGBA8, 4.0 MiB, and a 2048x512, 1.33 MiB mip chain,
-`TM_2D_TILED_THIN1`), so `decode_level` re-swizzled ~5.4 MiB per frame through the per-texel address
-math and the game paced at 46-52 logic steps/s.
+`perf` (Linux, after `sysctl kernel.perf_event_paranoid=1`) on the slot 3 stage with all-draw phase sampling (`render_prof.cpp` now samples every draw op; regs keep the 1-in-64 mask) showed the GX2 render thread burning ~45% of its samples in `LatteAddrLib::ComputeSurfaceAddrFromCoordMacroTiledCached` with ~13% in `gfxvk::upload_surface` plus xxHash and page faults.
+`NSMBU_UPLOAD_PROFILE=1` traced it to two CPU-written surfaces that the game rewrites every frame (2048x512 RGBA8, 4.0 MiB, and a 2048x512, 1.33 MiB mip chain, `TM_2D_TILED_THIN1`), so `decode_level` re-swizzled ~5.4 MiB per frame through the per-texel address math and the game paced at 46-52 logic steps/s.
 
-The Vulkan decode now has two fast paths in `decode_level_fast` (surfaces.cpp), ported from Cemu's
-`AddrLibFastDecode.h` pattern. `TM_2D_TILED_THIN1` maps each 8x8 micro tile with one cached
-`ComputeSurfaceAddrFromCoordMacroTiledCached` call for the tile base and the precomputed
-`microTilePixelIndexTable` for the in-tile permutation (with the >> 3 in-tile scramble for bpp > 32);
-`TM_LINEAR_ALIGNED` walks rows directly. mip levels whose xxHash matches the stored per-level hash are
-not re-uploaded, so a mip chain that only changes its top level skips the other eleven levels.
-`NSMBU_DECODE_CHECK=1` runs both decoders and aborts on any difference; it stayed silent over a full
-21 s in-stage run, and `--renderer-smoke` plus the 49 ctest suites pass.
+The Vulkan decode now has two fast paths in `decode_level_fast` (surfaces.cpp), ported from Cemu's `AddrLibFastDecode.h` pattern.
+`TM_2D_TILED_THIN1` maps each 8x8 micro tile with one cached `ComputeSurfaceAddrFromCoordMacroTiledCached` call for the tile base and the precomputed `microTilePixelIndexTable` for the in-tile permutation (with the >> 3 in-tile scramble for bpp > 32); `TM_LINEAR_ALIGNED` walks rows directly. mip levels whose xxHash matches the stored per-level hash are not re-uploaded, so a mip chain that only changes its top level skips the other eleven levels.
+`NSMBU_DECODE_CHECK=1` runs both decoders and aborts on any difference; it stayed silent over a full 21 s in-stage run, and `--renderer-smoke` plus the 49 ctest suites pass.
 
-Slot 3 in stage (Linux, 16 cores, RelWithDebInfo): lock 60.0 logic steps/s (was 46-52), frame
-16.68 ms (was 20.4-21.7), render-thread CPU 6.6 ms/frame (was 9.9-10.0), draw op 6.0 ms/frame
-(was 9.4), texture phase 5.2 ms/frame (was 8.6), game-thread `DrawDone` wait 5.7 ms/frame
-(was 12.9). Save states now win from the parallel capture/restore/memory walk and Linux `mincore`
-page tracking in `state_memory.h`/`platform/host.h`: restore 262 to 70-85 ms, capture inside the
-440-790 ms range with the game frozen. `NSMBU_STATE_RESIDENT_OFF=1` keeps the old per-call
-`memory_touched` behavior for comparison.
+Slot 3 in stage (Linux, 16 cores, RelWithDebInfo): lock 60.0 logic steps/s (was 46-52), frame 16.68 ms (was 20.4-21.7), render-thread CPU 6.6 ms/frame (was 9.9-10.0), draw op 6.0 ms/frame (was 9.4), texture phase 5.2 ms/frame (was 8.6), game-thread `DrawDone` wait 5.7 ms/frame (was 12.9).
+Save states now win from the parallel capture/restore/memory walk and Linux `mincore` page tracking in `state_memory.h`/`platform/host.h`: restore 262 to 70-85 ms, capture inside the 440-790 ms range with the game frozen.
+`NSMBU_STATE_RESIDENT_OFF=1` keeps the old per-call `memory_touched` behavior for comparison.
 
 ## Per-mip xxHash reuse on full checks (2026-10-13)
 
-After the register-path work, `nsmbu perf` on 1-1 still spent most GX2 render draw time in the
-**textures** phase (`XXH3_hashLong_64b_default`, `decode_level_fast`, memcpy, upload).
-Decode already skipped mips whose per-level hash matched; a dirty full check still **re-hashed every
-level** before that decision.
+After the register-path work, `nsmbu perf` on 1-1 still spent most GX2 render draw time in the **textures** phase (`XXH3_hashLong_64b_default`, `decode_level_fast`, memcpy, upload).
+Decode already skipped mips whose per-level hash matched; a dirty full check still **re-hashed every level** before that decision.
 
-Vulkan `upload_surface` (`surfaces.cpp`) now reuses stored `levelHash[level]` when write-watch is
-active, the surface is not `dirty`, the level already has a valid hash, and no guest page in that
-level was written since the prior `watchStamp` (captured before `arm()`). The combined `contentHash`
-is still the same FNV mix over per-level hashes; only xxHash work is skipped on stable mips.
-Single-level surfaces that rewrite every frame still hash in full. `ctest` `write_watch` passes.
+Vulkan `upload_surface` (`surfaces.cpp`) now reuses stored `levelHash[level]` when write-watch is active, the surface is not `dirty`, the level already has a valid hash, and no guest page in that level was written since the prior `watchStamp` (captured before `arm()`).
+The combined `contentHash` is still the same FNV mix over per-level hashes; only xxHash work is skipped on stable mips.
+Single-level surfaces that rewrite every frame still hash in full.
+`ctest` `write_watch` passes.
 
 ## Register-state memo and write-watch clock (2026-10-13)
 
 Linux, Intel Arc B580, i5-12600KF (Alder Lake hybrid).
-`nsmbu perf` on the fixed 1-1 scene (`nsmbu/states/slot1.bin`, TV frame 700, exit 1100, 25 s
-`perf record` at 997 Hz, `-e cycles:u`, DWARF stacks).
-The pre-change record and the record with the fixes below were kept apart;
-`build/nsmbu` was unchanged between each record and `perf report`.
+`nsmbu perf` on the fixed 1-1 scene (`nsmbu/states/slot1.bin`, TV frame 700, exit 1100, 25 s `perf record` at 997 Hz, `-e cycles:u`, DWARF stacks).
+The pre-change record and the record with the fixes below were kept apart; `build/nsmbu` was unchanged between each record and `perf report`.
 
 `perf` on hybrid Intel CPUs records both `cpu_atom/cycles/u` and `cpu_core/cycles/u`.
-The cycle table uses the **P-core** column (`cpu_core`) from `perf report --group` with
-`--no-children`, summing every row for that symbol (all threads).
+The cycle table uses the **P-core** column (`cpu_core`) from `perf report --group` with `--no-children`, summing every row for that symbol (all threads).
 
 Two changes in the per-frame register stream:
 
-- **`gx2::shader_irrelevant`** (`gx2_core.cpp`) answers from a 64 KiB bool table built once on
-  first use from the unchanged predicate (`raw_shader_irrelevant`), instead of three range walks
-  and a modulo per register word. Indices past `kNumRegs` still return false.
-- **Write-watch sequence** (`write_watch.cpp`): `g_seq` always advanced in lockstep with `g_clock`
-  (one bump per write fault, host write, or hint), so `write_seq()` now returns `g_clock - 1` and
-  each hint, fault, and host write does one atomic RMW instead of two. Page stamping is unchanged.
+- **`gx2::shader_irrelevant`** (`gx2_core.cpp`) answers from a 64 KiB bool table built once on first use from the unchanged predicate (`raw_shader_irrelevant`), instead of three range walks and a modulo per register word.
+  Indices past `kNumRegs` still return false.
+- **Write-watch sequence** (`write_watch.cpp`): `g_seq` always advanced in lockstep with `g_clock` (one bump per write fault, host write, or hint), so `write_seq()` now returns `g_clock - 1` and each hint, fault, and host write does one atomic RMW instead of two.
+  Page stamping is unchanged.
 
 `tools/run/perf.py` passes `--call-graph none` for the flat report (perf 7.0 removed
 `--no-callchains`).
@@ -384,10 +421,8 @@ Matched `[prof]` window at TV frame 1080 (120 frames, 59.9 swaps/s, 13,004 regis
 | render-thread in ops ms/frame | 9.97 | 5.32 |
 | game-thread `DrawDone` wait ms/frame | 8.71 | 4.29 |
 
-At similar register volumes earlier in the run (~8.3–12.5k writes/frame), regs ms per 1000 writes
-fell about 45–50% (for example 0.42 ms at 8,348 writes to 0.21 ms at 8,348).
-Frame time stayed at the vsync ceiling; the gain is lower render-thread op time and more
-`DrawDone` headroom, not higher swaps/s on this scene.
+At similar register volumes earlier in the run (~8.3–12.5k writes/frame), regs ms per 1000 writes fell about 45–50% (for example 0.42 ms at 8,348 writes to 0.21 ms at 8,348).
+Frame time stayed at the vsync ceiling; the gain is lower render-thread op time and more `DrawDone` headroom, not higher swaps/s on this scene.
 
 ## Partial upload of the 1-1 CPU texture (2026-10-17)
 
@@ -474,24 +509,15 @@ The capped replay behaves as before: both builds stop at the same divergence, st
 
 ## Texture change detection (2026-10-06)
 
-The renderers used to re-hash a CPU texture in full only when it was new, invalidated by an exact
-GX2Invalidate range, or every 64 frames (phased by frame and address); in between they compared 256
-sampled words (Metal: of the base level only). The game changes textures in place without announcing
-it, so a change between the samples showed up to 63 frames late, and two runs reaching the same scene
-at different frame counts could render it differently.
+The renderers used to re-hash a CPU texture in full only when it was new, invalidated by an exact GX2Invalidate range, or every 64 frames (phased by frame and address); in between they compared 256 sampled words (Metal: of the base level only).
+The game changes textures in place without announcing it, so a change between the samples showed up to 63 frames late, and two runs reaching the same scene at different frame counts could render it differently.
 
-Now both renderers use page write tracking (`runtime/src/core/write_watch.cpp`): each full check
-write-protects the host pages of all the texture's levels and records a stamp; the first CPU write to
-such a page faults once, the handler stamps the page and makes it writable. A lookup re-hashes (every
-byte, every level, xxHash) only when a page carries a newer stamp, or when the game signalled a change
-(GX2Invalidate on the range, GX2CopySurface into it, a loaded save state). Unchanged textures cost a
-stamp comparison per page and no hashing. Kernel writes into guest memory (FSReadFile's `fread`)
-are bracketed with `wwatch::HostWrite`, since a protected page would make the read fail with EFAULT
-instead of faulting. The sampled check remains only for hosts where page protection is unavailable.
-The 300-frame `[gfx]` report (Metal) and the `[vulkan textures]` line (`NSMBU_VK_CPU_ONLY_STATS=1`) show
-full checks, hashed bytes (Metal), uploads, page write faults and pages protected;
-`NSMBU_LOG_TEXCHECK=1` (Metal) logs which textures were re-checked because of a write.
-
+Now both renderers use page write tracking (`runtime/src/core/write_watch.cpp`): each full check write-protects the host pages of all the texture's levels and records a stamp; the first CPU write to such a page faults once, the handler stamps the page and makes it writable.
+A lookup re-hashes (every byte, every level, xxHash) only when a page carries a newer stamp, or when the game signalled a change (GX2Invalidate on the range, GX2CopySurface into it, a loaded save state).
+Unchanged textures cost a stamp comparison per page and no hashing.
+Kernel writes into guest memory (FSReadFile's `fread`) are bracketed with `wwatch::HostWrite`, since a protected page would make the read fail with EFAULT instead of faulting.
+The sampled check remains only for hosts where page protection is unavailable.
+The 300-frame `[gfx]` report (Metal) and the `[vulkan textures]` line (`NSMBU_VK_CPU_ONLY_STATS=1`) show full checks, hashed bytes (Metal), uploads, page write faults and pages protected; `NSMBU_LOG_TEXCHECK=1` (Metal) logs which textures were re-checked because of a write.
 
 ## Guest register reloads after calls (2026-10-21)
 
@@ -637,16 +663,13 @@ The first of those three also had the sampler attached.
 - Shader lookup: 0.10 ms before, 0.09 ms after.
 
 The three after runs were 0.88, 0.92, and 0.95 ms/frame.
-Register time was 0.27, 0.27, and 0.28 ms.
-`build/release/nsmbu --renderer-smoke` passed.
+Register time was 0.27, 0.27, and 0.28 ms. `build/release/nsmbu --renderer-smoke` passed.
 
 A later count on the same replay, through TV frame 3600, showed 23.5 million register packets.
 19.7 million matched the register file already.
 18.7 million were a single word.
 Returning from `apply_regs` on that one-word match, and mapping vertex semantic ids through a 256-entry table, left frame time in the same band.
-Two runs were 0.88 ms and 0.92 ms.
-Skipping the apply call from the display-list walker, while the value compare still ran, cut the timed register bucket from 0.27 ms to 0.14 ms and left frame time at 0.92 ms and 0.94 ms.
-That walker skip is not in the tree.
+Two runs were 0.88 ms and 0.92 ms. Skipping the apply call from the display-list walker, while the value compare still ran, cut the timed register bucket from 0.27 ms to 0.14 ms and left frame time at 0.92 ms and 0.94 ms. That walker skip is not in the tree.
 The timed bucket had moved, and the frame had not.
 
 ## Hidden GamePad picture (2026-11-03)

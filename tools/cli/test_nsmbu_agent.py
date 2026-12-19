@@ -55,6 +55,10 @@ class JsonEnvelope(unittest.TestCase):
         self.assertIsNone(payload["error"])
         self.assertIn("status.get", payload["data"]["commands"])
         self.assertIn("player.connect", payload["data"]["commands"])
+        self.assertIn("debug.dump", payload["data"]["commands"])
+        self.assertIn("pad.touch", payload["data"]["commands"])
+        self.assertIn("place.reload", payload["data"]["commands"])
+        self.assertIn("actors.profile", payload["data"]["commands"])
         self.assertEqual(payload["meta"]["nextCursor"], None)
 
     def test_request_id_is_echoed(self):
@@ -116,25 +120,36 @@ class ScriptAndPy(unittest.TestCase):
         proc = run_cli("script", "list", "--json")
         self.assertEqual(proc.returncode, 0)
         payload = json.loads(proc.stdout)
-        self.assertIn("status.py", payload["data"])
+        self.assertIn("checks/status.py", payload["data"])
+        self.assertNotIn("tests/test_nsmbu.py", payload["data"])
         self.assertNotIn("test_nsmbu.py", payload["data"])
 
     def test_script_run_rejects_paths_outside_scripting(self):
-        proc = run_cli("script", "run", "/tmp/nope.py")
+        proc = run_cli("-s", SESSION, "script", "run", "/tmp/nope.py")
         self.assertEqual(proc.returncode, 2)
         self.assertIn("tools/scripting", proc.stderr)
 
     def test_script_run_rejects_missing_file(self):
-        proc = run_cli("script", "run", "does-not-exist.py")
+        proc = run_cli("-s", SESSION, "script", "run", "does-not-exist.py")
         self.assertEqual(proc.returncode, 2)
         self.assertIn("script not found", proc.stderr)
 
+    def test_py_requires_session_name(self):
+        proc = run_cli("py", "-c", "print(nsmbu.name())")
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("needs -s NAME", proc.stderr)
+
     def test_py_c_prints_and_binds_session(self):
-        proc = run_cli("-s", SESSION, "py", "-c", "print(nsmbu.current().name)", "--json")
+        proc = run_cli("-s", SESSION, "py", "-c", "print(nsmbu.name())", "--json")
         self.assertEqual(proc.returncode, 0)
         payload = json.loads(proc.stdout)
         self.assertEqual(payload["data"]["stdout"].strip(), SESSION)
         self.assertEqual(payload["data"]["session"], SESSION)
+
+    def test_py_accepts_session_after_py(self):
+        proc = run_cli("py", "-s", SESSION, "-c", "print(nsmbu.name())")
+        self.assertEqual(proc.returncode, 0)
+        self.assertEqual(proc.stdout.strip(), SESSION)
 
     def test_py_does_not_inject_bare_open(self):
         proc = run_cli("-s", SESSION, "py", "-c", "print(open.__name__)")
@@ -145,6 +160,51 @@ class ScriptAndPy(unittest.TestCase):
         proc = run_cli("-s", SESSION, "py", "-", stdin="print('stdin-ok')\n")
         self.assertEqual(proc.returncode, 0)
         self.assertEqual(proc.stdout.strip(), "stdin-ok")
+
+    def test_py_imports_shared_nsmbu_from_cli(self):
+        proc = run_cli(
+            "-s",
+            SESSION,
+            "py",
+            "-c",
+            "print(nsmbu.PACKAGE_DIR)",
+            "--json",
+        )
+        self.assertEqual(proc.returncode, 0)
+        payload = json.loads(proc.stdout)
+        self.assertTrue(
+            payload["data"]["stdout"].strip().endswith(os.path.join("tools", "cli", "nsmbu"))
+        )
+
+
+class CatalogAndUsage(unittest.TestCase):
+    def test_actors_profile_goomba(self):
+        proc = run_cli("actors", "profile", "467", "--json")
+        self.assertEqual(proc.returncode, 0)
+        payload = json.loads(proc.stdout)
+        self.assertTrue(payload["ok"])
+        self.assertEqual(payload["data"]["id"], 467)
+        self.assertEqual(payload["data"]["name"], "Goomba")
+
+    def test_actors_profile_unknown_exits_not_found(self):
+        proc = run_cli("actors", "profile", "99999", "--json")
+        self.assertEqual(proc.returncode, 4)
+        payload = json.loads(proc.stdout)
+        self.assertEqual(payload["error"]["code"], "NOT_FOUND")
+
+    def test_exchange_send_rejects_bad_json(self):
+        proc = run_cli("-s", SESSION, "exchange", "send", "not-json", "--json")
+        self.assertEqual(proc.returncode, 2)
+        payload = json.loads(proc.stdout)
+        self.assertEqual(payload["error"]["code"], "USAGE")
+
+    def test_help_lists_shared_commands(self):
+        proc = run_cli("--help")
+        self.assertEqual(proc.returncode, 0)
+        self.assertIn("debug dump", proc.stdout)
+        self.assertIn("pad touch", proc.stdout)
+        self.assertIn("place reload", proc.stdout)
+        self.assertIn("actors profile", proc.stdout)
 
 
 class InstallAgent(unittest.TestCase):

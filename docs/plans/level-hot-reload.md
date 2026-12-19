@@ -40,11 +40,12 @@ Why this works with current code:
 - `Scene.load_pack` already leaves the live course and re-enters it.
 - Scripting already has `leave_course` and pack open in `runtime/src/mods/sdk/nsmbu.cpp`.
 
-Script surface for v1: `session.reload_pack()` in `tools/scripting/nsmbu`.
+Script surface for v1: `nsmbu.reload_pack()` in `tools/cli/nsmbu`.
+The CLI form is `nsmbu-agent -s NAME place reload`.
 It leaves the live course, waits until the course is gone, then `goto`s the same pack.
 When omitted, it keeps `course_file` and `entrance` from status.
 World position snap after re-enter stays a later nicety.
-Smoke: `python tools/scripting/reload_pack_smoke.py -s reload`.
+Smoke: `nsmbu-agent py -s reload reload/reload_pack_smoke.py`.
 Challenge mode and `ChallengeResCacheMgr` stay out of scope for v1.
 
 ## Phase 2: soft reload
@@ -53,14 +54,14 @@ Goal: reload inner `courseN.bin` / bgdat layers into live `CourseDataFile` slots
 
 ### Phase 2a (shipped)
 
-`session.soft_reload()` re-enters the pack like `reload_pack`, then teleports Mario back to the pre-reload pose.
+`nsmbu.soft_reload()` re-enters the pack like `reload_pack`, then teleports Mario back to the pre-reload pose.
 It still destroys `CourseTask` through leave/re-enter.
 Use it when an edited `.szs` must load and Mario should stay near the edit point.
-Smoke: `python tools/scripting/soft_reload_smoke.py -s softreload`.
+Smoke: `nsmbu-agent py -s softreload reload/soft_reload_smoke.py`.
 
 ### Phase 2b (in-place, decomp-gated)
 
-Host path: `session.soft_reload(inplace=True)` / guest cmd `soft_reload_inplace`.
+Host path: `nsmbu.soft_reload(inplace=True)` / guest cmd `soft_reload_inplace`.
 It keeps `CourseTask` / `AreaTask` and runs:
 
 1. Host-read `course_res_pack/<pack>.szs`, Yaz0+SARC extract `course/courseN.bin`, `guest_alloc` on the Bg flat-owning heap, `CourseDataFile::parse` (`0x0269972C`) per slot
@@ -76,8 +77,8 @@ Retail packs nest those bins under a pack-named inner SARC; some edited packs pu
 With `param == 0`, `clearTables_` resolves the current heap via `0x02A0D554` on HeapMgr `0x101E8040`; that is often null on the scripting `guest_call` thread, so alloc returns 0 and the zero-loop stores to EA 0.
 Nested grid block buffers still leak until a grid dtor exists.
 Nested ResMgr tree holders and bgdat layers may stay stale when `isArchiveResLoaded` is true.
-Smoke: `python tools/scripting/soft_reload_inplace_smoke.py -s softreload2b`.
-Modified-pack demo: `python tools/scripting/soft_reload_modified_demo.py -s reloadmod`.
+Smoke: `nsmbu-agent py -s softreload2b reload/soft_reload_inplace_smoke.py`.
+Modified-pack demo: `nsmbu-agent py -s reloadmod reload/soft_reload_modified_demo.py`.
 
 Still open before a finished in-place product:
 
@@ -95,7 +96,7 @@ Do not call `ResMgr::loadCourseResPack` from a mod without the `setCourse_Story`
   A holder on a persistent heap leaves a stale archive.
 - `Profile::loadResource` loads `actor/<name>.szs`.
   An actor archive already loaded from the course pack wins on the same key.
-- `mods::content` fixes replacement paths for the session.
+- `mods::content` fixes replacement paths for the nsmbu.
   Mapped file bytes are re-read when the guest reopens the file.
 - Title demo and other paths with no live `AreaTask` reject `leave_course`.
 - Challenge cache can keep a course archive loaded across a leave that would clear a story course heap.

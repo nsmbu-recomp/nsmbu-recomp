@@ -5,6 +5,7 @@ Use a place keyword when you mean a menu or the overworld.
 Full API detail is in the [scripting skill](../../../.cursor/skills/scripting/SKILL.md) and [commands.md](../../developer/commands.md).
 One-shot live control is `python3 tools/cli/nsmbu_agent.py` ([nsmbu-agent skill](../../../.cursor/skills/nsmbu-agent/SKILL.md)).
 `just install-agent` writes `nsmbu-agent` to `~/.local/bin`.
+The CLI and the scripts share the `nsmbu` library in `tools/cli/nsmbu`.
 
 | Topic | Page |
 | --- | --- |
@@ -28,10 +29,9 @@ One-shot live control is `python3 tools/cli/nsmbu_agent.py` ([nsmbu-agent skill]
 ```python
 import nsmbu
 
-session = nsmbu.session("play")
-session.open("1-1")
-# Or: python tools/scripting/wait_scene.py -s play CourseTask 1-1
-print(session.status().pack)  # 1-1
+nsmbu.open("1-1")
+# Or: nsmbu-agent py -s play checks/wait_scene.py -- CourseTask 1-1
+print(nsmbu.status().pack)  # 1-1
 ```
 
 ```python
@@ -44,8 +44,8 @@ print(nsmbu.status().pack)  # 1-1
 Launch from the shell with the same token:
 
 ```bash
-python tools/scripting/status.py -s play 1-1
-python3 tools/cli/nsmbu_agent.py -s play session start --open 1-1
+nsmbu-agent py -s play checks/status.py -- 1-1
+nsmbu-agent -s play session start --open 1-1
 nsmbu run -- --open 1-1
 ```
 
@@ -58,8 +58,8 @@ A pack can ship up to four area files (`course1.bin` … `course4.bin`) and many
 Pass `area` (1–4) and `entrance` (NextGoto id) to start inside one of them:
 
 ```python
-session.open("8-43", area=3, entrance=11)   # cold boot
-session.goto("8-43", area=3, entrance=11)   # already listening
+nsmbu.open("8-43", area=3, entrance=11)   # cold boot
+nsmbu.goto("8-43", area=3, entrance=11)   # already listening
 ```
 
 Shell form for the game binary:
@@ -77,9 +77,9 @@ Full tables (including every `8-43` area and entrance), status-field naming, and
 When the debug game is already listening on a session, move in place:
 
 ```python
-session.goto("2-1")   # Stone-Eye Zone
-session.goto("map")   # overworld for the current save file
-session.goto("title")
+nsmbu.goto("2-1")   # Stone-Eye Zone
+nsmbu.goto("map")   # overworld for the current save file
+nsmbu.goto("title")
 ```
 
 `goto` accepts:
@@ -102,33 +102,33 @@ World is `1` through `9` for story archives.
 After you replace `course_res_pack/<pack>.szs` on disk, reload without quitting the process:
 
 ```python
-session.reload_pack()                 # current status.pack
-session.reload_pack("1-1")            # explicit pack
-session.reload_pack(area=2, entrance=5)
+nsmbu.reload_pack()                 # current status.pack
+nsmbu.reload_pack("1-1")            # explicit pack
+nsmbu.reload_pack(area=2, entrance=5)
 ```
 
 That is Phase 1 hot reload: leave the course, wait until it is gone, then `goto` the pack again.
 Host file opens see the new bytes.
 Course-heap teardown drops archive holders.
 When `area` / `entrance` are omitted, the call keeps `course_file` and `entrance` from status.
-Smoke: `python tools/scripting/reload_pack_smoke.py -s reload`.
+Smoke: `nsmbu-agent py -s reload reload/reload_pack_smoke.py`.
 
 Phase 2a restores Mario's world pose after that re-enter:
 
 ```python
-session.soft_reload()
+nsmbu.soft_reload()
 ```
 
 Phase 2b keeps `CourseTask` and reloads the live course pack in place:
 
 ```python
-session.soft_reload(inplace=True)
+nsmbu.soft_reload(inplace=True)
 ```
 
 It host-injects `courseN.bin` from the live `course_res_pack/<pack>.szs`, destroys non-player actors, rebuilds Bg tables, and re-runs MapActor area-enter.
 Nested ResMgr tree holders and bgdat layers may stay stale.
-Smoke: `python tools/scripting/soft_reload_inplace_smoke.py -s softreload2b`.
-Modified-pack demo: `python tools/scripting/soft_reload_modified_demo.py -s reloadmod`.
+Smoke: `nsmbu-agent py -s softreload2b reload/soft_reload_inplace_smoke.py`.
+Modified-pack demo: `nsmbu-agent py -s reloadmod reload/soft_reload_modified_demo.py`.
 Design notes: [level hot reload](../../plans/level-hot-reload.md).
 
 ## Teleport in a course
@@ -136,8 +136,8 @@ Design notes: [level hot reload](../../plans/level-hot-reload.md).
 Snap Mario to world coordinates from `status().player`:
 
 ```python
-session.teleport(1000, -200)       # keep current z
-session.teleport(1000, -200, 0)    # set x, y, z
+nsmbu.teleport(1000, -200)       # keep current z
+nsmbu.teleport(1000, -200, 0)    # set x, y, z
 ```
 
 Turn on **Noclip** before a mid-air snap so gravity does not drop him.
@@ -172,7 +172,7 @@ This is separate from save-state slot numbers `1` through `5`.
 ## Leave a course
 
 `nsmbu.leave()` exits to the map without walking the pause menu.
-Saved menu walks are `tools/scripting/map_exit_walk.py` and `map_exit_open.py`.
+Saved menu walks are `tools/scripting/checks/map_exit_walk.py` and `checks/map_exit_open.py`.
 See [map-play.md](../world/map-play.md) and [script-checks.md](script-checks.md).
 
 ## Name lookup

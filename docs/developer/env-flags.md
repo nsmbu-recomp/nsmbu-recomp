@@ -4,7 +4,8 @@ Catalog of every `NSMBU_*` **flag** in `runtime/src/core/env.h`.
 A flag is on when the variable is set to a non-zero value (Settings → Debug uses `1`).
 Value variables (paths, numbers, timelines) are not listed here; see [env.md](env.md).
 
-Restart the game after a change. Names set in the shell or installer at launch stay locked for that run.
+Restart the game after a change.
+Names set in the shell or installer at launch stay locked for that run.
 See the [Debug tab](env.md#debug-tab) section for how choices are saved under `dbg.*` in `settings.ini`.
 
 ## Player-facing shortcuts
@@ -33,7 +34,8 @@ Paths, profiling, and thread policy for this process.
 
 ## Display
 
-Windows, aspect, and graphics overrides. Many mirror Settings → Graphics or Display.
+Windows, aspect, and graphics overrides.
+Many mirror Settings → Graphics or Display.
 
 | Variable | Debug label | Effect |
 | --- | --- | --- |
@@ -106,7 +108,8 @@ Screenshots and frame dumps for compare runs.
 
 ## Shaders
 
-Shader compile, logging, and render-thread behavior. Several log flags duplicate Settings → Debug → Logs.
+Shader compile, logging, and render-thread behavior.
+Several log flags duplicate Settings → Debug → Logs.
 
 | Variable | Debug label | Effect |
 | --- | --- | --- |
@@ -187,7 +190,8 @@ Guest tracing, watches, and scheduler probes.
 
 ## Tests
 
-Automation hooks (`NSMBU_TEST_*`). Hidden on Settings → Debug until you turn on **Show automation variables**.
+Automation hooks (`NSMBU_TEST_*`).
+Hidden on Settings → Debug until you turn on **Show automation variables**.
 
 | Variable | Debug label | Effect |
 | --- | --- | --- |
@@ -196,7 +200,7 @@ Automation hooks (`NSMBU_TEST_*`). Hidden on Settings → Debug until you turn o
 | `NSMBU_TEST_DEBUG` | Test debug | Enables extra `[test]` logging for harness-driven runs. |
 | `NSMBU_TEST_FIXED_SEED` | Fixed test seed | Resets scripted input timelines from the align TV frame (see [Compare two scripted runs](automation.md#compare-two-scripted-runs)). |
 | `NSMBU_TEST_HOST_CRASH` | Crash in the host | Crashes the host deliberately after startup (automation only; can quit). *(can quit or crash)* |
-| `NSMBU_TEST_TRIM` | Force full memory trims | Forces a full memory trim every frame so automation can exercise the Android low-memory path (see [issue137_trim.py](../../tools/scripting/issue137_trim.py)). |
+| `NSMBU_TEST_TRIM` | Force full memory trims | Forces a full memory trim every frame so automation can exercise the Android low-memory path (see [issue137_trim.py](../../tools/scripting/probes/issue137/issue137_trim.py)). |
 
 ## Regenerating this file
 

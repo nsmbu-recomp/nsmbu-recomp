@@ -31,14 +31,14 @@ Use a trailing space in `profile=` checks when ids share digits (`442` vs `4420`
 ## Lookup without the game
 
 ```bash
-python3 tools/scripting/profile_lookup.py 442 467 696 715
-python3 tools/scripting/build_actor_profiles.py   # refresh JSON from decomp
+python3 tools/scripting/helpers/profile_lookup.py 442 467 696 715
+python3 tools/scripting/helpers/build_actor_profiles.py   # refresh JSON from decomp
 ```
 
 Committed catalogs:
 
 - [`actor-profiles.json`](actor-profiles.json) (this folder, for readers)
-- [`tools/scripting/nsmbu/actor_profiles.json`](../../../tools/scripting/nsmbu/actor_profiles.json) (loaded by `nsmbu.profile_name`)
+- [`tools/cli/nsmbu/actor_profiles.json`](../../../tools/cli/nsmbu/actor_profiles.json) (loaded by `nsmbu.profile_name`)
 
 ## Common course enemies and items
 

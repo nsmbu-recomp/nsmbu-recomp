@@ -10,7 +10,7 @@ Build and launch with `just build` and `just launch` (`just` lists every recipe)
 A live agent session uses the `scripting` skill and the `nsmbu-agent` skill.
 One-shot control is `python3 tools/cli/nsmbu_agent.py -s NAME`.
 `just install-agent` writes `nsmbu-agent` to `~/.local/bin`.
-Write a multi-step check as a file in `tools/scripting/` that imports `nsmbu`, and run it with `python`.
+Write a multi-step check as a file in `tools/scripting/` that imports `nsmbu` from `tools/cli/nsmbu`, and run it with `nsmbu-agent py -s NAME FILE`.
 
 Put your dump in `game/`.
 The file layout is in [game/README.md](game/README.md).

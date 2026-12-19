@@ -8,23 +8,23 @@ Host-only tests (`ctest`, installer) stay in [automation.md](../../developer/aut
 
 | Goal | Pack / place | Pass hint | Script | Session |
 | --- | --- | --- | --- | --- |
-| Boot status | `1-1` optional | prints `status()` | `status.py` | `-s NAME` |
-| Wait for scene | `CourseTask`, `Title`, … | scene matches | `wait_scene.py` | `-s NAME` |
-| Spawn Yoshi cheat | any course with assets | `profile=442` in `actors()` | `spawn_yoshi.py` | `-s yoshi` |
-| Map View L in/out | overworld | zoom toggles | `map_view_exit.py` | `mapview` |
-| Pause quit (walked save) | `1-2` | map node **W102**, stick moves | `map_exit_walk.py` | `exitmatch` |
-| Pause quit (`--open`) | `1-2` | same as walk path | `map_exit_open.py` | `exitmatch` |
-| Headless frame dump | env `NSMBU_EXIT_AT_FRAME` | process exits | `headless_boot.py` | name arg |
-| Invisible Bowser ([#77](https://github.com/nsmbu-recomp/nsmbu-recomp/issues/77)) | `8-43` area 3 entrance 11 | profile 374/725 in the final arena; do not use entrance 7 on directed open | `bowser_bridge.py` | `-s bowser77` |
-| Noclip does not kill | `1-1` | stays in the course below the floor, then rises | `noclip_alive.py` | `-s noclip` |
-| 1-1 ground step at 120 fps | `1-1` | yellow-block deltas / `class:` line | `ground_shift.py` | `-s ground` |
-| GamePad touch and controller role | `1-1` | pause Continue closes; Change Controller reaches Boost Mode and closes the pickup prompt; log has `[pad] role` | `gamepad_touch_check.py` | `-s padrole` |
+| Boot status | `1-1` optional | prints `status()` | `checks/status.py` | `-s NAME` |
+| Wait for scene | `CourseTask`, `Title`, … | scene matches | `checks/wait_scene.py` | `-s NAME` |
+| Spawn Yoshi cheat | any course with assets | `profile=442` in `actors()` | `checks/spawn_yoshi.py` | `-s yoshi` |
+| Map View L in/out | overworld | zoom toggles | `checks/map_view_exit.py` | `-s mapview` |
+| Pause quit (walked save) | `1-2` | map node **W102**, stick moves | `checks/map_exit_walk.py` | `-s exitmatch` |
+| Pause quit (`--open`) | `1-2` | same as walk path | `checks/map_exit_open.py` | `-s exitmatch` |
+| Headless frame dump | env `NSMBU_EXIT_AT_FRAME` | process exits | `helpers/headless_boot.py` | name arg |
+| Invisible Bowser ([#77](https://github.com/nsmbu-recomp/nsmbu-recomp/issues/77)) | `8-43` area 3 entrance 11 | profile 374/725 in the final arena; do not use entrance 7 on directed open | `probes/bowser/bowser_bridge.py` | `-s bowser77` |
+| Noclip does not kill | `1-1` | stays in the course below the floor, then rises | `checks/noclip_alive.py` | `-s noclip` |
+| 1-1 ground step at 120 fps | `1-1` | yellow-block deltas / `class:` line | `checks/ground_shift.py` | `-s ground` |
+| GamePad touch and controller role | `1-1` | pause Continue closes; Change Controller reaches Boost Mode and closes the pickup prompt; log has `[pad] role` | `probes/pad/gamepad_touch_check.py` | `-s padrole` |
 
-Run with `-s NAME` unless the script fixes the session (last column).
+Run with `nsmbu-agent py -s NAME FILE`.
 
 ```bash
-python tools/scripting/wait_scene.py -s play CourseTask 1-1
-python tools/scripting/map_exit_walk.py   # then map_exit_open.py after close
+nsmbu-agent py -s play checks/wait_scene.py -- CourseTask 1-1
+nsmbu-agent py -s exitmatch checks/map_exit_walk.py   # then map_exit_open.py after close
 ```
 
 ## Map and course regression anchors
@@ -61,7 +61,7 @@ Environment variables for headless timelines: [automation.md](../../developer/au
 
 `just replay 1-1` materializes the Python timeline to a temp `.replay` for `NSMBU_REPLAY_INPUT`.
 See [replay-format.md](../../developer/replay-format.md).
-The ground-step check is `tools/scripting/ground_shift.py` above.
+The ground-step check is `tools/scripting/checks/ground_shift.py` above.
 
 ## Before you write a new script
 
@@ -82,5 +82,5 @@ The ground-step check is `tools/scripting/ground_shift.py` above.
 Close the game when you finish:
 
 ```bash
-python tools/scripting/close.py -s NAME
+nsmbu-agent py -s NAME checks/close.py
 ```
