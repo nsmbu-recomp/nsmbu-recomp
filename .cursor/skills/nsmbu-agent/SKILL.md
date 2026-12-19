@@ -1,0 +1,106 @@
+---
+name: nsmbu-agent
+description: "Drive one named live NSMBU debug game with nsmbu-agent. Use for session start, status, pad, wait, screenshot, script run, or py. Pass -s NAME and stop only that session. Name places from docs/game/."
+---
+
+# nsmbu-agent
+
+Drive one live debug game from the command line.
+The command is `nsmbu-agent`.
+
+## Install
+
+From the repo root, run:
+
+```bash
+just install-agent
+```
+
+That writes `nsmbu-agent` to `~/.local/bin`.
+Keep `~/.local/bin` on `PATH`.
+If the shell cannot find `nsmbu-agent`, run `just install-agent` and retry.
+
+Pass `-s NAME` on every live call.
+`--session NAME` is the same flag.
+Each name is its own process, save, and log.
+Leave other live sessions alone.
+
+Read `docs/game/README.md` before you invent a course token, a scene name, or an overlay label.
+
+## One-shot control
+
+Use `nsmbu-agent` for a single start, status, pad, wait, screenshot, or stop.
+
+```bash
+nsmbu-agent -s play session start --open 1-1 --json
+nsmbu-agent -s play status get --json
+nsmbu-agent -s play pad press A --json
+nsmbu-agent -s play screenshot take --json
+nsmbu-agent -s play session stop --json
+```
+
+`--json` writes one envelope on stdout.
+Diagnostics stay on stderr.
+`--fields frame,scene,pack,player` projects `status get`, `session list`, and `actors list`.
+
+`session start` attaches when that listener is already up.
+`session start --dry-run` prints the launch plan and does not start the game.
+`session stop` quits only that name.
+A second `session stop` is safe when that session is already gone.
+Prefer that named stop, and leave other live sessions running.
+
+## Script run and py
+
+Write a multi-step check as a file in `tools/scripting/`.
+Run that file with `script run`.
+The file must live in `tools/scripting/`.
+`script run` forwards the same `-s` to the child.
+
+```bash
+nsmbu-agent script list
+nsmbu-agent -s play script run noclip_alive.py
+```
+
+Use `py` for a short snippet.
+The runner imports `nsmbu` and binds the `-s` session.
+It does not inject a bare `open` name.
+File reads still use the builtin `open`.
+
+```bash
+nsmbu-agent -s play py -c 'print(nsmbu.status())'
+```
+
+A snippet can call the module-level API:
+
+```python
+nsmbu.open("1-1").press("A")
+print(nsmbu.status())
+```
+
+Existing files can still bind `session = nsmbu.session(NAME)`.
+
+## Fail fast
+
+A wait ends when the goal is met, the game freezes, the screen stops changing, or a registered fail fires.
+`wait scene` uses the same stall and no-progress timers as `nsmbu.wait`.
+End a check on that wait, or on `nsmbu.check`.
+Exit 0 means the goal happened.
+
+Register death and wrong-pack fails in a multi-step file before the wait:
+
+```python
+nsmbu.fail_when(nsmbu.left_course, "mario died")
+nsmbu.fail_when(nsmbu.left_pack("1-1"), "left 1-1")
+nsmbu.watch(quiet=5)
+```
+
+Run a long command under `timeout`.
+Read status before you judge a screenshot.
+
+## Discovery
+
+`--help` prints the synopsis, required flags, one example, and the exit codes.
+`schema RESOURCE ACTION --json` returns the contract for one command.
+`skills` prints this workflow.
+
+The listener is not built for Windows.

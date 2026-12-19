@@ -2,12 +2,16 @@
 
 There is no TypeScript CLI and no `nsmbu` executable on `PATH`.
 The game binary is the debug or release executable under `build/`.
-A live check is a file in `tools/scripting/` that imports `nsmbu`.
+One-shot live control is `python3 tools/cli/nsmbu_agent.py -s NAME`.
+`just install-agent` writes `nsmbu-agent` to `~/.local/bin`.
+A multi-step live check is a file in `tools/scripting/` that imports `nsmbu`.
 Leave the file there.
 `python tools/scripting/<file>.py -s NAME` runs it on that game.
 The same `-s` on the next script uses that process.
 `session = nsmbu.session(NAME)` in the file selects the game when the command omits `-s`.
+With `-s`, module-level calls such as `nsmbu.open` and `nsmbu.close` use that session.
 `python tools/scripting/close.py -s NAME` quits that game.
+`python3 tools/cli/nsmbu_agent.py -s NAME session stop` is the same quit.
 
 ## Build and launch
 
@@ -56,6 +60,7 @@ A warm build, same compilers and flags, can run `cmake --build build/debug` only
 ## Live game
 
 The script guide is `.cursor/skills/scripting/SKILL.md`.
+The one-shot CLI guide is `.cursor/skills/nsmbu-agent/SKILL.md`.
 `session.open()` starts one muted debug game in the background.
 It copies `game/scripting-save/` into that session's save first.
 The game writes `nsmbu/sessions/` and leaves `game/scripting-save/` alone.
@@ -184,7 +189,8 @@ Other words go to `tools/run/launch.py`, as in `just record door 1-1 -- --trace`
 `python3 tools/scripting/headless_boot.py NAME` runs one hidden boot.
 Set `NSMBU_EXIT_AT_FRAME` or the script refuses.
 `NSMBU_PRESS` and `NSMBU_STICK` are the pad timeline.
-Custom checks belong in their own file under `tools/scripting/` and import `nsmbu` (live checks use `session.open()` and `-s NAME`; see the scripting skill).
+Custom checks belong in their own file under `tools/scripting/` and import `nsmbu` (live checks use `session.open()` or `nsmbu.open()` and `-s NAME`; see the scripting skill).
+One-shot live commands use `python3 tools/cli/nsmbu_agent.py`, or `nsmbu-agent` after `just install-agent`.
 Course pad timelines live in `tools/scripting/replays/`.
 `just replay 1-1` plays one of those.
 

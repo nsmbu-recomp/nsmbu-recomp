@@ -1,0 +1,394 @@
+"""Live session commands that talk to the debug listener."""
+import os
+import sys
+from contextlib import contextmanager
+
+from .errors import CliError, EXIT_NOT_FOUND, EXIT_USAGE, from_game_error
+from .paths import ensure_nsmbu
+
+
+def require_listener():
+    if sys.platform == "win32":
+        raise CliError(
+            "the scripting listener is not built for Windows",
+            code="UNSUPPORTED",
+            suggested_action="Run live commands on Linux or macOS.",
+        )
+
+
+@contextmanager
+def wait_output(opts):
+    if not (opts.json or opts.jsonl):
+        yield
+        return
+    old = sys.stdout
+    sys.stdout = sys.stderr
+    try:
+        yield
+    finally:
+        sys.stdout = old
+
+
+def bind_session(opts):
+    nsmbu = ensure_nsmbu()
+    try:
+        nsmbu.bind(opts.session)
+    except nsmbu.GameError as exc:
+        raise from_game_error(exc) from exc
+    return nsmbu
+
+
+def status_dict(nsmbu):
+    reply = nsmbu.exchange({"cmd": "status"})
+    data = dict(reply)
+    data.pop("ok", None)
+    data["session"] = nsmbu.current().name
+    data["line"] = str(nsmbu.status())
+    return data
+
+
+def list_sessions(nsmbu):
+    folder = nsmbu.paths._temp()
+    rows = []
+    try:
+        names = os.listdir(folder)
+    except OSError:
+        names = []
+    for name in sorted(names):
+        session_name = nsmbu.transport._session_from_url_file(name)
+        if session_name is None:
+            continue
+        session = nsmbu.Session(session_name)
+        live = bool(nsmbu.transport.live_url(session))
+        rows.append(
+            {
+                "session": session_name,
+                "live": live,
+                "url": nsmbu.transport.read_url(session),
+            }
+        )
+    return rows
+
+
+def start_plan(nsmbu, opts):
+    session = nsmbu.current()
+    pack = opts.open_pack
+    return {
+        "session": session.name,
+        "attach": nsmbu.transport.listener_accepts(session),
+        "open": pack,
+        "area": opts.area,
+        "entrance": opts.entrance,
+        "save": session.save_dir(),
+        "userDir": session.user_dir(),
+        "muted": True,
+    }
+
+
+def cmd_session_start(opts):
+    require_listener()
+    nsmbu = bind_session(opts)
+    if opts.area is not None and opts.entrance is None:
+        raise CliError(
+            "entrance is required when area is set",
+            code="USAGE",
+            exit_code=EXIT_USAGE,
+            suggested_action="Pass --entrance with --area.",
+        )
+    plan = start_plan(nsmbu, opts)
+    if opts.dry_run:
+        return plan, "dry-run session start " + plan["session"]
+    launch = []
+    if opts.open_pack:
+        launch.append(opts.open_pack)
+    try:
+        sample = nsmbu.current().open(
+            *launch, area=opts.area, entrance=opts.entrance
+        )
+    except nsmbu.GameError as exc:
+        raise from_game_error(exc) from exc
+    data = status_dict(nsmbu)
+    data["started"] = True
+    return data, str(sample)
+
+
+def cmd_session_status(opts):
+    require_listener()
+    nsmbu = bind_session(opts)
+    session = nsmbu.current()
+    if not nsmbu.transport.listener_accepts(session):
+        raise CliError(
+            "game is not open",
+            code="NOT_FOUND",
+            exit_code=EXIT_NOT_FOUND,
+            retryable=True,
+            suggested_action="Run session start for this -s name.",
+        )
+    try:
+        data = status_dict(nsmbu)
+    except nsmbu.GameError as exc:
+        raise from_game_error(exc) from exc
+    data["live"] = True
+    return data, data["line"]
+
+
+def cmd_session_stop(opts):
+    require_listener()
+    nsmbu = bind_session(opts)
+    session = nsmbu.current()
+    if opts.dry_run:
+        return {"session": session.name, "stop": True}, "dry-run session stop"
+    if not nsmbu.transport.listener_accepts(session):
+        nsmbu.transport.clear_url(session)
+        return {"session": session.name, "stopped": False, "already": True}, "already stopped"
+    try:
+        nsmbu.close()
+    except nsmbu.GameError as exc:
+        if "not open" in str(exc):
+            nsmbu.transport.clear_url(session)
+            return {"session": session.name, "stopped": False, "already": True}, "already stopped"
+        raise from_game_error(exc) from exc
+    return {"session": session.name, "stopped": True}, "closed"
+
+
+def cmd_session_list(opts):
+    require_listener()
+    nsmbu = bind_session(opts)
+    rows = list_sessions(nsmbu)
+    lines = [
+        f"{row['session']} live={1 if row['live'] else 0}"
+        for row in rows
+    ]
+    return rows, "\n".join(lines) if lines else "sessions=0"
+
+
+def cmd_status_get(opts):
+    require_listener()
+    nsmbu = bind_session(opts)
+    try:
+        data = status_dict(nsmbu)
+    except nsmbu.GameError as exc:
+        raise from_game_error(exc) from exc
+    return data, data["line"]
+
+
+def cmd_pad_press(opts):
+    require_listener()
+    nsmbu = bind_session(opts)
+    try:
+        nsmbu.press(opts.button, frames=opts.frames)
+    except nsmbu.GameError as exc:
+        raise from_game_error(exc) from exc
+    return {"button": opts.button, "frames": opts.frames}, f"press {opts.button}"
+
+
+def cmd_pad_stick(opts, right=False):
+    require_listener()
+    nsmbu = bind_session(opts)
+    try:
+        if right:
+            nsmbu.rstick(opts.x, opts.y, frames=opts.frames)
+        else:
+            nsmbu.stick(opts.x, opts.y, frames=opts.frames)
+    except nsmbu.GameError as exc:
+        raise from_game_error(exc) from exc
+    kind = "rstick" if right else "stick"
+    return {"x": opts.x, "y": opts.y, "frames": opts.frames}, f"{kind} {opts.x} {opts.y}"
+
+
+def cmd_wait_scene(opts):
+    require_listener()
+    nsmbu = bind_session(opts)
+    timeout = opts.timeout
+
+    def ready(sample):
+        if sample.scene != opts.scene:
+            return False
+        if opts.pack and sample.pack != opts.pack:
+            return False
+        return True
+
+    try:
+        with wait_output(opts):
+            sample = nsmbu.wait(ready, timeout=timeout)
+    except nsmbu.GameError as exc:
+        raise from_game_error(exc) from exc
+    data = status_dict(nsmbu)
+    data["line"] = str(sample)
+    return data, str(sample)
+
+
+def cmd_screenshot_take(opts):
+    require_listener()
+    nsmbu = bind_session(opts)
+    try:
+        path = nsmbu.screenshot(opts.path)
+    except nsmbu.GameError as exc:
+        raise from_game_error(exc) from exc
+    return {"path": path}, path
+
+
+def cmd_picture_take(opts):
+    require_listener()
+    nsmbu = bind_session(opts)
+    try:
+        text = nsmbu.picture(*opts.paths)
+    except nsmbu.GameError as exc:
+        raise from_game_error(exc) from exc
+    paths = [line for line in text.splitlines() if line]
+    return {"paths": paths}, text
+
+
+def cmd_log_get(opts):
+    require_listener()
+    nsmbu = bind_session(opts)
+    try:
+        text = nsmbu.log(tag=opts.tag, lines=opts.lines)
+    except nsmbu.GameError as exc:
+        raise from_game_error(exc) from exc
+    lines = text.splitlines()
+    return {"lines": lines, "text": text}, text
+
+
+def cmd_actors_list(opts):
+    require_listener()
+    nsmbu = bind_session(opts)
+    payload = {"cmd": "actors"}
+    if opts.limit is not None:
+        payload["limit"] = int(opts.limit)
+    if opts.radius is not None:
+        payload["radius"] = float(opts.radius)
+    try:
+        reply = nsmbu.exchange(payload)
+        text = nsmbu.actors(limit=opts.limit, radius=opts.radius)
+    except nsmbu.GameError as exc:
+        raise from_game_error(exc) from exc
+    actors = list(reply.get("actors") or [])
+    data = {
+        "actors": actors,
+        "power": reply.get("power"),
+        "power_name": reply.get("power_name"),
+        "text": text,
+    }
+    return data, data["text"]
+
+
+def cmd_ui_get(opts):
+    require_listener()
+    nsmbu = bind_session(opts)
+    try:
+        text = nsmbu.ui()
+        reply = nsmbu.exchange({"cmd": "ui"})
+    except nsmbu.GameError as exc:
+        raise from_game_error(exc) from exc
+    data = dict(reply)
+    data.pop("ok", None)
+    data["text"] = text
+    return data, text
+
+
+def cmd_overlay_get(opts):
+    require_listener()
+    nsmbu = bind_session(opts)
+    try:
+        overlay = nsmbu.overlay()
+    except nsmbu.GameError as exc:
+        raise from_game_error(exc) from exc
+    data = {"open": overlay.open, "tab": overlay.tab, "items": overlay.items}
+    return data, str(overlay)
+
+
+def cmd_overlay_open(opts):
+    require_listener()
+    nsmbu = bind_session(opts)
+    try:
+        nsmbu.overlay_open(opts.tab)
+    except nsmbu.GameError as exc:
+        raise from_game_error(exc) from exc
+    return {"tab": opts.tab, "open": True}, "overlay open"
+
+
+def cmd_overlay_click(opts):
+    require_listener()
+    nsmbu = bind_session(opts)
+    if not opts.name and (opts.x is None or opts.y is None):
+        raise CliError(
+            "overlay click needs a name or --x and --y",
+            code="USAGE",
+            exit_code=EXIT_USAGE,
+            suggested_action="Pass the control name, or both --x and --y.",
+        )
+    try:
+        nsmbu.overlay_click(name=opts.name, x=opts.x, y=opts.y)
+    except nsmbu.GameError as exc:
+        raise from_game_error(exc) from exc
+    return {"name": opts.name, "x": opts.x, "y": opts.y}, "overlay click"
+
+
+def cmd_overlay_close(opts):
+    require_listener()
+    nsmbu = bind_session(opts)
+    try:
+        nsmbu.overlay_close()
+    except nsmbu.GameError as exc:
+        raise from_game_error(exc) from exc
+    return {"open": False}, "overlay close"
+
+
+def _parse_value(text):
+    if text in ("1", "true", "True", "yes"):
+        return True
+    if text in ("0", "false", "False", "no"):
+        return False
+    return text
+
+
+def cmd_settings_set(opts):
+    require_listener()
+    nsmbu = bind_session(opts)
+    values = {}
+    for item in opts.pairs:
+        if "=" not in item:
+            raise CliError(
+                f"settings set needs KEY=VALUE, got {item}",
+                code="USAGE",
+                exit_code=EXIT_USAGE,
+                suggested_action="Pass pairs such as noclip=1.",
+            )
+        key, value = item.split("=", 1)
+        values[key] = _parse_value(value)
+    try:
+        nsmbu.settings(**values)
+    except nsmbu.GameError as exc:
+        raise from_game_error(exc) from exc
+    return values, " ".join(opts.pairs)
+
+
+def cmd_place_goto(opts):
+    require_listener()
+    nsmbu = bind_session(opts)
+    try:
+        nsmbu.goto(opts.place, area=opts.area, entrance=opts.entrance)
+    except nsmbu.GameError as exc:
+        raise from_game_error(exc) from exc
+    return {"place": opts.place, "area": opts.area, "entrance": opts.entrance}, f"goto {opts.place}"
+
+
+def cmd_place_leave(opts):
+    require_listener()
+    nsmbu = bind_session(opts)
+    try:
+        nsmbu.leave()
+    except nsmbu.GameError as exc:
+        raise from_game_error(exc) from exc
+    return {"left": True}, "leave"
+
+
+def cmd_player_teleport(opts):
+    require_listener()
+    nsmbu = bind_session(opts)
+    try:
+        nsmbu.teleport(opts.x, opts.y, opts.z)
+    except nsmbu.GameError as exc:
+        raise from_game_error(exc) from exc
+    return {"x": opts.x, "y": opts.y, "z": opts.z}, f"teleport {opts.x} {opts.y}"

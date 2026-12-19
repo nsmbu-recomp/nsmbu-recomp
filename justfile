@@ -69,3 +69,8 @@ android *args:
 decomp *args:
     python3 tools/run/launch.py --decomp {{ args }}
 
+[group('dev')]
+[doc('Install nsmbu-agent on PATH (~/.local/bin)')]
+install-agent *args:
+    python3 tools/cli/install_agent.py {{ args }}
+

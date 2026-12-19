@@ -1,14 +1,17 @@
 ---
 name: scripting
-description: "Drive the live NSMBU debug game from a file in tools/scripting/ that imports nsmbu. Pass -s NAME so the next script uses that same game. Use when you start the game, press a button, stick, teleport, fly with Noclip, read status, screenshot, or close the game. Name places from docs/game/."
+description: "Drive the live NSMBU debug game from nsmbu-agent or a tools/scripting file. Pass -s NAME so the next command uses that game. Use when you start, press, stick, teleport, fly with Noclip, read status, screenshot, or close. Name places from docs/game/."
 ---
 
 # scripting
 
-Write each live check as a file in `tools/scripting/`, next to the `nsmbu/` package.
+Use `nsmbu-agent` for one-shot start, status, pad, screenshot, or stop.
+Write a multi-step check as a file in `tools/scripting/`, next to the `nsmbu/` package.
 Leave that file when the run finishes.
-Run an existing file when it already does this check.
+Run an existing file with `nsmbu-agent script run`.
 Name the file for the check.
+The one-shot CLI workflow is the `nsmbu-agent` skill.
+If the shell cannot find `nsmbu-agent`, run `just install-agent` from the repo root.
 
 ## Gameplay names
 
@@ -39,9 +42,9 @@ The same `-s` on the next script uses that game.
 Each name is its own process, save, and log.
 
 ```bash
-python tools/scripting/press_a.py -s play
-python tools/scripting/status.py -s play
-python tools/scripting/close.py -s play
+nsmbu-agent -s play script run press_a.py
+nsmbu-agent -s play status get
+nsmbu-agent -s play session stop
 ```
 
 ```python
@@ -54,22 +57,31 @@ session.press("A")
 print(session.status())
 ```
 
+```python
+import nsmbu
+
+nsmbu.open("1-1").press("A").stick(1, 0, frames=30)
+print(nsmbu.status())
+nsmbu.close()
+```
+
 Bind the handle as `session`, not a name that echoes the string.
 `nsmbu.session(NAME)` parses `-s` / `--session` and strips them from `sys.argv`.
 `-s` wins over the string argument.
 With no `-s`, the string is the script default.
+With `-s play`, module-level calls such as `nsmbu.open` use `play`.
 
 ## Stop
 
 The game process stays up until you stop it.
 Leave the game open between scripts on the same `-s`.
-Quit only that session: the last script calls `session.close()`, or you run `close.py` with that `-s`.
+Quit only that session: the last script calls `session.close()` or `nsmbu.close()`, or you run `nsmbu-agent -s NAME session stop`.
 Prefer that named close, never `pkill`, `killall`, or a pattern kill on the game binary, those hit every NSMBU process on the machine, including other agents' sessions.
 After `session.close()`, the next `session.open()` starts a new process and copies the save again.
 
 A launch that waits on the game process sets `NSMBU_EXIT_AT_FRAME` before it starts, or runs under `timeout`.
 `tools/run/launch.py` and the just recipes that call it wait on that process.
-Every check is a file in `tools/scripting/` that imports `nsmbu`.
+A multi-step check is a file in `tools/scripting/` that imports `nsmbu`.
 Headless exit-at-frame boots use `python3 tools/scripting/headless_boot.py NAME` or call `nsmbu.scripted_boot(name)` from your own script.
 Set `NSMBU_EXIT_AT_FRAME` first.
 That path copies `nsmbu/save` into a temp run dir and does not start the scripting listener.
@@ -79,30 +91,26 @@ Each `session.open()` that starts the game copies `game/scripting-save/` (`commo
 `game/scripting-save/` is gitignored and the game does not write it.
 The TV window title ends with `[NAME]`.
 
-Quit a session that is already open with the saved close script:
+Quit a session that is already open with:
 
 ```bash
-python tools/scripting/close.py -s play
+nsmbu-agent -s play session stop
 ```
 
-Open a game and print status with the saved status script.
-A course token boots that course.
-Omit the token to attach to a game that is already listening, or to boot to the title.
+Open a game and print status with:
 
 ```bash
-python tools/scripting/status.py -s play
-python tools/scripting/status.py -s play 1-1
+nsmbu-agent -s play session start
+nsmbu-agent -s play session start --open 1-1
+nsmbu-agent -s play status get
 ```
 
-Wait until the status scene matches with the saved wait script.
-Omit the course token when that game is already listening.
+Wait until the status scene matches with:
 
 ```bash
-python tools/scripting/wait_scene.py -s play Title
-python tools/scripting/wait_scene.py -s play CourseTask 1-1
+nsmbu-agent -s play wait scene Title
+nsmbu-agent -s play wait scene CourseTask --pack 1-1
 ```
-
-On these three scripts, the first argument is the session when the command omits `-s`.
 
 ## Fail fast
 
@@ -113,7 +121,7 @@ It raises `GameError` with `no progress` when scene, pack, entering, course, and
 Boot, Flow, an empty scene, a set `entering` value, and Map or CourseSelect with `course` set keep that 12 second timer paused.
 `timeout` is the backstop.
 It is 90 seconds unless the call sets another one.
-`wait_scene.py` uses 180 seconds because a course load can sit on Map.
+`nsmbu-agent wait scene` uses 180 seconds because a course load can sit on Map.
 `session.check(ready)` reads `status()` once and raises `GameError` when the goal is already missed.
 End the script on `wait` or `check` for the goal.
 Exit 0 means that goal happened.
@@ -142,10 +150,10 @@ Let that `GameError` leave the loop.
 Run the file under `timeout` set to that budget plus 15 seconds.
 
 ```bash
-timeout 105 python tools/scripting/check.py -s play
+timeout 105 nsmbu-agent -s play script run check.py
 ```
 
-`wait_scene.py` uses `timeout 195`.
+`nsmbu-agent wait scene` uses a 180 second timeout because a course load can sit on Map.
 Ask the tool to wait 20 seconds, then read the output.
 A new line means the run is moving: wait another 20 seconds, until `timeout` stops it.
 Fifteen seconds with no new line means the run is stuck: stop that process.
@@ -207,7 +215,8 @@ session.close()
 `session.settings` / `session.setting` write `settings.ini` keys and apply live cheats without opening Settings.
 Use the overlay only for one-shot controls such as **Yoshi by player 1**.
 
-`session.press` takes a button name or a hex value. `frames` defaults to 20.
+`session.press` takes a button name or a hex value.
+`frames` defaults to 20.
 Button names: `A` `B` `X` `Y` `L` `R` `ZL` `ZR` `Plus` `Minus` `Home` `Up` `Down` `Left` `Right`.
 `session.stick` and `session.rstick` take `x` and `y` from -1 to 1.
 
@@ -246,7 +255,9 @@ Turn **Noclip** off when a later check needs gravity or damage.
 
 `session.screenshot` writes a PNG and returns the path.
 With no path, the file is `game-shot-NAME.png` under the system temp `nsmbu-recomp` directory.
-`session.log` returns the newest lines. `tag` keeps lines that contain that log tag. `lines` defaults to 40.
+`session.log` returns the newest lines.
+`tag` keeps lines that contain that log tag.
+`lines` defaults to 40.
 `session.picture` writes one TV frame to each path.
 `session.ui` returns overlay, menu, and button rows.
 A selected row starts with `*`.
@@ -261,7 +272,8 @@ It retries while the overlay or a tab is still drawing.
 The click holds the button one frame, then releases it.
 `session.actors` returns one actor on each line.
 `session.status` returns an object with `frame`, `step`, `scene`, `course`, `map`, `pack`, and `player`.
-That object drops map fields. `session.exchange({"cmd": "status"})` returns `node_name`, `map_lock`, `map_x`, `node_x`, and `map_players`.
+That object drops map fields.
+`session.exchange({"cmd": "status"})` returns `node_name`, `map_lock`, `map_x`, `node_x`, and `map_players`.
 File reads use the builtin `open`.
 Saved map-exit scripts are `tools/scripting/map_exit_walk.py` and `tools/scripting/map_exit_open.py`.
 Run the walk script first.
@@ -269,8 +281,8 @@ Wait until that game is closed.
 Then run the open script.
 
 ```bash
-python tools/scripting/map_exit_walk.py
-python tools/scripting/map_exit_open.py
+nsmbu-agent -s exitmatch script run map_exit_walk.py
+nsmbu-agent -s exitmatch script run map_exit_open.py
 ```
 
 Both quit from the pause menu.

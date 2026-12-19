@@ -1,8 +1,11 @@
 # Automation runs
 
 The TypeScript `nsmbu` CLI is gone.
+One-shot live control is `python3 tools/cli/nsmbu_agent.py`.
+`just install-agent` writes `nsmbu-agent` to `~/.local/bin`.
 A headless exit-at-frame boot is `python3 tools/scripting/headless_boot.py` with `NSMBU_EXIT_AT_FRAME` set.
-A live look uses the `scripting` skill (`docs/developer/commands.md`). Write the check as a file in `tools/scripting/` and leave it there.
+A live look uses the `scripting` skill (`docs/developer/commands.md`).
+Write a multi-step check as a file in `tools/scripting/` and leave it there.
 The sections below still name the old `nsmbu test` runner.
 Use them for the environment variables and the pass conditions, not as commands to run.
 
@@ -165,7 +168,7 @@ For a normal repo userdata tree, use `NSMBU_MOD_MANAGER_DIR=<repo>/nsmbu`.
 
 `NSMBU_PRESS` holds VPAD bits for inclusive TV-frame ranges.
 
-```
+```text
 from-to:hexbits,from-to:hexbits,…
 ```
 
@@ -183,7 +186,7 @@ Combine bits with a sum.
 
 `NSMBU_STICK` and `NSMBU_RSTICK` set stick axes for inclusive TV-frame ranges.
 
-```
+```text
 from-to:x:y,from-to:x:y,…
 ```
 
@@ -196,7 +199,7 @@ Values are typically `-1` to `1`.
 `nsmbu/save` is already past the opening cutscene.
 This recipe starts from that save.
 
-```
+```text
 NSMBU_PRESS='1800-1820:8000,2600-2620:8000,3400-3420:8000,4200-4220:8000,5000-5020:8000,6300-6340:8000' \
 NSMBU_STICK='5400-6000:1:0' \
 NSMBU_DUMP_FRAMES=7000 \
@@ -227,7 +230,7 @@ The runtime logs `[test] align at logic step N scene=NAME` there and records tha
 It prints the first differing step.
 The exit status is 0 for identical runs, 1 for a difference, and 2 when a run never reached the scene.
 
-```
+```text
 ALIGN=CourseTask nsmbu scenario OUT_A NSMBU_PRESS='1800-1820:8000'
 ALIGN=CourseTask nsmbu scenario OUT_B NSMBU_PRESS='1800-1820:8000'
 nsmbu compare-runs OUT_A OUT_B --scene CourseTask
@@ -373,7 +376,7 @@ Legacy `!` and `#` directive files, including `# nsmbu-input` version 1 boot log
 `NSMBU_REPLAY_INPUT` applies the latest line whose step is at or before the current step.
 Live keyboard, mouse, and gamepad input is replaced for that run.
 
-```
+```text
 nsmbu test replay-1-1
 nsmbu test replay-2-1
 nsmbu test replay-bug-1

@@ -9,6 +9,8 @@ from .wait import UNSET
 
 _cli_session = None
 _cli_parsed = False
+_current_name = "default"
+_sessions = {}
 _SESSION_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,31}")
 _SESSION_FLAGS = ("-s", "--session")
 
@@ -32,9 +34,41 @@ def cli_session():
 
 def reset():
     """Forget the `-s NAME` parse for tests."""
-    global _cli_session, _cli_parsed
+    global _cli_session, _cli_parsed, _current_name
     _cli_session = None
     _cli_parsed = False
+    _current_name = "default"
+    _sessions.clear()
+
+
+def bind(name):
+    """Select the session that module-level calls use.
+
+    The CLI calls this after it parses `-s`. A later `session()` still honors
+    a locked `-s` name from argv.
+    """
+    global _current_name, _cli_parsed
+    _ensure_cli_parsed()
+    chosen = _cli_session if _cli_session is not None else _validate_name(name)
+    _current_name = chosen
+    _cli_parsed = True
+    return current()
+
+
+def current():
+    """Return the Session that module-level calls use."""
+    _ensure_cli_parsed()
+    name = _cli_session if _cli_session is not None else _current_name
+    return _cached(name)
+
+
+def _cached(name):
+    name = _validate_name(name)
+    session = _sessions.get(name)
+    if session is None:
+        session = Session(name)
+        _sessions[name] = session
+    return session
 
 
 def _owns_session_flag(argv0):
@@ -50,7 +84,7 @@ def _owns_session_flag(argv0):
 
 def _take_session_args(argv):
     """Remove `-s NAME` from argv. When present, lock that name for `session()`."""
-    global _cli_session, _cli_parsed
+    global _cli_session, _cli_parsed, _current_name
     out = []
     chosen = None
     i = 0
@@ -73,6 +107,7 @@ def _take_session_args(argv):
             raise SystemExit(str(exc)) from exc
         _cli_session = chosen
         _cli_parsed = True
+        _current_name = chosen
     return out
 
 
@@ -253,14 +288,14 @@ class Session:
         return commands.picture(self, *paths_)
 
     def open(self, *launch, area=None, entrance=None):
-        from . import game
+        from .game import open as open_game
 
-        return game.open(self, *launch, area=area, entrance=entrance)
+        return open_game(self, *launch, area=area, entrance=entrance)
 
     def close(self):
-        from . import game
+        from .game import close as close_game
 
-        return game.close(self)
+        return close_game(self)
 
     def fail_when(self, pred, message="failed"):
         """Raise GameError with `message` when `pred(status)` is true in wait/pulse/check."""
@@ -286,19 +321,19 @@ class Session:
         return self
 
     def wait(self, ready, **kwargs):
-        from . import wait as wait_mod
+        from .wait import wait as wait_fn
 
-        return wait_mod.wait(self, ready, **kwargs)
+        return wait_fn(self, ready, **kwargs)
 
     def check(self, ready, message="goal not met", read=None):
-        from . import wait as wait_mod
+        from .wait import check as check_fn
 
-        return wait_mod.check(self, ready, message=message, read=read)
+        return check_fn(self, ready, message=message, read=read)
 
     def pulse(self, sample=None, **kwargs):
-        from . import wait as wait_mod
+        from .wait import pulse as pulse_fn
 
-        return wait_mod.pulse(self, sample, **kwargs)
+        return pulse_fn(self, sample, **kwargs)
 
 
 def session(name="default"):
@@ -306,8 +341,13 @@ def session(name="default"):
 
     `-s NAME` / `--session NAME` on the command wins over `name`.
     The string argument is the script default when the flag is omitted.
+    The chosen name also becomes the current session for module-level calls.
     """
+    global _current_name
     _ensure_cli_parsed()
     if _cli_session is not None:
-        return Session(_cli_session)
-    return Session(name)
+        _current_name = _cli_session
+        return _cached(_cli_session)
+    chosen = _validate_name(name)
+    _current_name = chosen
+    return _cached(chosen)
