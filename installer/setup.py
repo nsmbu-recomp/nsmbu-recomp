@@ -842,7 +842,7 @@ def download(url, dst, sha256, size_hint, label, attempts=DOWNLOAD_ATTEMPTS, wai
         except OSError as e:  # urllib's errors, timeouts and resets are all OSErrors
             if getattr(e, "code", None) == 416 and os.path.isfile(tmp):  # a stale or oversized partial file
                 os.remove(tmp)
-            if "CERTIFICATE_VERIFY_FAILED" in str(e):
+            if "certificate_verify_failed" in str(e).lower() or "certificate verify failed" in str(e).lower():
                 curl = windows_curl()
                 if curl and curl_download(curl, url, tmp):
                     break

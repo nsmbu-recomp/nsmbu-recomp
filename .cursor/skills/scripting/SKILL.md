@@ -245,9 +245,10 @@ Button names: `A` `B` `X` `Y` `L` `R` `ZL` `ZR` `Plus` `Minus` `Home` `Up` `Down
 
 ## Teleport
 
-`nsmbu.teleport(x, y, z=None, player=0)` snaps the player to those world coordinates.
+`nsmbu.teleport(x, y, z=None, player=1)` snaps that player to those world coordinates.
+Players are numbered 1 through 4.
 Omit `z` to keep the current height.
-The values match `status().player`.
+The values match `status().player` for player 1.
 Raise when there is no player actor yet.
 Turn **Noclip** on before a mid-air snap so gravity does not drop him.
 A stick fly still works, teleport is the fast path when you already know the goal.

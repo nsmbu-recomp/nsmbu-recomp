@@ -133,7 +133,7 @@ def soft_reload(
     )
 
 
-def teleport(x, y, z=None, player=0):
+def teleport(x, y, z=None, player=1):
     return handle().teleport(x, y, z=z, player=player)
 
 

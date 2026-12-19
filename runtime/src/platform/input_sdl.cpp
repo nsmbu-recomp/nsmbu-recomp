@@ -406,57 +406,8 @@ static bool scripting_open_virtual(SDL_JoystickID id){
  }
  return false;
 }
-bool scripting_connect_player(int player){
- if(player<=0||player>=input::kMaxPlayers)return false;
- std::lock_guard lk(g_pads_mu);
- if(g_scripting_virtual[player]){assign_controller(player,(uint32_t)g_scripting_virtual[player]);return true;}
- static char names[input::kMaxPlayers][48];
- std::snprintf(names[player],sizeof names[player],"nsmbu-agent player %d",player+1);
- SDL_VirtualJoystickDesc desc;SDL_INIT_INTERFACE(&desc);
- desc.type=SDL_JOYSTICK_TYPE_GAMEPAD;
- desc.vendor_id=0x057e;
- desc.product_id=(uint16_t)(0x2100u+(unsigned)player);
- desc.naxes=SDL_GAMEPAD_AXIS_COUNT;
- desc.nbuttons=SDL_GAMEPAD_BUTTON_COUNT;
- desc.name=names[player];
- const SDL_JoystickID id=SDL_AttachVirtualJoystick(&desc);
- if(!id){LOG("[input] scripting player %d attach failed: %s",player+1,SDL_GetError());return false;}
- if(!scripting_open_virtual(id)){
-  SDL_DetachVirtualJoystick(id);
-  LOG("[input] scripting player %d open failed",player+1);
-  return false;
- }
- g_scripting_virtual[player]=id;
- assign_controller(player,(uint32_t)id);
- LOG("[input] scripting player %d connected (id %u)",player+1,(unsigned)id);
- return true;
-}
-bool scripting_disconnect_player(int player){
- if(player<=0||player>=input::kMaxPlayers)return false;
- std::lock_guard lk(g_pads_mu);
- const SDL_JoystickID id=g_scripting_virtual[player];
- if(!id){
-  if(g_slot[player])assign_controller(player,0);
-  return true;
- }
- assign_controller(player,0);
- auto it=g_controllers.find(id);
- if(it!=g_controllers.end()){
-  SDL_CloseGamepad(it->second);
-  g_controllers.erase(it);
- }
- g_rumble_controllers.erase(id);
- g_accel.erase(id);
- g_sensor_seen.erase(id);
- g_sensor_kick.erase(id);
- SDL_DetachVirtualJoystick(id);
- g_scripting_virtual[player]=0;
- LOG("[input] scripting player %d disconnected",player+1);
- return true;
-}
-void assign_controller(int player,uint32_t id){
+static void assign_controller_locked(int player,uint32_t id){
  if(player<0||player>=input::kMaxPlayers)return;
- std::lock_guard lk(g_pads_mu);
  if(!id){
   g_slot[player]=0;g_slot_name[player].clear();
   LOG("[input] player %d: no controller",player+1);
@@ -473,6 +424,76 @@ void assign_controller(int player,uint32_t id){
  g_slot_name[player]=name?name:"";
  if(other>=0){g_slot[other]=mine;g_slot_name[other]=myname;}
  LOG("[input] player %d: %s",player+1,g_slot_name[player].c_str());
+}
+bool scripting_connect_player(int player){
+ if(player<=0||player>=input::kMaxPlayers)return false;
+ {
+  std::lock_guard lk(g_pads_mu);
+  if(g_scripting_virtual[player]){
+   assign_controller_locked(player,(uint32_t)g_scripting_virtual[player]);
+   return true;
+  }
+ }
+ static char names[input::kMaxPlayers][48];
+ std::snprintf(names[player],sizeof names[player],"nsmbu-agent player %d",player+1);
+ SDL_VirtualJoystickDesc desc;SDL_INIT_INTERFACE(&desc);
+ desc.type=SDL_JOYSTICK_TYPE_GAMEPAD;
+ desc.vendor_id=0x057e;
+ desc.product_id=(uint16_t)(0x2100u+(unsigned)player);
+ desc.naxes=SDL_GAMEPAD_AXIS_COUNT;
+ desc.nbuttons=SDL_GAMEPAD_BUTTON_COUNT;
+ desc.name=names[player];
+ // Attach outside the pad lock. SDL can dispatch GAMEPAD_ADDED on this thread,
+ // and that handler opens the pad under g_pads_mu.
+ const SDL_JoystickID id=SDL_AttachVirtualJoystick(&desc);
+ if(!id){LOG("[input] scripting player %d attach failed: %s",player+1,SDL_GetError());return false;}
+ bool opened=false;
+ {
+  std::lock_guard lk(g_pads_mu);
+  opened=scripting_open_virtual(id);
+  if(opened){
+   g_scripting_virtual[player]=id;
+   assign_controller_locked(player,(uint32_t)id);
+  }
+ }
+ if(!opened){
+  SDL_DetachVirtualJoystick(id);
+  LOG("[input] scripting player %d open failed",player+1);
+  return false;
+ }
+ LOG("[input] scripting player %d connected (id %u)",player+1,(unsigned)id);
+ return true;
+}
+bool scripting_disconnect_player(int player){
+ if(player<=0||player>=input::kMaxPlayers)return false;
+ SDL_JoystickID id=0;
+ {
+  std::lock_guard lk(g_pads_mu);
+  id=g_scripting_virtual[player];
+  if(!id){
+   if(g_slot[player])assign_controller_locked(player,0);
+   return true;
+  }
+  assign_controller_locked(player,0);
+  auto it=g_controllers.find(id);
+  if(it!=g_controllers.end()){
+   SDL_CloseGamepad(it->second);
+   g_controllers.erase(it);
+  }
+  g_rumble_controllers.erase(id);
+  g_accel.erase(id);
+  g_sensor_seen.erase(id);
+  g_sensor_kick.erase(id);
+  g_scripting_virtual[player]=0;
+ }
+ // Detach outside the pad lock so GAMEPAD_REMOVED can take g_pads_mu.
+ SDL_DetachVirtualJoystick(id);
+ LOG("[input] scripting player %d disconnected",player+1);
+ return true;
+}
+void assign_controller(int player,uint32_t id){
+ std::lock_guard lk(g_pads_mu);
+ assign_controller_locked(player,id);
 }
 static void open_controller(SDL_JoystickID id){
 #ifdef __ANDROID__

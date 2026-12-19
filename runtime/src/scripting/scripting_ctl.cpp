@@ -221,12 +221,16 @@ int request_frames(const mods::json::Value& req, int fallback) {
     return fallback;
 }
 
-int request_player(const mods::json::Value& req, int fallback = 0) {
+bool request_player(const mods::json::Value& req, int fallback, int& player) {
     const auto& pv = req.get("player");
-    if (pv.type != mods::json::Value::Number) return fallback;
+    if (pv.type != mods::json::Value::Number) {
+        player = fallback;
+        return true;
+    }
     const int p = int(pv.number);
-    if (p < 0 || p >= input::kMaxPlayers) return fallback;
-    return p;
+    if (p < 0 || p >= input::kMaxPlayers) return false;
+    player = p;
+    return true;
 }
 
 struct ScriptPlayerJob {
@@ -521,25 +525,40 @@ void handle_request(const mods::json::Value& req) {
         }
         const auto& tapv = req.get("tap");
         const bool tap = tapv.type == mods::json::Value::Bool && tapv.boolean;
-        apply_press(uint32_t(bv.number), request_frames(req, 20), tap, request_player(req));
+        int player = 0;
+        if (!request_player(req, 0, player)) {
+            queue_line(response_err(id, "player must be 0-3"));
+            return;
+        }
+        apply_press(uint32_t(bv.number), request_frames(req, 20), tap, player);
         queue_line(response_ok(id));
         return;
     }
     if (cmd == "stick") {
+        int player = 0;
+        if (!request_player(req, 0, player)) {
+            queue_line(response_err(id, "player must be 0-3"));
+            return;
+        }
         apply_stick(float(req.get("x").number), float(req.get("y").number), request_frames(req, 20), false,
-                    request_player(req));
+                    player);
         queue_line(response_ok(id));
         return;
     }
     if (cmd == "rstick") {
+        int player = 0;
+        if (!request_player(req, 0, player)) {
+            queue_line(response_err(id, "player must be 0-3"));
+            return;
+        }
         apply_stick(float(req.get("x").number), float(req.get("y").number), request_frames(req, 20), true,
-                    request_player(req));
+                    player);
         queue_line(response_ok(id));
         return;
     }
     if (cmd == "player_connect") {
-        const int player = request_player(req, -1);
-        if (player < 1 || player >= input::kMaxPlayers) {
+        int player = -1;
+        if (!request_player(req, -1, player) || player < 1 || player >= input::kMaxPlayers) {
             queue_line(response_err(id, "player_connect needs player 2, 3, or 4"));
             return;
         }
@@ -555,8 +574,8 @@ void handle_request(const mods::json::Value& req) {
         return;
     }
     if (cmd == "player_disconnect") {
-        const int player = request_player(req, -1);
-        if (player < 1 || player >= input::kMaxPlayers) {
+        int player = -1;
+        if (!request_player(req, -1, player) || player < 1 || player >= input::kMaxPlayers) {
             queue_line(response_err(id, "player_disconnect needs player 2, 3, or 4"));
             return;
         }
@@ -754,7 +773,10 @@ void handle_request(const mods::json::Value& req) {
         job.x = float(xv.number);
         job.y = float(yv.number);
         job.z = float(zv.number);
-        if (req.get("player").type == mods::json::Value::Number) job.player = int(req.get("player").number);
+        if (!request_player(req, 0, job.player)) {
+            queue_line(response_err(id, "player must be 0-3"));
+            return;
+        }
         std::lock_guard<std::mutex> lk(g_mu);
         g_jobs.push_back(std::move(job));
         return;

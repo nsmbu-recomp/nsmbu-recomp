@@ -39,6 +39,18 @@ class HelpAndUsage(unittest.TestCase):
         self.assertIn("wait frames", proc.stdout)
         self.assertIn("wait overlay", proc.stdout)
 
+    def test_command_help_exits_zero(self):
+        for args in (
+            ("pad", "press", "--help"),
+            ("wait", "course", "--help"),
+            ("wait", "frames", "--help"),
+            ("player", "connect", "--help"),
+            ("py", "--help"),
+        ):
+            proc = run_cli(*args)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertIn("usage:", proc.stdout.lower())
+
     def test_wait_course_schema(self):
         proc = run_cli("schema", "wait", "course", "--json")
         self.assertEqual(proc.returncode, 0)

@@ -185,6 +185,8 @@ def parse_command(opts, rest):
         configure(parser, opts.command)
         parsed = parser.parse_args(args)
     except SystemExit as exc:
+        if exc.code in (0, None):
+            raise
         raise CliError(
             f"usage error for {opts.command}",
             code="USAGE",
@@ -211,6 +213,8 @@ def parse_py(opts, args):
     try:
         parsed = parser.parse_args(args)
     except SystemExit as exc:
+        if exc.code in (0, None):
+            raise
         raise CliError(
             "usage: py -s NAME -c CODE | py -s NAME FILE | py -s NAME -",
             code="USAGE",
@@ -324,10 +328,10 @@ def configure(parser, command):
     elif command == "exchange.send":
         parser.add_argument("payload")
     elif command == "player.connect":
-        parser.add_argument("slot_player", type=int, dest="slot_player")
+        parser.add_argument("slot_player", type=int)
         parser.add_argument("--join", action="store_true")
     elif command == "player.disconnect":
-        parser.add_argument("slot_player", type=int, dest="slot_player")
+        parser.add_argument("slot_player", type=int)
     elif command == "player.list":
         return
     elif command == "script.run":

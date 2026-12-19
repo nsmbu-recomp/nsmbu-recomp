@@ -363,7 +363,7 @@ def soft_reload(
     return Status(exchange(session, {"cmd": "status"}))
 
 
-def teleport(session, x, y, z=None, player=0):
+def teleport(session, x, y, z=None, player=1):
     """Snap the player to world coordinates. Omit z to keep the current height."""
     if z is None:
         snap = status(session)
@@ -375,7 +375,7 @@ def teleport(session, x, y, z=None, player=0):
         "x": float(x),
         "y": float(y),
         "z": float(z),
-        "player": int(player),
+        "player": _player_index(player),
     }
     exchange(session, payload)
 

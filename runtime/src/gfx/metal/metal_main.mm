@@ -26,6 +26,7 @@
 #include "core/runtime.h"
 #include "input/input.h"
 #include "perf_metrics.h"
+#include "scripting/scripting_ctl.h"
 #include "test/script_frame.h"
 
 namespace gfx {
@@ -508,6 +509,7 @@ void repeat_present() {
 }
 
 void swap() {
+    scripting_ctl::service();
     const int64_t delay = interp::pacing::bunched_present_delay_ns(
         interp::course_play_active(), interp::output_fps(), render::since_host_present_ns());
     if (delay > 0) render::arm_deferred_present_in(delay);

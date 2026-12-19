@@ -1734,13 +1734,10 @@ std::string pass_cpu_report() {
 }
 }
 
-namespace interp { void keep_course_gamepad(); void keep_map_gamepad(); }
-
 extern "C" void hook_029C52CC(Cpu* c) {
     using namespace interp;
     restore_host_gamepad();
-    keep_course_gamepad();
-    keep_map_gamepad();
+    probe_pad_logs();
     perf::game_frame();
     if (!enabled()) {
         static const uint64_t at = env::INTERP_AT_STEP.u64_or(0);
@@ -1976,23 +1973,6 @@ bool input_enabled() {
     const uint32_t mgr = ld32(GD(0x101D2DF8));
     if (!mgr) return false;
     return (ld8(mgr + 0x56Cu) & 0x80u) == 0 && ld8(mgr + 0x56Du) == 0;
-}
-
-// A door between areas clears MainGame+0x14. Restore it only when the
-// stored choice is still the GamePad and no second player has joined.
-void keep_course_gamepad() {
-    if (!course_play_active()) return;
-    restore_host_gamepad();
-}
-
-extern "C" bool nsmbu_map_return_active(void);
-
-// The world map uses the same flag. With the GamePad screen off the game
-// leaves it clear, and then neither the stick nor Plus reaches the map.
-void keep_map_gamepad() {
-    if (course_play_active() || nsmbu_map_return_active()) return;
-    if (!ld32(GD(0x101CC96Cu))) return;
-    restore_host_gamepad();
 }
 
 bool player_witness(float& x, float& y, float& z) {

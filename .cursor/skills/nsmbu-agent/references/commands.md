@@ -12,9 +12,8 @@ Diagnostics stay on stderr.
 
 Exit codes: `0` ok, `1` game, `2` usage, `4` not found, `5` conflict.
 
-Some command `--help` pages print usage and still exit 2.
-`player connect --help` can raise a traceback.
-Use `schema RESOURCE ACTION --json` when `--help` fails.
+A command `--help` page prints that command's usage and exits 0.
+`schema RESOURCE ACTION --json` is the machine-readable contract for the same command.
 
 ## Session
 
@@ -94,10 +93,11 @@ They attach a virtual pad the game can assign.
 
 ## Player
 
-`player teleport X Y` snaps the player to those world coordinates.
+`player teleport X Y` snaps player 1 to those world coordinates.
 Omit `Z` to keep the current height.
 The values match `status().player`.
 The call raises when there is no player actor yet.
+Use `py` and `nsmbu.teleport(..., player=N)` for players 2 through 4.
 
 `player damage PROFILE` zeros a boss life value and starts the battle-end demo.
 

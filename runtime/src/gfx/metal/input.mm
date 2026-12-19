@@ -25,6 +25,7 @@
 #include "core/runtime.h"
 #include "save/savestate.h"
 #include "gfx/screenshot.h"
+#include "scripting/scripting_ctl.h"
 #include "test/script_frame.h"
 #include "../../input/motion/motion.h"
 #include "../../overlay/overlay.h"
@@ -48,7 +49,9 @@ static bool g_touch;
 static float g_tx, g_ty;
 static float g_player_values[input::kMaxPlayers][input_map::kPadCount];
 static bool g_pad_on[input::kMaxPlayers] = {};
+static bool g_scripting[input::kMaxPlayers] = {};
 static std::array<std::string, input::kMaxPlayers> g_controller_names;
+static std::array<std::string, input::kMaxPlayers> g_scripting_name;
 static std::array<uint32_t, input::kMaxPlayers> g_slot{};
 static std::unordered_map<void*, uint32_t> g_pad_ids;
 static uint32_t g_next_pad_id = 1;
@@ -171,7 +174,7 @@ void host_controller_values(int player, float* v) { controller_values(player, v)
 
 bool controller_connected(int player) {
     std::lock_guard<std::mutex> lk(g_mu);
-    return player >= 0 && player < input::kMaxPlayers && g_pad_on[player];
+    return player >= 0 && player < input::kMaxPlayers && (g_pad_on[player] || g_scripting[player]);
 }
 
 std::vector<ControllerDevice> controllers() {
@@ -224,13 +227,38 @@ void assign_controller(int player, uint32_t id) {
     if (other >= 0) g_slot[other] = mine;
 }
 
-bool scripting_connect_player(int) { return false; }
-bool scripting_disconnect_player(int) { return false; }
-bool scripting_owns_player(int) { return false; }
+bool scripting_connect_player(int player) {
+    if (player <= 0 || player >= input::kMaxPlayers) return false;
+    std::lock_guard<std::mutex> lk(g_mu);
+    g_scripting[player] = true;
+    g_scripting_name[player] = "nsmbu-agent player " + std::to_string(player + 1);
+    g_pad_on[player] = true;
+    g_controller_names[player] = g_scripting_name[player];
+    LOG("[input] scripting player %d connected", player + 1);
+    return true;
+}
+bool scripting_disconnect_player(int player) {
+    if (player <= 0 || player >= input::kMaxPlayers) return false;
+    std::lock_guard<std::mutex> lk(g_mu);
+    g_scripting[player] = false;
+    g_scripting_name[player].clear();
+    if (!g_slot[player]) {
+        g_pad_on[player] = false;
+        g_controller_names[player].clear();
+    }
+    LOG("[input] scripting player %d disconnected", player + 1);
+    return true;
+}
+bool scripting_owns_player(int player) {
+    if (player < 0 || player >= input::kMaxPlayers) return false;
+    std::lock_guard<std::mutex> lk(g_mu);
+    return g_scripting[player];
+}
 
 std::string controller_name(int player) {
     std::lock_guard<std::mutex> lk(g_mu);
     if (player < 0 || player >= input::kMaxPlayers) return {};
+    if (g_scripting[player]) return g_scripting_name[player];
     return g_controller_names[player];
 }
 
@@ -399,8 +427,8 @@ static void poll_controllers() {
         for (int i = 0; i < input::kMaxPlayers; i++) {
             std::copy(values[i], values[i] + input_map::kPadCount, g_player_values[i]);
             g_pads[i] = states[i];
-            g_pad_on[i] = present[i];
-            g_controller_names[i] = names[i];
+            g_pad_on[i] = present[i] || g_scripting[i];
+            g_controller_names[i] = g_scripting[i] ? g_scripting_name[i] : names[i];
         }
         std::copy(v, v + input_map::kPadCount, g_host_values);
     }
@@ -743,16 +771,20 @@ PadState read(int player) {
         s.buttons |= k.buttons;
         if (k.lx || k.ly) { s.lx = k.lx; s.ly = k.ly; }
         if (k.rx || k.ry) { s.rx = k.rx; s.ry = k.ry; }
+        scripting_ctl::apply_pad(s, 0);
         s.touch = g_touch;
         s.tx = g_tx;
         s.ty = g_ty;
         if (g_test_touch) s.touch = true, s.tx = g_test_tx, s.ty = g_test_ty;
+        scripting_ctl::apply_touch(s);
 
         static uint32_t last_buttons = 0;
         if (log_detail::on(log_detail::kInput) && s.buttons != last_buttons) {
             LOG("[input] frame %llu buttons %04X", (unsigned long long)render::frame_count(), s.buttons);
             last_buttons = s.buttons;
         }
+    } else {
+        scripting_ctl::apply_pad(s, player);
     }
     if (overlay::blocks_input()) s = PadState{};
     return s;

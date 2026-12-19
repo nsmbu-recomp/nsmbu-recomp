@@ -7,6 +7,9 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#ifndef _WIN32
+#include <unistd.h>
+#endif
 #include "input/input.h"
 #include "input/input_map.h"
 #include "input/rumble.h"
@@ -245,6 +248,25 @@ int main(){
   input_map::set_config(input_map::Config::defaults(),false);
   SDL_DetachVirtualJoystick(pad2);
   for(SDL_Event e;SDL_PollEvent(&e);)input::handle_event(e);
+ }
+ {
+  // The startup hint hides every pad except the 0x0001 test device.
+  SDL_SetHint(SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT, nullptr);
+#ifndef _WIN32
+  alarm(5);
+#endif
+  assert(!input::scripting_connect_player(0));
+  assert(input::scripting_connect_player(1));
+  assert(input::scripting_owns_player(1));
+  assert(input::controller_connected(1));
+  assert(input::controller_name(1).find("nsmbu-agent player 2")!=std::string::npos);
+  assert(input::scripting_connect_player(1));
+  assert(input::scripting_disconnect_player(1));
+  assert(!input::scripting_owns_player(1));
+  assert(!input::controller_connected(1));
+#ifndef _WIN32
+  alarm(0);
+#endif
  }
  {
   const char* rec="input_record_test.txt";

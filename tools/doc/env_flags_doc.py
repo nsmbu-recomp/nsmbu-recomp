@@ -15,6 +15,7 @@ OUT = ROOT / "docs/developer/env-flags.md"
 # One sentence per flag. Keep in sync with new Flag rows in env.h (test_env_flags_doc.py).
 DESCRIPTIONS: dict[str, str] = {
     "NSMBU_LOG_SYNC": "Writes each log line on the caller instead of the log writer thread.",
+    "NSMBU_STATUS_LOG": "Writes a [status] line when the scene, pack, map, course, overlay, or menu focus changes. A live scripting listener also turns this on.",
     "NSMBU_NO_QOS": "Skips host quality-of-service boosts for game threads.",
     "NSMBU_NO_SCHED": "Turns off the custom thread scheduler and uses platform defaults.",
     "NSMBU_HIDDEN_WINDOWS": "Starts with SDL windows hidden (automation and headless runs).",

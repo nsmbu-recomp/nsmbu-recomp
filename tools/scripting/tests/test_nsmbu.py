@@ -301,6 +301,10 @@ class Calls(unittest.TestCase):
             {"cmd": "teleport", "x": 100.0, "y": 200.0, "z": 300.0, "player": 0},
         )
 
+    def test_teleport_player_two(self):
+        self.session.teleport(100, 200, 300, player=2)
+        self.assertEqual(self.seen[0]["player"], 1)
+
     def test_teleport_keeps_z(self):
         self.session.teleport(10, 20)
         self.assertEqual(self.seen[0]["cmd"], "status")

@@ -133,11 +133,14 @@ Design notes: [level hot reload](../../plans/level-hot-reload.md).
 
 ## Teleport in a course
 
-Snap Mario to world coordinates from `status().player`:
+Snap a player to world coordinates.
+Players are numbered 1 through 4.
+The default is player 1, and those values match `status().player`:
 
 ```python
-nsmbu.teleport(1000, -200)       # keep current z
-nsmbu.teleport(1000, -200, 0)    # set x, y, z
+nsmbu.teleport(1000, -200)              # keep current z
+nsmbu.teleport(1000, -200, 0)           # set x, y, z
+nsmbu.teleport(1000, -200, player=2)    # player 2
 ```
 
 Turn on **Noclip** before a mid-air snap so gravity does not drop him.

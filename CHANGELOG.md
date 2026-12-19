@@ -8,7 +8,7 @@ Each update opens with a short summary, then New, Changed, and Fixed.
 
 ## [Unreleased]
 
-The GamePad world map keeps its HUD and course pane in 1 Player, Boost Mode A opens the course on the TV, the game asks which controller to use, Boost Mode touch works when the GamePad is not player 1, and Windows setup can get the compiler when the secure connection check fails (#142).
+The GamePad world map keeps its HUD and course pane in 1 Player, the GamePad window starts shown, Boost Mode A opens the course on the TV, the game asks which controller to use, Boost Mode touch works when the GamePad is not player 1, and Windows setup can get the compiler when the secure connection check fails (#142).
 Sprites, backgrounds, and menus stay correct after a pipe exit, a level finish, death, or a return to the world map on phones with low memory (#137).
 
 ### Changed
@@ -20,6 +20,10 @@ Sprites, backgrounds, and menus stay correct after a pipe exit, a level finish, 
   In multiplayer the GamePad is Boost Mode and does not control Mario.
   Pause **Change Controller** follows that same choice.
   When the game asks you to pick up the Wii Remote or Wii U Pro Controller, the switch finishes once that controller is connected.
+
+- **GamePad window.**
+  The GamePad window starts shown for **1 Player** and for **1-5 Players**.
+  In **1-5 Players** the GamePad is Boost Mode, so that picture stays on.
 
 ### Fixed
 

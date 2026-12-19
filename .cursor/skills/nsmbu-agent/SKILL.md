@@ -115,9 +115,8 @@ The Python API is the `scripting` skill.
 ## Discovery
 
 `nsmbu-agent --help` lists global options, command groups, examples, and exit codes.
+`nsmbu-agent pad press --help` prints that command's usage and exits 0.
 `nsmbu-agent schema RESOURCE ACTION --json` returns the machine-readable contract for one command.
-Some command `--help` pages exit 2 after they print usage.
-Use `schema` when `--help` fails.
 
 This file is the workflow.
 The command catalog, wait rules, session rules, and `py` rules live in `references/`.

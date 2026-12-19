@@ -96,7 +96,7 @@ class Game:
             )
         )
 
-    def teleport(self, x, y, z=None, player=0):
+    def teleport(self, x, y, z=None, player=1):
         self._session.teleport(x, y, z=z, player=player)
         return self
 

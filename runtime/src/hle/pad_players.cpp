@@ -1,5 +1,6 @@
 #include "hle/pad_players.h"
 
+#include "core/log_detail.h"
 #include "core/runtime.h"
 #include "guest_addr.h"
 #include "hle/guest_pad.h"
@@ -8,10 +9,10 @@
 
 namespace {
 
-constexpr uint32_t kMainGame = 0x101E7D7C;
-constexpr uint32_t kPlayLog = 0x101D4D70;
-constexpr uint32_t kPlayLogOwner = 0x101D4D74;
-constexpr uint32_t kFieldGame = 0x101D1604;
+const uint32_t kMainGame = GD(0x101E7D7C);
+const uint32_t kPlayLog = GD(0x101D4D70);
+const uint32_t kPlayLogOwner = GD(0x101D4D74);
+const uint32_t kFieldGame = GD(0x101D1604);
 constexpr uint32_t kPlayerTable = 0x24;
 constexpr uint32_t kPlayerSlot = 0x48;
 
@@ -23,10 +24,10 @@ bool guest_ptr(uint32_t ea) {
 }
 
 int play_log_choice() {
-    const uint32_t slot = GD(kPlayLog);
+    const uint32_t slot = kPlayLog;
     if (!guest_ptr(slot)) return -1;
     const uint32_t log = ld32(slot);
-    const uint32_t owner_slot = GD(kPlayLogOwner);
+    const uint32_t owner_slot = kPlayLogOwner;
     const uint32_t owner = guest_ptr(owner_slot) ? ld32(owner_slot) : 0;
     static uint32_t last_log = 0xFFFFFFFFu;
     static uint32_t last_owner = 0xFFFFFFFFu;
@@ -50,7 +51,7 @@ int play_log_choice() {
 }
 
 void store_play_log_choice(int choice) {
-    const uint32_t slot = GD(kPlayLog);
+    const uint32_t slot = kPlayLog;
     if (!guest_ptr(slot)) return;
     const uint32_t log = ld32(slot);
     const uint32_t off = guest_play_log_drc_off();
@@ -60,7 +61,7 @@ void store_play_log_choice(int choice) {
 }
 
 int entered_players() {
-    const uint32_t slot = GD(kFieldGame);
+    const uint32_t slot = kFieldGame;
     if (!guest_ptr(slot)) return 0;
     const uint32_t field = ld32(slot);
     if (!guest_ptr(field)) return 0;
@@ -73,8 +74,7 @@ int entered_players() {
     return n;
 }
 
-uint32_t guest_load(uint32_t slot) {
-    const uint32_t mapped = GD(slot);
+uint32_t guest_load(uint32_t mapped) {
     if (!guest_ptr(mapped)) return 0;
     const uint32_t value = ld32(mapped);
     return guest_ptr(value) ? value : 0;
@@ -114,8 +114,8 @@ void read_wrapper(uint32_t wrapper, uint32_t* trig, uint32_t* hold, int* id, int
 }
 
 void log_change_controller() {
-    const uint32_t pause = guest_load(0x101D830C);
-    const uint32_t windows = guest_load(0x101D15E8);
+    const uint32_t pause = guest_load(GD(0x101D830C));
+    const uint32_t windows = guest_load(GD(0x101D15E8));
     const uint32_t game = guest_load(kMainGame);
     const int flag = game ? (ld8(game + 0x14) != 0 ? 1 : 0) : -1;
 
@@ -230,7 +230,7 @@ void log_change_controller() {
 }
 
 void log_change_style() {
-    const uint32_t style = guest_load(0x101D4264);
+    const uint32_t style = guest_load(GD(0x101D4264));
     int flags[4] = {-1, -1, -1, -1};
     int done = -1;
     int cancel = -1;
@@ -298,7 +298,7 @@ void log_change_style() {
 }
 
 void log_change_parent() {
-    const uint32_t parent = guest_load(0x101D1904);
+    const uint32_t parent = guest_load(GD(0x101D1904));
     uint32_t state_id = 0;
     int mode = -1;
     int index = -1;
@@ -414,7 +414,7 @@ void log_role(int flag, int choice, int entered, bool gamepad_player, bool resto
 } // namespace
 
 bool change_controller_busy() {
-    const uint32_t style = guest_load(0x101D4264);
+    const uint32_t style = guest_load(GD(0x101D4264));
     if (!style) return false;
     // Idle style id. Change Controller moves off this id until the switch finishes.
     // The world map can set style+0x1FD while that idle id stays current.
@@ -428,7 +428,7 @@ void restore_host_gamepad() {
         LOG("[pad] disc controllers: %s", guest_has_pro_controller() ? "Pro Controller" : "Wii Remote");
         logged_disc = true;
     }
-    const uint32_t game = ld32(GD(kMainGame));
+    const uint32_t game = ld32(kMainGame);
     if (!guest_ptr(game)) return;
     int choice = play_log_choice();
     const int entered = entered_players();
@@ -459,6 +459,10 @@ void restore_host_gamepad() {
     if (restored) st8(game + 0x14, 1);
     const int flag = ld8(game + 0x14) != 0 ? 1 : 0;
     log_role(flag, choice, entered, flag != 0, restored);
+}
+
+void probe_pad_logs() {
+    if (!log_detail::on(log_detail::kInput)) return;
     log_change_controller();
     log_change_style();
     log_change_parent();
@@ -467,7 +471,7 @@ void restore_host_gamepad() {
 
 bool gamepad_is_player_one() {
     restore_host_gamepad();
-    const uint32_t game = ld32(GD(kMainGame));
+    const uint32_t game = ld32(kMainGame);
     if (!guest_ptr(game)) return true;
     return ld8(game + 0x14) != 0;
 }

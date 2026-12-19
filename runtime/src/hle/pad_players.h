@@ -16,6 +16,7 @@ extern "C" bool nsmbu_hold_gamepad_clear();
 // that choice is still GamePad. Put the live flag back only in that case.
 // The map can drop the play-log object. Keep the last known choice then.
 void restore_host_gamepad();
+void probe_pad_logs();
 bool gamepad_is_player_one();
 bool change_controller_busy();
 

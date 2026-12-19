@@ -48,29 +48,41 @@ def drc_shot(name):
     return path
 
 
-def pause_sheet_up(path):
+def pixel(path, fx, fy):
     im = Image.open(path)
     w, h = im.size
-    r, g, b = im.getpixel((w // 2, int(h * TOUCH_Y)))[:3]
+    return im.getpixel((w // 2 if fx == 0.50 else int(w * fx), int(h * fy)))[:3]
+
+
+def blue_header(path):
+    r, g, b = pixel(path, 0.50, TOUCH_Y)
+    return r < 20 and 80 < g < 130 and b > 180
+
+
+def pause_sheet_up(path):
+    r, g, b = pixel(path, 0.50, TOUCH_Y)
     return r > 200 and g > 200 and b > 200
 
 
 def switch_sheet_up(path):
-    im = Image.open(path)
-    w, h = im.size
-    hr, hg, hb = im.getpixel((w // 2, int(h * TOUCH_Y)))[:3]
-    r, g, b = im.getpixel((w // 2, int(h * SWITCH_Y)))[:3]
-    blue = hr < 20 and 80 < hg < 130 and hb > 180
-    white = r > 200 and g > 200 and b > 200
-    return blue and white
+    # The pickup prompt keeps the blue header, but its lower panel is not the
+    # bright switch button.
+    r, g, b = pixel(path, 0.50, SWITCH_Y)
+    white = r > 220 and g > 235 and b > 245
+    return blue_header(path) and white
 
 
 def pickup_prompt_up(path):
-    im = Image.open(path)
-    w, h = im.size
-    r, g, b = im.getpixel((w // 2, int(h * TOUCH_Y)))[:3]
-    blue = r < 20 and 80 < g < 130 and b > 180
-    return blue and not switch_sheet_up(path) and not pause_sheet_up(path)
+    # The prompt shows the course picture in the middle of the blue sheet.
+    r, g, b = pixel(path, 0.50, 0.50)
+    bright = g > 180 and b > 200
+    return blue_header(path) and bright and not switch_sheet_up(path) and not pause_sheet_up(path)
+
+
+def picture_up(path):
+    im = Image.open(path).convert("RGB")
+    extrema = im.getextrema()
+    return max(hi - lo for lo, hi in extrema) >= 80
 
 
 def read_log():
@@ -106,12 +118,17 @@ else:
     nsmbu.close()
     raise SystemExit("pause sheet did not show Continue")
 print(nsmbu.ui(), flush=True)
+nsmbu.wait_frames(30)
 nsmbu.touch(TOUCH_X, TOUCH_Y, frames=30)
 nsmbu.wait_frames(90)
 after = drc_shot("02-after-touch.png")
 print(nsmbu.status(), flush=True)
 print(nsmbu.ui(), flush=True)
 if pause_sheet_up(after):
+    nsmbu.touch(TOUCH_X, TOUCH_Y, frames=30)
+    nsmbu.wait_frames(90)
+    after = drc_shot("02-after-touch.png")
+if pause_sheet_up(after) or not picture_up(after):
     nsmbu.close()
     raise SystemExit("pause Continue stayed up after the GamePad touch")
 nsmbu.press("Plus", frames=10)
@@ -136,27 +153,39 @@ for attempt in range(12):
 else:
     nsmbu.close()
     raise SystemExit("Change Controller sheet did not show the switch button")
+# The sheet can draw before that button accepts a confirm touch.
+nsmbu.wait_frames(90)
+ready = drc_shot("04-ready.png")
+if not switch_sheet_up(ready):
+    nsmbu.close()
+    raise SystemExit("Change Controller switch button was not ready")
 nsmbu.touch(TOUCH_X, SWITCH_Y, frames=30)
 pickup = None
-saw_pickup = False
-for _ in range(24):
-    nsmbu.wait_frames(15)
-    pickup = drc_shot("05-pick-up.png")
-    if pickup_prompt_up(pickup):
-        saw_pickup = True
+for attempt in range(24):
+    nsmbu.wait_frames(4)
+    shot = drc_shot("05-wait.png")
+    if pickup_prompt_up(shot):
+        pickup = drc_shot("05-pick-up.png")
         break
-    if "[pad] role Boost Mode" in read_log():
-        break
+    if attempt == 6 and switch_sheet_up(shot):
+        nsmbu.touch(TOUCH_X, SWITCH_Y, frames=30)
 else:
     nsmbu.close()
     raise SystemExit("pickup prompt did not show after Change Controller")
-if saw_pickup:
-    nsmbu.press("A", frames=20)
+if not pickup_prompt_up(pickup):
+    nsmbu.close()
+    raise SystemExit("pickup prompt shot did not keep the prompt")
+nsmbu.press("A", frames=20)
 switched = None
 for _ in range(24):
     nsmbu.wait_frames(15)
     switched = drc_shot("06-after-switch.png")
-    if "[pad] role Boost Mode" in read_log() and not pickup_prompt_up(switched):
+    if (
+        "[pad] role Boost Mode" in read_log()
+        and picture_up(switched)
+        and not pickup_prompt_up(switched)
+        and not switch_sheet_up(switched)
+    ):
         break
 else:
     nsmbu.close()
@@ -164,6 +193,9 @@ else:
 nsmbu.touch(0.40, 0.55, frames=30)
 nsmbu.wait_frames(30)
 boost = drc_shot("07-boost-touch.png")
+if not picture_up(boost):
+    nsmbu.close()
+    raise SystemExit("Boost Mode GamePad picture stayed black")
 print(nsmbu.status(), flush=True)
 nsmbu.overlay_open("controls")
 nsmbu.wait_frames(15)
@@ -171,6 +203,9 @@ overlay = nsmbu.overlay()
 names = overlay.names()
 print(overlay, flush=True)
 controls = drc_shot("08-controls.png")
+if not picture_up(controls):
+    nsmbu.close()
+    raise SystemExit("Settings GamePad picture stayed black")
 nsmbu.overlay_close()
 log = read_log()
 print(log[-4000:], flush=True)

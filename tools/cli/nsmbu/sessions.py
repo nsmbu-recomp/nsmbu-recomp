@@ -275,7 +275,7 @@ class Session:
             inplace=inplace,
         )
 
-    def teleport(self, x, y, z=None, player=0):
+    def teleport(self, x, y, z=None, player=1):
         from . import commands
 
         return commands.teleport(self, x, y, z=z, player=player)

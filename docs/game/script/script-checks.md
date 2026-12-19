@@ -20,6 +20,7 @@ Host-only tests (`ctest`, installer) stay in [automation.md](../../developer/aut
 | Library helpers | `1-1` | actor rows, screenshot, fly cheats, pause quit to the map | `checks/library_helpers.py` | `-s libhelp` |
 | 1-1 ground step at 120 fps | `1-1` | yellow-block deltas / `class:` line | `checks/ground_shift.py` | `-s ground` |
 | GamePad touch and controller role | `1-1` | pause Continue closes; Change Controller reaches Boost Mode and closes the pickup prompt; log has `[pad] role` | `probes/pad/gamepad_touch_check.py` | `-s padrole` |
+| Player 2 scripting pad | `1-1` | player 2 connects, A reaches KPAD, player 1 teleports, player 2 disconnects | `checks/player_connect.py` | `-s p2pad` |
 
 Run with `nsmbu-agent py -s NAME FILE`.
 

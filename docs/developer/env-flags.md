@@ -4,8 +4,7 @@ Catalog of every `NSMBU_*` **flag** in `runtime/src/core/env.h`.
 A flag is on when the variable is set to a non-zero value (Settings → Debug uses `1`).
 Value variables (paths, numbers, timelines) are not listed here; see [env.md](env.md).
 
-Restart the game after a change.
-Names set in the shell or installer at launch stay locked for that run.
+Restart the game after a change. Names set in the shell or installer at launch stay locked for that run.
 See the [Debug tab](env.md#debug-tab) section for how choices are saved under `dbg.*` in `settings.ini`.
 
 ## Player-facing shortcuts
@@ -29,13 +28,13 @@ Paths, profiling, and thread policy for this process.
 | Variable | Debug label | Effect |
 | --- | --- | --- |
 | `NSMBU_LOG_SYNC` | Write the log on the caller | Writes each log line on the caller instead of the log writer thread. |
+| `NSMBU_STATUS_LOG` | Log scene and UI changes as [status] | Writes a [status] line when the scene, pack, map, course, overlay, or menu focus changes. A live scripting listener also turns this on. |
 | `NSMBU_NO_QOS` | No quality of service | Skips host quality-of-service boosts for game threads. |
 | `NSMBU_NO_SCHED` | No thread scheduler | Turns off the custom thread scheduler and uses platform defaults. |
 
 ## Display
 
-Windows, aspect, and graphics overrides.
-Many mirror Settings → Graphics or Display.
+Windows, aspect, and graphics overrides. Many mirror Settings → Graphics or Display.
 
 | Variable | Debug label | Effect |
 | --- | --- | --- |
@@ -108,8 +107,7 @@ Screenshots and frame dumps for compare runs.
 
 ## Shaders
 
-Shader compile, logging, and render-thread behavior.
-Several log flags duplicate Settings → Debug → Logs.
+Shader compile, logging, and render-thread behavior. Several log flags duplicate Settings → Debug → Logs.
 
 | Variable | Debug label | Effect |
 | --- | --- | --- |
@@ -190,8 +188,7 @@ Guest tracing, watches, and scheduler probes.
 
 ## Tests
 
-Automation hooks (`NSMBU_TEST_*`).
-Hidden on Settings → Debug until you turn on **Show automation variables**.
+Automation hooks (`NSMBU_TEST_*`). Hidden on Settings → Debug until you turn on **Show automation variables**.
 
 | Variable | Debug label | Effect |
 | --- | --- | --- |

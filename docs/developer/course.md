@@ -379,6 +379,7 @@ An empty record calls `setNewGame(true)`, clears the `u16` at `MainGame + 0x21E0
 For each entered player whose character is `cPlayerCharacter_NumCore`, it sets `player_mode` to `cPlayerMode_Normal`.
 It writes `0x00020002` to `Scene + 0x6C` and writes 0 to `FieldGameData + 0x15C`.
 It copies the play-log byte at `*(0x101D4D70) + 0xA1772` into `MainGame + 0x14`.
+USA and Europe base discs use `0xA09C2` for that byte.
 It then calls `sub_029D9E80`.
 
 ## Map entry
