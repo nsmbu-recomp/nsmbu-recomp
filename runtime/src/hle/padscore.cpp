@@ -33,7 +33,8 @@ int player_for_channel(uint32_t chan) {
 
 int source_for_channel(uint32_t chan) {
     const bool gamepad_player = gamepad_is_player_one();
-    const int player = kpad_source(chan, gamepad_player);
+    const bool pickup = gamepad_player && change_controller_busy();
+    const int player = kpad_source(chan, gamepad_player, pickup);
     static int last_source[4] = {-2, -2, -2, -2};
     if (chan < 4 && last_source[chan] != player) {
         LOG("[pad] kpad channel %u reads player %d (%s)", chan, player,

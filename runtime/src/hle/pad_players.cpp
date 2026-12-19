@@ -80,12 +80,6 @@ uint32_t guest_load(uint32_t slot) {
     return guest_ptr(value) ? value : 0;
 }
 
-bool change_controller_busy() {
-    const uint32_t parent = guest_load(0x101D1904);
-    if (!parent || !guest_ptr(parent + 0x18C)) return false;
-    return ld32(parent + 0x18C) != 0;
-}
-
 uint32_t state_at(uint32_t object, uint32_t method_off) {
     // mState is StateMethod+0x08. The first word of that object is the vtable.
     const uint32_t field = object + method_off + 0x08;
@@ -418,6 +412,15 @@ void log_role(int flag, int choice, int entered, bool gamepad_player, bool resto
 }
 
 } // namespace
+
+bool change_controller_busy() {
+    const uint32_t style = guest_load(0x101D4264);
+    if (!style) return false;
+    // Idle style id. Change Controller moves off this id until the switch finishes.
+    // The world map can set style+0x1FD while that idle id stays current.
+    const uint32_t id = state_id_at(style, 0x214);
+    return id && id != GD(0x1020DAC0);
+}
 
 void restore_host_gamepad() {
     static bool logged_disc = false;

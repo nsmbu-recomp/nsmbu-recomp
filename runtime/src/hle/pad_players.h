@@ -17,6 +17,7 @@ extern "C" bool nsmbu_hold_gamepad_clear();
 // The map can drop the play-log object. Keep the last known choice then.
 void restore_host_gamepad();
 bool gamepad_is_player_one();
+bool change_controller_busy();
 
 // Restore the live flag when the stored choice is GamePad, the flag is clear,
 // and no second player has joined. A hold leaves a directed return clear.
@@ -33,10 +34,11 @@ inline int kpad_player(uint32_t chan, bool gamepad_player) {
 }
 
 // Host player whose buttons a KPAD channel reads.
-// Channel 0 still reads player 0 while the GamePad is player one, so pause
-// Change Controller can see a Wii Remote or Pro Controller button.
-inline int kpad_source(uint32_t chan, bool gamepad_player) {
+// Channel 0 stays disconnected while the GamePad is player one.
+// Change Controller moves the style off the idle id. Channel 0 then
+// reads player 0 so the game can see a Wii Remote or Pro Controller button.
+inline int kpad_source(uint32_t chan, bool gamepad_player, bool pickup = false) {
     if (chan >= (uint32_t)input::kMaxPlayers) return -1;
-    if (gamepad_player && chan == 0) return 0;
+    if (gamepad_player && chan == 0) return pickup ? 0 : -1;
     return kpad_player(chan, gamepad_player);
 }

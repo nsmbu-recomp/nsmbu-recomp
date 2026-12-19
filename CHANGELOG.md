@@ -8,7 +8,7 @@ Each update opens with a short summary, then New, Changed, and Fixed.
 
 ## [Unreleased]
 
-The game asks which controller to use, Boost Mode touch works when the GamePad is not player 1, and Windows setup can get the compiler when the secure connection check fails (#142).
+The GamePad world map keeps its HUD and course pane in 1 Player, Boost Mode A opens the course on the TV, the game asks which controller to use, Boost Mode touch works when the GamePad is not player 1, and Windows setup can get the compiler when the secure connection check fails (#142).
 Sprites, backgrounds, and menus stay correct after a pipe exit, a level finish, death, or a return to the world map on phones with low memory (#137).
 
 ### Changed
@@ -33,6 +33,14 @@ Sprites, backgrounds, and menus stay correct after a pipe exit, a level finish, 
   A click or touch on the GamePad picture now reaches the game when the GamePad is not player 1.
   Pause **Continue** can close from that picture.
   After **Change Controller**, the GamePad picture still takes that touch.
+
+- **GamePad map HUD and course pane.**
+  In **1 Player**, the world map hid Menu, Map View, and Items until Minus.
+  **A** on a course node then skipped the parchment pane and started the course.
+  In **1-5 Players**, **A** opened Map View on the GamePad while the TV stayed on the map.
+  The **1 Player** GamePad map now keeps that HUD, and **A** opens the course pane.
+  In **1-5 Players**, **A** opens the course pane on the TV.
+  Pause **Change Controller** still finishes when the pickup prompt sees the Wii Remote or Pro Controller.
 
 - **Windows setup compiler download (#142).**
   Setup stopped when it could not check the certificate for the compiler download.

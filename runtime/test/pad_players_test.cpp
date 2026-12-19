@@ -16,7 +16,8 @@ int main() {
     assert(kpad_player(3, false) == 3);
     assert(kpad_player(4, false) == -1);
 
-    assert(kpad_source(0, true) == 0);
+    assert(kpad_source(0, true) == -1);
+    assert(kpad_source(0, true, true) == 0);
     assert(kpad_source(1, true) == 1);
     assert(kpad_source(0, false) == 0);
     assert(kpad_source(4, true) == -1);
