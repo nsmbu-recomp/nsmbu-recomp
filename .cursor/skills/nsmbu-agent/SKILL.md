@@ -1,6 +1,6 @@
 ---
 name: nsmbu-agent
-description: "Drive one named live NSMBU debug game with nsmbu-agent. Use for session start, status, pad, wait, screenshot, or py. Pass -s NAME and stop only that session. Name places from docs/game/."
+description: "Drive one named live NSMBU debug game with nsmbu-agent. Use for session, status, pad, wait, place, overlay, screenshot, or py. Pass -s NAME and stop only that session. Name places from docs/game/."
 ---
 
 # nsmbu-agent
@@ -25,7 +25,12 @@ Pass `-s NAME` on every live call.
 Each name is its own process, save, and log.
 Leave other live sessions alone.
 
-Read `docs/game/README.md` before you invent a course token, a scene name, or an overlay label.
+Read `docs/game/world/levels.md` before you invent a course token.
+Read `docs/game/world/scenes.md` before you invent a scene name.
+Read `docs/game/input/menus.md` before you invent an overlay label.
+The other gameplay name pages are listed in the `scripting` skill.
+
+When you need start flags, save paths, or attach rules, read [Sessions](references/sessions.md).
 
 ## One-shot control
 
@@ -36,27 +41,40 @@ nsmbu-agent -s play session start --open 1-1 --json
 nsmbu-agent -s play status get --json
 nsmbu-agent -s play wait course --pack 1-1 --json
 nsmbu-agent -s play wait map --node W101 --json
-nsmbu-agent -s play wait player --json
-nsmbu-agent -s play wait frames 90 --json
-nsmbu-agent -s play wait overlay "Enable cheats" --checked 1 --json
 nsmbu-agent -s play pad press A --json
-nsmbu-agent -s play pad touch 0.5 0.5 --json
-nsmbu-agent -s play debug dump --json
-nsmbu-agent -s play place reload --json
-nsmbu-agent actors profile 467 --json
 nsmbu-agent -s play screenshot take --json
 nsmbu-agent -s play session stop --json
 ```
 
 `--json` writes one envelope on stdout.
 Diagnostics stay on stderr.
-`--fields frame,scene,pack,player` projects `status get`, `session list`, and `actors list`.
 
 `session start` attaches when that listener is already up.
-`session start --dry-run` prints the launch plan and does not start the game.
 `session stop` quits only that name.
 A second `session stop` is safe when that session is already gone.
 Prefer that named stop, and leave other live sessions running.
+
+When you need a command that is not in this list, read [Commands](references/commands.md).
+Then run `nsmbu-agent --help` or `nsmbu-agent schema RESOURCE ACTION --json`.
+
+## Wait
+
+Use a named wait for the usual goals.
+
+```bash
+nsmbu-agent -s play wait scene Title --json
+nsmbu-agent -s play wait course --pack 1-1 --json
+nsmbu-agent -s play wait map --node W101 --json
+nsmbu-agent -s play wait player --json
+nsmbu-agent -s play wait frames 90 --json
+nsmbu-agent -s play wait overlay "Enable cheats" --checked 1 --json
+```
+
+A wait ends when the goal is met, the game freezes, the screen stops changing, or a registered fail fires.
+Exit 0 means the goal happened.
+Read status before you judge a screenshot.
+
+When a wait times out, or a directed open stays on Map, read [Waits](references/waits.md).
 
 ## py
 
@@ -65,8 +83,6 @@ Run that file with `py`.
 `py` requires `-s NAME`.
 The file must live in `tools/scripting/`.
 The runner imports `nsmbu` and binds that session.
-It does not inject a bare `open` name.
-File reads still use the builtin `open`.
 
 ```bash
 nsmbu-agent script list
@@ -82,14 +98,7 @@ print(nsmbu.status())
 print(nsmbu.name())
 ```
 
-## Fail fast
-
-A wait ends when the goal is met, the game freezes, the screen stops changing, or a registered fail fires.
-`wait scene`, `wait course`, `wait map`, `wait player`, `wait frames`, and `wait overlay` use the same stall and no-progress timers as `nsmbu.wait`.
-End a check on that wait, or on `nsmbu.check`.
-Exit 0 means the goal happened.
-
-Register death and wrong-pack fails in a multi-step file before the wait:
+Register death and wrong-pack fails in that file before the wait:
 
 ```python
 nsmbu.fail_when(nsmbu.left_course, "mario died")
@@ -98,22 +107,19 @@ nsmbu.watch(quiet=5)
 ```
 
 Run a long command under `timeout`.
-Read status before you judge a screenshot.
+End the file on a named wait, or on `nsmbu.check`.
+
+When you need `py` versus `script run`, stdin, or extra args, read [py](references/py.md).
+The Python API is the `scripting` skill.
 
 ## Discovery
 
 `nsmbu-agent --help` lists global options, command groups, examples, and exit codes.
-`nsmbu-agent <group> <command> --help` describes one command.
-`schema RESOURCE ACTION --json` returns the machine-readable contract for one command.
+`nsmbu-agent schema RESOURCE ACTION --json` returns the machine-readable contract for one command.
+Some command `--help` pages exit 2 after they print usage.
+Use `schema` when `--help` fails.
 
-This file is the workflow skill.
-Load the `nsmbu-agent` skill for that workflow.
-
-## Status logs
-
-While the scripting listener is up, the game writes **`[status]`** lines to `nsmbu.log` only when scene, pack, map/course flags, overlay, or pause-menu focus change.
-Set `NSMBU_STATUS_LOG=1` to keep those lines without a listener.
-Filter with `nsmbu-agent -s NAME log get --tag status`.
-`nsmbu.pulse()` in a script prints the status line to the terminal only when it changes.
+This file is the workflow.
+The command catalog, wait rules, session rules, and `py` rules live in `references/`.
 
 The listener is not built for Windows.
