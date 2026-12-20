@@ -13,7 +13,10 @@ python3 tools/decomp/inventory.py
 ```
 
 Read `hook slots`, `drop.txt entries`, and `would compile`.
-Cross-check `docs/plans/full-decomp-build.md`.
+`would compile` is the src count minus every `.cpp` line in `drop.txt`.
+Count `wrap_*.cpp` after `gen.py` for the files the decomp build wraps.
+Current counts are in `docs/developer/decomp.md`.
+Remaining compile work is in `docs/plans/full-decomp-build.md`.
 
 ## Assert and string index
 
@@ -74,7 +77,9 @@ python3 tools/decomp/test_decomp_tools.py
 
 ## Wind Waker reference
 
-Phase A autoglue is `tools/verify/autoglue.py` (wired from `verify.py`).
+Autoglue is `tools/verify/autoglue.py`.
+`verify.py` and `tools/decomp_build/gen.py` run it on opted-in sources.
 Self-test: `python3 tools/verify/test_autoglue.py`.
-Later phases and design: `docs/plans/decomp-autoglue.md`.
+Block format: `tools/verify/README.md`.
+Remaining `drop.txt` glue work: `docs/plans/full-decomp-build.md`.
 Heavy WWHD pieces (mutate, 10k inputs) stay in `vendor/ZeldaWWHDRecomp/decomp/tools/verify/`.

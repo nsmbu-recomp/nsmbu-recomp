@@ -64,14 +64,77 @@ A unit file can name the source:
 The decomp build swaps a verified C++ body in for the recompiled function.
 Configure it with `-DNSMBU_DECOMP=ON` and `-DGEN_DIR` pointed at `build/gen-decomp`.
 The normal build stays the default.
+The normal link omits `decomp`.
+The decomp build stays USA 1.3.0 only, the same rule as `--decomp-hooks` in `recomp/recomp.py`.
 The procedure is the `decompile` skill's decomp build reference (`.cursor/skills/decompile/references/decomp-build.md`).
+`NSMBU_DECOMP=all` turns on every slot that survived the filter.
 `NSMBU_DECOMP=none` runs the recompiled body for every listed function.
 `NSMBU_DECOMP_FUNCS` is a comma-separated address list, and only those functions stay on.
 `NSMBU_DECOMP_EXCLUDE` is a comma-separated address list, and those functions stay off.
 
+`tools/decomp_build/gen.py` walks `decomp` and keeps a function when the previous line is `// Address: 0xXXXXXXXX` and the function has a body.
+It skips a declaration with no body, a header-inline body, a template-class method, a duplicate address, an address in `recomp/hooks.txt` or `recomp/hooks_*.txt`, an Address body under `#if 0`, and a file listed in `tools/decomp_build/drop.txt`.
+`cmake/Decomp.cmake` compiles one generated wrapper per remaining source.
+Each wrapper includes that source.
+An opted-in `/* NSMBU glue` source is rewritten into the build directory first.
+A source with no glue block is included as written.
+The wrappers force `private` and `protected` to `public`, include `tools/decomp_build/host_prefix.h`, and relax aliasing and fast-math.
+`recomp.py --decomp-hooks` turns each listed address into `hook_ADDR`, and leaves the recompiled body as `f_ADDR_orig`.
+
+`drop.txt` is the list of sources that stay recompiled.
+A file is on that list because the host compile fails, or because a body in that file faults at runtime.
+`gen.py` drops a source only when the listed path matches a file it walks.
+`decomp/include` is an include path.
+`decomp/lib` (sead, FFL, G3d, Lyt, Snd, Sys, Eft) is an include path.
+Those libraries are not linked.
+`gen.py` collects an Address body under `decomp/lib` when one exists, and wraps only that file.
+No `decomp/lib` source has an Address body or a glue block today.
+
+A source opts into glue with a trailing `/* NSMBU glue` block.
+`tools/verify/autoglue.py` rewrites that source into the build directory.
+The readable file in `decomp` stays the authority.
+The glue block format and the check commands are in [tools/verify/README.md](../../tools/verify/README.md).
+A glued unit uses `python3 tools/verify/verify.py course_info -only ADDR -n 1000 -seeds 1,2`.
+Day-to-day checks stay at `-n 100 -seed 1`.
+`CourseInfo.cpp` is the opted-in glue proof.
+`src/map/CourseData.cpp` also opts into glue.
+No glue `data` or `str` line is in `decomp` today.
+Glue rewrites `sub_XXXXXXXX` calls inside an opted-in body.
+A named call and a port-hook site stay as written.
+`src/system/SaveMgr.cpp` is not on `drop.txt`.
+`src/map/CourseData.cpp` is on `drop.txt`.
+`drop.txt` still names `src/sead/cafe/seadGameFrameworkCafeFrameLoop.cpp`.
+That path is absent from `decomp/src` today.
+
+Recount on 2026-12-20:
+
+| Count | Meaning |
+| --- | --- |
+| 226 | `.cpp` files under `decomp/src` |
+| 147 | `.cpp` lines in `tools/decomp_build/drop.txt` |
+| 112 | of those lines that name a file in `decomp/src` |
+| 114 | wrappers `gen.py` writes |
+| 474 | functions in `decomp_hooks.txt` |
+| 96 | Address bodies `gen.py` skipped |
+| 0 | linked translation units from `decomp/lib` |
+
+Skip reasons on that recount: 43 dropped Address bodies, 40 header-inline bodies, 9 port hooks, 3 duplicate addresses, and 1 declaration with no body.
+`gen.py` labels every dropped Address body `does not compile on the host`.
+`inventory.py` prints `would compile` as the src count minus every `.cpp` line in `drop.txt`.
+That print is 79 today.
+`gen.py` writes one wrapper for each `decomp/src` `.cpp` whose path is not in `drop.txt`.
+
+```sh
+python3 tools/decomp/inventory.py
+find decomp/src -name '*.cpp' | wc -l
+grep -c '\.cpp$' tools/decomp_build/drop.txt
+python3 tools/decomp_build/gen.py --out /tmp/decomp-inventory --drop tools/decomp_build/drop.txt
+find /tmp/decomp-inventory -name 'wrap_*.cpp' | wc -l
+```
+
+`gen.py` prints the slot count and the skip count.
+`/tmp/decomp-inventory/skipped.txt` names each skipped address and why.
 The plan to compile more of `decomp` than this build does today is [A fuller decomp build](../plans/full-decomp-build.md).
-Autoglue (Phases A–C: guest statics, strings, and `sub_*` address calls inside bodies; decomp-build glue path; higher `-n` / `-seeds` for glued units) is in `tools/verify/autoglue.py`; see [Adding verify and decomp glue](../plans/decomp-autoglue.md) and [tools/verify/README.md](../../tools/verify/README.md).
-Glued CourseInfo checks use `python3 tools/verify/verify.py course_info -only ADDR -n 1000 -seeds 1,2`.
 Harness and boot status for written bodies is [Decomp verify progress](../../decomp/docs/verify-progress.md).
 
 ## Parallel workers

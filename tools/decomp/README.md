@@ -27,7 +27,8 @@ python3 tools/decomp/inventory.py
 ```
 
 Prints `src` `.cpp` count, `tools/decomp_build/drop.txt` size, hook slot count, and the line from `gen.py`.
-Same counts as [A fuller decomp build](../../docs/plans/full-decomp-build.md).
+`would compile` subtracts every `.cpp` line in `drop.txt`, including a path that is absent from `decomp/src`.
+Current counts and the wrapper count are in [Decompile one function](../../docs/developer/decomp.md).
 
 ## Analysis (WWHD-adapted)
 
@@ -62,8 +63,9 @@ The sketch is not a decompiled body.
 Differential checks live under `tools/verify/`.
 See [tools/verify/README.md](../verify/README.md) and `.cursor/skills/decompile/references/decomp-build.md`.
 
-Wind Waker `autoglue.py` is not wired here yet.
-The plan is in [decomp-autoglue.md](../../docs/plans/decomp-autoglue.md) and [full-decomp-build.md](../../docs/plans/full-decomp-build.md).
+Opted-in sources go through `tools/verify/autoglue.py` before verify and the decomp build compile them.
+The glue block format is in [tools/verify/README.md](../verify/README.md).
+The remaining work to glue more `drop.txt` files is in [A fuller decomp build](../../docs/plans/full-decomp-build.md).
 Reference implementation: `vendor/ZeldaWWHDRecomp/decomp/tools/verify/autoglue.py`.
 
 ## Tests

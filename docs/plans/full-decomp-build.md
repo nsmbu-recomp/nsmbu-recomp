@@ -1,46 +1,18 @@
 # A fuller decomp build
 
 The decomp build can run a C++ body from `decomp` in place of a recompiled function.
-Today that covers a small slice of the tree.
+Today that covers a slice of the tree.
 This page is the plan to compile and hook as much of that tree as the host build can take, and to keep growing it until a decomp build of NSMBU is the place we change game code.
 
-The normal build stays the default.
-The normal link still omits `decomp`.
-The decomp build stays USA 1.3.0 only, the same rule as `--decomp-hooks` in `recomp/recomp.py`.
-Current steps stay in [Decompile one function](../developer/decomp.md) and the `decompile` skill's decomp build reference.
-
-## What the decomp build links today
-
-`tools/decomp_build/gen.py` walks `decomp` and keeps a function when the previous line is `// Address: 0xXXXXXXXX`, the function has a body, the address is not in `recomp/hooks.txt` or `recomp/hooks_*.txt`, and the file is not listed in `tools/decomp_build/drop.txt`.
-`cmake/Decomp.cmake` compiles one generated wrapper per remaining source.
-Each wrapper includes that source.
-`recomp.py --decomp-hooks` turns each listed address into `hook_ADDR`, and leaves the recompiled body as `f_ADDR_orig`.
-
-Counts on the tree after `70edeef` (recount with the command at the end of this page):
-
-| Count | Meaning |
-| --- | --- |
-| 135 | `.cpp` files under `decomp/src` |
-| 102 | of those files named in `drop.txt` |
-| 33 | `src` files the decomp build compiles |
-| 69 | functions in `decomp_hooks.txt` |
-| 0 | translation units from `decomp/lib` |
-
-`drop.txt` is the list of sources that do not compile as host C++.
-Their functions stay recompiled.
-`decomp/include` is an include path.
-`decomp/lib` (sead, FFL, G3d, Lyt, Snd, Sys, Eft) is an include path.
-Those libraries are not linked.
-
-A boot with `NSMBU_DECOMP=all` turns on every slot that survived that filter.
-`NSMBU_DECOMP_FUNCS` and `NSMBU_DECOMP_EXCLUDE` turn slots on or off without a rebuild.
-A declaration with an address and no body is not a slot.
+Current behavior is in [Decompile one function](../developer/decomp.md).
+The glue block format is in [tools/verify/README.md](../../tools/verify/README.md).
+The build procedure is the `decompile` skill's decomp build reference.
 
 ## What "as much as possible" means
 
 Three ratios, in this order:
 
-1. `src` files that compile on the host, out of the 135 `.cpp` files under `decomp/src`.
+1. `src` files that compile on the host, out of every `.cpp` file under `decomp/src`.
 2. Functions with an address and a body that are slots, out of every such function that is not a port hook.
 3. Library functions in `decomp/lib` that run as host C++, out of the functions the game actually calls.
 
@@ -49,136 +21,76 @@ A ratio of 1 on game `src` is not "the game is decompiled."
 Most of the RPX still has no C++ body.
 The recompiled image still supplies every function that has no slot, and every library call we have not taken over.
 
-## The reference is the Wind Waker decompilation
-
-[ZeldaWWHDDecomp/wwhd](https://github.com/ZeldaWWHDDecomp/wwhd) is the shape to copy.
-It is a verified decompilation of Wind Waker HD, written next to [ZeldaWWHDRecomp](https://github.com/ZeldaWWHDRecomp/ZeldaWWHDRecomp).
-It does not build a game by itself.
-A decompiled function calls other functions at their original addresses (`gabi::call`), whether or not those functions are decompiled.
-The recompiled game from the player's own disc supplies everything else.
-That is the hybrid this port already wants.
-NSMBU does not have `gabi::call` yet.
-A C++ call in `decomp` names a C++ function, so the wrapper has to see that function's source or the link fails.
-
-The decomp repo splits the work the same way we should:
-
-| Path in wwhd | Role | NSMBU today |
-| --- | --- | --- |
-| `wwhd_src/` | Decompiled game code, headers, and the libraries that shipped in the RPX | `decomp/src`, `decomp/include`, `decomp/lib` |
-| `tools/verify/` | Differential harness: `verify.py`, `autoglue.py`, unit specs under `units/` | `tools/verify/verify.py`, `autoglue.py` (Phase A), unit specs, `specfile.py`; 100 generated inputs |
-| `tools/decomp/` | Sync, inventory, assert index, RPX xref | `sync_upstream.py`, `inventory.py`, `decomp_index.py`, `xref.py`, `callgraph.py` (see `tools/decomp/README.md`) |
-| `docs/` | Matching notes, not the build | `docs/developer/decomp.md` for the current build, this page for the plan |
-
-`autoglue.py` rewrites a unit into compilable glue in the build directory.
-The rewrite adds the function entry, a guest view of static data, and the string literals the body needs.
-The readable source stays in the repo.
-The Wind Waker port's `vendor/ZeldaWWHDRecomp/tools/decomp_build/gen.py` imports that glue and does not `#include` the raw sources the way `tools/decomp_build/gen.py` does here.
-NSMBU glue design and rollout phases are in [Adding verify and decomp glue](decomp-autoglue.md).
-
-A unit spec names which sources compile together.
-The harness compiles that unit as its own program, runs the new body and the recompiled body on the same inputs, and compares the return value, the memory writes, and the calls.
-The wwhd README states the bar for a function that counts as verified: 10,000 generated inputs on two seeds, coverage of the original basic blocks, mutation tests, and in-game swaps compared step by step with the original.
-NSMBU's check is the 100-input `verify.py` line and one scripted boot.
-Raise toward the wwhd bar as the glue exists.
-Do not treat a 100-input `ok` as the finished bar.
-
-Libraries in that repo (JSystem, sead, agl, NintendoWare, SDK helpers) use the same harness as game code.
-They are not a second runtime linked beside the guest copy.
-Functions the port replaces (Green Hills runtime, applet wrappers) stay recompiled.
-That is the rule for `decomp/lib` and for any NSMBU function that already has a port hook.
-
-## Why most sources stay out
-
-A file is in `drop.txt` because including it in a wrapper fails the host compile, or because a body in that file is known to fault at runtime.
-The frame loop in `src/sead/cafe/seadGameFrameworkCafeFrameLoop.cpp` is the named runtime case.
-It calls guest function pointers as host pointers.
-That slot stays off until those calls go through a trampoline.
-
-Other failures are compile failures.
-The wrappers already force `private` and `protected` to `public`, include `tools/decomp_build/host_prefix.h`, and relax aliasing and fast-math (`cmake/Decomp.cmake`).
-What remains is source that the host compiler rejects: Cafe-only types, a `register` variable, a static that is not a host object, or a call the wrapper cannot see.
-Each file leaves `drop.txt` only after it compiles and after one body in it matches the recompiled function under `tools/verify/verify.py`.
-
 ## The shape to build toward
 
-Copy the wwhd hybrid.
+Copy the Wind Waker hybrid from [ZeldaWWHDDecomp/wwhd](https://github.com/ZeldaWWHDDecomp/wwhd).
 Decompiled code runs on the host stack.
-A call whose target is not in the same unit goes out by address, the way `gabi::call` does, so `f_ADDR_orig` or `hook_ADDR` runs.
+A call whose target is not in the same unit goes out by address, so `f_ADDR_orig` or `hook_ADDR` runs.
 A call whose target is in the same unit stays a C++ call.
-`gen.py` already does the address split at the hooked entry.
-It does not rewrite calls inside a body.
-That rewrite is the glue.
+A named call and a port-hook site still need that rewrite.
+
+Raise the verify bar toward Wind Waker: 10,000 generated inputs on two seeds, coverage of the original basic blocks, mutation tests, and in-game swaps compared step by step with the original.
+The current NSMBU bars stay in [Decompile one function](../developer/decomp.md).
+
+Libraries in that repo use the same harness as game code.
+They are not a second runtime linked beside the guest copy.
+Functions the port replaces stay recompiled.
+That is the rule for `decomp/lib` and for any NSMBU function that already has a port hook.
 
 The Wind Waker port's own `ld -r` pass and its guest stack-frame rebuild stay out until one NSMBU function shows it needs them.
 The `decompile` skill's decomp build reference already says to name that function first.
-Unit isolation for verify is the wwhd harness, and we do want that.
+Unit isolation for verify is the Wind Waker harness.
 It is not the same step as `ld -r` on the final link.
+
+## Work that is still open
 
 Four layers, each one shippable on its own:
 
-1. **Glue one unit.**
-   Add a small glue step, modeled on `tools/verify/autoglue.py` in wwhd, that compiles one `decomp` source which is on `drop.txt` today.
-   Unresolved calls become address calls.
-   The readable source stays in `decomp`.
-   The glue output stays in the build directory.
-   The file stays on `drop.txt` until one body in it matches under `verify.py`.
+1. **Glue the next dropped unit.**
+   Use `tools/verify/autoglue.py` on one `decomp` source that is on `drop.txt` today.
+   Pick a dropped source whose host compile fails on a static or a string.
+   Add `data` or `str` lines, score one address, then leave `drop.txt` only after a decomp-build boot.
+   `CourseData.cpp` opted into glue and is still on `drop.txt`.
 2. **Every verified body is a slot.**
-   `gen.py` already does this for files that are not dropped.
-   The work is replacing raw `#include` of those sources with the glue, then emptying `drop.txt`.
-   Port hooks stay on the port.
+   Replace the raw `#include` of sources that have no glue block with the glue.
+   Empty `drop.txt` one file at a time.
+   A named call and a port-hook site still need an address call.
    A decompiled caller that calls a port-hooked function by C++ name skips the port hook.
-   The glue must emit an address call at that site.
-3. **Unit specs.**
-   A spec names the sources that compile together, as `tools/verify/units/` does in wwhd.
-   Verify runs the unit as its own program.
-   The decomp build then links the units that passed.
+   Header-inline Address bodies stay skipped until those Cafe, audio, and effect dependencies compile on the host.
+3. **Unit specs that the decomp build links.**
+   A spec names the sources that compile together.
+   Link the units that passed verify.
    A body that still calls `sub_XXXXXXXX` with no glue prints `decomp: missing` and returns 0.
-   The glue is what retires that path.
 4. **Libraries under `lib/`.**
-   sead, agl, nw_ptcl, FFL, and the NintendoWare trees are the game's own libraries, already decompiled upstream.
-   wwhd verified JSystem, sead, agl, and NintendoWare with the same harness as actors.
-   Use that rule here.
+   sead, agl, nw_ptcl, FFL, and the NintendoWare trees are the game's own libraries.
    Slot a library function only after the unit that contains it verifies.
-   Do not link a second host copy of sead beside the guest copy and call it from some sites only.
-   Two copies diverge as soon as one side mutates a guest global the other side does not see.
+   Do not link a second host copy of sead beside the guest copy.
 
 Layer 4 starts only after layer 1 has a repeatable compile-and-verify loop.
 Library units are larger, and a bad sead slot faults earlier than a bad course-select slot.
 
-## What we will not do in the first slices
+Keep the frame loop off the decomp link until guest function-pointer trampolines exist.
+Asset includes stay deferred until a file needs them.
+
+Open checks when a file needs them:
+
+- Constructor and destructor wrappers for a null `this`.
+- Shift-JIS `str` compares against the image.
+- Lifted bodies from `lift_from_gen.py` as hand-decompiled C++.
+
+## What we will not do yet
 
 - Make the decomp build the player default.
 - Delete `drop.txt` in one change.
 - Turn on every new slot in one boot.
   `NSMBU_DECOMP_FUNCS` stays the way to add one address.
 - Copy the Wind Waker port's `ld -r` link or its guest stack-frame rebuild before a function shows it needs them.
-  Per-unit verify, as in wwhd `tools/verify/units/`, is in scope.
+  Per-unit verify is in scope.
 - Treat `nsmbu/editor-assets` as part of this build.
   It is not game code.
 
-## First slice
-
-Phase A and Phase B (gen consumer) of [decomp-autoglue.md](decomp-autoglue.md) are in tree: `tools/verify/autoglue.py`, wired from `verify.py` and `tools/decomp_build/gen.py`.
-`CourseInfo.cpp` is the first opted-in proof (`sub_*` call rewrite, harness `ok`, decomp wrap includes `OUT/glue/CourseInfo.cpp`).
-
-First-slice gates from [decomp-autoglue.md](decomp-autoglue.md) are done:
-
-1. `CourseInfo.cpp` opted into glue; verify and decomp wrap consume `OUT/glue/`.
-2. `src/system/SaveMgr.cpp` left `drop.txt` after harness `ok` on `029D727C` / `029D7200` and a paired `decomp_compare` boot with `NSMBU_DECOMP_FUNCS=029D727C`.
-3. `gen.py` collects Address bodies under `decomp/lib` (same glue path as `src`); wraps appear only for those bodies.
-
-Repeat the slice for the next `drop.txt` file.
-When `drop.txt` no longer names a file, that file's verified bodies are slots on the next decomp configure.
-A library file with an Address body uses the same glue and the same gate.
-The inventory numbers are the record of progress.
-
 ## Recount
 
-```sh
-find decomp/src -name '*.cpp' | wc -l
-grep -c '\.cpp$' tools/decomp_build/drop.txt
-python3 tools/decomp_build/gen.py --out /tmp/decomp-inventory --drop tools/decomp_build/drop.txt
-```
-
-`gen.py` prints the slot count and the skip count.
-`/tmp/decomp-inventory/skipped.txt` names each skipped address and why.
+Measure progress with the commands in [Decompile one function](../developer/decomp.md).
+When `drop.txt` no longer names a file, that file's verified bodies are slots on the next decomp configure.
+A library file with an Address body uses the same glue and the same gate.
