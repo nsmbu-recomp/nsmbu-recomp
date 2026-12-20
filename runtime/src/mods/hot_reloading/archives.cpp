@@ -109,6 +109,39 @@ bool rebind_sarc_archive(uint32_t archive, const uint8_t* bytes, size_t len, uin
     return true;
 }
 
+// Point a live SharcArchiveRes at bytes that already sit in guest memory.
+// Pyamoto packs keep actor archives as views into the outer course SARC.
+bool bind_sarc_view(uint32_t archive, uint32_t dest, const uint8_t* bytes, size_t len, std::string& err) {
+    if (archive == 0 || dest == 0 || bytes == nullptr || len < 0x20 || std::memcmp(bytes, "SARC", 4) != 0) {
+        err = "archive view needs a SARC";
+        return false;
+    }
+    if (!sarc_read_be(bytes, len)) {
+        err = "archive view needs a big-endian SARC";
+        return false;
+    }
+    const uint16_t header_size = sarc_u16(bytes, len, 4, true);
+    const uint32_t data_off = sarc_u32(bytes, len, 0x0C, true);
+    const uint16_t count = sarc_u16(bytes, len, 0x1A, true);
+    if (header_size != 0x14 || data_off < 0x20 || data_off > len) {
+        err = "archive SARC header is bad";
+        return false;
+    }
+    if (!guest::write_u32(archive + kArchiveRawDataOff, dest, err)) return false;
+    if (!guest::write_u32(archive + kArchiveRawSizeOff, (uint32_t)len, err)) return false;
+    if (!guest::write_u32(archive + kArchiveBufferSizeOff, (uint32_t)len, err)) return false;
+    const uint32_t fat = dest + header_size;
+    const uint32_t fat_entries = fat + 0x0Cu;
+    const uint32_t fnt = fat_entries + (uint32_t)count * 16u + 8u;
+    if (!guest::write_u32(archive + kSharcHeaderOff, dest, err)) return false;
+    if (!guest::write_u32(archive + kSharcFatOff, fat, err)) return false;
+    if (!guest::write_u32(archive + kSharcFntOff, fnt, err)) return false;
+    if (!guest::write_u32(archive + kSharcFatSizeOff, count, err)) return false;
+    if (!guest::write_u32(archive + kSharcFatPtrOff, fat_entries, err)) return false;
+    if (!guest::write_u32(archive + kSharcDataBlockOff, dest + data_off, err)) return false;
+    return true;
+}
+
 bool guest_safe_string(uint32_t heap, const std::string& text, uint32_t& out, std::string& err) {
     const uint32_t cstr = guest_call(mods::scene::cpu(), kHeapAlloc, {(uint32_t)text.size() + 1u, heap, 4u});
     const uint32_t obj = guest_call(mods::scene::cpu(), kHeapAlloc, {8u, heap, 4u});
@@ -237,6 +270,50 @@ bool reload_pack_archive(uint32_t heap, uint32_t res_mgr, const std::string& nam
     return true;
 }
 
+bool reload_outer_pack_archive(uint32_t heap, uint32_t res_mgr, uint32_t course_raw,
+                               const std::vector<uint8_t>& outer, const std::string& name,
+                               const std::vector<uint8_t>& payload, std::string& err) {
+    size_t off = 0, len = 0;
+    if (!sarc_find(outer.data(), outer.size(), name.c_str(), &off, &len) ||
+        off > outer.size() || len > outer.size() - off) {
+        err = "no outer file " + name;
+        return false;
+    }
+    if (payload.size() != len) {
+        err = name + ": outer archive view needs uncompressed bytes";
+        return false;
+    }
+    uint32_t key = 0;
+    if (!guest_safe_string(heap, name, key, err)) return false;
+    const uint32_t archive = guest_call(mods::scene::cpu(), kResMgrGetArchiveRes, {res_mgr, key});
+    if (archive == 0) return true;
+    if (name.rfind("Pa", 0) == 0) g_tileset_reloaded = true;
+    uint32_t model_mgr = 0;
+    if (!guest::read_u32(kModelResourceMgrInstance, model_mgr, err)) return false;
+    uint32_t model = 0;
+    if (model_mgr != 0) model = guest_call(mods::scene::cpu(), kModelResourceMgrGetResource, {model_mgr, key});
+    // The outer rebind replaced every inner view with unrelocated disk bytes.
+    // Retarget the live archive onto the new slice, then load the model again.
+    if (model != 0) {
+        guest_call(mods::scene::cpu(), kModelResourceDtor, {model, 1u});
+        guest_call(mods::scene::cpu(), kModelResourceMgrRemove, {model_mgr, key});
+    }
+    if (!bind_sarc_view(archive, course_raw + (uint32_t)off, payload.data(), payload.size(), err)) {
+        err = name + ": " + err;
+        return false;
+    }
+    if (model_mgr != 0 && archive_has_model(payload, name)) {
+        if (guest_call(mods::scene::cpu(), kModelResourceMgrLoadResFile, {model_mgr, key, key, heap}) == 0 &&
+            guest_call(mods::scene::cpu(), kModelResourceMgrGetResource, {model_mgr, key}) == 0) {
+            err = "load model failed " + name;
+            return false;
+        }
+    }
+    std::fprintf(stderr, "[soft_reload] retarget archive %s ea=%08x len=%zu model=%d\n", name.c_str(),
+                 archive, payload.size(), model != 0 ? 1 : 0);
+    return true;
+}
+
 bool refresh_course_pack_archives(uint32_t heap, uint32_t course_info, std::string& err) {
     g_tileset_reloaded = false;
     if (heap == 0) {
@@ -269,14 +346,22 @@ bool refresh_course_pack_archives(uint32_t heap, uint32_t course_info, std::stri
 
     std::vector<uint8_t> course_sarc;
     if (!course_sarc_bytes(outer, pack, course_sarc, err)) return false;
-    // The course archive is a SARC of course bins and bgdat layers. Actor and
-    // tileset archives are relocated after load, so those reload through ResMgr.
+    // Retail packs keep course bins in a nested pack-named SARC. Pyamoto packs
+    // put those files in the outer SARC, and ResMgr then uses that outer
+    // archive as the live course archive. Actor archives stay views into it.
+    const bool course_is_outer = course_sarc.size() == outer.size();
     if (!rebind_sarc_archive(course_archive, course_sarc.data(), course_sarc.size(), heap, err)) {
         err = pack + ": " + err;
         return false;
     }
     std::fprintf(stderr, "[soft_reload] refresh course archive %s ea=%08x len=%zu\n", pack.c_str(),
                  course_archive, course_sarc.size());
+    uint32_t course_raw = 0;
+    if (course_is_outer &&
+        (!guest::read_u32(course_archive + kArchiveRawDataOff, course_raw, err) || course_raw == 0)) {
+        err = "course archive has no data";
+        return false;
+    }
 
     const bool have_snap = g_pack_snap.pack == pack && !g_pack_snap.hashes.empty();
     const bool be = sarc_read_be(outer.data(), outer.size());
@@ -308,6 +393,11 @@ bool refresh_course_pack_archives(uint32_t heap, uint32_t course_info, std::stri
         hashes[name] = hash;
         if (name == pack) continue;
         if (payload.size() < 0x20 || std::memcmp(payload.data(), "SARC", 4) != 0) continue;
+        if (course_is_outer) {
+            if (!reload_outer_pack_archive(heap, res_mgr, course_raw, outer, name, payload, err))
+                return false;
+            continue;
+        }
         const auto old = g_pack_snap.hashes.find(name);
         const bool changed = !have_snap || old == g_pack_snap.hashes.end() || old->second != hash;
         if (!changed) continue;

@@ -80,7 +80,10 @@ A ground enemy then snaps onto a platform whose MapActor row comes later in the 
 
 Mid-session `ResMgr::loadCourseResPack` needs ~48 MiB free (outer SZS still resident) and fails on the live course heap, so Phase 2b rebinds the live archives from disk instead.
 Retail packs nest `courseN.bin` and the bgdat layers under a pack-named inner SARC.
-Actor and tileset archives are relocated after load, so a changed archive is written back through the live `SharcArchiveRes` and any `ModelResource` is loaded again.
+Pyamoto packs put those course files in the outer SARC, and `ResMgr` then keeps that outer archive as the live course archive.
+Actor and tileset archives are views into that outer buffer.
+A rebind writes the new outer bytes, then points each live inner archive at its new slice and loads any `ModelResource` again.
+Retail packs still rewrite only a changed actor or tileset archive through the live `SharcArchiveRes`.
 `clearTables_` / `buildLayerGrids_` overwrite slot pointers without freeing.
 With `param == 0`, `clearTables_` resolves the current heap via `0x02A0D554` on HeapMgr `0x101E8040`; that is often null on the scripting `guest_call` thread, so alloc returns 0 and the zero-loop stores to EA 0.
 Nested grid block buffers still leak until a grid dtor exists.

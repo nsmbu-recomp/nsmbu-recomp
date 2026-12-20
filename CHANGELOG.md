@@ -18,6 +18,7 @@ When it is on, a change waits until the file stops changing, then reloads the li
 Terrain, background items, tilesets, and actors update in that reload.
 A moved enemy stays on the platform you placed it on.
 **Reload** leaves that course and enters the pack again.
+A hot reload of a level saved from Pyamoto no longer crashes.
 On a desktop with display scaling, the window draws at the screen pixel size, so the picture and Settings stay sharp.
 The TV window starts at the same size each time, including when Internal resolution changes.
 
@@ -68,6 +69,8 @@ The TV window starts at the same size each time, including when Internal resolut
   The enemy now stands on the platform after **Open** and after a hot reload.
   Terrain, background items, and tileset pictures stayed as they were after that in-place reload.
   Those parts of the course now update with the rest of the level.
+  A hot reload of a level saved from Pyamoto crashed the game.
+  That reload now keeps the course on screen and respawns the actors.
 
 - **Soft picture and Settings on a scaled display.**
   On a desktop with display scaling, the window drew at the smaller logical size and the desktop stretched it.
