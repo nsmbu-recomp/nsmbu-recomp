@@ -16,6 +16,7 @@ On desktop, **Edit** opens that copy in Pyamoto.
 **Hot reload level on change** starts off.
 When it is on, a change waits until the file stops changing, then reloads the live course in place and skips the world-map transition.
 On a desktop with display scaling, the window draws at the screen pixel size, so the picture and Settings stay sharp.
+The TV window starts at the same size each time, including when Internal resolution changes.
 
 ### New
 
@@ -58,6 +59,12 @@ On a desktop with display scaling, the window draws at the screen pixel size, so
   On a desktop with display scaling, the window drew at the smaller logical size and the desktop stretched it.
   The picture and Settings text looked soft.
   The window now draws at the display pixel size.
+
+- **Startup window size.**
+  The TV window could start at a different size from one launch to the next.
+  The window could open on another display and shrink to fit that display.
+  Internal resolution does not set the window size.
+  The window now starts on the primary display at the saved size.
 
 ## [0.16.1] - 2026-12-19
 

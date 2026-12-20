@@ -25,6 +25,7 @@ Host-only tests (`ctest`, installer) stay in [automation.md](../../developer/aut
 | In-place Mods reload | `1-1` | a watched save, a burst of writes, and **Reload** stay in `1-1` and log an in-place reload | `checks/level_mod_reload_inplace.py` | `-s levelreload` |
 | Open a Mods level | `1-2` | **Edit** starts Pyamoto once, then **Open** enters that pack the same way `--open` does | `checks/level_mod_open.py` | `-s levelopen` |
 | Scaled desktop window pixels | title | present capture matches the high-density pixel size, and Settings is on the picture | `checks/hidpi_present.py` | `-s hidpi` |
+| Startup window size | title | 1880x1080 stays that size at 720p and at 2160p, and a window moved off the primary display returns there | `checks/window_startup_size.py` | `-s winsize` |
 
 Run with `nsmbu-agent py -s NAME FILE`.
 

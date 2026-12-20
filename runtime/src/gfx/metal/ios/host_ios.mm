@@ -253,6 +253,7 @@ void drc_window_closed() {}
 void tv_fullscreen_changed() {}
 bool window_size(int&, int&) { return false; }
 void window_resized() {}
+void keep_tv_startup() {}
 
 }  // namespace hostui
 

@@ -3460,6 +3460,7 @@ void run_main_loop() {
     input::update();
     scripting_ctl::service();
     ::hostui::run_posted();
+    ::hostui::keep_tv_startup();
     test_drc_key();
     test_fullscreen_key();
     if (const int m = gfx::display_test_mode(frame_count()); m >= 0)

@@ -64,6 +64,44 @@ int session_step() {
     return static_cast<int>((slot % 6) + 1);
 }
 
+int g_want_w = 0;
+int g_want_h = 0;
+bool g_startup_hold = false;
+int g_startup_phase = 0;
+int g_startup_moves = 0;
+Uint64 g_startup_until = 0;
+Uint64 g_mapped_at = 0;
+
+void release_startup_hold() {
+    g_startup_hold = false;
+    g_startup_phase = 0;
+}
+
+bool wayland_video() {
+    const char* driver = SDL_GetCurrentVideoDriver();
+    return driver && std::strcmp(driver, "wayland") == 0;
+}
+
+bool saved_fullscreen() {
+    std::string value;
+    if (get("tvFullScreen", value) && value == "1") return true;
+    return gfx::display_fullscreen_env();
+}
+
+void primary_origin(int wdt, int hgt, int& x, int& y) {
+    SDL_Rect usable{};
+    x = 0;
+    y = 0;
+    if (!display_usable(SDL_GetPrimaryDisplay(), usable)) return;
+    const int step = session_step() * 40;
+    x = usable.x + std::max(0, (usable.w - wdt) / 2) + step;
+    y = usable.y + std::max(0, (usable.h - hgt) / 2) + step;
+    if (x + wdt > usable.x + usable.w) x = usable.x + usable.w - wdt;
+    if (y + hgt > usable.y + usable.h) y = usable.y + usable.h - hgt;
+    if (x < usable.x) x = usable.x;
+    if (y < usable.y) y = usable.y;
+}
+
 void place_on_primary(SDL_Window* w) {
     const SDL_DisplayID primary = SDL_GetPrimaryDisplay();
     SDL_Rect usable{};
@@ -71,13 +109,8 @@ void place_on_primary(SDL_Window* w) {
     int wdt = 0, hgt = 0;
     if (!SDL_GetWindowSize(w, &wdt, &hgt)) return;
     clamp_windowed_size(usable, wdt, hgt);
-    const int step = session_step() * 40;
-    int x = usable.x + std::max(0, (usable.w - wdt) / 2) + step;
-    int y = usable.y + std::max(0, (usable.h - hgt) / 2) + step;
-    if (x + wdt > usable.x + usable.w) x = usable.x + usable.w - wdt;
-    if (y + hgt > usable.y + usable.h) y = usable.y + usable.h - hgt;
-    if (x < usable.x) x = usable.x;
-    if (y < usable.y) y = usable.y;
+    int x = 0, y = 0;
+    primary_origin(wdt, hgt, x, y);
     SDL_SetWindowSize(w, wdt, hgt);
     SDL_SetWindowPosition(w, x, y);
     static bool logged = false;
@@ -364,7 +397,86 @@ void show_tv_on_primary() {
     if (SDL_GetWindowFlags(tv) & SDL_WINDOW_HIDDEN) SDL_ShowWindow(tv);
     place_on_primary(tv);
     gfxvk::R.tv.visible = true;
+    SDL_GetWindowSize(tv, &g_want_w, &g_want_h);
+    g_startup_hold = g_want_w >= 320 && g_want_h >= 240;
+    g_startup_phase = 0;
+    g_startup_moves = 0;
+    g_mapped_at = 0;
+    g_startup_until = 0;
     LOG("[display] TV window on the primary display (activation hints off)");
+#endif
+}
+
+void keep_tv_startup() {
+#ifndef __ANDROID__
+    if (!g_startup_hold) return;
+    SDL_Window* tv = gfxvk::R.tv.window;
+    if (!tv || (SDL_GetWindowFlags(tv) & SDL_WINDOW_HIDDEN)) {
+        release_startup_hold();
+        return;
+    }
+    const bool full = (SDL_GetWindowFlags(tv) & SDL_WINDOW_FULLSCREEN) != 0;
+    if (g_startup_phase == 0 && (full || saved_fullscreen())) {
+        release_startup_hold();
+        return;
+    }
+    const Uint64 now = SDL_GetTicks();
+    if (g_startup_until && now > g_startup_until) {
+        if (g_startup_phase == 1 || g_startup_phase == 2) SDL_SetWindowFullscreen(tv, false);
+        if (g_want_w > 0 && g_want_h > 0) SDL_SetWindowSize(tv, g_want_w, g_want_h);
+        LOG("[display] TV startup size %dx%d", g_want_w, g_want_h);
+        release_startup_hold();
+        return;
+    }
+    if (g_startup_phase == 1) {
+        if (!full) return;
+        if (!SDL_SetWindowFullscreen(tv, false))
+            LOG("[display] TV window: leaving startup full screen failed: %s", SDL_GetError());
+        g_startup_phase = 2;
+        return;
+    }
+    if (g_startup_phase == 2) {
+        if (full) return;
+        SDL_SetWindowSize(tv, g_want_w, g_want_h);
+        g_startup_phase = 3;
+        return;
+    }
+
+    int wdt = 0, hgt = 0;
+    if (!SDL_GetWindowSize(tv, &wdt, &hgt)) return;
+    const SDL_DisplayID display = SDL_GetDisplayForWindow(tv);
+    const SDL_DisplayID primary = SDL_GetPrimaryDisplay();
+    if (wdt < 320 || hgt < 240 || !display) return;
+    if (!g_mapped_at) {
+        g_mapped_at = now;
+        g_startup_until = now + 8000;
+    }
+
+    if (display != primary && wayland_video() && g_startup_moves < 2) {
+        int x = 0, y = 0;
+        primary_origin(g_want_w, g_want_h, x, y);
+        SDL_SetWindowFullscreenMode(tv, nullptr);
+        SDL_SetWindowPosition(tv, x, y);
+        if (!SDL_SetWindowFullscreen(tv, true)) {
+            LOG("[display] TV window: startup full screen failed: %s", SDL_GetError());
+            g_startup_moves = 2;
+            return;
+        }
+        g_startup_moves++;
+        g_startup_phase = 1;
+        LOG("[display] TV window returning to the primary display");
+        return;
+    }
+    if (display != primary && !wayland_video()) place_on_primary(tv);
+    if (wdt != g_want_w || hgt != g_want_h) {
+        SDL_SetWindowSize(tv, g_want_w, g_want_h);
+        return;
+    }
+    if (display == primary && now - g_mapped_at >= 3000) {
+        LOG("[display] TV startup size %dx%d", g_want_w, g_want_h);
+        release_startup_hold();
+    }
+#else
 #endif
 }
 
@@ -507,6 +619,7 @@ bool window_size(int& width, int& height) {
 void window_resized() {
 #ifndef __ANDROID__
     SDL_Window* tv = gfxvk::R.tv.window;
+    if (g_startup_hold) return;
     if (!tv || fullscreen() || (SDL_GetWindowFlags(tv) & SDL_WINDOW_HIDDEN)) return;
     int w = 0, h = 0;
     if (!SDL_GetWindowSize(tv, &w, &h) || w < 320 || h < 240) return;
@@ -530,6 +643,7 @@ void window_resized() {
 
 void tv_fullscreen_changed() {
 #ifndef __ANDROID__
+    if (g_startup_hold) return;
     if (gfx::display_fullscreen_env() || !gfxvk::R.tv.window) return;
     const std::string on = fullscreen() ? "1" : "0";
     {
