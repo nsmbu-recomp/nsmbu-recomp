@@ -101,6 +101,7 @@ class Hooks(unittest.TestCase):
              (False, 0x025A4218), (False, 0x025A42CC), (False, 0x025A4B98),
              (False, 0x0250ECAC), (True, 0x02512088), (True, 0x029F3B24), (True, 0x02512DB0),
              (False, 0x02930858), (False, 0x029376B8), (False, 0x02900B68),
+             (False, 0x02004C84), (False, 0x0200684C), (False, 0x02006F18), (False, 0x02007A5C),
              (False, 0x02ABC054), (False, 0x02ABCAE8),              (True, 0x02ABCB34), (True, 0x02ABCB38),
              (True, 0x024B814C),
              (True, 0x025A4C5C), (False, 0x02632418)],

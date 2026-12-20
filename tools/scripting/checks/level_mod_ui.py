@@ -154,21 +154,50 @@ def reload_lines():
     path = err_log()
     if not path.is_file():
         return []
-    return [line for line in path.read_text(errors="replace").splitlines() if "reloaded level" in line]
+    keys = ("reloaded level", "hard reload", "in-place reload failed")
+    return [line for line in path.read_text(errors="replace").splitlines() if any(k in line for k in keys)]
 
 
-def wait_reload_count(want, timeout=10):
+def wait_inplace_reload(timeout=10):
     deadline = time.time() + timeout
     lines = []
     while time.time() < deadline:
         status = nsmbu.status()
         if not status.course or status.map:
-            fail(f"reload left the course: {status}")
+            fail(f"hot reload left the course: {status}")
         lines = reload_lines()
-        if len(lines) >= want:
+        hard = [line for line in lines if "hard reload" in line]
+        failed = [line for line in lines if "in-place reload failed" in line]
+        inplace = [line for line in lines if "in place" in line]
+        if hard or failed:
+            fail(f"hot reload used the hard path: {lines}")
+        if inplace:
             return lines
         time.sleep(0.1)
-    fail(f"reload count {len(lines)} wanted {want}: {lines}")
+    fail(f"hot reload did not stay in place: {lines}")
+
+
+def wait_hard_reload(timeout=90):
+    deadline = time.time() + timeout
+    left = False
+    lines = []
+    last = None
+    while time.time() < deadline:
+        status = nsmbu.status()
+        last = status
+        if status.map or not status.course or not status.area:
+            left = True
+        lines = reload_lines()
+        failed = [line for line in lines if "hard reload" in line and "reloaded level" not in line]
+        hard = [line for line in lines if "hard reloaded level 1-1" in line]
+        if failed:
+            fail(f"hard reload failed: {lines}")
+        if hard and left:
+            return lines
+        if hard and not left:
+            fail(f"Reload stayed in the course: {last}; log={lines}")
+        time.sleep(0.05)
+    fail(f"hard reload did not finish: left={left} last={last} log={lines}")
 
 
 def wait_copy(path, stock_bytes, stock, label):
@@ -429,7 +458,7 @@ def main():
     nsmbu.wait_frames(15)
     overlay_shot("12-hot-reload-on.png")
     COPY.write_bytes(MODIFIED.read_bytes())
-    lines = wait_reload_count(1)
+    lines = wait_inplace_reload()
     print(f"watch_reload={lines[-1]}", flush=True)
     nsmbu.overlay_close()
     after = standing_course()
@@ -441,9 +470,8 @@ def main():
     nsmbu.wait_overlay("Edit mod", checked=1)
     wait_overlay_name("Reload")
     click_overlay("Reload##1-1")
-    lines = wait_reload_count(2)
+    lines = wait_hard_reload()
     print(f"button_reload={lines[-1]}", flush=True)
-    nsmbu.overlay_close()
     standing_course()
     shot("10-course-after-reload-button.png")
     nsmbu.close()

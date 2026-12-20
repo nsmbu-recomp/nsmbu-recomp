@@ -72,6 +72,9 @@ It keeps `CourseTask` / `AreaTask` and runs:
 5. `BgUnitTableMgr::initialize` (`0x0268E888`) with the heap that owned a live flat (`0x02A0D45C`)
 6. `ActorCreateMgr::createForAreaEnter_` (`0x0200684C`) or `createForAreaEnterB_` (`0x02006F18`) when `CourseInfo+0x18 == 3`
 
+Host hooks on those area-enter paths, on `ActorCreateMgr::update_` (`0x02007A5C`), and on `spawnFromMapActorData_` (`0x02004C84`) create MapObj actors first.
+A ground enemy then snaps onto a platform whose MapActor row comes later in the course file.
+
 Mid-session `ResMgr::loadCourseResPack` needs ~48 MiB free (outer SZS still resident) and fails on the live course heap, so Phase 2b injects `courseN.bin` from disk instead.
 Retail packs nest those bins under a pack-named inner SARC; some edited packs put `course/courseN.bin` at the outer root.
 `clearTables_` / `buildLayerGrids_` overwrite slot pointers without freeing.
@@ -193,7 +196,9 @@ When that box is on and the live course is the pack that just changed, the Mods 
 Then it runs a Phase 2b in-place reload.
 That reload keeps `CourseTask` and skips the world-map transition.
 If the in-place reload fails, the live course stays on screen.
-**Reload** is the manual path for that pack.
+**Reload** leaves the live course and enters that pack again.
+That reload keeps `course_file` and the entrance from the live course.
+The world-map transition plays.
 If Mario is on the world map, the next course enter is enough.
 
 The restart banner stays only for graphics packs.

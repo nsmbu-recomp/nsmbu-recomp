@@ -15,6 +15,8 @@ On desktop, **Edit** opens that copy in Pyamoto.
 **Open** starts that course the same way `--open` does.
 **Hot reload level on change** starts off.
 When it is on, a change waits until the file stops changing, then reloads the live course in place and skips the world-map transition.
+A moved enemy stays on the platform you placed it on.
+**Reload** leaves that course and enters the pack again.
 On a desktop with display scaling, the window draws at the screen pixel size, so the picture and Settings stay sharp.
 The TV window starts at the same size each time, including when Internal resolution changes.
 
@@ -39,7 +41,7 @@ The TV window starts at the same size each time, including when Internal resolut
   The game waits until the file stops changing.
   The reload stays in place.
   The world-map transition does not play.
-  **Reload** does the same reload.
+  **Reload** leaves the live course, plays the world-map transition, and enters that pack again.
 
 ### Changed
 
@@ -54,6 +56,8 @@ The TV window starts at the same size each time, including when Internal resolut
   A Mods tab reload of the live course left to the world map and entered the course again.
   Repeated saves did that until the file settled.
   The course now stays on screen while the new level bytes load.
+  A Goomba or other ground enemy that you move onto a platform stayed on the ground under that platform.
+  The enemy now stands on the platform after **Open** and after a hot reload.
 
 - **Soft picture and Settings on a scaled display.**
   On a desktop with display scaling, the window drew at the smaller logical size and the desktop stretched it.

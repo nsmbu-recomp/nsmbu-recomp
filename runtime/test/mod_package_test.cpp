@@ -307,6 +307,14 @@ int main(int argc, char** argv) {
         request_level_open("1-2");
         assert(!take_level_reload(pending));
         assert(take_level_open(pending)&&pending=="1-2");
+        request_level_reload("1-1");
+        request_level_hard_reload("1-1");
+        assert(!take_level_reload(pending));
+        assert(take_level_hard_reload(pending)&&pending=="1-1");
+        request_level_hard_reload("1-1");
+        request_level_open("1-2");
+        assert(!take_level_hard_reload(pending));
+        assert(take_level_open(pending)&&pending=="1-2");
         assert(set_level_watch("world-1",false,error));
         assert(!view("world-1").watch_levels);
     }

@@ -51,6 +51,7 @@ std::map<std::string,WatchMark> watched_levels;
 std::map<std::string,WatchSettle> settling_levels;
 constexpr auto kLevelWatchSettle=std::chrono::milliseconds(300);
 std::string pending_level_reload;
+std::string pending_level_hard_reload;
 std::string pending_level_open;
 void require(bool ok,const std::string& message){if(!ok)throw std::runtime_error(message);}
 bool id_ok(const std::string& s){return !s.empty()&&s.size()<=64&&s[0]!='.'&&std::all_of(s.begin(),s.end(),[](unsigned char c){return (c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='_'||c=='-'||c=='.';});}
@@ -643,7 +644,9 @@ bool add_level_mod(const std::string& id,const std::string& pack,std::string& er
 bool set_level_watch(const std::string& id,bool on,std::string& error){return operation(error,[&]{require(records.contains(id),"Mod not found");require(records.at(id).manifest.kind=="content","This mod cannot watch level files");auto previous=database;database["watch_levels"][id]=on;try{save();}catch(...){database=previous;throw;}dirty=true;});}
 void request_level_reload(const std::string& pack){std::lock_guard guard(mutex);if(pack_token_ok(pack))pending_level_reload=pack;}
 bool take_level_reload(std::string& pack){std::lock_guard guard(mutex);if(pending_level_reload.empty())return false;pack=pending_level_reload;pending_level_reload.clear();return true;}
-void request_level_open(const std::string& pack){std::lock_guard guard(mutex);if(pack_token_ok(pack)){pending_level_open=pack;pending_level_reload.clear();}}
+void request_level_hard_reload(const std::string& pack){std::lock_guard guard(mutex);if(pack_token_ok(pack)){pending_level_hard_reload=pack;pending_level_reload.clear();}}
+bool take_level_hard_reload(std::string& pack){std::lock_guard guard(mutex);if(pending_level_hard_reload.empty())return false;pack=pending_level_hard_reload;pending_level_hard_reload.clear();return true;}
+void request_level_open(const std::string& pack){std::lock_guard guard(mutex);if(pack_token_ok(pack)){pending_level_open=pack;pending_level_reload.clear();pending_level_hard_reload.clear();}}
 bool take_level_open(std::string& pack){std::lock_guard guard(mutex);if(pending_level_open.empty())return false;pack=pending_level_open;pending_level_open.clear();return true;}
 bool refresh(std::string& error){return operation(error,[&]{
     if(graphics_busy())scan_merge();

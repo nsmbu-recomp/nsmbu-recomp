@@ -1411,6 +1411,7 @@ HLE(gx2, GX2SwapScanBuffers) {
         mods::scene::set_cpu(c);
         mods::packages::frame(steps);
         mods::scene::service_level_open();
+        mods::scene::service_level_hard_reload();
         mods::scene::service_level_reload();
         mods::scene::native_intro_skip_tick(steps);
         scripting_ctl::guest_service();

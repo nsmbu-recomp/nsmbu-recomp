@@ -49,6 +49,8 @@ bool add_level_mod(const std::string& id,const std::string& pack,std::string& er
 bool set_level_watch(const std::string& id,bool on,std::string& error);
 void request_level_reload(const std::string& pack);
 bool take_level_reload(std::string& pack);
+void request_level_hard_reload(const std::string& pack);
+bool take_level_hard_reload(std::string& pack);
 void request_level_open(const std::string& pack);
 bool take_level_open(std::string& pack);
 

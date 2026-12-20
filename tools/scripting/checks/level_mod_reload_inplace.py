@@ -1,4 +1,4 @@
-"""Reload a live level mod in place, with no world-map transition.
+"""Hot-reload a live level mod in place, then hard-reload it from Reload.
 
     nsmbu-agent py -s levelreload checks/level_mod_reload_inplace.py
 """
@@ -31,7 +31,13 @@ def reload_lines():
     path = err_log()
     if not path.is_file():
         return []
-    keys = ("reloaded level", "in-place reload failed", "level reload", "opened level")
+    keys = (
+        "reloaded level",
+        "hard reload",
+        "in-place reload failed",
+        "level reload",
+        "opened level",
+    )
     return [line for line in path.read_text(errors="replace").splitlines() if any(k in line for k in keys)]
 
 
@@ -93,17 +99,48 @@ def wait_inplace(want, timeout=10):
         status = nsmbu.status()
         if status.map or not status.course or not status.area:
             nsmbu.screenshot(str(SHOT_DIR / "fail-reload.png"))
-            fail(f"reload left the course: {status}; log={reload_lines()}")
+            fail(f"hot reload left the course: {status}; log={reload_lines()}")
         lines = reload_lines()
         inplace = [line for line in lines if "in place" in line]
         failed = [line for line in lines if "in-place reload failed" in line]
-        fallback = [line for line in lines if line.endswith("reloaded level 1-1")]
-        if failed or fallback:
-            fail(f"reload used the map path: {lines}")
+        hard = [line for line in lines if "hard reload" in line]
+        if failed or hard:
+            fail(f"hot reload used the map path: {lines}")
         if len(inplace) >= want:
             return lines
         time.sleep(0.05)
     fail(f"inplace reload count {len([l for l in lines if 'in place' in l])} wanted {want}: {lines}")
+
+
+def wait_hard_reload(timeout=90):
+    deadline = time.time() + timeout
+    left = False
+    lines = []
+    last = None
+    while time.time() < deadline:
+        status = nsmbu.status()
+        last = status
+        if status.map or not status.course or not status.area:
+            left = True
+            if not (SHOT_DIR / "04-left-course.png").is_file():
+                nsmbu.screenshot(str(SHOT_DIR / "04-left-course.png"))
+        lines = reload_lines()
+        inplace = [line for line in lines if "in place" in line]
+        failed = [line for line in lines if "hard reload" in line and "reloaded level" not in line]
+        hard = [line for line in lines if "hard reloaded level 1-1" in line]
+        if failed:
+            nsmbu.screenshot(str(SHOT_DIR / "fail-hard-reload.png"))
+            fail(f"hard reload failed: {lines}")
+        if hard and len(inplace) > 2:
+            fail(f"Reload used the in-place path: {lines}")
+        if hard and left:
+            return lines
+        if hard and not left:
+            nsmbu.screenshot(str(SHOT_DIR / "fail-hard-stayed.png"))
+            fail(f"Reload stayed in the course: {last}; log={lines}")
+        time.sleep(0.05)
+    nsmbu.screenshot(str(SHOT_DIR / "fail-hard-timeout.png"))
+    fail(f"hard reload did not finish: left={left} last={last} log={lines}")
 
 
 def standing():
@@ -158,12 +195,10 @@ def main():
     nsmbu.wait_frames(10)
     nsmbu.overlay_click("Reload##1-1")
     nsmbu.wait_frames(10)
-    lines = wait_inplace(3, timeout=12)
+    lines = wait_hard_reload()
     print(f"button_reload={lines}", flush=True)
-    nsmbu.overlay_close()
-    stay_in_course(1.5, "after-button")
     standing()
-    nsmbu.screenshot(str(SHOT_DIR / "04-after-button.png"))
+    nsmbu.screenshot(str(SHOT_DIR / "05-after-button.png"))
     nsmbu.close()
     print("ok", flush=True)
 

@@ -1485,7 +1485,10 @@ void package_controls() {
                     }
                     ImGui::SameLine();
                     std::string reload_label = "Reload##" + pack;
-                    if (ov_button(reload_label.c_str())) request_level_reload(pack);
+                    if (ov_button(reload_label.c_str())) {
+                        request_level_hard_reload(pack);
+                        set_open(false);
+                    }
                 }
                 ImGui::PopID();
             }
