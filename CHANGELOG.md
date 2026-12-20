@@ -8,7 +8,7 @@ Each update opens with a short summary, then New, Changed, and Fixed.
 
 ## [Unreleased]
 
-Settings → Mods can create an empty mod from a dialog for name, author, version, and description, reopen that dialog to update those fields, add stock levels inside it, and show an English name for every stock level.
+Settings → Mods can create an empty mod from a dialog for name, author, version, and description, reopen that dialog from **Edit Mod Metadata**, add stock levels inside it, and show an English name for every stock level.
 **Edit mod** starts off and hides **Edit**, **Open**, **Reload**, and **Hot reload level on change**.
 Check **Edit mod** to show those controls.
 On desktop, **Edit** opens that copy in Pyamoto.
@@ -23,7 +23,7 @@ On a desktop with display scaling, the window draws at the screen pixel size, so
   **Settings → Mods** has **New mod**.
   A dialog asks for **Name**, **Author**, **Version**, and **Description**.
   **Create** writes an empty content mod with those values and turns it on.
-  **Edit** on that mod reopens the same dialog with the current values.
+  **Edit Mod Metadata** on that mod reopens the same dialog with the current values.
   **Save** updates the name, author, version, and description.
   The mod folder stays the same.
   **Add level** inside that mod copies a stock level from your game files.

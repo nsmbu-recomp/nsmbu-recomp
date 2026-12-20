@@ -263,15 +263,19 @@ def main():
     wait_overlay_name("Edit mod")
     names = overlay_names()
     ids = overlay_ids()
-    if "Edit##details-level-mod" not in ids:
-        fail(f"expanded mod missing Edit: {ids}")
+    if "Edit Mod Metadata##details-level-mod" not in ids:
+        fail(f"expanded mod missing Edit Mod Metadata: {ids}")
+    if "Edit Mod Metadata" not in names:
+        fail(f"expanded mod missing Edit Mod Metadata name: {names}")
+    if "Edit" in names:
+        fail(f"level Edit visible before Edit mod: {names}")
     if "1-1  Acorn Plains Way" in names or missing_level_buttons(names, ids):
         fail(f"empty mod already lists a level: {names}")
     nsmbu.wait_overlay("Edit mod", checked=0)
     nsmbu.wait_frames(15)
     overlay_shot("02-empty-mod.png")
 
-    click_overlay("Edit##details-level-mod")
+    click_overlay("Edit Mod Metadata##details-level-mod")
     wait_overlay_name("Save")
     names = overlay_names()
     for needle in ("Name", "Author", "Version", "Description", "Save", "Cancel"):
@@ -288,7 +292,7 @@ def main():
         fail(f"Cancel changed the manifest: {text}")
 
     original = manifest.read_text()
-    click_overlay("Edit##details-level-mod")
+    click_overlay("Edit Mod Metadata##details-level-mod")
     wait_overlay_name("Save")
     manifest.write_text(original.replace('"name": "Level mod"', '"name": "Other mod"'))
     click_overlay("Save")
@@ -352,8 +356,10 @@ def main():
         fail(f"collection missing Open: {ids}")
     if "Reload##1-1" not in ids or "Reload##1-2" not in ids:
         fail(f"collection missing Reload: {ids}")
-    if "Edit##details-level-mod" not in ids:
-        fail(f"collection missing mod Edit: {ids}")
+    if "Edit Mod Metadata##details-level-mod" not in ids:
+        fail(f"collection missing Edit Mod Metadata: {ids}")
+    if "Edit Mod Metadata" not in names:
+        fail(f"collection missing Edit Mod Metadata name: {names}")
     if "Open 1-2 in Pyamoto" in names or "Reload 1-2" in names:
         fail(f"level buttons still name the pack: {names}")
     nsmbu.wait_frames(15)

@@ -123,6 +123,10 @@ def main():
     click_overlay(PICK)
     click_overlay("Add")
     wait_copy(COPY)
+    wait_overlay_name("Edit Mod Metadata")
+    wait_overlay_name("Edit mod")
+    click_overlay("Edit mod")
+    nsmbu.wait_overlay("Edit mod", checked=1)
     wait_overlay_name("Edit")
     names = overlay_names()
     if "Edit" not in names:

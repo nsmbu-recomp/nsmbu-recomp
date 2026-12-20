@@ -543,7 +543,7 @@ It opens `Common/course_res_pack/1-5.szs` through the runtime file device.
 Replacing that `.szs` on disk loads a modified level.
 A content pack on the Mods tab can replace the same guest path.
 **New mod** asks for name, author, version, and description, then writes an empty content folder at `mods/<id>/content/Common/course_res_pack/`.
-**Edit** on that mod reopens the dialog and writes those fields back to `manifest.json`.
+**Edit Mod Metadata** on that mod reopens the dialog and writes those fields back to `manifest.json`.
 **Add level** copies a stock pack into that folder as `<pack>.szs`.
 See [mod manager](../modding/mod-manager.md).
 

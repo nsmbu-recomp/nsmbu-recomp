@@ -91,7 +91,7 @@ nsmbu.overlay_click("Show controls window")  # example; verify with overlay() fi
 
 Saves and Mods are useful for manual checks.
 On desktop, **New mod** opens a dialog for name, author, version, and description, then creates an empty content mod.
-**Edit** on that mod reopens the dialog so you can update those fields.
+**Edit Mod Metadata** on that mod reopens the dialog so you can update those fields.
 **Add level** inside that mod copies stock packs into it.
 **Edit mod** starts off and hides the level buttons.
 Check **Edit mod** to show **Edit**, **Open**, **Reload**, and **Hot reload level on change**.

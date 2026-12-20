@@ -2,7 +2,7 @@
 
 The Mods tab installs Cemu graphics packs, shader packs, and content packs that replace game files.
 **New mod** opens a dialog, then creates an empty content mod.
-**Edit** on that mod reopens the dialog to update the name, author, version, and description.
+**Edit Mod Metadata** on that mod reopens the dialog to update the name, author, version, and description.
 **Add level** inside that mod copies stock course packs into it.
 
 ## Install a pack

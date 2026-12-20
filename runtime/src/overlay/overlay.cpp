@@ -1432,7 +1432,7 @@ void package_controls() {
             if (!mod.description.empty()) ImGui::TextWrapped("%s", mod.description.c_str());
             if (!mod.reason.empty()) ImGui::TextWrapped("%s", mod.reason.c_str());
             if (mod.kind == "content" && hostui::can_launch_editor()) {
-                std::string edit_details = "Edit##details-" + mod.id;
+                std::string edit_details = "Edit Mod Metadata##details-" + mod.id;
                 if (ov_button(edit_details.c_str())) {
                     g_picking_level = false;
                     g_add_level_mod.clear();

@@ -56,7 +56,7 @@ On desktop, **New mod** opens a dialog for **Name**, **Author**, **Version**, an
 **Create** writes an empty content mod with those values, enables it, and remounts content.
 The Mods tab expands the new row.
 **Cancel** closes the dialog and writes nothing.
-On desktop, **Edit** on the expanded content mod reopens that dialog with the current **Name**, **Author**, **Version**, and **Description**.
+On desktop, **Edit Mod Metadata** on the expanded content mod reopens that dialog with the current **Name**, **Author**, **Version**, and **Description**.
 **Save** writes those values into `manifest.json`.
 The package `id` and folder stay the same when the display name changes.
 **Cancel** leaves the manifest unchanged.
@@ -89,7 +89,7 @@ Check **Edit mod** to show those controls.
 The editor is resolved from a saved `pyamotoPath`, then `pyamoto` on `PATH`, then a desktop entry or AppImage.
 If Pyamoto is missing, the mod stays and the tab shows the copied path.
 **Open** starts that course the same way `--open` does.
-Android and iOS hide **New mod**, **Add level**, the mod **Edit** button, and the level **Edit** button.
+Android and iOS hide **New mod**, **Add level**, **Edit Mod Metadata**, and the level **Edit** button.
 
 **Hot reload level on change** sits under **Edit mod** and starts off.
 When it is off, a change to the copied `.szs` does not reload the live course.

@@ -99,14 +99,14 @@ The Mods tab creates an empty named mod folder.
 **Add level** inside that mod copies stock packs into it, lists those levels, edits each copy in Pyamoto, and opens that course.
 
 This path is for a desktop window.
-Android and iOS hide **New mod**, **Add level**, the mod **Edit** button, and the level **Edit** button.
+Android and iOS hide **New mod**, **Add level**, **Edit Mod Metadata**, and the level **Edit** button.
 
 ### Mods tab controls
 
 **Settings → Mods** has **New mod** beside **Open mods folder**.
 **New mod** opens a dialog for **Name**, **Author**, **Version**, and **Description**.
 **Create** writes an empty content package with those values and expands that row.
-**Edit** on that expanded mod reopens the dialog with the current values.
+**Edit Mod Metadata** on that expanded mod reopens the dialog with the current values.
 **Save** updates those fields and keeps the package `id`.
 
 **Add level** sits under the list of levels in the expanded row.
@@ -211,7 +211,7 @@ The author's own package description stays.
 - Other content pack: **Game files**.
 - Graphics pack: **Graphics pack**.
 - Row state: **Off**, **On**, or **Restart**.
-- Expanded content pack: **Edit**, then **Edit mod**, then **Hot reload level on change** while that box is on, then the replaced level names, then **Edit**, **Open**, and **Reload** on each level while **Edit mod** is on, then **Add level**.
+- Expanded content pack: **Edit Mod Metadata**, then **Edit mod**, then **Hot reload level on change** while that box is on, then the replaced level names, then **Edit**, **Open**, and **Reload** on each level while **Edit mod** is on, then **Add level**.
 - Restart line, only while a graphics change still needs it: **Restart to apply.**
 - Restart button: **Restart**.
 
