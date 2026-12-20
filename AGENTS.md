@@ -12,7 +12,9 @@
   Track each declared or decompiled piece in `decomp/CHANGELOG.md` under `## YYYY-MM-DD` (date-only, no versions).
   Update `decomp/docs/progress.md` on the same change.
   Keep decomp notes out of the top-level `CHANGELOG.md` (player-facing only).
-- For automated headless checks, add or run a script under `tools/scripting/` (for exit-at-frame env boots, use `helpers/headless_boot.py`; see `docs/developer/automation.md`).
+- Keep `tools/scripting/` for golden repros and e2e checks.
+  Put a one-off or variation in a scratch file (scripting skill).
+  For exit-at-frame env boots, use `helpers/headless_boot.py`; see `docs/developer/automation.md`.
 - One-shot live control uses `python3 tools/cli/nsmbu_agent.py` or `nsmbu-agent` after `just install-agent` (nsmbu-agent skill).
 - Run a live script with `nsmbu-agent py -s NAME FILE`.
   The file calls the bound `nsmbu` API.

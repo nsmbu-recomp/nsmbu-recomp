@@ -1,6 +1,9 @@
 """Open a 1-1 edit that puts a Goomba on a later platform, then reload in place.
 
     nsmbu-agent py -s goombareload checks/level_mod_reload_goomba.py
+
+The Goomba stays on that platform after Open, after one in-place reload, and
+after a second in-place reload. Mario can stand on the same platform.
 """
 import json
 import os
@@ -222,6 +225,35 @@ def edited_goomba(label):
     return on_platform[0]
 
 
+def stand_on_platform(label):
+    nsmbu.settings(cheatsEnabled=True, noclip=True, infiniteTime=True)
+    nsmbu.teleport(SPAWN_X, PLATFORM_Y + 16)
+    nsmbu.wait_frames(4)
+    nsmbu.settings(noclip=False)
+    nsmbu.wait_frames(45)
+    player = nsmbu.status().player or {}
+    x = float(player.get("x", 0))
+    y = float(player.get("y", 0))
+    print(f"{label}_stand=({x:.1f},{y:.1f})", flush=True)
+    nsmbu.screenshot(str(SHOT_DIR / f"{label}.png"))
+    player = nsmbu.status().player or {}
+    x = float(player.get("x", 0))
+    y = float(player.get("y", 0))
+    print(f"{label}_stand_after_shot=({x:.1f},{y:.1f})", flush=True)
+    if abs(y - GROUND_Y) <= 8:
+        fail(f"{label}: Mario stayed on the old ground: ({x:.1f},{y:.1f})")
+    if y < -830 or abs(x - SPAWN_X) > 40:
+        fail(f"{label}: Mario is not on the edited platform: ({x:.1f},{y:.1f})")
+    return x, y
+
+
+def reload_goomba(label):
+    nsmbu.soft_reload(inplace=True)
+    nsmbu.wait_frames(20)
+    standing()
+    return edited_goomba(label)
+
+
 def main():
     write_mod(build_edited_pack())
     os.environ["NSMBU_MOD_MANAGER_DIR"] = str(MODS)
@@ -231,12 +263,14 @@ def main():
     nsmbu.fail_when(nsmbu.left_course, "mario died")
     nsmbu.fail_when(nsmbu.left_pack(PACK), "left 1-1")
     enter = edited_goomba("01-enter")
-    nsmbu.soft_reload(inplace=True)
-    nsmbu.wait_frames(20)
-    standing()
-    reload = edited_goomba("02-reload")
+    stand_on_platform("02-enter-stand")
+    reload = reload_goomba("03-reload")
     if abs(float(reload["y"]) - float(enter["y"])) > 8:
         fail(f"reload changed the Goomba height: enter={enter} reload={reload}")
+    stand_on_platform("04-reload-stand")
+    again = reload_goomba("05-reload-again")
+    if abs(float(again["y"]) - float(enter["y"])) > 8:
+        fail(f"second reload changed the Goomba height: enter={enter} reload={again}")
     print("ok", flush=True)
     nsmbu.close()
 

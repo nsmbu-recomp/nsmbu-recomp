@@ -4,9 +4,10 @@ There is no TypeScript CLI and no `nsmbu` executable on `PATH`.
 The game binary is the debug or release executable under `build/`.
 One-shot live control is `python3 tools/cli/nsmbu_agent.py -s NAME`.
 `just install-agent` writes `nsmbu-agent` to `~/.local/bin`.
-A multi-step live check is a file in `tools/scripting/` that imports `nsmbu`.
+A multi-step live check is a Python file that imports `nsmbu`.
 That library lives in `tools/cli/nsmbu` and the CLI uses the same calls.
-Leave the file there.
+Keep `tools/scripting/` for golden repros and e2e checks.
+Put a one-off or variation in a scratch file.
 `nsmbu-agent py -s NAME FILE` runs it on that game.
 `py` requires the session name.
 The same `-s` on the next script uses that process.
@@ -151,12 +152,10 @@ Right selects OK, then A.
 `nsmbu.leave()` is a course-out request.
 It skips that menu, so it is not this quit.
 `nsmbu.reload_pack()` leaves the live course and `goto`s the same pack again (Phase 1 level hot reload).
-Smoke: `nsmbu-agent py -s reload reload/reload_pack_smoke.py`.
 `nsmbu.soft_reload()` does the same re-enter, then teleports Mario back to the pre-reload pose (Phase 2a).
-Smoke: `nsmbu-agent py -s softreload reload/soft_reload_smoke.py`.
 `nsmbu.soft_reload(inplace=True)` keeps `CourseTask`, rebinds the live course archive from `course_res_pack/<pack>.szs`, reloads changed tileset and actor archives, tears down non-player actors, rebuilds Bg tables, and re-enters MapActors (Phase 2b).
-Smoke: `nsmbu-agent py -s softreload2b reload/soft_reload_inplace_smoke.py`.
-Modified-pack demo: `nsmbu-agent py -s reloadmod reload/soft_reload_modified_demo.py`.
+Smoke: `nsmbu-agent py -s reload reload/reload_smoke.py`.
+A changed pack is `checks/level_mod_reload_inplace.py`.
 Wait until the map has a node name, then wait 90 more frames before the screenshot.
 The first named frame can be black.
 
@@ -193,7 +192,8 @@ Other words go to `tools/run/launch.py`, as in `just record door 1-1 -- --trace`
 `python3 tools/scripting/helpers/headless_boot.py NAME` runs one hidden boot.
 Set `NSMBU_EXIT_AT_FRAME` or the script refuses.
 `NSMBU_PRESS` and `NSMBU_STICK` are the pad timeline.
-Custom checks belong in their own file under `tools/scripting/` and import `nsmbu` (live checks use `nsmbu.open()` and `nsmbu-agent py -s NAME FILE`; see the scripting skill).
+A custom check is its own Python file that imports `nsmbu` (live checks use `nsmbu.open()` and `nsmbu-agent py -s NAME FILE`; see the scripting skill).
+Keep a lasting repro or e2e check under `tools/scripting/`.
 One-shot live commands use `python3 tools/cli/nsmbu_agent.py`, or `nsmbu-agent` after `just install-agent`.
 Course pad timelines live in `tools/scripting/replays/`.
 `just replay 1-1` plays one of those.

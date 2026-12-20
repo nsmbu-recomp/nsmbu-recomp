@@ -111,7 +111,6 @@ That is Phase 1 hot reload: leave the course, wait until it is gone, then `goto`
 Host file opens see the new bytes.
 Course-heap teardown drops archive holders.
 When `area` / `entrance` are omitted, the call keeps `course_file` and `entrance` from status.
-Smoke: `nsmbu-agent py -s reload reload/reload_pack_smoke.py`.
 
 Phase 2a restores Mario's world pose after that re-enter:
 
@@ -126,9 +125,9 @@ nsmbu.soft_reload(inplace=True)
 ```
 
 It rebinds the live course archive from `course_res_pack/<pack>.szs`, reloads changed tileset and actor archives, destroys non-player actors, rebuilds Bg tables from the new bgdat layers, and re-runs MapActor area-enter.
-Smoke: `nsmbu-agent py -s softreload2b reload/soft_reload_inplace_smoke.py`.
-Modified-pack demo: `nsmbu-agent py -s reloadmod reload/soft_reload_modified_demo.py`.
-Design notes: [level hot reload](../../plans/level-hot-reload.md).
+Smoke: `nsmbu-agent py -s reload reload/reload_smoke.py`.
+A changed pack is `checks/level_mod_reload_inplace.py`.
+Design notes: [level hot reload](../../modding/level-hot-reload.md).
 
 ## Teleport in a course
 

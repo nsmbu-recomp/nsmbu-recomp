@@ -1,18 +1,29 @@
 ---
 name: scripting
-description: "Drive the live NSMBU debug game from nsmbu-agent or a tools/scripting file. Pass -s NAME so the next command uses that game. Use when you start, press, stick, teleport, fly with Noclip, read status, screenshot, or close. Name places from docs/game/."
+description: "Drive the live NSMBU debug game from nsmbu-agent or a live script. Pass -s NAME so the next command uses that game. Use when you start, press, stick, teleport, fly with Noclip, read status, screenshot, or close. Name places from docs/game/."
 ---
 
 # scripting
 
 Use `nsmbu-agent` for one-shot start, status, pad, screenshot, or stop.
-Write a multi-step check as a file in `tools/scripting/`.
+A multi-step check is a Python file that calls the bound `nsmbu` API.
 The shared `nsmbu` library lives in `tools/cli/nsmbu`.
-Leave that file when the run finishes.
 Run that file with `nsmbu-agent py -s NAME FILE`.
-Name the file for the check.
 The one-shot CLI workflow is the `nsmbu-agent` skill.
 If the shell cannot find `nsmbu-agent`, run `just install-agent` from the repo root.
+
+## Catalog
+
+`tools/scripting/` holds golden repros and e2e checks.
+Reuse a catalog file that already covers the check.
+Add a new file there only for a lasting repro or e2e check.
+Keep that folder as clean examples.
+Put a one-off, debug, or variation script in a scratch file outside that folder.
+A catalog path on `py` is relative to `tools/scripting/`.
+A scratch file uses its own path.
+Name a catalog file for the check.
+Leave a catalog file in that folder when the run finishes.
+Search `docs/game/script/script-checks.md` before you add a catalog file.
 
 ## Gameplay names
 
@@ -78,7 +89,7 @@ After `nsmbu.close()`, the next `nsmbu.open()` starts a new process and copies t
 
 A launch that waits on the game process sets `NSMBU_EXIT_AT_FRAME` before it starts, or runs under `timeout`.
 `tools/run/launch.py` and the just recipes that call it wait on that process.
-A multi-step check is a file in `tools/scripting/` that imports `nsmbu`.
+A multi-step check is a Python file that imports `nsmbu`.
 Headless exit-at-frame boots use `python3 tools/scripting/helpers/headless_boot.py NAME` or call `nsmbu.scripted_boot(name)` from your own script.
 Set `NSMBU_EXIT_AT_FRAME` first.
 That path copies `nsmbu/save` into a temp run dir and does not start the scripting listener.

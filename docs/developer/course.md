@@ -734,4 +734,4 @@ The useful next targets are:
 - Whether any persistent heap keeps a `ResHolder` for an actor or tileset.
 
 A matching decompilation only becomes necessary if stale archive entries are observed across a course transition.
-The product path for pack re-enter versus in-place soft reload is in [level hot reload](../plans/level-hot-reload.md).
+The product path for pack re-enter versus in-place soft reload is in [level hot reload](../modding/level-hot-reload.md).

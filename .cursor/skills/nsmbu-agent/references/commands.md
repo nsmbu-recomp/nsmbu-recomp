@@ -127,6 +127,6 @@ Use the overlay for one-shot controls such as `Yoshi by player 1`.
 
 `script list` lists live files under `tools/scripting/`.
 `script run FILE` runs one of those files on this session.
-`py` binds `nsmbu` and runs a snippet or a file.
+`py` binds `nsmbu` and runs a snippet, a catalog file, or a scratch file.
 The file rules are in `py.md`.
 The Python API is the `scripting` skill.

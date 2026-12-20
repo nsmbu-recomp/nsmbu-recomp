@@ -60,9 +60,9 @@ Agent workflow lives in [.cursor/skills/nsmbu-agent/SKILL.md](../../.cursor/skil
 While a session listener is active, `nsmbu.log` gets sparse **`[status]`** lines when the scene, level pack, map/course flags, overlay, or menu cursor change (`log get --tag status`).
 Set `NSMBU_STATUS_LOG=1` to force the same logging without the listener.
 
-Multi-step checks belong in `tools/scripting/`.
-Run a file or a short snippet with `py`.
+`py` runs a catalog file, a scratch file, or a short snippet.
 `py` requires `-s NAME`.
+Keep `tools/scripting/` for golden repros and e2e checks.
 
 ```bash
 nsmbu-agent script list

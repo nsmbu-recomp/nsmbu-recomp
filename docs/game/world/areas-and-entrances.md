@@ -132,7 +132,6 @@ Walking right reaches FinalKoopa near bin **x** ≈ 2768.
 | Script | Session | What it proves |
 | --- | --- | --- |
 | `tools/scripting/probes/bowser/bowser_bridge.py` | `-s bowser77` | Area 3 loads; profile **374** or **725** appears ([#77](https://github.com/nsmbu-recomp/nsmbu-recomp/issues/77)) |
-| `tools/scripting/probes/bowser/bowser_arena_hold.py` | `-s bowser77` | Same open, leaves the game running for manual capture |
 
 See [script-checks.md](../script/script-checks.md).
 

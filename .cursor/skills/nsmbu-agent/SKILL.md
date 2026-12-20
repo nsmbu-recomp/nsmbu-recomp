@@ -78,15 +78,16 @@ When a wait times out, or a directed open stays on Map, read [Waits](references/
 
 ## py
 
-Write a multi-step check as a file in `tools/scripting/`.
-Run that file with `py`.
+Run a catalog file or a scratch file with `py`.
 `py` requires `-s NAME`.
-The file must live in `tools/scripting/`.
 The runner imports `nsmbu` and binds that session.
+Catalog files live in `tools/scripting/`.
+Which files belong there is in the `scripting` skill.
 
 ```bash
 nsmbu-agent script list
 nsmbu-agent py -s play checks/noclip_alive.py
+nsmbu-agent py -s play /path/to/scratch.py
 nsmbu-agent py -s play -c 'print(nsmbu.status())'
 ```
 

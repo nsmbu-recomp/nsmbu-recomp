@@ -46,7 +46,7 @@ The CLI form is `nsmbu-agent -s NAME place reload`.
 It leaves the live course, waits until the course is gone, then `goto`s the same pack.
 When omitted, it keeps `course_file` and `entrance` from status.
 World position snap after re-enter stays a later nicety.
-Smoke: `nsmbu-agent py -s reload reload/reload_pack_smoke.py`.
+Smoke: `nsmbu-agent py -s reload reload/reload_smoke.py`.
 Challenge mode and `ChallengeResCacheMgr` stay out of scope for v1.
 
 ## Phase 2: soft reload
@@ -58,11 +58,12 @@ Goal: reload inner `courseN.bin` / bgdat layers into live `CourseDataFile` slots
 `nsmbu.soft_reload()` re-enters the pack like `reload_pack`, then teleports Mario back to the pre-reload pose.
 It still destroys `CourseTask` through leave/re-enter.
 Use it when an edited `.szs` must load and Mario should stay near the edit point.
-Smoke: `nsmbu-agent py -s softreload reload/soft_reload_smoke.py`.
+The same smoke covers this pose restore.
 
 ### Phase 2b (in-place, decomp-gated)
 
 Host path: `nsmbu.soft_reload(inplace=True)` / guest cmd `soft_reload_inplace`.
+The host code lives in `runtime/src/mods/hot_reloading/`.
 It keeps `CourseTask` / `AreaTask` and runs:
 
 1. `ActorMgr::destroy` (`0x020098A8`) on `0x101C30C8` (keeps players / mounted Yoshi)
@@ -84,7 +85,7 @@ Actor and tileset archives are relocated after load, so a changed archive is wri
 With `param == 0`, `clearTables_` resolves the current heap via `0x02A0D554` on HeapMgr `0x101E8040`; that is often null on the scripting `guest_call` thread, so alloc returns 0 and the zero-loop stores to EA 0.
 Nested grid block buffers still leak until a grid dtor exists.
 Smoke: `nsmbu-agent py -s terrainreload checks/level_mod_reload_terrain.py`.
-Modified-pack demo: `nsmbu-agent py -s reloadmod reload/soft_reload_modified_demo.py`.
+A changed pack reload is `checks/level_mod_reload_inplace.py`.
 
 Still open before a finished in-place product:
 

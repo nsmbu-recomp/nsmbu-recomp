@@ -1,7 +1,6 @@
 # py
 
-Write a multi-step check as a file in `tools/scripting/`.
-Run that file with `py`.
+`py` runs a snippet or a Python file with `nsmbu` bound.
 `py` requires `-s NAME`.
 The runner imports `nsmbu` and binds that session.
 It does not inject a bare `open` name.
@@ -10,17 +9,20 @@ File reads still use the builtin `open`.
 ```bash
 nsmbu-agent script list
 nsmbu-agent py -s play checks/noclip_alive.py
+nsmbu-agent py -s play /path/to/scratch.py
 nsmbu-agent py -s play -c 'print(nsmbu.status())'
 nsmbu-agent py -s play -
 ```
 
 `-c CODE` runs a snippet.
 `-` reads the snippet from stdin.
-A file path is relative to `tools/scripting/`.
+A catalog file path is relative to `tools/scripting/`.
 A basename that matches one listed file is enough.
-The file must live under `tools/scripting/`.
+`script list` names those catalog files.
+A scratch file uses an absolute path, or a path that exists from the current directory.
+Which files belong in `tools/scripting/` is in the `scripting` skill.
 
-`script run FILE` also runs a file on this session.
+`script run FILE` runs a catalog file on this session.
 Prefer `py` when the file calls the bound `nsmbu` API.
 `script list` omits `replays`, `tests`, names that start with `test_` or `_`, and `__init__.py`.
 

@@ -1,6 +1,6 @@
 # Script
 
-How to **open** courses and **find** an existing check before you write a new file under `tools/scripting/`.
+How to **open** courses and **find** an existing check before you write a new catalog file.
 Tier 1 **script-checks** indexes live scripts and issue anchors; Tier 2 mode limits are in [modes/README.md](../modes/README.md).
 
 | Page | Use when |

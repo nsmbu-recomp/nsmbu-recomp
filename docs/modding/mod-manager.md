@@ -101,6 +101,7 @@ The world-map transition does not play.
 That reload keeps the current area and entrance.
 The world-map transition plays.
 If Mario is on the world map, the next course enter reads the new bytes.
+The reload path and the remaining in-place work are in [level hot reload](level-hot-reload.md).
 
 `mods.json` stores package toggles in top-level `enabled` and option values in top-level `config`.
 An older nested `profiles` object (or legacy `profiles.json`) still loads: the active profile's `enabled` and `config` move to the top level.

@@ -24,7 +24,8 @@ Host-only tests (`ctest`, installer) stay in [automation.md](../../developer/aut
 | Player 2 scripting pad | `1-1` | player 2 connects, A reaches KPAD, player 1 teleports, player 2 disconnects | `checks/player_connect.py` | `-s p2pad` |
 | New mod on Mods | `1-1` | opens the New mod dialog, creates empty `level-mod`, reopens that dialog from **Edit Mod Metadata**, keeps the folder id after **Save**, keeps level buttons hidden until **Edit mod** is on, adds `1-1`, `1-2`, and `1-25`, shows the English name on each picker row, stub editor gets `-level` for each copy, a change stays put while **Hot reload level on change** is off, then that box on lets a change reload `1-1` in place, and **Reload** leaves `1-1` and enters it again | `checks/level_mod_ui.py` | `-s levelmod` |
 | Mods reload paths | `1-1` | a watched save and a burst of writes stay in `1-1` and log an in-place reload, then **Reload** leaves `1-1`, enters it again, and logs a hard reload | `checks/level_mod_reload_inplace.py` | `-s levelreload` |
-| Mods reload Goomba pose | `1-1` | a Goomba moved onto a later platform stands on that platform after **Open** and after an in-place reload | `checks/level_mod_reload_goomba.py` | `-s goombareload` |
+| Mods reload Goomba pose | `1-1` | a Goomba moved onto a later platform stays there after **Open** and after two in-place reloads, and Mario can stand on that platform | `checks/level_mod_reload_goomba.py` | `-s goombareload` |
+| Pack reload smoke | `1-1` | leave and re-enter, restore Mario's pose, then reload in place | `reload/reload_smoke.py` | `-s reload` |
 | Mods reload terrain | `1-1` | a raised ground block and a moved background strip appear after an in-place reload, Mario stands on that block, and a later tileset and actor-archive edit still leaves him on the block with the Goomba present | `checks/level_mod_reload_terrain.py` | `-s terrainreload` |
 | Open a Mods level | `1-2` | **Edit** starts Pyamoto once, then **Open** enters that pack the same way `--open` does | `checks/level_mod_open.py` | `-s levelopen` |
 | Scaled desktop window pixels | title | present capture matches the high-density pixel size, and Settings is on the picture | `checks/hidpi_present.py` | `-s hidpi` |
@@ -79,7 +80,9 @@ The ground-step check is `tools/scripting/checks/ground_shift.py` above.
 2. Pick **scene** waits from [scenes.md](../world/scenes.md).
 3. Pick **input** from [controllers-and-input.md](../input/controllers-and-input.md).
 4. Search this file and `tools/scripting/` for an existing check.
-5. Leave the new file in `tools/scripting/` and pass `-s NAME` on every run ([scripting skill](../../../.cursor/skills/scripting/SKILL.md)).
+5. If this is a lasting repro or e2e check, add it under `tools/scripting/`.
+   Otherwise keep the file as a scratch script.
+   Pass `-s NAME` on every run ([scripting skill](../../../.cursor/skills/scripting/SKILL.md)).
 
 ## Related issues (input and UI, not map pose)
 

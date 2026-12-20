@@ -10,6 +10,7 @@ The Mods tab installs Cemu graphics packs, shader packs, and content packs that 
 | Page | What it covers |
 | --- | --- |
 | [mod-manager.md](mod-manager.md) | In-game Mods tab, level mods, install path, storage, and shared manifest fields |
+| [level-hot-reload.md](level-hot-reload.md) | Pack re-enter, in-place reload, and remaining Phase 2b work |
 | [meta-xml.md](meta-xml.md) | Wii U `meta/meta.xml` in mod folders (fields, NSMBU values, what the port reads) |
 | [cemu.md](cemu.md) | `kind: cemu` graphics packs and shader packs |
 
