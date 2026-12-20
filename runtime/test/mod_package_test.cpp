@@ -20,6 +20,7 @@ void env(const char* key, const char* value) {
 #include <iostream>
 #include <iterator>
 #include <chrono>
+#include <thread>
 namespace {
 mods::packages::View view(const std::string& id) {for(auto v:mods::packages::list())if(v.id==id)return v;return {};}
 }
@@ -294,6 +295,9 @@ int main(int argc, char** argv) {
         assert(view("world-1").watch_levels);
         std::ofstream(pack_path,std::ios::app)<<"y";
         fs::last_write_time(pack_path,fs::last_write_time(pack_path)+std::chrono::seconds(1));
+        frame(0);
+        assert(!take_level_reload(pending));
+        std::this_thread::sleep_for(std::chrono::milliseconds(350));
         frame(0);
         assert(take_level_reload(pending)&&pending=="1-1");
         request_level_open("1-2");

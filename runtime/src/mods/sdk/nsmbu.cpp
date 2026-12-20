@@ -1746,14 +1746,22 @@ bool open_place_at(const std::string& place, int area, int entrance, std::string
 
 namespace {
 struct LevelReload {
-    enum Phase { Idle, Leave, WaitLeft, Enter, WaitCourse, Pose } phase = Idle;
+    enum Phase { Idle, Retry } phase = Idle;
     std::string pack;
-    int area = 0;
-    int entrance = -1;
-    float x = 0, y = 0, z = 0;
-    bool have_pose = false;
     uint64_t started = 0;
+    uint64_t last_try = 0;
 };
+
+bool reload_file_not_ready(const std::string& err) {
+    return err.rfind("can't open ", 0) == 0 || err.rfind("read failed ", 0) == 0 ||
+           err.rfind("seek failed ", 0) == 0 || err.rfind("rewind failed ", 0) == 0 ||
+           err.rfind("bad size ", 0) == 0 || err == "yaz0 decode failed" || err == "pack is not SARC" ||
+           err == "nested course archive is not SARC" || err == "no course archive in pack" ||
+           err == "no courseN.bin in pack" || err.find(" bounds") != std::string::npos ||
+           err == "no course" || err == "no course task" || err == "no course data" ||
+           err == "no bg unit table mgr" || err == "no actor mgr" || err == "no actor create mgr" ||
+           err == "no course info";
+}
 LevelReload g_level_reload;
 
 struct LevelOpen {
@@ -1844,69 +1852,30 @@ void service_level_reload() {
         SceneReport scene;
         scene_report(scene);
         if (!scene.course || scene.pack != pack) return;
-        std::string inplace_err;
-        if (soft_reload_inplace(inplace_err)) {
-            std::fprintf(stderr, "[mod-manager] reloaded level %s in place\n", pack.c_str());
-            return;
-        }
-        std::fprintf(stderr, "[mod-manager] in-place reload failed for %s: %s\n", pack.c_str(),
-                     inplace_err.c_str());
         g_level_reload = {};
-        g_level_reload.phase = LevelReload::Leave;
+        g_level_reload.phase = LevelReload::Retry;
         g_level_reload.pack = pack;
-        g_level_reload.area = scene.course_file_known ? scene.course_file : 0;
-        g_level_reload.entrance = scene.entrance_known ? scene.entrance : -1;
-        interp::PlayerSnapshot snap;
-        if (interp::player_snapshot(snap, 0)) {
-            g_level_reload.have_pose = true;
-            g_level_reload.x = snap.x;
-            g_level_reload.y = snap.y;
-            g_level_reload.z = snap.z;
-        }
         g_level_reload.started = interp::logic_steps();
     }
-    if (interp::logic_steps() - g_level_reload.started > 60ull * 180ull) {
-        std::fprintf(stderr, "[mod-manager] level reload timed out for %s\n", g_level_reload.pack.c_str());
-        g_level_reload.phase = LevelReload::Idle;
-        return;
-    }
-    std::string err;
     SceneReport scene;
     scene_report(scene);
-    if (g_level_reload.phase == LevelReload::Leave) {
-        if (scene.course && !leave_course(err)) {
-            std::fprintf(stderr, "[mod-manager] level reload leave failed: %s\n", err.c_str());
-            g_level_reload.phase = LevelReload::Idle;
-            return;
-        }
-        g_level_reload.phase = LevelReload::WaitLeft;
-        return;
-    }
-    if (g_level_reload.phase == LevelReload::WaitLeft) {
-        if (scene.course) return;
-        g_level_reload.phase = LevelReload::Enter;
-    }
-    if (g_level_reload.phase == LevelReload::Enter) {
-        if (!open_place_at(g_level_reload.pack, g_level_reload.area, g_level_reload.entrance, err)) {
-            if (err.rfind("scene busy", 0) == 0) return;
-            std::fprintf(stderr, "[mod-manager] level reload enter failed: %s\n", err.c_str());
-            g_level_reload.phase = LevelReload::Idle;
-            return;
-        }
-        g_level_reload.phase = LevelReload::WaitCourse;
-        return;
-    }
-    if (g_level_reload.phase == LevelReload::WaitCourse) {
-        interp::PlayerSnapshot snap;
-        if (!scene.course || scene.pack != g_level_reload.pack || !interp::player_snapshot(snap, 0)) return;
-        g_level_reload.phase = LevelReload::Pose;
-    }
-    if (g_level_reload.phase == LevelReload::Pose) {
-        if (g_level_reload.have_pose)
-            cheats::teleport(g_level_reload.x, g_level_reload.y, g_level_reload.z, 0);
-        std::fprintf(stderr, "[mod-manager] reloaded level %s\n", g_level_reload.pack.c_str());
+    if (!scene.course || scene.pack != g_level_reload.pack) {
         g_level_reload.phase = LevelReload::Idle;
+        return;
     }
+    const uint64_t now = interp::logic_steps();
+    if (g_level_reload.last_try && now - g_level_reload.last_try < 6) return;
+    g_level_reload.last_try = now;
+    std::string err;
+    if (soft_reload_inplace(err)) {
+        std::fprintf(stderr, "[mod-manager] reloaded level %s in place\n", g_level_reload.pack.c_str());
+        g_level_reload.phase = LevelReload::Idle;
+        return;
+    }
+    if (reload_file_not_ready(err) && now - g_level_reload.started <= 60ull * 3ull) return;
+    std::fprintf(stderr, "[mod-manager] in-place reload failed for %s: %s\n", g_level_reload.pack.c_str(),
+                 err.c_str());
+    g_level_reload.phase = LevelReload::Idle;
 }
 
 const char* player_mode_name(int mode) {

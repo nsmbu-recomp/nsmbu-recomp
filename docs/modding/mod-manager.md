@@ -94,9 +94,9 @@ Android and iOS hide **New mod**, **Add level**, the mod **Edit** button, and th
 **Hot reload level on change** sits under **Edit mod** and starts off.
 When it is off, a change to the copied `.szs` does not reload the live course.
 When it is on and the live course is that pack, a change reloads the course in place.
+The game waits until the copied `.szs` stops changing, then reloads.
 The world-map transition does not play.
 **Reload** is the manual path for that pack.
-If the in-place reload cannot run, the game leaves the course and enters it again.
 If Mario is on the world map, the next course enter reads the new bytes.
 
 `mods.json` stores package toggles in top-level `enabled` and option values in top-level `config`.

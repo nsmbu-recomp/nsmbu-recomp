@@ -45,7 +45,11 @@ fs::path root;
 bool ready=false;
 std::string last_problem;
 std::atomic<bool> dirty{false};
-std::map<std::string,fs::file_time_type> watched_levels;
+struct WatchMark {fs::file_time_type stamp{}; uintmax_t size=0;};
+struct WatchSettle {std::string pack; WatchMark mark; std::chrono::steady_clock::time_point changed{};};
+std::map<std::string,WatchMark> watched_levels;
+std::map<std::string,WatchSettle> settling_levels;
+constexpr auto kLevelWatchSettle=std::chrono::milliseconds(300);
 std::string pending_level_reload;
 std::string pending_level_open;
 void require(bool ok,const std::string& message){if(!ok)throw std::runtime_error(message);}
@@ -398,7 +402,9 @@ void scan_merge(){
     }
 }
 void watch_level_files(){
-    std::map<std::string,fs::file_time_type> next;
+    std::map<std::string,WatchMark> next;
+    std::set<std::string> watching_hosts;
+    auto now=std::chrono::steady_clock::now();
     for(const auto& [id,record]:records){
         if(!record.active||record.manifest.kind!="content")continue;
         const auto& watch=database.get("watch_levels").get(id);
@@ -408,15 +414,34 @@ void watch_level_files(){
             std::error_code ec;
             auto stamp=fs::last_write_time(host,ec);
             if(ec)continue;
-            next[host]=stamp;
+            auto size=fs::file_size(host,ec);
+            if(ec)continue;
+            WatchMark mark{stamp,size};
+            next[host]=mark;
+            if(watching)watching_hosts.insert(host);
             auto prev=watched_levels.find(host);
-            if(watching&&prev!=watched_levels.end()&&prev->second!=stamp){
+            if(watching&&prev!=watched_levels.end()&&(prev->second.stamp!=mark.stamp||prev->second.size!=mark.size)){
                 auto name=fs::path(guest).stem().string();
-                if(pack_token_ok(name))pending_level_reload=name;
+                if(pack_token_ok(name))settling_levels[host]={name,mark,now};
             }
         }
     }
     watched_levels=std::move(next);
+    for(auto it=settling_levels.begin();it!=settling_levels.end();){
+        if(!watching_hosts.contains(it->first)){it=settling_levels.erase(it);continue;}
+        auto cur=watched_levels.find(it->first);
+        if(cur==watched_levels.end()){it=settling_levels.erase(it);continue;}
+        if(cur->second.stamp!=it->second.mark.stamp||cur->second.size!=it->second.mark.size){
+            it->second.mark=cur->second;
+            it->second.changed=now;
+            ++it;
+            continue;
+        }
+        if(now-it->second.changed>=kLevelWatchSettle){
+            pending_level_reload=it->second.pack;
+            it=settling_levels.erase(it);
+        }else ++it;
+    }
 }
 std::vector<std::string> order(const std::set<std::string>& enabled){
     std::map<std::string,int> mark;std::vector<std::string> result;

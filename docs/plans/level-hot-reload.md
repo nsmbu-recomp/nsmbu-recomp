@@ -189,9 +189,10 @@ Shipped for this loop:
 
 **Hot reload level on change** sits under **Edit mod** and starts off.
 It shows only while **Edit mod** is on.
-When that box is on and the live course is the pack that just changed, the Mods tab runs a Phase 2b in-place reload.
+When that box is on and the live course is the pack that just changed, the Mods tab waits until that `.szs` stops changing.
+Then it runs a Phase 2b in-place reload.
 That reload keeps `CourseTask` and skips the world-map transition.
-If the in-place reload fails, the Mods tab falls back to the Phase 2a leave and re-enter.
+If the in-place reload fails, the live course stays on screen.
 **Reload** is the manual path for that pack.
 If Mario is on the world map, the next course enter is enough.
 

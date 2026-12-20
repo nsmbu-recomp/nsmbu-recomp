@@ -157,7 +157,7 @@ def reload_lines():
     return [line for line in path.read_text(errors="replace").splitlines() if "reloaded level" in line]
 
 
-def wait_reload_count(want, timeout=8):
+def wait_reload_count(want, timeout=10):
     deadline = time.time() + timeout
     lines = []
     while time.time() < deadline:

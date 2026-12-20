@@ -14,7 +14,7 @@ Check **Edit mod** to show those controls.
 On desktop, **Edit** opens that copy in Pyamoto.
 **Open** starts that course the same way `--open` does.
 **Hot reload level on change** starts off.
-When it is on, a change reloads the live course in place and skips the world-map transition.
+When it is on, a change waits until the file stops changing, then reloads the live course in place and skips the world-map transition.
 On a desktop with display scaling, the window draws at the screen pixel size, so the picture and Settings stay sharp.
 
 ### New
@@ -35,6 +35,7 @@ On a desktop with display scaling, the window draws at the screen pixel size, so
   **Open** starts that course the same way `--open` does.
   **Hot reload level on change** sits under **Edit mod** and starts off.
   Turn it on to reload the live course when that pack changes.
+  The game waits until the file stops changing.
   The reload stays in place.
   The world-map transition does not play.
   **Reload** does the same reload.
@@ -47,6 +48,11 @@ On a desktop with display scaling, the window draws at the screen pixel size, so
   A graphics pack still asks you to restart.
 
 ### Fixed
+
+- **Level hot reload.**
+  A Mods tab reload of the live course left to the world map and entered the course again.
+  Repeated saves did that until the file settled.
+  The course now stays on screen while the new level bytes load.
 
 - **Soft picture and Settings on a scaled display.**
   On a desktop with display scaling, the window drew at the smaller logical size and the desktop stretched it.
