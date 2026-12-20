@@ -125,8 +125,7 @@ Phase 2b keeps `CourseTask` and reloads the live course pack in place:
 nsmbu.soft_reload(inplace=True)
 ```
 
-It host-injects `courseN.bin` from the live `course_res_pack/<pack>.szs`, destroys non-player actors, rebuilds Bg tables, and re-runs MapActor area-enter.
-Nested ResMgr tree holders and bgdat layers may stay stale.
+It rebinds the live course archive from `course_res_pack/<pack>.szs`, reloads changed tileset and actor archives, destroys non-player actors, rebuilds Bg tables from the new bgdat layers, and re-runs MapActor area-enter.
 Smoke: `nsmbu-agent py -s softreload2b reload/soft_reload_inplace_smoke.py`.
 Modified-pack demo: `nsmbu-agent py -s reloadmod reload/soft_reload_modified_demo.py`.
 Design notes: [level hot reload](../../plans/level-hot-reload.md).

@@ -99,6 +99,7 @@ Check **Edit mod** to show **Edit**, **Open**, **Reload**, and **Hot reload leve
 **Open** starts that course the same way `--open` does.
 **Hot reload level on change** under that mod starts off.
 When that box is on, a change to the copied level reloads the live course in place.
+Terrain, background items, tilesets, and actors update in that reload.
 **Reload** leaves the live course and enters that pack again.
 Automated tests usually use env flags instead of clicking Debug rows.
 See [env.md](../../developer/env.md).

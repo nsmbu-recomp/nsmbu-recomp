@@ -95,6 +95,7 @@ Android and iOS hide **New mod**, **Add level**, **Edit Mod Metadata**, and the 
 When it is off, a change to the copied `.szs` does not reload the live course.
 When it is on and the live course is that pack, a change reloads the course in place.
 The game waits until the copied `.szs` stops changing, then reloads.
+Terrain, background items, tilesets, and actors update in that reload.
 The world-map transition does not play.
 **Reload** leaves the live course and enters that pack again.
 That reload keeps the current area and entrance.

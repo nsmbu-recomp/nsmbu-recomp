@@ -15,6 +15,7 @@ On desktop, **Edit** opens that copy in Pyamoto.
 **Open** starts that course the same way `--open` does.
 **Hot reload level on change** starts off.
 When it is on, a change waits until the file stops changing, then reloads the live course in place and skips the world-map transition.
+Terrain, background items, tilesets, and actors update in that reload.
 A moved enemy stays on the platform you placed it on.
 **Reload** leaves that course and enters the pack again.
 On a desktop with display scaling, the window draws at the screen pixel size, so the picture and Settings stay sharp.
@@ -58,6 +59,8 @@ The TV window starts at the same size each time, including when Internal resolut
   The course now stays on screen while the new level bytes load.
   A Goomba or other ground enemy that you move onto a platform stayed on the ground under that platform.
   The enemy now stands on the platform after **Open** and after a hot reload.
+  Terrain, background items, and tileset pictures stayed as they were after that in-place reload.
+  Those parts of the course now update with the rest of the level.
 
 - **Soft picture and Settings on a scaled display.**
   On a desktop with display scaling, the window drew at the smaller logical size and the desktop stretched it.

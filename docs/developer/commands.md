@@ -154,7 +154,7 @@ It skips that menu, so it is not this quit.
 Smoke: `nsmbu-agent py -s reload reload/reload_pack_smoke.py`.
 `nsmbu.soft_reload()` does the same re-enter, then teleports Mario back to the pre-reload pose (Phase 2a).
 Smoke: `nsmbu-agent py -s softreload reload/soft_reload_smoke.py`.
-`nsmbu.soft_reload(inplace=True)` keeps `CourseTask`, host-injects `courseN.bin` from the live `course_res_pack/<pack>.szs`, tears down non-player actors, rebuilds Bg tables, and re-enters MapActors (Phase 2b).
+`nsmbu.soft_reload(inplace=True)` keeps `CourseTask`, rebinds the live course archive from `course_res_pack/<pack>.szs`, reloads changed tileset and actor archives, tears down non-player actors, rebuilds Bg tables, and re-enters MapActors (Phase 2b).
 Smoke: `nsmbu-agent py -s softreload2b reload/soft_reload_inplace_smoke.py`.
 Modified-pack demo: `nsmbu-agent py -s reloadmod reload/soft_reload_modified_demo.py`.
 Wait until the map has a node name, then wait 90 more frames before the screenshot.

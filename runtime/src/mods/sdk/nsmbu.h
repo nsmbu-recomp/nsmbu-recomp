@@ -59,10 +59,10 @@ struct SceneReport {
 
 void scene_report(SceneReport& out);
 bool leave_course(std::string& err);
-// Phase 2b in-place soft reload: host-inject courseN.bin from the live
-// course_res_pack/<pack>.szs, destroy non-player actors, rebuild Bg, MapActor
-// area-enter. Keeps CourseTask / AreaTask (no world-map leave). Nested ResMgr
-// tree holders / bgdat may stay stale (isArchiveResLoaded).
+// Phase 2b in-place soft reload: rebind the live course archive from
+// course_res_pack/<pack>.szs, reload changed tileset and actor archives,
+// reparse course bins, destroy non-player actors, rebuild Bg from the new
+// bgdat layers, and respawn MapActors. Keeps CourseTask / AreaTask.
 bool soft_reload_inplace(std::string& err);
 void service_level_reload();
 void service_level_hard_reload();

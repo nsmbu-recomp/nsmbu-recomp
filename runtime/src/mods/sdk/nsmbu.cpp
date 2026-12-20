@@ -14,6 +14,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <map>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -82,6 +83,17 @@ const uint32_t kRequestCourseOut = GC(0x024B77DC);
 const uint32_t kCourseDataInstance = GD(0x101DB048);
 const uint32_t kBgUnitTableMgrInstance = GD(0x101DAFC0);
 const uint32_t kCourseDataFileParse = GC(0x0269972C);
+const uint32_t kCourseDataLoadRecordCourseFiles = GC(0x0269A244);
+const uint32_t kResMgrInstance = GD(0x101E7D94);
+const uint32_t kResMgrGetArchiveRes = GC(0x029D3CA0);
+const uint32_t kSafeStringVtbl = GD(0x100B703C);
+const uint32_t kModelResourceMgrInstance = GD(0x101D2D50);
+const uint32_t kModelResourceMgrGetResource = GC(0x024F60EC);
+const uint32_t kModelResourceMgrLoadResFile = GC(0x024F6140);
+const uint32_t kModelResourceMgrRemove = GC(0x024F72D0);
+const uint32_t kModelResourceDtor = GC(0x024F5684);
+const uint32_t kBgTexMgrInstance = GD(0x101DB014);
+const uint32_t kBgTexMgrInitialize = GC(0x02693A24);
 const uint32_t kAreaTaskSetLoopType = GC(0x024B5B20);
 const uint32_t kBgUnitTableMgrInitialize = GC(0x0268E888);
 const uint32_t kHeapFree = GC(0x029F1748);
@@ -1363,6 +1375,316 @@ bool course_sarc_bytes_(const std::vector<uint8_t>& outer, const std::string& pa
     return true;
 }
 
+constexpr uint32_t kArchiveRawDataOff = 0x14u;
+constexpr uint32_t kArchiveRawSizeOff = 0x18u;
+constexpr uint32_t kArchiveBufferSizeOff = 0x1Cu;
+constexpr uint32_t kSharcHeaderOff = 0x28u;
+constexpr uint32_t kSharcFatOff = 0x2Cu;
+constexpr uint32_t kSharcFntOff = 0x30u;
+constexpr uint32_t kSharcFatSizeOff = 0x34u;
+constexpr uint32_t kSharcFatPtrOff = 0x38u;
+constexpr uint32_t kSharcDataBlockOff = 0x3Cu;
+constexpr uint32_t kResMgrCourseArchiveOff = 0x10u;
+
+bool rebind_sarc_archive_(uint32_t archive, const uint8_t* bytes, size_t len, uint32_t heap,
+                          std::string& err) {
+    if (archive == 0 || bytes == nullptr || len < 0x20 || std::memcmp(bytes, "SARC", 4) != 0) {
+        err = "archive rebind needs a SARC";
+        return false;
+    }
+    if (!sarc_read_be_(bytes, len)) {
+        err = "archive rebind needs a big-endian SARC";
+        return false;
+    }
+    const uint16_t header_size = sarc_u16_(bytes, len, 4, true);
+    const uint32_t data_off = sarc_u32_(bytes, len, 0x0C, true);
+    const uint16_t count = sarc_u16_(bytes, len, 0x1A, true);
+    if (header_size != 0x14 || data_off < 0x20 || data_off > len) {
+        err = "archive SARC header is bad";
+        return false;
+    }
+    uint32_t raw = 0;
+    uint32_t raw_size = 0;
+    uint32_t buffer_size = 0;
+    if (!guest::read_u32(archive + kArchiveRawDataOff, raw, err)) return false;
+    if (!guest::read_u32(archive + kArchiveRawSizeOff, raw_size, err)) return false;
+    if (!guest::read_u32(archive + kArchiveBufferSizeOff, buffer_size, err)) return false;
+    if (raw == 0) {
+        err = "archive has no data";
+        return false;
+    }
+    uint8_t magic[4] = {};
+    std::string raw_bytes;
+    if (!guest::read_bytes(raw, 4, raw_bytes, err) || raw_bytes.size() != 4 ||
+        std::memcmp(raw_bytes.data(), "SARC", 4) != 0) {
+        err = "live archive data is not SARC";
+        return false;
+    }
+    uint32_t dest = raw;
+    if (len > buffer_size) {
+        dest = guest_call(t_guest_cpu, kHeapAlloc, {(uint32_t)len, heap, 0x2000u});
+        if (dest == 0) {
+            err = "archive alloc failed";
+            return false;
+        }
+        if (!guest::write_u32(archive + kArchiveRawDataOff, dest, err)) return false;
+        if (!guest::write_u32(archive + kArchiveBufferSizeOff, (uint32_t)len, err)) return false;
+    }
+    for (size_t at = 0; at < len;) {
+        const size_t chunk = std::min(len - at, size_t(1u << 20));
+        if (!guest::write_bytes(dest + (uint32_t)at, bytes + at, chunk, err)) return false;
+        at += chunk;
+    }
+    if (!guest::write_u32(archive + kArchiveRawSizeOff, (uint32_t)len, err)) return false;
+    const uint32_t fat = dest + header_size;
+    const uint32_t fat_entries = fat + 0x0Cu;
+    const uint32_t fnt = fat_entries + (uint32_t)count * 16u + 8u;
+    if (!guest::write_u32(archive + kSharcHeaderOff, dest, err)) return false;
+    if (!guest::write_u32(archive + kSharcFatOff, fat, err)) return false;
+    if (!guest::write_u32(archive + kSharcFntOff, fnt, err)) return false;
+    if (!guest::write_u32(archive + kSharcFatSizeOff, count, err)) return false;
+    if (!guest::write_u32(archive + kSharcFatPtrOff, fat_entries, err)) return false;
+    if (!guest::write_u32(archive + kSharcDataBlockOff, dest + data_off, err)) return false;
+    return true;
+}
+
+bool guest_safe_string_(uint32_t heap, const std::string& text, uint32_t& out, std::string& err) {
+    const uint32_t cstr = guest_call(t_guest_cpu, kHeapAlloc, {(uint32_t)text.size() + 1u, heap, 4u});
+    const uint32_t obj = guest_call(t_guest_cpu, kHeapAlloc, {8u, heap, 4u});
+    if (cstr == 0 || obj == 0) {
+        err = "safe string alloc failed";
+        return false;
+    }
+    if (!guest::write_bytes(cstr, text.c_str(), text.size() + 1u, err)) return false;
+    if (!guest::write_u32(obj, cstr, err)) return false;
+    if (!guest::write_u32(obj + 4u, kSafeStringVtbl, err)) return false;
+    out = obj;
+    return true;
+}
+
+uint64_t hash_bytes_(const uint8_t* bytes, size_t len) {
+    uint64_t hash = 1469598103934665603ull;
+    for (size_t i = 0; i < len; ++i) {
+        hash ^= bytes[i];
+        hash *= 1099511628211ull;
+    }
+    return hash;
+}
+
+struct PackArchiveSnap {
+    std::string pack;
+    std::map<std::string, uint64_t> hashes;
+};
+
+PackArchiveSnap g_pack_snap;
+bool g_tileset_reloaded = false;
+
+bool live_pack_path_(uint32_t course_info, std::string& pack, std::string& path, std::string& err) {
+    uint8_t world = 0;
+    uint8_t course = 0;
+    if (!guest::read_u8(course_info + 0x10u, world, err)) return false;
+    if (!guest::read_u8(course_info + 0x11u, course, err)) return false;
+    if (!pack_bytes(world, course)) {
+        err = "bad pack";
+        return false;
+    }
+    format_pack(world, course, pack);
+    const std::string guest = "Common/course_res_pack/" + pack + ".szs";
+    path = mods::content::replacement(guest);
+    if (path.empty()) path = config::game_dir + "/content/" + guest;
+    return true;
+}
+
+bool read_pack_archive_hashes_(const std::string& pack, const std::string& path,
+                               std::map<std::string, uint64_t>& hashes, std::string& err) {
+    std::vector<uint8_t> raw;
+    if (!read_file_bytes_(path, raw, err)) return false;
+    std::vector<uint8_t> outer = yaz0_decode_(raw);
+    if (outer.size() < 0x20 || std::memcmp(outer.data(), "SARC", 4) != 0) {
+        err = "pack is not SARC";
+        return false;
+    }
+    const bool be = sarc_read_be_(outer.data(), outer.size());
+    const uint16_t count = sarc_u16_(outer.data(), outer.size(), 0x1A, be);
+    const uint32_t data = sarc_u32_(outer.data(), outer.size(), 0x0C, be);
+    const size_t names = 0x20 + (size_t)count * 16 + 8;
+    hashes.clear();
+    for (uint16_t k = 0; k < count; ++k) {
+        const size_t e = 0x20 + (size_t)k * 16;
+        const uint32_t attr = sarc_u32_(outer.data(), outer.size(), e + 4, be);
+        const uint32_t begin = sarc_u32_(outer.data(), outer.size(), e + 8, be);
+        const uint32_t end = sarc_u32_(outer.data(), outer.size(), e + 12, be);
+        const size_t at = names + (attr & 0xFFFFu) * 4;
+        if (at >= outer.size()) {
+            err = "pack name bounds";
+            return false;
+        }
+        size_t nend = at;
+        while (nend < outer.size() && outer[nend] != 0) ++nend;
+        if (nend >= outer.size() || end < begin || (size_t)data + end > outer.size()) {
+            err = "pack entry bounds";
+            return false;
+        }
+        std::string name(reinterpret_cast<const char*>(outer.data() + at), nend - at);
+        std::vector<uint8_t> payload(outer.begin() + (std::ptrdiff_t)((size_t)data + begin),
+                                     outer.begin() + (std::ptrdiff_t)((size_t)data + end));
+        payload = yaz0_decode_(payload);
+        hashes[name] = hash_bytes_(payload.data(), payload.size());
+    }
+    (void)pack;
+    return true;
+}
+
+void snapshot_live_pack_archives_() {
+    std::string err;
+    uint32_t course_info = 0;
+    if (!guest::read_u32(kCourseInfo, course_info, err) || course_info == 0) {
+        g_pack_snap = {};
+        return;
+    }
+    uint32_t area = 0;
+    if (!guest::read_u32(kAreaTaskInstance, area, err) || area == 0) {
+        g_pack_snap = {};
+        return;
+    }
+    std::string pack;
+    std::string path;
+    if (!live_pack_path_(course_info, pack, path, err)) return;
+    if (g_pack_snap.pack == pack && !g_pack_snap.hashes.empty()) return;
+    std::map<std::string, uint64_t> hashes;
+    if (!read_pack_archive_hashes_(pack, path, hashes, err)) return;
+    g_pack_snap.pack = pack;
+    g_pack_snap.hashes = std::move(hashes);
+}
+
+bool archive_has_model_(const std::vector<uint8_t>& payload, const std::string& name) {
+    if (payload.size() < 0x20 || std::memcmp(payload.data(), "SARC", 4) != 0) return false;
+    const std::string file = name + ".bfres";
+    size_t off = 0, len = 0;
+    return sarc_find_(payload.data(), payload.size(), file.c_str(), &off, &len);
+}
+
+bool reload_pack_archive_(uint32_t heap, uint32_t res_mgr, const std::string& name,
+                          const std::vector<uint8_t>& payload, std::string& err) {
+    uint32_t key = 0;
+    if (!guest_safe_string_(heap, name, key, err)) return false;
+    const uint32_t archive = guest_call(t_guest_cpu, kResMgrGetArchiveRes, {res_mgr, key});
+    if (archive == 0) {
+        err = "no live archive " + name;
+        return false;
+    }
+    uint32_t model_mgr = 0;
+    if (!guest::read_u32(kModelResourceMgrInstance, model_mgr, err)) return false;
+    uint32_t model = 0;
+    if (model_mgr != 0) model = guest_call(t_guest_cpu, kModelResourceMgrGetResource, {model_mgr, key});
+    // ModelResource still points into the live archive, so drop it before the
+    // bytes change. Actor and tileset archives are relocated after load, so the
+    // new disk bytes are written back through the live SharcArchiveRes.
+    if (model != 0) {
+        guest_call(t_guest_cpu, kModelResourceDtor, {model, 1u});
+        guest_call(t_guest_cpu, kModelResourceMgrRemove, {model_mgr, key});
+    }
+    if (!rebind_sarc_archive_(archive, payload.data(), payload.size(), heap, err)) {
+        err = name + ": " + err;
+        return false;
+    }
+    if (model_mgr != 0 && archive_has_model_(payload, name)) {
+        if (guest_call(t_guest_cpu, kModelResourceMgrLoadResFile, {model_mgr, key, key, heap}) == 0 &&
+            guest_call(t_guest_cpu, kModelResourceMgrGetResource, {model_mgr, key}) == 0) {
+            err = "load model failed " + name;
+            return false;
+        }
+    }
+    std::fprintf(stderr, "[soft_reload] reload archive %s ea=%08x len=%zu model=%d\n", name.c_str(),
+                 archive, payload.size(), model != 0 ? 1 : 0);
+    return true;
+}
+
+bool refresh_course_pack_archives_(uint32_t heap, uint32_t course_info, std::string& err) {
+    g_tileset_reloaded = false;
+    if (heap == 0) {
+        err = "course pack refresh needs heap";
+        return false;
+    }
+    std::string pack;
+    std::string path;
+    if (!live_pack_path_(course_info, pack, path, err)) return false;
+
+    std::vector<uint8_t> raw;
+    if (!read_file_bytes_(path, raw, err)) return false;
+    std::vector<uint8_t> outer = yaz0_decode_(raw);
+    if (outer.size() < 0x20 || std::memcmp(outer.data(), "SARC", 4) != 0) {
+        err = "pack is not SARC";
+        return false;
+    }
+
+    uint32_t res_mgr = 0;
+    if (!guest::read_u32(kResMgrInstance, res_mgr, err) || res_mgr == 0) {
+        err = "no res mgr";
+        return false;
+    }
+    uint32_t course_archive = 0;
+    if (!guest::read_u32(res_mgr + kResMgrCourseArchiveOff, course_archive, err) ||
+        course_archive == 0) {
+        err = "no course archive";
+        return false;
+    }
+
+    std::vector<uint8_t> course_sarc;
+    if (!course_sarc_bytes_(outer, pack, course_sarc, err)) return false;
+    // The course archive is a SARC of course bins and bgdat layers. Actor and
+    // tileset archives are relocated after load, so those reload through ResMgr.
+    if (!rebind_sarc_archive_(course_archive, course_sarc.data(), course_sarc.size(), heap, err)) {
+        err = pack + ": " + err;
+        return false;
+    }
+    std::fprintf(stderr, "[soft_reload] refresh course archive %s ea=%08x len=%zu\n", pack.c_str(),
+                 course_archive, course_sarc.size());
+
+    const bool have_snap = g_pack_snap.pack == pack && !g_pack_snap.hashes.empty();
+    const bool be = sarc_read_be_(outer.data(), outer.size());
+    const uint16_t count = sarc_u16_(outer.data(), outer.size(), 0x1A, be);
+    const uint32_t data = sarc_u32_(outer.data(), outer.size(), 0x0C, be);
+    const size_t names = 0x20 + (size_t)count * 16 + 8;
+    std::map<std::string, uint64_t> hashes;
+    for (uint16_t k = 0; k < count; ++k) {
+        const size_t e = 0x20 + (size_t)k * 16;
+        const uint32_t attr = sarc_u32_(outer.data(), outer.size(), e + 4, be);
+        const uint32_t begin = sarc_u32_(outer.data(), outer.size(), e + 8, be);
+        const uint32_t end = sarc_u32_(outer.data(), outer.size(), e + 12, be);
+        const size_t at = names + (attr & 0xFFFFu) * 4;
+        if (at >= outer.size()) {
+            err = "pack name bounds";
+            return false;
+        }
+        size_t nend = at;
+        while (nend < outer.size() && outer[nend] != 0) ++nend;
+        if (nend >= outer.size() || end < begin || (size_t)data + end > outer.size()) {
+            err = "pack entry bounds";
+            return false;
+        }
+        std::string name(reinterpret_cast<const char*>(outer.data() + at), nend - at);
+        std::vector<uint8_t> payload(outer.begin() + (std::ptrdiff_t)((size_t)data + begin),
+                                     outer.begin() + (std::ptrdiff_t)((size_t)data + end));
+        payload = yaz0_decode_(payload);
+        const uint64_t hash = hash_bytes_(payload.data(), payload.size());
+        hashes[name] = hash;
+        if (name == pack) continue;
+        if (payload.size() < 0x20 || std::memcmp(payload.data(), "SARC", 4) != 0) continue;
+        const auto old = g_pack_snap.hashes.find(name);
+        const bool changed = !have_snap || old == g_pack_snap.hashes.end() || old->second != hash;
+        if (!changed) continue;
+        uint32_t key = 0;
+        if (!guest_safe_string_(heap, name, key, err)) return false;
+        if (guest_call(t_guest_cpu, kResMgrGetArchiveRes, {res_mgr, key}) == 0) continue;
+        if (!reload_pack_archive_(heap, res_mgr, name, payload, err)) return false;
+        if (name.rfind("Pa", 0) == 0) g_tileset_reloaded = true;
+    }
+    g_pack_snap.pack = pack;
+    g_pack_snap.hashes = std::move(hashes);
+    return true;
+}
+
 bool inject_course_bins_from_disk_(uint32_t heap, uint32_t course_data, uint32_t course_info,
                                    std::string& err) {
     if (heap == 0) {
@@ -1485,9 +1807,8 @@ bool soft_reload_inplace(std::string& err) {
     uint32_t enter_path = 0;
     if (!guest::read_u32(course_info + kCourseInfoEnterPathOff, enter_path, err)) return false;
 
-    // Host-read disk .szs → inject courseN.bin + parse (skips mid-session
-    // loadCourseResPack OOM). Then drop non-player actors, rebuild Bg, MapActor.
-    if (!inject_course_bins_from_disk_(bg_heap, course_data, course_info, err)) return false;
+    // Drop live actors and Bg first. Those objects still point into the course,
+    // tileset, and actor archives, so the archive bytes cannot change under them.
     guest_call(t_guest_cpu, kActorMgrDestroy, {actor_mgr});
     guest_call(t_guest_cpu, kAreaTaskSetLoopType, {area});
     // Free live flats (+0x3B0) and grid roots (+0x40), then initialize with the
@@ -1495,7 +1816,25 @@ bool soft_reload_inplace(std::string& err) {
     // Nested grid block buffers still leak until a proper grid dtor exists.
     if (!free_bg_unit_table_mgr_slots_(bg_mgr, kBgUnitTableMgrFlatOff, err)) return false;
     if (!free_bg_unit_table_mgr_slots_(bg_mgr, kBgUnitTableMgrGridOff, err)) return false;
+    // Host-read disk .szs and rebind the live archives. Mid-session
+    // loadCourseResPack needs the outer SZS resident and OOMs on the live
+    // course heap. Then reparse course bins, rebuild Bg from the new bgdat
+    // layers, and respawn MapActors.
+    if (!refresh_course_pack_archives_(bg_heap, course_info, err)) return false;
+    guest_call(t_guest_cpu, kCourseDataLoadRecordCourseFiles, {course_data});
+    std::fprintf(stderr, "[soft_reload] reparsed course files\n");
     guest_call(t_guest_cpu, kBgUnitTableMgrInitialize, {bg_mgr, bg_heap});
+    if (g_tileset_reloaded) {
+        uint8_t file_no = 0;
+        if (!guest::read_u8(course_info + 0x12u, file_no, err)) return false;
+        uint32_t bg_tex = 0;
+        if (!guest::read_u32(kBgTexMgrInstance, bg_tex, err) || bg_tex == 0) {
+            err = "no bg tex mgr";
+            return false;
+        }
+        guest_call(t_guest_cpu, kBgTexMgrInitialize, {bg_tex, file_no, bg_heap});
+        std::fprintf(stderr, "[soft_reload] reloaded tileset textures file=%u\n", file_no);
+    }
     // Retail AreaTask prepare picks B when CourseInfo+0x18 == 3, else A.
     if (enter_path == 3u)
         guest_call(t_guest_cpu, kActorCreateForAreaEnterB, {actor_create});
@@ -1923,6 +2262,7 @@ void service_level_hard_reload() {
 void service_level_reload() {
     if (g_level_open.phase != LevelOpen::Idle) return;
     if (g_level_hard_reload.phase != LevelHardReload::Idle) return;
+    if (g_level_reload.phase == LevelReload::Idle) snapshot_live_pack_archives_();
     if (g_level_reload.phase == LevelReload::Idle) {
         std::string pack;
         if (!mods::packages::take_level_reload(pack)) return;

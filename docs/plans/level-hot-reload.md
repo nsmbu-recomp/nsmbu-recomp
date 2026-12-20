@@ -65,30 +65,31 @@ Smoke: `nsmbu-agent py -s softreload reload/soft_reload_smoke.py`.
 Host path: `nsmbu.soft_reload(inplace=True)` / guest cmd `soft_reload_inplace`.
 It keeps `CourseTask` / `AreaTask` and runs:
 
-1. Host-read `course_res_pack/<pack>.szs`, Yaz0+SARC extract `course/courseN.bin`, `guest_alloc` on the Bg flat-owning heap, `CourseDataFile::parse` (`0x0269972C`) per slot
-2. `ActorMgr::destroy` (`0x020098A8`) on `0x101C30C8` (keeps players / mounted Yoshi)
-3. `AreaTask::setLoopType` (`0x024B5B20`)
-4. Free live `BgUnitTableMgr` flat mirrors (`+0x3B0`) and grid roots (`+0x40`) via heap free `0x029F1748`
-5. `BgUnitTableMgr::initialize` (`0x0268E888`) with the heap that owned a live flat (`0x02A0D45C`)
-6. `ActorCreateMgr::createForAreaEnter_` (`0x0200684C`) or `createForAreaEnterB_` (`0x02006F18`) when `CourseInfo+0x18 == 3`
+1. `ActorMgr::destroy` (`0x020098A8`) on `0x101C30C8` (keeps players / mounted Yoshi)
+2. `AreaTask::setLoopType` (`0x024B5B20`)
+3. Free live `BgUnitTableMgr` flat mirrors (`+0x3B0`) and grid roots (`+0x40`) via heap free `0x029F1748`
+4. Host-read `course_res_pack/<pack>.szs`, rebind the live course archive, and rebind each changed tileset or actor archive that is already loaded
+5. `CourseData::loadRecordCourseFiles` (`0x0269A244`)
+6. `BgUnitTableMgr::initialize` (`0x0268E888`) with the heap that owned a live flat (`0x02A0D45C`)
+7. `BgTexMgr::initialize` (`0x02693A24`) when a `Pa*` tileset archive changed
+8. `ActorCreateMgr::createForAreaEnter_` (`0x0200684C`) or `createForAreaEnterB_` (`0x02006F18`) when `CourseInfo+0x18 == 3`
 
 Host hooks on those area-enter paths, on `ActorCreateMgr::update_` (`0x02007A5C`), and on `spawnFromMapActorData_` (`0x02004C84`) create MapObj actors first.
 A ground enemy then snaps onto a platform whose MapActor row comes later in the course file.
 
-Mid-session `ResMgr::loadCourseResPack` needs ~48 MiB free (outer SZS still resident) and fails on the live course heap, so Phase 2b injects `courseN.bin` from disk instead.
-Retail packs nest those bins under a pack-named inner SARC; some edited packs put `course/courseN.bin` at the outer root.
+Mid-session `ResMgr::loadCourseResPack` needs ~48 MiB free (outer SZS still resident) and fails on the live course heap, so Phase 2b rebinds the live archives from disk instead.
+Retail packs nest `courseN.bin` and the bgdat layers under a pack-named inner SARC.
+Actor and tileset archives are relocated after load, so a changed archive is written back through the live `SharcArchiveRes` and any `ModelResource` is loaded again.
 `clearTables_` / `buildLayerGrids_` overwrite slot pointers without freeing.
 With `param == 0`, `clearTables_` resolves the current heap via `0x02A0D554` on HeapMgr `0x101E8040`; that is often null on the scripting `guest_call` thread, so alloc returns 0 and the zero-loop stores to EA 0.
 Nested grid block buffers still leak until a grid dtor exists.
-Nested ResMgr tree holders and bgdat layers may stay stale when `isArchiveResLoaded` is true.
-Smoke: `nsmbu-agent py -s softreload2b reload/soft_reload_inplace_smoke.py`.
+Smoke: `nsmbu-agent py -s terrainreload checks/level_mod_reload_terrain.py`.
 Modified-pack demo: `nsmbu-agent py -s reloadmod reload/soft_reload_modified_demo.py`.
 
 Still open before a finished in-place product:
 
 - Nested `BgUnitGrid` block-buffer free (top-level slots are freed; inner `0x200` cells still leak)
 - `AreaTask` area reset or recreate paths
-- Explicit `ResMgr::unload` (`0x029D3D48`) / `remove` (`0x029D3FE4`) for nested pack keys / bgdat that stay in the tree
 - Full mid-session `loadCourseResPack` when a large free heap is available
 - `ChallengeResCacheMgr` behavior when a course archive stays on a cache heap
 
