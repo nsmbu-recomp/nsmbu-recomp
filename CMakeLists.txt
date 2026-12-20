@@ -134,7 +134,7 @@ endif()
 
 file(GLOB RUNTIME_SOURCES CONFIGURE_DEPENDS runtime/src/*.cpp runtime/src/*.c runtime/src/scripting/*.cpp runtime/src/audio/*.cpp runtime/src/core/*.cpp
                                             runtime/src/core/*.c runtime/src/crash/*.cpp runtime/src/hle/*.cpp runtime/src/hooks/*.cpp runtime/src/input/*.cpp
-                                            runtime/src/mods/*.cpp runtime/src/mods/sdk/*.cpp runtime/src/input/motion/*.cpp runtime/src/overlay/*.cpp
+                                            runtime/src/mods/*.cpp runtime/src/mods/sdk/*.cpp runtime/src/mods/hot_reloading/*.cpp runtime/src/input/motion/*.cpp runtime/src/overlay/*.cpp
                                             runtime/src/save/*.cpp runtime/src/test/*.cpp runtime/src/text/*.cpp)
 list(FILTER RUNTIME_SOURCES EXCLUDE REGEX "nsmbu_guest_stubs\\.c$")
 list(APPEND RUNTIME_SOURCES runtime/src/platform/perf_hint.cpp runtime/src/platform/core_choice.cpp runtime/src/platform/touch_pad.cpp runtime/src/platform/memory_trim.cpp runtime/src/gfx/render_prof.cpp runtime/src/gfx/screenshot.cpp)

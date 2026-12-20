@@ -36,6 +36,7 @@
 #include "input/input.h"
 #include "hooks/map_menu_settings.h"
 #include "mods/mod_json.h"
+#include "mods/hot_reloading/hot_reloading.h"
 #include "mods/sdk/nsmbu.h"
 #include "overlay/hostui.h"
 #include "overlay/overlay.h"
@@ -1007,7 +1008,7 @@ void run_leave(const GuestJob& job) {
 
 void run_soft_reload_inplace(const GuestJob& job) {
     std::string err;
-    if (!mods::scene::soft_reload_inplace(err)) {
+    if (!mods::hot_reloading::soft_reload_inplace(err)) {
         queue_line(response_err(job.id, err.empty() ? "soft_reload_inplace failed" : err));
         return;
     }

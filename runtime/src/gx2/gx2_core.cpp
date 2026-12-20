@@ -35,6 +35,7 @@
 #include "core/debug_dump.h"
 #include "scripting/scripting_ctl.h"
 #include "save/savestate.h"
+#include "mods/hot_reloading/hot_reloading.h"
 #include "mods/sdk/nsmbu.h"
 #include "guest_addr.h"
 #include "gfx/aspect.h"
@@ -1411,8 +1412,8 @@ HLE(gx2, GX2SwapScanBuffers) {
         mods::scene::set_cpu(c);
         mods::packages::frame(steps);
         mods::scene::service_level_open();
-        mods::scene::service_level_hard_reload();
-        mods::scene::service_level_reload();
+        mods::hot_reloading::service_hard_reload();
+        mods::hot_reloading::service_reload();
         mods::scene::native_intro_skip_tick(steps);
         scripting_ctl::guest_service();
         debug_dump::service();
