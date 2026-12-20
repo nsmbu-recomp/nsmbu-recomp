@@ -23,6 +23,13 @@ The TV window starts at the same size each time, including when Internal resolut
 
 ### New
 
+- **Invincible cheat.**
+  **Settings → Cheats** has **Invincible**.
+  Mario takes no damage and pits do not kill him.
+  He keeps normal movement and collision.
+  There is no star music and no rainbow.
+  That is still **Super Star**.
+
 - **New mod.**
   **Settings → Mods** has **New mod**.
   A dialog asks for **Name**, **Author**, **Version**, and **Description**.

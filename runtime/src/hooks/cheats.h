@@ -18,6 +18,8 @@ bool rapid_fire();
 void set_rapid_fire(bool on);
 bool super_star();
 void set_super_star(bool on);
+bool invincibility();
+void set_invincibility(bool on);
 bool noclip();
 void set_noclip(bool on);
 // When set, PlayerBase::isBossDemoLand returns true (FinalKoopa BattleEd land gate).

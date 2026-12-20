@@ -210,6 +210,8 @@ void apply_script_setting(const std::string& key, const std::string& text) {
         cheats::set_rapid_fire(text == "1");
     } else if (key == "superStar") {
         cheats::set_super_star(text == "1");
+    } else if (key == "invincibility") {
+        cheats::set_invincibility(text == "1");
     } else if (key == "invincible") {
         hostui::set("superStar", text);
         cheats::set_super_star(text == "1");

@@ -1719,6 +1719,11 @@ void tab_cheats() {
         hostui::post([v] { hostui::set("superStar", v ? "1" : "0"); });
     }
     help("Gives Mario invincibility, star music, and the rainbow effect. Turn off to end it.");
+    if (check("Invincible", cheats::invincibility(), &v, on)) {
+        cheats::set_invincibility(v);
+        hostui::post([v] { hostui::set("invincibility", v ? "1" : "0"); });
+    }
+    help("No damage and pits do not kill. Normal movement and collision. No star music and no rainbow.");
     if (check("Noclip", cheats::noclip(), &v, on)) {
         cheats::set_noclip(v);
         hostui::post([v] { hostui::set("noclip", v ? "1" : "0"); });
@@ -3476,6 +3481,7 @@ ImDrawData* frame(float pw, float ph, void (*renderer_init)()) {
         if (hostui::get("rapidFire", v)) cheats::set_rapid_fire(v == "1");
         if (!hostui::get("superStar", v) && hostui::get("invincible", v)) hostui::set("superStar", v);
         if (hostui::get("superStar", v)) cheats::set_super_star(v == "1");
+        if (hostui::get("invincibility", v)) cheats::set_invincibility(v == "1");
         if (hostui::get("noclip", v)) cheats::set_noclip(v == "1");
 
         if (!rumble::env_override() && hostui::get("rumble", v)) rumble::set_enabled(v != "0");

@@ -66,8 +66,8 @@
 @02512088  # SysController::calcRemote_URCC_: add the L and shoulder bits the Pro style table leaves clear
 @029f3b24  # ControllerWrapper: in a menu, Back drops the shared Jump bit so east does not accept
 @02512DB0  # SysController shake check: a Spin button sets the shake bit
-02930858 same  # PlayerObject::setDamage2: noclip returns before a hit, lava, or crush. Base-disc body differs; return 0 is still no damage
-029376B8  # PlayerObject::setFallDownDemo: noclip skips the pit below the screen
+02930858 same  # PlayerObject::setDamage2: Invincible and Noclip return before a hit, lava, or crush. Base-disc body differs; return 0 is still no damage
+029376B8  # PlayerObject::setFallDownDemo: Invincible and Noclip skip the pit below the screen
 02900B68  # PlayerBase::isBossDemoLand: scripting can force true so FinalKoopa BattleEd phase 2 advances without a grounded Mario
 02004C84  # ActorCreateMgr::spawnFromMapActorData_: hold non-MapObj spawns until MapObj actors exist
 0200684C  # ActorCreateMgr::createForAreaEnter_: spawn MapObj actors before the deferred MapActors

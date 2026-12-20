@@ -30,6 +30,9 @@ The switches on this page are saved with the other settings, so they come back o
   It applies to fire Mario in a course.
 - **Super Star** gives Mario invincibility, the star music, and the rainbow effect.
   The cheat keeps the star going until you turn it off or leave the course.
+- **Invincible** stops damage, lava, crushing, and pit deaths.
+  Mario keeps normal movement and collision.
+  There is no star music and no rainbow.
 - **Noclip** turns off gravity and collision.
   Left and right move Mario, and up and down float him, on the stick or the d-pad.
   Hits and pits do not kill him while it is on.
@@ -63,6 +66,7 @@ The saved choices use these keys in `settings.ini`, in the configuration folder:
 - `infiniteTime`
 - `rapidFire`
 - `superStar`
+- `invincibility`
 - `noclip`
 
 Set a key to `0` or `1`.

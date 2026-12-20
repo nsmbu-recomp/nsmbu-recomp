@@ -52,6 +52,7 @@ Enable **Enable cheats** before other cheat controls work.
 | +1, +5, +10, -1, -5, -10 | buttons | adjust coins (row label **Coins**) |
 | Rapid fireballs | toggle | no fire cooldown |
 | Super Star | toggle | invincibility and star music |
+| Invincible | toggle | no damage; pits do not kill; no star music |
 | Noclip | toggle | no collision; float with Up/Down; hits and pits do not kill |
 
 ### Spawn

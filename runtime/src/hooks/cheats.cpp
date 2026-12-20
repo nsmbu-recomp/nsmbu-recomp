@@ -17,6 +17,7 @@ std::atomic<bool> g_lives{false};
 std::atomic<bool> g_freeze_time{false};
 std::atomic<bool> g_rapid_fire{false};
 std::atomic<bool> g_super_star{false};
+std::atomic<bool> g_invincibility{false};
 std::atomic<bool> g_noclip{false};
 std::atomic<bool> g_force_boss_demo_land{false};
 std::atomic<int> g_power_req{-1};
@@ -505,6 +506,8 @@ bool rapid_fire() { return g_rapid_fire.load(std::memory_order_relaxed); }
 void set_rapid_fire(bool on) { g_rapid_fire.store(on, std::memory_order_relaxed); }
 bool super_star() { return g_super_star.load(std::memory_order_relaxed); }
 void set_super_star(bool on) { g_super_star.store(on, std::memory_order_relaxed); }
+bool invincibility() { return g_invincibility.load(std::memory_order_relaxed); }
+void set_invincibility(bool on) { g_invincibility.store(on, std::memory_order_relaxed); }
 bool noclip() { return g_noclip.load(std::memory_order_relaxed); }
 void set_noclip(bool on) { g_noclip.store(on, std::memory_order_relaxed); }
 bool force_boss_demo_land() { return g_force_boss_demo_land.load(std::memory_order_relaxed); }
@@ -575,8 +578,7 @@ void after_logic(Cpu* cpu) {
     for (int i = 0; i < 13; i++) cpu->r[i] = gpr[i];
 }
 
-// Super Star is a different cheat. This one must not call setStar.
-bool noclip_guards(uint32_t actor) {
+bool noclip_fly_guards(uint32_t actor) {
     if (!actor) return false;
     if (!g_enabled.load(std::memory_order_relaxed)) return false;
     if (!g_noclip.load(std::memory_order_relaxed)) return false;
@@ -588,6 +590,22 @@ bool noclip_guards(uint32_t actor) {
     return false;
 }
 
+bool invincibility_guards(uint32_t actor) {
+    if (!actor) return false;
+    if (!g_enabled.load(std::memory_order_relaxed)) return false;
+    if (!g_invincibility.load(std::memory_order_relaxed)) return false;
+    if (!ld32(kCourse) || title_course()) return false;
+    for (int player = 0; player < 4; player++) {
+        if (player_actor(player) == actor) return true;
+    }
+    return false;
+}
+
+// Super Star is a different cheat. These paths must not call setStar.
+bool damage_immune(uint32_t actor) {
+    return noclip_fly_guards(actor) || invincibility_guards(actor);
+}
+
 }
 
 extern "C" void f_02930858_orig(Cpu* c);
@@ -596,16 +614,16 @@ extern "C" void f_02900B68_orig(Cpu* c);
 
 // setDamage, lava, and crush all land in setDamage2. Return 0 means the hit missed.
 extern "C" void hook_02930858(Cpu* c) {
-    if (cheats::noclip_guards(c->r[3])) {
+    if (cheats::damage_immune(c->r[3])) {
         c->r[3] = 0;
         return;
     }
     f_02930858_orig(c);
 }
 
-// The pit below the screen does not ask setDamage2. Skip that demo while flying.
+// The pit below the screen does not ask setDamage2. Skip that demo while immune.
 extern "C" void hook_029376B8(Cpu* c) {
-    if (cheats::noclip_guards(c->r[3])) return;
+    if (cheats::damage_immune(c->r[3])) return;
     f_029376B8_orig(c);
 }
 
