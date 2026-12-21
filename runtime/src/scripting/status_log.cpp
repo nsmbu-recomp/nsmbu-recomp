@@ -22,7 +22,7 @@ struct Snap {
     char scene[32] = {};
     char pack[16] = {};
     char entering[16] = {};
-    int8_t map = -1;    // -1 unknown, 0/1 known
+    int8_t map = -1;
     int8_t course = -1;
     int8_t area = -1;
     int8_t file = -1;
@@ -115,7 +115,7 @@ void emit(const Snap& s, uint64_t step) {
     LOG("[status] %s", body);
 }
 
-} // namespace
+}
 
 void on_logic_step(uint64_t step) {
     if (!logging_enabled()) return;
@@ -135,4 +135,4 @@ void on_logic_step(uint64_t step) {
     emit(now, step);
 }
 
-} // namespace status_log
+}

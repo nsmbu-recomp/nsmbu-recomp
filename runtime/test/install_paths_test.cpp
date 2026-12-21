@@ -6,7 +6,7 @@ namespace config {
 extern std::string game_dir;
 extern std::string save_dir;
 constexpr const char kRpxName[] = "red-pro2.rpx";
-}  // namespace config
+}
 
 #include <cstdio>
 #include <filesystem>
@@ -21,7 +21,7 @@ namespace fs = std::filesystem;
 namespace config {
 std::string game_dir = "game";
 std::string save_dir = "nsmbu/save";
-}  // namespace config
+}
 
 static int g_failed = 0;
 

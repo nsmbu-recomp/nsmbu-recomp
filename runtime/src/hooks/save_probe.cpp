@@ -112,8 +112,6 @@ extern "C" void hook_029D8C10(Cpu* c) {
 }
 
 extern "C" void site_029D8C48(Cpu*) {
-    // Map Save snapshots the story record and then clears the quick record.
-    // Keep that snapshot in the quick slot so the file select can resume it.
     if (!interp::course_play_active() && ld32(GD(0x101CC96Cu))) {
         uint32_t savedata = savedata_buf(save_mgr());
         uint8_t file = in_mem2(savedata) && savedata + 8u < mem::kMem2End ? ld8(savedata + 7) : 0xFF;

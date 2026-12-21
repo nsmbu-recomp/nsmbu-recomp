@@ -6,8 +6,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
-
-/** Select the newest event and preserve a nearby native report alongside its system summary. */
 final class CrashReportFiles {
     final File primary, nearby;
     private CrashReportFiles(File primary, File nearby) { this.primary = primary; this.nearby = nearby; }

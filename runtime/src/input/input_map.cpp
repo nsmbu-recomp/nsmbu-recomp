@@ -259,7 +259,6 @@ std::vector<int> pad_users(const Mapping& m, int pad, int except) {
 }
 
 namespace {
-// Actions drawn as their own row in the controls list. Keep this in step with controls_list.
 bool control_listed(int a) {
     switch (a) {
     case kA: case kB: case kX: case kL: case kPlus: case kHome: case kStickRClick: case kScreenshot:
@@ -386,8 +385,6 @@ input::PadState controller_state(const Mapping& m, const float values[kPadCount]
         if (physical <= kPadNone || physical >= kPadCount) return;
         if (values[physical] > 0.5f && action_bit(action)) s.buttons |= action_bit(action);
     };
-    // South accepts and east goes back, matching the default face buttons.
-    // A button already bound to a different face action keeps that binding only.
     const Mapping menu_face = Mapping::defaults();
     auto face_owner = [&](int physical) {
         for (int a = kA; a <= kY; a++)
@@ -414,7 +411,6 @@ input::PadState controller_state(const Mapping& m, const float values[kPadCount]
         if (stick_unbound || std::fabs(lx) > std::fabs(s.lx)) s.lx = lx;
         if (stick_unbound || std::fabs(ly) > std::fabs(s.ly)) s.ly = ly;
     }
-    // The left stick is analog movement. The same push must not also hold the D-pad.
     if (s.lx <= -0.5f) s.buttons &= ~input::kLeft;
     if (s.lx >= 0.5f) s.buttons &= ~input::kRight;
     if (s.ly >= 0.5f) s.buttons &= ~input::kUp;
@@ -616,7 +612,6 @@ void mapping_from_json(const Json& root, Mapping& out, std::string& warn) {
                 if (e->type != Json::Str) continue;
                 int k = key_from_id(e->s);
                 if (k == kNoKey) { warn += "unknown key \"" + e->s + "\"; "; continue; }
-                // Esc cancels a rebind, and it is also the second Back key, so a saved file may keep it.
                 if (reserved_key(k) && k != kVK_Escape) { warn += "key \"" + e->s + "\" is an app shortcut; "; continue; }
                 if (slot < kKeysPerAction) m.keys[a][slot++] = k;
             }
@@ -640,8 +635,6 @@ void mapping_from_json(const Json& root, Mapping& out, std::string& warn) {
     }
     for (int& k : m.keys[kMinus])
         if (k == kVK_Tab) k = kNoKey;
-    // Keyboard has no menu fallback. An empty Back cannot leave a menu, so put the default keys back.
-    // A key that is already set stays. The controller button is left as saved.
     if (m.keys[kB][0] == kNoKey && m.keys[kB][1] == kNoKey)
         m.keys[kB][0] = kVK_ANSI_J;
     if (m.keys[kB][1] == kNoKey && m.keys[kB][0] != kVK_Escape)
@@ -765,7 +758,6 @@ void load_startup() {
     Config c;
     struct stat st;
     if (stat(path.c_str(), &st) != 0) {
-        // The defaults are already in memory. Write them so the file exists before anyone rebinds.
         if (!save_config_file(path, Config::defaults()))
             fprintf(stderr, "[input] could not save default controls to %s\n", path.c_str());
         return;

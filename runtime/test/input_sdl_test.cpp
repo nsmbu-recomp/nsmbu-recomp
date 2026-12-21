@@ -250,7 +250,6 @@ int main(){
   for(SDL_Event e;SDL_PollEvent(&e);)input::handle_event(e);
  }
  {
-  // The startup hint hides every pad except the 0x0001 test device.
   SDL_SetHint(SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT, nullptr);
 #ifndef _WIN32
   alarm(5);

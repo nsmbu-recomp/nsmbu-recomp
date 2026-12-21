@@ -1,7 +1,3 @@
-// Shader compile (background_shaders.h): which draws Fast may leave out while their shaders compile
-// (classify, Tracker), the setting (Off by default, switched at once, NSMBU_BG_SHADERS wins, the
-// removed "safe" reads as Off), the 4 ms wait budget, and the log line for an omitted draw.
-// Run as: background_shaders_test (setting), ... env-fast, ... env-off, ... env-safe, ... budget.
 #include "gfx/background_shaders.h"
 #include <cassert>
 #include <cstdarg>
@@ -51,7 +47,6 @@ static void test_classify() {
     assert(classify(kLevelFast, nullptr, 0, &shadow) == kSkippable);
     TargetFacts mrt[2] = {color, texture};
     assert(classify(kLevelFast, mrt, 2, &depth) == kSkippable);
-    // A depth fact marked peeked stays exact. NSMBU does not set that ahead of a CPU read.
     TargetFacts peeked = depth;
     peeked.peeked = true;
     assert(classify(kLevelFast, &color, 1, &peeked) == kReadBack);

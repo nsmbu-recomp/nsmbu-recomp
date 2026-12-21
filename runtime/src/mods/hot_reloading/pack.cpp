@@ -114,8 +114,6 @@ bool read_file_bytes(const std::string& path, std::vector<uint8_t>& out, std::st
     return true;
 }
 
-// Retail packs nest courseN.bin under a pack-named inner SARC; some edited
-// packs put course/courseN.bin at the outer SARC root.
 bool course_sarc_bytes(const std::vector<uint8_t>& outer, const std::string& pack,
                        std::vector<uint8_t>& course_sarc, std::string& err) {
     if (outer.size() < 0x20 || std::memcmp(outer.data(), "SARC", 4) != 0) {

@@ -1,6 +1,3 @@
-// Cheaper window composition. NSMBU_VK_PRESENT_TRIM=0 turns it off. The default mask is
-// the plain picture shader, no clear when opaque quads cover the window, and skipping a
-// quad a later opaque quad covers. Pixel centres follow the same boxes the draw loop uses.
 #pragma once
 #include <algorithm>
 #include <cmath>
@@ -75,4 +72,4 @@ inline bool covers(const std::vector<Rect>& opaque, uint32_t width, uint32_t hei
     if (!width || !height) return false;
     return covers(opaque, Rect{0, 0, int(width), int(height)});
 }
-}  // namespace gfxvk::present_trim
+}

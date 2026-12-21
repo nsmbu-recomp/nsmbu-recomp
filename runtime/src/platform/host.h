@@ -192,7 +192,6 @@ inline bool portable() { return !portable_user_dir().empty(); }
 inline std::string config_dir() {
  if(portable()) return portable_user_dir();
 #if defined(__APPLE__) && TARGET_OS_IPHONE
- // in Documents, so the logs and settings show in the Files app
  const char* home=getenv("HOME");return std::string(home?home:".")+"/Documents/NSMBU";
 #elif defined(__APPLE__)
  const char* home=getenv("HOME");return std::string(home?home:".")+"/Library/Application Support/NSMBU";

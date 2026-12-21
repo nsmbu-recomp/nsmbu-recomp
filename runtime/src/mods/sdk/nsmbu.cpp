@@ -661,7 +661,6 @@ bool apply_save_file(uint32_t file, int32_t world, int32_t course, bool entry, s
         if (!guest::read_u32(player + kPlayerCharOff, character, err)) return false;
         if (character == kPlayerCharNumCore && !guest::write_u32(player + kPlayerModeOff, 1, err)) return false;
     }
-    // Directed open skips the boot cards. Start as 1 Player / GamePad.
     if (!guest::write_u8(game + kSinglePlayerDrc, 1, err)) return false;
     uint32_t play_log = 0;
     if (!guest::read_u32(GD(0x101D4D70), play_log, err)) return false;
@@ -829,7 +828,6 @@ bool scene_load_story_transition(int32_t world, int32_t course, std::string& err
     uint32_t live_course = 0;
     std::string live_err;
     uint32_t creator_now = 0;
-    // The world map keeps a course-task object. Only a CourseTask scene has to leave first.
     const bool in_course_scene = scene_now_creator(creator_now, live_err) && creator_now == kCreatorCourseTask;
     guest::read_u32(kCourseTaskInstance, live_course, live_err);
     if (in_course_scene && live_course != 0) {
@@ -947,8 +945,6 @@ void native_intro_skip_tick_impl(uint64_t step) {
             native_note(step, "course up");
             return;
         }
-        // The course can stay on screen while the scene id is still the map.
-        // A second load in that window builds a layout on the live course heap.
         if (area) {
             g_native_skip.map_wait = 0;
             g_native_skip.area_seen++;
@@ -959,7 +955,6 @@ void native_intro_skip_tick_impl(uint64_t step) {
             return;
         }
         g_native_skip.area_seen = 0;
-        // A load during boot can be accepted and still finish on the idle map.
         if (creator == kCreatorMap) {
             std::string busy;
             if (!scene_change_open(busy)) {
@@ -1609,10 +1604,6 @@ bool force_boss_end(uint32_t profile, std::string& err) {
     if (!find_live_profile(profile, kBossLifeHP + 4, boss, err)) return false;
     if (!guest::write_s32(boss + kBossLifeHP, 0, err)) return false;
 
-    // Flag only. BattleIn polls mIsBattleEdDemo and changeStates itself — forcing
-    // changeState/init from a guest job re-enters BattleEd mid-frame and soft-locks
-    // on the blur (phase script never advances). Also skip fumiProc: DieFumi leaves
-    // a stuck hit flash when BattleEd does not take over.
     guest_call(t_guest_cpu, kBossStartBattleEdDemo, {boss});
 
     uint32_t demo = 0;
@@ -1625,9 +1616,6 @@ bool force_boss_end(uint32_t profile, std::string& err) {
             return false;
     }
     if (!guest::write_u8(demo + kBossDemoIsBattleEd, 1, err)) return false;
-    // BattleStDemo leaves mDemoPhase high (often 9). BattleEd execute switches on
-    // that field: phase 0 is a no-op, phase 9 waits on +0x1842. Init seeds 1;
-    // seed 1 here too so a missed init cannot jump mid-script or stall at 0.
     if (!guest::write_u32(demo + kFinalKoopaDemoPhase, 1, err)) return false;
 
     uint32_t phase = 0;
@@ -1682,15 +1670,11 @@ bool set_boss_demo_phase(uint32_t phase, std::string& err) {
 bool skip_boss_demo_land(std::string& err) {
     uint32_t demo = 0;
     if (!resolve_final_koopa_demo(demo, err)) return false;
-    // Keep mDemoPhase on the real script. Force land + camera-arrive helpers so
-    // BattleEd phases 2–3 can advance without a grounded Mario or finished lerp.
     cheats::set_force_boss_demo_land(true);
     if (!guest::write_u32(demo + kBossDemoIdleTimer, 0u, err)) return false;
     uint32_t phase = 0;
     std::string local;
     guest::read_u32(demo + kFinalKoopaDemoPhase, phase, local);
-    // Phase 3 needs mIsClear / flag0 / lerp snaps. Do not set mIsClear before
-    // phase 3 — that can dump the course as if the fight already cleared.
     if (phase >= 3) {
         if (!guest::write_u8(demo + kBossDemoIsClear, 1, err)) return false;
         if (!guest::write_u8(demo + kFinalKoopaDemoFlag0, 1, err)) return false;
@@ -1701,15 +1685,9 @@ bool skip_boss_demo_land(std::string& err) {
             guest::write_f32(demo + 0x17FCu, target, local);
         if (guest::read_f32(demo + 0x1808u, target, local))
             guest::write_f32(demo + 0x1800u, target, local);
-        // Large step so one execute finishes any residual approach.
         guest::write_f32(demo + 0x180Cu, 1000.f, local);
         guest::write_f32(demo + 0x1810u, 1000.f, local);
     }
-    // Late BattleEd gates (USA 1.3.0 execute 0x020933A0). Flag/phase only —
-    // never teleport Mario; BattleEd's own setControlDemoWalk owns position.
-    //   9: +0x1842, then phase=10
-    //  10: +0x1843, then phase=11
-    //  11: one-shot → 12; 12: walk targets → 13
     if (phase == 9) {
         if (!guest::write_u8(demo + 0x1842u, 1, err)) return false;
         if (!guest::write_u32(demo + kFinalKoopaDemoPhase, 10u, err)) return false;

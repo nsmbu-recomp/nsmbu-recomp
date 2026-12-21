@@ -112,10 +112,10 @@ struct GuestJob {
     float y = 0;
     float z = 0;
     int player = 0;
-    int area = 0;       // 1-based courseN.bin; 0 = default
-    int entrance = -1;  // NextGoto id; -1 = unset
+    int area = 0;
+    int entrance = -1;
     uint32_t profile = 0;
-    int phase = -1;   // BossDemo set; -1 = read only
+    int phase = -1;
     bool skip_land = false;
 };
 std::deque<GuestJob> g_jobs;
@@ -126,7 +126,6 @@ struct ServiceGuard {
     ~ServiceGuard() { g_servicing = false; }
 };
 
-// Matches tools/scripting/nsmbu/sessions.py: empty / "default" → "default".
 std::string session_name() {
     const char* session = env::SESSION();
     if (!session || !*session || std::strcmp(session, "default") == 0) return "default";
@@ -197,7 +196,6 @@ std::string setting_value_text(const mods::json::Value& v, std::string& err) {
     }
 }
 
-// Persist a settings.ini key and apply live cheat toggles. Does not open Settings.
 void apply_script_setting(const std::string& key, const std::string& text) {
     hostui::set(key.c_str(), text);
     if (key == "cheatsEnabled") {
@@ -495,7 +493,6 @@ void apply_stick(float x, float y, int frames, bool right, int player) {
 void handle_request(const mods::json::Value& req) {
     const int id = request_id(req);
     if (id < 0) return;
-    // Clients send session so a stale URL file cannot quit another agent's game.
     const std::string want = req.get("session").string();
     if (!want.empty() && want != session_name()) {
         queue_line(response_err(id, "wrong session"));

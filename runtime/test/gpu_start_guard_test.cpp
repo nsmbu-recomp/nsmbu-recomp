@@ -1,5 +1,3 @@
-// gfx/vulkan/gpu_start_guard.h: a chosen GPU that cannot show the picture gets one new
-// surface, then the automatic choice. No start repeats a failing choice.
 #include "gfx/vulkan/gpu_start_guard.h"
 #include <cassert>
 using namespace gfxvk::gpu_guard;

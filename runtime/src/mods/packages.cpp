@@ -284,8 +284,6 @@ void scan_tree(const fs::path& dir){
     if(!fs::is_directory(dir,ec)||ec)return;
     for(const auto& e:fs::directory_iterator(dir,ec)){if(ec)break;add_scanned(e);}
 }
-// A zip release puts portable.txt next to nsmbu-launcher. The game binary is data/bin/nsmbu, so the
-// release root is two directories up. The launcher writes hmm packs into <release>/mods.
 fs::path launcher_mods_dir(bool& same_as_game){
     same_as_game=false;
     fs::path mods;

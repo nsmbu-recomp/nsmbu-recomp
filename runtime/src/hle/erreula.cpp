@@ -36,7 +36,7 @@ double elapsed() {
                                        g_since)
       .count();
 }
-} // namespace
+}
 
 #define ERREULA(name) HLE(erreula, name)
 

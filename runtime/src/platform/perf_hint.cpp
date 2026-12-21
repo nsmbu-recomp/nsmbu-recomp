@@ -74,12 +74,6 @@ int64_t thread_cpu_ns() {
     return int64_t(t.tv_sec) * 1'000'000'000 + t.tv_nsec;
 }
 
-// Automatic 60 fps. Frame interpolation runs the game logic on every other pass, so where the phone
-// draws fewer than 60 frames a second the whole game slows down (measured: 13.6 logic steps per
-// second at 2,100 draws a frame). With 60 fps chosen (long press on the view button), interpolation
-// is switched off while fewer than 50 frames a second are drawn, and back on once a 30 fps frame
-// costs the render thread less than 14 ms (room for two). A switch back that fails again soon
-// doubles the wait before the next try (5 s up to 2 min).
 void adapt_60(int64_t now) {
     static int64_t windowStart = 0, windowCpu = 0, lastSwitch = 0, cooldown = 5'000'000'000;
     static int frames = 0, slow = 0, roomy = 0;
@@ -154,9 +148,6 @@ void set_fps60_chosen(bool on) {
     LOG("[perf] 60 fps %s", on ? "chosen" : "off");
 }
 
-// The cores with the highest maximum clock (a Snapdragon 8 Elite has two at 4.47 GHz next to six at
-// 3.53 GHz). The scheduler kept the render thread and the game thread on the slower cores while the
-// fast ones idled at 1 GHz; the render thread's CPU time limits the frame rate in the open world.
 
 static cpu_set_t fastest_cores(int& count) {
     cpu_set_t set;

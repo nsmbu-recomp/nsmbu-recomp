@@ -3508,9 +3508,6 @@ void run_main_loop() {
       // The activity opens the game in this process after the warm loop returns.
       break;
 #else
-      // The game thread is still running. Returning from main destroys the GX2
-      // queue and the heap while those threads still use them, so the process
-      // hangs or aborts. The caches are already saved.
       log_flush();
       std::_Exit(0);
 #endif

@@ -1,5 +1,3 @@
-// The decompiled frame loop calls Cafe GX2 and OS functions by name.
-// Those names are HLE imports in this port. This file forwards the calls.
 #include "core/runtime.h"
 #include <cstring>
 

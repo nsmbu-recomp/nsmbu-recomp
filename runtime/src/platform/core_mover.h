@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MPL-2.0
-// Moves the game's threads for core_choice.h. `System` does the system calls (LinuxSystem below on Android and, for
-// core_mover_linux_test, Linux; a simulated one in core_choice_test). Not thread safe: core_choice.cpp holds its lock.
 #pragma once
 #include "core_choice.h"
 
@@ -33,8 +31,6 @@ struct Mover {
         const Mask want = wanted(layout, frame, now, pinned);
         if (want != now) {
             if (const int e = sys.give_cores(t, want); e == 0) {
-                // the first move counts: later the system may have widened it. Cores the option gave (to the thread
-                // that started this one) are none of its own.
                 if (!ours(now)) before.emplace(t, now);
                 (frame ? r.frame_moved : r.others_moved)++;
             } else if (frame && e != ESRCH) {
@@ -44,8 +40,6 @@ struct Mover {
         }
         if (frame) r.frame_now |= sys.cores_of(t);
     }
-    // Every thread of the game. Repeated while the option is on: threads start later (and inherit their starter's
-    // cores), and the system may give a thread all cores again when the game comes back to the foreground.
     Result sweep() {
         Result r;
         const std::vector<int> threads = sys.threads();
@@ -54,8 +48,6 @@ struct Mover {
         for (int t : threads) move(t, frame_threads.count(t) != 0, r);
         return r;
     }
-    // Off again: each thread gets the cores it had; one started meanwhile gets all of them. Returns how many frame
-    // threads the system refused.
     int restore() {
         int refused = 0;
         for (int t : sys.threads()) {

@@ -1,6 +1,3 @@
-// The log's writer queue (runtime/src/core/log_queue.h): lines come out complete and in order, a slow writer does not
-// slow the threads that log, flush() waits for what was queued, back-pressure keeps every line, and a crash
-// handler's try_take() does not take lines while a batch is being written.
 #include "core/log_queue.h"
 
 #include <atomic>

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MPL-2.0
-// Android: the "Keep off the fastest cores" setting (core_choice.h has the rules, core_mover.h the system calls).
 #include "core_choice.h"
 
 #include "core/env.h"

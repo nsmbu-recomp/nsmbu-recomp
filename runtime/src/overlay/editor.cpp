@@ -194,7 +194,7 @@ bool spawn_editor(const std::string& editor, const std::string& level, std::stri
 #endif
 }
 
-}  // namespace
+}
 
 bool launch_editor(const std::string& level_path, std::string& error) {
     error.clear();
@@ -224,4 +224,4 @@ bool launch_editor(const std::string& level_path, std::string& error) {
 #endif
 }
 
-}  // namespace hostui
+}

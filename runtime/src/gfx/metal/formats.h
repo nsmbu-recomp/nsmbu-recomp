@@ -27,7 +27,6 @@ struct FormatInfo {
     uint32_t hostBytesPerBlock = 0;
     bool compressed = false;
     // BC1-5 the GPU cannot sample (iOS Simulator, some iPhones): RGBA8 texture, blocks decoded on upload
-    // (gfx/vulkan/bc_reference.h mode: BC type | 256 when signed); 0: native BC or not compressed
     uint16_t bcDecode = 0;
     bool depth = false;
     bool stencil = false;

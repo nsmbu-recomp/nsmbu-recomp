@@ -1,7 +1,6 @@
 package org.nsmbrecomp.nsmbu;
 
 import java.io.File;
-
 /** Same default as native XDG_CONFIG_HOME=<SDL external files>/config, then /nsmbu. */
 public final class AndroidUserDirectories {
     private AndroidUserDirectories() { }

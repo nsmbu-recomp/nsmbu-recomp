@@ -7,8 +7,6 @@
 #include "hle/pro_hold.h"
 #include "hle/remote_hold.h"
 
-// The shake check runs after the hold is filled. A Spin button sets the shake
-// bit on that hold. The id at +0x168 is the controller channel.
 extern "C" void site_02512DB0(Cpu* c) {
     uint32_t self = c->r[3];
     if (!self) return;
@@ -17,8 +15,6 @@ extern "C" void site_02512DB0(Cpu* c) {
     st32(self + 0x10c, remote_with_shake(ld32(self + 0x10c), true));
 }
 
-// ControllerWrapper reads the style-table hold here. Drop Jump on a Back press
-// before that read, so a menu does not treat east as accept.
 extern "C" void site_029F3B24(Cpu* c) {
     uint32_t ctrl = c->r[7];
     if (!ctrl) return;

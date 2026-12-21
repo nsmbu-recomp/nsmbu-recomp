@@ -49,4 +49,4 @@ void set_saved_controller(int mode) {
     else if (mode == 3) set_act_as(ActAs::Remote);
 }
 
-} // namespace input
+}

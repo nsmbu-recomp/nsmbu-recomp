@@ -1,4 +1,4 @@
-// Shader compile levels (background_shaders.h).
+
 #include "gfx/background_shaders.h"
 
 #include "core/env.h"
@@ -207,4 +207,4 @@ std::string report_line() {
     return line + "\n";
 }
 
-}  // namespace bgshaders
+}

@@ -347,7 +347,6 @@ static size_t g_log_bytes = 0;
 static constexpr size_t kLogFileMax = 64u << 20;
 static void log_file_raw(int fd, const char* s, size_t n) {
     if (fd < 0 || !s || n == 0) return;
-    // A counted length can run past the first NUL into zero bytes. Those bytes hide later lines.
     while (n) {
         const void* z = memchr(s, '\0', n);
         size_t chunk = z ? (size_t)((const char*)z - s) : n;
@@ -468,10 +467,8 @@ static void apply_save_file_option(uint32_t file) { mods::packages::set_open_fil
 
 extern "C" void nsmbu_set_story_entrance(uint8_t file, uint8_t goto_no);
 
-// --area is the 1-based courseN.bin number; --entrance is the NextGoto id.
-// Both only apply with --open. Entrance is required; area defaults to 1.
-static int g_open_area = 0;       // 0 = unset → course1 when entrance is set
-static int g_open_entrance = -1;  // -1 = unset
+static int g_open_area = 0;
+static int g_open_entrance = -1;
 static bool g_open_pack_set = false;
 
 static bool parse_area_num(const char* s, int& area) {
@@ -508,7 +505,6 @@ static bool apply_story_entrance_options(std::string& err) {
 }
 
 #if defined(__ANDROID__) || TARGET_OS_IPHONE
-// env.txt in the working folder: NAME=value lines for the NSMBU_* settings a phone has no shell for
 static void apply_env_txt() {
     if (FILE* f = fopen("env.txt", "r")) {
         char line[512];
@@ -540,7 +536,6 @@ int main(int argc, char** argv) {
     }
 #endif
 #if TARGET_OS_IPHONE
-    // the app's Documents folder, which the Files app and Finder show: game/, nsmbu/save/, env.txt, logs
     bool ios_docs = false;
     if (const char* home = getenv("HOME")) {
         const std::string docs = std::string(home) + "/Documents";

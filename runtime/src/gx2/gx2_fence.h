@@ -7,7 +7,6 @@
 
 namespace gx2 {
 
-// The highest fence payload in a command batch; unchanged when the batch has no fence.
 inline uint64_t max_fence_payload(const uint32_t* words, uint32_t count) {
     uint64_t done = 0;
     for (uint32_t i = 0; i < count;) {
@@ -21,4 +20,4 @@ inline uint64_t max_fence_payload(const uint32_t* words, uint32_t count) {
     return done;
 }
 
-}  // namespace gx2
+}

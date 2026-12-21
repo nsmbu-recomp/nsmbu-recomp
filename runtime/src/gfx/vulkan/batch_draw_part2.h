@@ -1,5 +1,3 @@
-// Same-state draw runs, part 2. Included by draw.cpp inside namespace gfxvk, after draw()
-// is declared. A vertex shader's batched variant is rewritten and compiled on its own thread.
 #pragma once
 #include <atomic>
 #include <cstdlib>

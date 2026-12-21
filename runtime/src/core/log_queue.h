@@ -1,12 +1,3 @@
-// The log's writer queue (core.cpp log_msg): the calling thread formats a line and queues it, one writer thread
-// writes the queued lines in order (the log file sink and stderr). A slow write then stalls the writer thread, not
-// the render or game thread that logged.
-//
-// Records: a 4-byte length, the text and a NUL (the text without its '\n'). Order: one queue, one writer, so the lines
-// come out in the order push() took the lock. Back-pressure: past `max_bytes` queued, push() waits for the writer (the
-// log stays complete; a writer that cannot keep up slows the loggers, as writing on their thread did).
-// flush() waits until everything queued before it is written (exit paths, fatal(), log_set_sink()).
-// try_take() is for crash handlers: without blocking, the lines not yet taken by the writer.
 #pragma once
 #include <chrono>
 #include <condition_variable>
@@ -21,12 +12,11 @@ namespace logq {
 
 class Queue {
 public:
-    using WriteFn = void (*)(const std::string& records);  // the writer thread: one batch of records, in order
+    using WriteFn = void (*)(const std::string& records);
     explicit Queue(WriteFn write, size_t max_bytes = 8u << 20) : write_(write), max_(max_bytes) {}
     Queue(const Queue&) = delete;
     Queue& operator=(const Queue&) = delete;
 
-    // queue one line (under_lock runs first, under the queue's lock: core.cpp's crash ring keeps the same order)
     template <class F>
     void push(const char* s, size_t n, F&& under_lock) {
         std::unique_lock<std::mutex> lk(m_);
@@ -37,15 +27,12 @@ public:
         ++queued_;
         if (sleeping_) wake_.notify_one();
     }
-    // true when all lines queued before the call are written (false: the timeout passed first)
     bool flush(std::chrono::milliseconds timeout = std::chrono::milliseconds(3000)) {
         std::unique_lock<std::mutex> lk(m_);
         if (!started_ || on_writer()) return pending_.empty();
         const uint64_t target = queued_;
         return idle_.wait_for(lk, timeout, [&] { return written_ >= target; });
     }
-    // crash handlers: the queued lines the writer has not taken, when the lock is free and no batch is being
-    // written (so they follow the lines already written); retries for about `ms` milliseconds; no waiting on locks
     bool try_take(std::string& out, int ms = 100) {
         for (int i = 0; i <= ms; ++i) {
             if (m_.try_lock()) {
@@ -77,7 +64,6 @@ public:
         rec.append(s, n);
         rec.push_back('\0');
     }
-    // f(text, length) per record, in order (text is NUL-terminated)
     template <class F>
     static void each(const std::string& rec, F&& f) {
         size_t i = 0;
@@ -93,7 +79,7 @@ public:
 
 private:
     bool on_writer() const { return started_ && std::this_thread::get_id() == writer_id_; }
-    void start() {  // (under m_)
+    void start() {
         started_ = true;
         std::thread t([this] { run(); });
         writer_id_ = t.get_id();
@@ -132,4 +118,4 @@ private:
     std::thread::id writer_id_;
 };
 
-}  // namespace logq
+}

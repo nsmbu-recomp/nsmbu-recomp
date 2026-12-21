@@ -11,15 +11,15 @@
 
 namespace gfx::banding_dither {
 
-// Soft-cloud hatch above 1x (#69): pack 0cb14f0a62ebc460.
-// Draw target is scaled (sx=resScale) to the TV size; atlas is BC3 512x256.
-// Atlas UV is rebuilt from PS1 (.xw) via *255/RESINFO + sem3 — not raw varyings.
-// Implicit LOD from texture(PS0, rebuiltUv) is wrong: rebuiltUv depends on a
-// texture sample, so dFdx(rebuiltUv) is not the interpolator footprint.
-// Default fix: textureGrad with dFdx/dFdy(passParameterSem3.xy) * exp2(bias).
-//
-// Isolation: NSMBU_CLOUD69_PROBE_HASH / PROBE_PS → medium magenta.
-// NSMBU_CLOUD69_BLUR_MODE: grad (default) | rgb | alpha | rgba | ps1 | ps1rgb
+
+
+
+
+
+
+
+
+
 
 inline bool probe_all_ps() {
     const char* e = env::CLOUD69_PROBE_PS();
@@ -100,7 +100,7 @@ inline int rewrite_aa_scale(std::string& src) {
     return count;
 }
 
-// Last baked soft-cloud params (for cloud-lod log).
+
 inline float g_last_cloud_bias = 0.f;
 inline float g_last_cloud_tap = 0.f;
 inline const char* g_last_cloud_mode = "";
@@ -159,7 +159,7 @@ inline int rewrite_cloud_lod(std::string& src, float resScale) {
             "}\n",
             bias);
     } else if (std::strcmp(blurMode, "grad") == 0) {
-        // Gradients from base varying (sem3), not from PS1-rebuilt UV.
+
         std::snprintf(
             helper, sizeof helper,
             "// Soft-cloud BC atlas: textureGrad from sem3 + res-scale bias (#69)\n"
@@ -208,7 +208,7 @@ inline int rewrite_cloud_lod(std::string& src, float resScale) {
             "}\n",
             bias, tap);
     } else {
-        // rgb / ps1 / ps1rgb: RGB-only atlas box (+ optional PS1 filter below).
+
         std::snprintf(
             helper, sizeof helper,
             "// Soft-cloud BC atlas: mip bias + RGB-only atlas box (#69)\n"
@@ -255,7 +255,7 @@ inline int rewrite_cloud_lod(std::string& src, float resScale) {
     }
     src.insert(mainAt, helper);
 
-    // Capture base UV varying for grad mode (before R2i is reused).
+
     if (!flatRgb && std::strcmp(blurMode, "grad") == 0) {
         const std::string loadR2 = "R2i = floatBitsToInt(passParameterSem3);";
         if (size_t at = src.find(loadR2); at != std::string::npos) {

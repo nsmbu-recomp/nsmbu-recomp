@@ -187,12 +187,11 @@ static void test_json_partial_and_bad() {
     CHECK(r.keys[kX] == Mapping::defaults().keys[kX]);
     CHECK(r.pad[kHome] == kPadNone && r.pad[kA] == kPadA);
     CHECK(r.deadzone == 0 && !r.invert_camera_y);
-    // unknown names and app shortcuts are dropped with a warning, the rest still loads
     CHECK(from_json(R"({"keyboard": {"A": ["F12", "K"], "Jump": ["J"], "B": ["Bogus"]}, "options": {"stick_deadzone": 5}})", r, &err));
     CHECK(!err.empty());
     CHECK(r.keys[kA][0] == kVK_ANSI_K && r.keys[kA][1] == kNoKey);
     CHECK(r.keys[kB][0] == kVK_ANSI_J && r.keys[kB][1] == kVK_Escape);
-    CHECK(r.deadzone == 0.9f);  // clamped
+    CHECK(r.deadzone == 0.9f);
     CHECK(from_json(R"({"keyboard": {"B": []}})", r, &err) && err.empty());
     CHECK(r.keys[kB][0] == kVK_ANSI_J && r.keys[kB][1] == kVK_Escape);
     CHECK(r.pad[kB] == Mapping::defaults().pad[kB]);
@@ -202,7 +201,6 @@ static void test_json_partial_and_bad() {
     CHECK(r.keys[kB][0] == kVK_ANSI_H && r.keys[kB][1] == kVK_Escape);
     CHECK(from_json(R"({"keyboard": {"B": ["K", "Space"]}})", r, &err) && err.empty());
     CHECK(r.keys[kB][0] == kVK_ANSI_K && r.keys[kB][1] == kVK_Space);
-    // syntax errors fail and leave the output alone
     Mapping before = r;
     CHECK(!from_json("{\"keyboard\": {\"A\": [\"K\"}", r, &err) && !err.empty());
     CHECK(!from_json("[1, 2]", r, &err));
@@ -221,7 +219,7 @@ static void test_deadzone() {
     v[kPadLSRight] = 1.0f;
     CHECK(std::fabs(controller_state(m, v).lx - 1.0f) < 1e-6);
     v[kPadLSRight] = 0.6f;
-    CHECK(std::fabs(controller_state(m, v).lx - 0.5f) < 1e-6);  // (0.6 - 0.2) / 0.8
+    CHECK(std::fabs(controller_state(m, v).lx - 0.5f) < 1e-6);
     v[kPadLSRight] = 0; v[kPadRSDown] = 0.6f;
     m.invert_camera_y = true;
     CHECK(std::fabs(controller_state(m, v).ry - 0.5f) < 1e-6);
@@ -334,7 +332,7 @@ static void test_files() {
     std::string dir=(std::filesystem::temp_directory_path()/("input_map_test."+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()))).string();
     std::error_code ec;
     CHECK(std::filesystem::create_directory(dir,ec));
-    std::string path = std::string(dir) + "/sub/dir/controls.json";  // directories are created
+    std::string path = std::string(dir) + "/sub/dir/controls.json";
     Mapping m = Mapping::defaults();
     std::swap(m.keys[kA], m.keys[kB]);
     CHECK(save_file(path, m));
@@ -344,7 +342,6 @@ static void test_files() {
     CHECK(!load_file(std::string(dir) + "/missing.json", r, &err));
     std::string live = dir + "/controls.json";
     CHECK(save_file(live, m));
-    // the live mapping follows NSMBU_USER_DIR
 #ifdef _WIN32
     _putenv_s(env::USER_DIR.name(), dir.c_str());
 #else
@@ -356,7 +353,7 @@ static void test_files() {
     uint32_t g = generation();
     set_current(Mapping::defaults());
     CHECK(generation() != g);
-    CHECK(load_file(live, r, &err) && r == Mapping::defaults());  // saved
+    CHECK(load_file(live, r, &err) && r == Mapping::defaults());
     Config c = Config::defaults();
     c.sync = false;
     c.players[1].pad[kA] = kPadX;
@@ -380,15 +377,15 @@ static void test_conflict_helpers() {
     CHECK(has_conflict(m, kA) && has_conflict(m, kB));
     m.keys[kB][0] = Mapping::defaults().keys[kB][0];
     CHECK(!has_conflict(m, kA) && !has_conflict(m, kB));
-    m.keys[kZR][1] = kVK_ANSI_K;  // K is also Jump
+    m.keys[kZR][1] = kVK_ANSI_K;
     CHECK(has_conflict(m, kZR) && has_conflict(m, kA) && !has_conflict(m, kB));
     CHECK(conflict_count(m) == 1);
-    m.keys[kY][0] = kVK_Shift;  // the other Run button uses the same key as the primary Run key
+    m.keys[kY][0] = kVK_Shift;
     CHECK(!has_conflict(m, kX) && !has_conflict(m, kY) && conflict_count(m) == 1);
-    m.pad[kX] = m.pad[kY];  // both Run buttons on one controller button
+    m.pad[kX] = m.pad[kY];
     CHECK(!has_conflict(m, kX) && !has_conflict(m, kY));
     CHECK(conflict_count(m) == 1);
-    m.pad[kHome] = m.pad[kStickRClick];  // two Settings rows share a button
+    m.pad[kHome] = m.pad[kStickRClick];
     CHECK(has_conflict(m, kHome) && has_conflict(m, kStickRClick));
     CHECK(conflict_count(m) == 2);
     m.pad[kX] = kPadNone;

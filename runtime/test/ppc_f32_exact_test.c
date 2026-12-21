@@ -1,20 +1,4 @@
-/* SPDX-License-Identifier: MPL-2.0
- *
- * lfs / stfs must move single-precision values bit for bit like the
- * console's PowerPC (ppc.h ppc_lfs_value / ppc_stfs_bits). The reference conversions below are written
- * out from the documents, independently of ppc.h:
- *   load:  PowerPC User Instruction Set Architecture Book I v2.01, 4.6.2, p. 96;
- *   store: Book I v2.01, 4.6.3, p. 100, and the IBM 750CL User's Manual Table 2-44, p. 105
- *          (exponent < 874: "denormalize and store" / "store zero" -> signed zero).
- * Checked: named values (signalling and quiet NaNs of both signs, +-0, denormals, infinities, a double
- * that is not a single and rounds differently on the host, too large and too small doubles), random
- * doubles across every store case, every one of the 2^32 single words on load (--exhaustive; else a
- * stride), and that a load -> store round trip through guest memory is bit-identical for every class,
- * with the value passed directly and through a Cpu FPR slot, and that for every value a single-precision
- * operation can produce (any non-signalling-NaN single) the host conversion gives the stfs bits
- * (recomp/rawstore.py relies on both). Paired-single loads and stores stay on the host cast, so this
- * test does not check them. Build it at -O0 and -O2
- * (recomp/test_ppc_f32_exact.py does both); the host conversions it replaced fail here. */
+/* SPDX-License-Identifier: MPL-2.0 */
 /* -std=c11 hides mmap's MAP_ANONYMOUS on glibc unless a POSIX/default source level is asked for. */
 #if !defined(_WIN32) && !defined(_DEFAULT_SOURCE)
 #define _DEFAULT_SOURCE 1
@@ -42,7 +26,6 @@ static int fails;
         }                                                 \
     } while (0)
 
-/* ---- reference, literally from the pseudocode (bit 0 = most significant) ---- */
 static uint64_t ref_lfs(uint32_t w) {
     uint32_t e = (w >> 23) & 0xFF, f = w & 0x7FFFFF;
     uint64_t b1 = (w >> 30) & 1;
@@ -103,7 +86,7 @@ static void round_trip(Cpu* c, uint32_t w) {
 
 int main(int argc, char** argv) {
     int exhaustive = argc > 1 && !strcmp(argv[1], "--exhaustive");
-    void* page = PPC_MEM_BASE + kSrc;  /* the guest page the round trips use, at its guest address */
+    void* page = PPC_MEM_BASE + kSrc;
 #ifdef _WIN32
     if (VirtualAlloc(page, 0x10000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE) != page) {
         fprintf(stderr, "ppc_f32_exact_test: VirtualAlloc guest page failed (%lu)\n", (unsigned long)GetLastError());
@@ -119,7 +102,6 @@ int main(int argc, char** argv) {
     Cpu* c = &cpu;
     memset(c, 0, sizeof *c);
 
-    /* ---- named values ---- */
     static const struct { uint32_t w; uint64_t d; const char* what; } named[] = {
         {0x7F800059u, 0x7FF0000B20000000ull, "SNaN +"},
         {0xFF812345u, 0xFFF02468A0000000ull, "SNaN -"},
@@ -148,7 +130,6 @@ int main(int argc, char** argv) {
         round_trip(c, w);
     }
 
-    /* ---- stfs of doubles that are not singles ---- */
     static const struct { uint64_t d; uint32_t w; const char* what; } st[] = {
         /* 1 + 0.75 * 2^-23: the host rounds up to 3F800001, stfs drops the low 29 bits */
         {0x3FF0000018000000ull, 0x3F800000u, "1+0.75ulp truncated"},
@@ -183,7 +164,6 @@ int main(int argc, char** argv) {
         CHECK(ld32(kDst) == st[i].w, "stf32 %s", st[i].what);
     }
 
-    /* ---- random doubles across all store cases ---- */
     for (int i = 0; i < 4000000; i++) {
         uint64_t r = next();
         uint64_t e = (i & 3) == 0 ? (r >> 52) & 0x7FF                 /* any exponent */
@@ -196,7 +176,6 @@ int main(int argc, char** argv) {
         CHECK(got == want, "stfs random %016" PRIX64 ": %08" PRIX32 " want %08" PRIX32, b, got, want);
     }
 
-    /* ---- every single word (or a stride of them) on load, and the round trip ---- */
     uint64_t step = exhaustive ? 1 : 4099;
     for (uint64_t w = 0; w <= 0xFFFFFFFFull; w += step) {
         uint32_t x = (uint32_t)w;
@@ -210,7 +189,6 @@ int main(int argc, char** argv) {
             CHECK(f32_as_u32((float)dbl_of(got)) == back, "single-result store %08" PRIX32, x);
         if (!exhaustive || (x & 0xFFF) == 0) round_trip(c, x);
     }
-    /* every NaN class boundary through guest memory */
     static const uint32_t edges[] = {0x7F800001u, 0x7FBFFFFFu, 0x7FC00000u, 0x7FFFFFFFu, 0xFF800001u, 0xFFBFFFFFu,
                                      0xFFC00000u, 0xFFFFFFFFu, 0x007FFFFFu, 0x80000001u};
     for (size_t i = 0; i < sizeof edges / sizeof edges[0]; i++) round_trip(c, edges[i]);

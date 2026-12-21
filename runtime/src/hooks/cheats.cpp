@@ -91,9 +91,6 @@ uint32_t course_timer() {
     if (!inst || !wwatch::readable(inst + kTimerTime, 4)) return 0;
     return inst;
 }
-
-// CourseInfo::isTitle. The title demo stands in the player slots.
-// Noclip clears their motion, so they never run onto the hill.
 bool title_course() {
     const uint32_t info = ld32(kCourseInfo);
     if (!info || !wwatch::readable(info + kCourseNo, 1)) return false;
@@ -108,9 +105,6 @@ uint32_t player_actor(int player) {
     if (!actor || !wwatch::readable(actor + kStarTimer, 4)) return 0;
     return actor;
 }
-
-// A course copies the save record into CourseTask and shows that copy.
-// Leaving the course copies it back. The buttons write both.
 int player_records(uint32_t out[2]) {
     int n = 0;
     const uint32_t task = ld32(kCourseTask);
@@ -440,13 +434,8 @@ void spawn_yoshi_now(Cpu* cpu, bool course) {
     if (!mgr) return;
     const uint32_t actor = player_actor(0);
     if (!actor) return;
-    // Profile::get keeps the list address inside the game, so each build reads
-    // its own list. A mapped list address was wrong on a base disc.
     const uint32_t profile = guest_call(cpu, kProfileGet, {(uint32_t)kYoshiProfile});
     if (!profile) return;
-    // A course that never draws a Yoshi can have its model archive out of memory.
-    // Creating the actor there reaches animation code with no resource and stops
-    // the game, so wait for a state that has it.
     if (!ld8(profile + kProfileLoaded)) {
         LOG("[cheats] Yoshi resources are not loaded yet");
         return;
@@ -600,8 +589,6 @@ bool invincibility_guards(uint32_t actor) {
     }
     return false;
 }
-
-// Super Star is a different cheat. These paths must not call setStar.
 bool damage_immune(uint32_t actor) {
     return noclip_fly_guards(actor) || invincibility_guards(actor);
 }
@@ -611,8 +598,6 @@ bool damage_immune(uint32_t actor) {
 extern "C" void f_02930858_orig(Cpu* c);
 extern "C" void f_029376B8_orig(Cpu* c);
 extern "C" void f_02900B68_orig(Cpu* c);
-
-// setDamage, lava, and crush all land in setDamage2. Return 0 means the hit missed.
 extern "C" void hook_02930858(Cpu* c) {
     if (cheats::damage_immune(c->r[3])) {
         c->r[3] = 0;
@@ -620,14 +605,10 @@ extern "C" void hook_02930858(Cpu* c) {
     }
     f_02930858_orig(c);
 }
-
-// The pit below the screen does not ask setDamage2. Skip that demo while immune.
 extern "C" void hook_029376B8(Cpu* c) {
     if (cheats::damage_immune(c->r[3])) return;
     f_029376B8_orig(c);
 }
-
-// FinalKoopa BattleEd phase 2 waits on isBossDemoLand; Noclip fails that gate.
 extern "C" void hook_02900B68(Cpu* c) {
     if (cheats::force_boss_demo_land()) {
         c->r[3] = 1;

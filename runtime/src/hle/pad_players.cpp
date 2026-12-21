@@ -81,7 +81,6 @@ uint32_t guest_load(uint32_t mapped) {
 }
 
 uint32_t state_at(uint32_t object, uint32_t method_off) {
-    // mState is StateMethod+0x08. The first word of that object is the vtable.
     const uint32_t field = object + method_off + 0x08;
     if (!guest_ptr(field)) return 0;
     const uint32_t state = ld32(field);
@@ -90,7 +89,6 @@ uint32_t state_at(uint32_t object, uint32_t method_off) {
 }
 
 uint32_t state_id_at(uint32_t object, uint32_t method_off) {
-    // FState+0x08 is the StateID.
     const uint32_t field = object + method_off + 0x08;
     if (!guest_ptr(field)) return 0;
     const uint32_t state = ld32(field);
@@ -416,8 +414,6 @@ void log_role(int flag, int choice, int entered, bool gamepad_player, bool resto
 bool change_controller_busy() {
     const uint32_t style = guest_load(GD(0x101D4264));
     if (!style) return false;
-    // Idle style id. Change Controller moves off this id until the switch finishes.
-    // The world map can set style+0x1FD while that idle id stays current.
     const uint32_t id = state_id_at(style, 0x214);
     return id && id != GD(0x1020DAC0);
 }
@@ -434,8 +430,6 @@ void restore_host_gamepad() {
     const int entered = entered_players();
     const bool hold = nsmbu_hold_gamepad_clear();
     const bool flag_set = ld8(game + 0x14) != 0;
-    // Change Controller XORs the live flag. Store that choice before restore
-    // puts the GamePad player back from the old play-log byte.
     if (choice >= 0 && change_controller_busy()) {
         const int live = flag_set ? 1 : 0;
         if (live != choice) {
@@ -452,8 +446,6 @@ void restore_host_gamepad() {
             last_clear_entered = entered;
         }
     }
-    // Before the play log exists, keep the GamePad player so the title accepts A.
-    // The map can drop that object. Keep the last boot-card or Change Controller choice.
     const bool want_gamepad = choice < 0 ? true : choice != 0;
     const bool restored = should_restore_gamepad(want_gamepad, flag_set, entered, hold);
     if (restored) st8(game + 0x14, 1);

@@ -1,20 +1,10 @@
-// Same-state draw runs and index runs. Included by gx2_core.cpp only, after g_regs,
-// g_shadow, g_uniform_pack_gen, and the execute_one declaration. The run logic follows
 // the Wind Waker port of VR-WakerHD draw batching (MPL-2.0).
-//
-// Same-state runs (NSMBU_VK_BATCH_RUNS=0 turns them off): consecutive one-instance draws
-// between which nothing changes but vertex-shader uniform block addresses become one
-// instanced draw. Index runs (NSMBU_VK_INDEX_RUNS=0 turns them off): consecutive indexed
-// triangle lists or strips with the same primitive, index type, and base vertex become
-// one draw. A run the renderer does not take is drawn piece by piece.
 #pragma once
 
 namespace draw_runs {
 
 inline bool batch_on() {
     static bool logged = false;
-    // Cache the environment read. any_on() runs on every GX2 command, and a world-map
-    // frame submits well over ten thousand of them.
     const bool on = render::vulkan() && draw_batch::runs_on();
     if (on && !logged) {
         logged = true;
@@ -407,4 +397,4 @@ inline bool before_op(Op op, const uint32* p, uint32 n) {
     }
 }
 
-}  // namespace draw_runs
+}

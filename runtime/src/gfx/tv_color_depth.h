@@ -5,9 +5,6 @@
 
 namespace gfx {
 
-// Scaled 8-bit color render targets. Matches the Cemu resolution pack for 1280x720,
-// and also promotes other scaled RTs (course cloud paths use buffers like 2048x512).
-// R8 (0x001) becomes R16, except linear-aligned (tile mode 1); RGBA8 (0x01a) becomes RGBA16.
 enum class TvColorDepth : uint8_t { Native, R8ToR16, RGBA8ToRGBA16 };
 
 inline TvColorDepth tv_color_depth(uint32_t format, uint32_t width, uint32_t height, uint32_t tileMode, float scale) {

@@ -222,6 +222,18 @@ Files and live canonical entries are bounded to 128 MiB.
 New programs compile once when encountered.
 This does not precompute every unvisited scene or warm all device pipelines before gameplay.
 
+## Background shader compilation
+
+The Graphics setting `backgroundShaders` is off by default. In Fast mode, a frame shares a short wait budget across its pending draws; a draw still compiling after the budget is omitted for that frame, logged, and drawn on a later frame once the compile finishes.
+The renderer keeps exact waits for targets that the guest reads back, copies from only occasionally, or draws only as a one-off. A newly written target also waits on its first frame, because later draws may not recreate the missing picture.
+The environment override `NSMBU_BG_SHADERS=0|fast` wins for that start, and changes to the saved setting apply on the next draw. Warm cache hits finish well below the budget, so they do not normally omit a draw.
+
+## HDR output path
+
+The HDR map runs after the guest's finished 8-bit SDR picture; it can expand highlights, but it cannot recover lighting already clipped by the game. Both renderers use the same mapping policy.
+The peak slider is the mastering maximum, not the content maximum. Static metadata estimates content range from mapped SDR white and the overlay's white level so compositors do not tone-map unused peak headroom; scans that can exceed SDR white use the peak ceiling as their bound.
+On Windows, display HDR state comes from the DXGI output for the monitor under the TV window. SDL's flag can lag when the window moves between monitors, and it can be false when DXGI reports the HDR mode but no useful headroom.
+
 Set `NSMBU_VK_STATS=1` to report frame rate, frame-interval percentiles, upload
 traffic, shader compilation, and GPU/presentation waits every 120 frames.
 Use the performance overlay for live presented FPS; the window title shows the release and game versions.

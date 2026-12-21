@@ -5,7 +5,6 @@
 #include <cmath>
 #include <string_view>
 
-// Hosts with HDR output (Vulkan, SDL host): Windows and desktop Linux.
 #if defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__))
 #define NSMBU_HDR_OUTPUT 1
 #endif
@@ -22,7 +21,6 @@ inline std::atomic<int> sdrCurve{0}, format{0}, activeFormatPreference{0};
 inline int setting(std::string_view value) {
     return value=="1" ? 1 : value=="2" ? 2 : 0;
 }
-// Pure surface-selection policy, shared with the exhaustive unit test.
 inline Output choose_format(Format preference, bool scrgb, bool pq) {
     if (preference==Format::Pq && pq) return Output::Pq;
     if (scrgb) return Output::Scrgb;
@@ -42,9 +40,8 @@ inline std::array<float,3> decode(std::array<float,3> c, SdrCurve curve) {
 }
 inline std::atomic<bool> enabled{false}, displayEnabled{false}, formatSupported{false};
 inline std::atomic<bool> fellBackToSdr{false};
-// Per-encoding surface support (formatSupported is either); Auto prefers scRGB.
 inline std::atomic<bool> scrgbSupported{false}, pqSupported{false};
-inline std::atomic<bool> pqOutput{false}; // the TV swapchain presents HDR10 PQ
+inline std::atomic<bool> pqOutput{false};
 // Linux: SDL chose XWayland in a Wayland session. X11 surfaces are SDR only; a saved
 // HDR choice makes the next start use SDL's Wayland driver (backend.cpp init).
 inline std::atomic<bool> waylandAfterRestart{false};
@@ -54,7 +51,6 @@ inline std::atomic<bool> waylandAfterRestart{false};
 inline bool wayland_for_hdr(bool driverChosen, bool waylandSession, bool gamescope) {
     return !driverChosen && waylandSession && !gamescope;
 }
-// The saved choice stays HDR; this session presents SDR and the overlay says so.
 inline void fall_back_to_sdr() {
     enabled = false;
     fellBackToSdr = true;
@@ -116,7 +112,6 @@ inline bool valid_automatic_peak(float paper, float ratio) {
     return std::isfinite(paper) && paper>0 && valid_headroom(ratio) && std::isfinite(paper*ratio);
 }
 inline float automatic_peak(float paper, float ratio) {
-    // Keep Auto within the same upper range as the manual Peak slider.
     return valid_automatic_peak(paper,ratio) ? std::min(paper*ratio,4000.0f) : 1025.0f;
 }
 inline bool automatic_peak_setting(bool hasMode, std::string_view mode, bool hasSavedPeak=false) {
@@ -131,8 +126,6 @@ inline Parameters parameters() {
     const float maxNits=peakAuto.load() ? automatic_peak(paper,headroom.load()) : peak.load();
     return {std::min(paper,maxNits),maxNits,exposure.load(),highlights.load()};
 }
-// Max-channel scaling preserves hue, including saturated highlights; zero stays
-// zero. The smooth shoulder limits all RGB channels to the selected peak.
 inline std::array<float,3> map(std::array<float,3> c, Parameters p) {
     for(auto& v:c) v=std::max(0.0f,v)*std::exp2(p.exposure);
     const float m=std::max({c[0],c[1],c[2]});
@@ -141,18 +134,13 @@ inline std::array<float,3> map(std::array<float,3> c, Parameters p) {
     float n=m*p.paper+(p.peak-p.paper)*p.highlights*t*t*(3-2*t);
     const float knee=std::min(p.paper,p.peak*0.75f);
     if(n>knee) n=knee+(p.peak-knee)*(1-std::exp(-(n-knee)/(p.peak-knee)));
-    for(auto& v:c) v*=n/(m*80.0f); // Windows scRGB: 1.0 = 80 cd/m^2.
+    for(auto& v:c) v*=n/(m*80.0f);
     return c;
 }
 // Static HDR metadata (VK_EXT_hdr_metadata) for the mapped picture. Without it a compositor must guess the
 // content's range: KWin clamps scRGB at 80 cd/m^2 and tone maps HDR10 as 10000 cd/m^2 content. The peak
-// slider is the mastering maximum, not necessarily the content maximum. Estimate the latter from
-// mapped SDR white and the overlay white, so compositors don't tone map unused headroom. The guest
-// picture is BT.709 (mastering primaries, set by the caller).
 struct Metadata { float maxCll, maxFall, maxMastering, minMastering; };
 inline Metadata metadata(Parameters p, float menuWhite, bool boundedScan=true) {
-    // Floating-point scans can exceed nominal SDR white. Without measuring their maximum,
-    // only the mapper's Peak ceiling bounds content and its full-frame average safely.
     if (!boundedScan) return {p.peak,p.peak,p.peak,0.0f};
     const float white=map({1,1,1},p)[0]*80.0f;
     const float maxCll=std::max(white,std::min(menuWhite,p.peak));

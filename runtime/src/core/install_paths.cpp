@@ -7,7 +7,7 @@ namespace config {
 extern std::string game_dir;
 extern std::string save_dir;
 constexpr const char kRpxName[] = "red-pro2.rpx";
-}  // namespace config
+}
 #include "platform/host.h"
 
 #include <cctype>
@@ -111,7 +111,7 @@ std::string default_game_dir() {
     return "game";
 }
 
-}  // namespace
+}
 
 void bootstrap() {
     if (const char* e = env::path(env::GAME_DIR); e && *e) {
@@ -134,4 +134,4 @@ void bootstrap() {
     }
 }
 
-}  // namespace install_paths
+}

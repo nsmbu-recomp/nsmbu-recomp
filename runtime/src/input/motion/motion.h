@@ -64,12 +64,7 @@ VpadMotion vpad(bool repeat);
 bool drives_gamepad();
 
 bool stick_drives_tilt();
-
-// The tilt platforms read one signed angle. While the tilt bindings are on, this is that angle
-// from the right stick and the arrow keys. The center is 0, which is level.
 bool platform_tilt(int16_t& angle);
-
-// True while the Gyro rows in Controls have a key or a controller button.
 void set_tilt_bound(bool on);
 
 void right_stick(float x, float y);

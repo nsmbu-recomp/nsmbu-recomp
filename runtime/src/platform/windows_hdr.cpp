@@ -52,8 +52,6 @@ CreateFactory1 create_factory() {
     return fn;
 }
 
-// The monitor's friendly name and the Windows SDR content brightness ("SDR content brightness"
-// under Settings > System > Display > HDR), as SDL reads it (SDL_windowsmodes.c).
 void display_config(HMONITOR monitor, Display& d) {
     MONITORINFOEXW info{};
     info.cbSize = sizeof(info);

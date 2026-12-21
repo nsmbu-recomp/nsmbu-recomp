@@ -9,8 +9,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import org.json.JSONArray;
 import org.json.JSONObject;
-
-/** Verify installed compiler executables and prepare writable compiler data. */
 public final class AndroidToolchain {
     private AndroidToolchain() {}
 

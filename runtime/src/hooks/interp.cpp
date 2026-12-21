@@ -1077,7 +1077,6 @@ bool note_tile_uniform(uint32_t values) {
 }
 
 bool retarget_tile_uniform(uint32_t* words) {
-    // The open box already uploaded this sample. Sliding it again moves the ground twice.
     if (!words || !g_hold || g_box_open || !g_cam.valid || !g_cam_cur_valid || cam_cut(g_cam.v, g_cam_cur)) return false;
     static const int kZero[] = {1, 2, 4, 6, 8, 9, 12, 13, 14};
     for (int i : kZero)
@@ -1876,7 +1875,6 @@ extern "C" void hook_029C4FE4(Cpu* c) {
         if (grass_dx != 0.f || grass_dy != 0.f) shift_baked_grass(grass_dx, grass_dy);
         const bool drew = present_models(c);
         c->r[3] = self;
-        // Tile matrices already hold the shared sample. The draw has to see the logic box.
         if (course) finish_open_camera(c);
         c->r[3] = self;
         f_029C4FE4_orig(c);
@@ -1927,8 +1925,6 @@ extern "C" void hook_024FBF6C(Cpu* c) {
     remember_view(mgr, view, proj);
     if (g_sampling) return;
     if (g_box_open) {
-        // calcView rebuilt these uniforms from the logic bones.
-        // Write the blended pose again. hook_029C4FE4 restores the logic box before the game draw.
         if (!g_in_model_present) present_models(c);
         c->r[3] = mgr;
         c->r[4] = view;

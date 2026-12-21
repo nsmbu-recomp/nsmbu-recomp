@@ -472,12 +472,12 @@ void hitch_open(uint64_t t) {
     g_hitchOpen.ns = t;
 }
 
-} // namespace
+}
 #else
 namespace {
 void hitch_close(uint64_t) {}
 void hitch_open(uint64_t) {}
-} // namespace
+}
 #endif
 
 void frame_end(bool hold) {

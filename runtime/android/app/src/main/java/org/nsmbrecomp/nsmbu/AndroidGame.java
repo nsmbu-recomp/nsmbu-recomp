@@ -138,7 +138,6 @@ public final class AndroidGame {
         }
         return game;
     }
-
     /** Returns null for a missing, interrupted or corrupt build. */
     public static synchronized File current(Context context) {
         Selection selection = selected(context);
@@ -159,7 +158,6 @@ public final class AndroidGame {
             return null;
         }
     }
-
     /** A compatible previous runtime can still launch while its replacement builds. */
     public static synchronized boolean needsRebuild(Context context) {
         try (SelectionLock ignored = new SelectionLock(context)) {
@@ -167,12 +165,10 @@ public final class AndroidGame {
             return false;
         } catch (Exception failure) { return true; }
     }
-
     /** Called only in the dedicated setup process, after all build stages pass. */
     public static synchronized void activate(Context context, File candidate) throws Exception {
         activate(context, candidate, null);
     }
-
     /** Publish the linked library and its validated extracted assets together. */
     public static synchronized void activate(Context context, File candidate, File game) throws Exception {
         try (SelectionLock ignored = new SelectionLock(context)) {

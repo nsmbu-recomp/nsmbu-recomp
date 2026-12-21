@@ -52,7 +52,7 @@ std::string game_dir = "game";
 std::string save_dir = "nsmbu/save";
 }
 
-static std::mutex g_log_mutex;  // NSMBU_LOG_SYNC=1: lines written on the calling thread, under this lock
+static std::mutex g_log_mutex;
 
 static constexpr int kLogRing = 200, kLogLine = 240;
 static char g_log_ring[kLogRing][kLogLine];
@@ -242,7 +242,6 @@ void init() {
 
     void* p = mmap(PPC_MEM_BASE,0x100000000ull,PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANONYMOUS|MAP_NORESERVE,-1,0);
 #elif defined(NSMBU_DECOMP)
-    // Decompiled bodies use guest addresses as host pointers. Map the same pages at those addresses.
     int fd = (int)syscall(SYS_memfd_create, "nsmbu-guest", 1);
     if (fd < 0 || ftruncate(fd, (off_t)0x100000000ull) != 0)
         fatal("decomp build: cannot create the guest memory file");

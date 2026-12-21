@@ -35,7 +35,6 @@ int g_port = 0;
 constexpr int kPort0 = 47616;
 constexpr int kPortCount = 32;
 
-// A named session writes its own URL file so two games do not share one listener.
 std::string url_filename() {
     const char* session = env::SESSION();
     if (!session || !*session || std::strcmp(session, "default") == 0) return "scripting.url";

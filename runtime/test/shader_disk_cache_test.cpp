@@ -9,7 +9,6 @@ using namespace gfxvk::vk;
 namespace dc = gfxvk::vk::diskcache;
 namespace {
 std::vector<uint32_t> module(uint32_t marker) {
-    // Header plus one two-word instruction carrying a marker word.
     return {0x07230203, 0x00010300, 0, 16, 0, (2u << 16) | 0u, marker};
 }
 dc::Entry entry(const std::string& text, bool vertex, uint32_t marker, uint32_t usage = 0) {
@@ -20,7 +19,6 @@ dc::Entry entry(const std::string& text, bool vertex, uint32_t marker, uint32_t 
     e.usage = usage;
     return e;
 }
-// A WWVKSC02 file as older builds wrote it: exact GLSL text per record.
 std::vector<uint8_t> legacy_file(const std::vector<std::tuple<uint64_t, bool, std::string, uint32_t>>& records,
                                  uint64_t fingerprint) {
     std::vector<uint8_t> payload;
@@ -40,7 +38,6 @@ std::vector<uint8_t> legacy_file(const std::vector<std::tuple<uint64_t, bool, st
 }
 }
 int main() {
-    // Identity: equal text, equal id; any byte or length change differs.
     const std::string a(4096, 'a');
     std::string b = a; b[2048] = 'b';
     assert(shader_source_id(a) == shader_source_id(std::string(4096, 'a')));
@@ -49,7 +46,6 @@ int main() {
     assert(shader_source_id(std::string("abc\0xyz", 7)).length == 7);
     assert(!(shader_source_id(std::string("abc\0xyz", 7)) == shader_source_id(std::string("abc\0xyw", 7))));
 
-    // WWVKSC03 round trip keeps identity, stage, usage and the exact words.
     const uint64_t fp = 0x1234;
     dc::Snapshot snapshot{{1, entry(a, true, 7, 3)}, {2, entry(b, false, 9)}};
     auto file = dc::encode(snapshot, fp);
@@ -60,10 +56,8 @@ int main() {
     assert(map.at(1).vertex && map.at(1).source == shader_source_id(a) && map.at(1).usage == 3);
     assert(!map.at(2).vertex && map.at(2).source == shader_source_id(b) && map.at(2).fromDisk);
     assert(*map.at(1).words == module(7) && *map.at(2).words == module(9));
-    // The file never contains the GLSL text.
     assert(std::search(file.begin(), file.end(), a.begin(), a.begin() + 64) == file.end());
 
-    // Rejected without touching the destination: other fingerprint, damage, truncation.
     dc::Map untouched{{5, entry("keep", true, 1)}};
     assert(!dc::decode(file, fp + 1, untouched).ok && untouched.size() == 1);
     auto damaged = file; damaged.back() ^= 1;
@@ -74,7 +68,6 @@ int main() {
     assert(!dc::decode(unknown, fp, untouched).ok && untouched.size() == 1);
     assert(!dc::decode({}, fp, untouched).ok);
 
-    // WWVKSC02 migration: text hashed once, same keys, smaller re-encoded file.
     auto old = legacy_file({{1, true, a, 7}, {2, false, b, 9}}, fp);
     dc::Map migrated;
     auto legacy = dc::decode(old, fp, migrated);
@@ -91,8 +84,6 @@ int main() {
     auto oldDamaged = old; oldDamaged[60] ^= 1;
     assert(!dc::decode(oldDamaged, fp, reloaded).ok);
 
-    // WWVKSC03 (words per record) still loads, records with the same words share one copy, and the rewrite stores
-    // each module once.
     {
         std::vector<uint8_t> payload;
         for (uint64_t key = 1; key <= 4; ++key) {
@@ -119,7 +110,6 @@ int main() {
         const auto again4 = dc::decode(v4, fp, back);
         assert(again4.ok && back.size() == 4 && again4.bytes == loaded.bytes + 8);
         assert(back.at(1).words == back.at(3).words && *back.at(1).words == module(7) && back.at(3).source == shared.at(3).source);
-        // a module index out of range or a module that does not unpack is rejected
         auto badIndex = v4; badIndex[badIndex.size() - 4] = 9;
         uint64_t sum = dc::checksum(badIndex.data() + dc::kHeaderBytes, badIndex.size() - dc::kHeaderBytes);
         for (int i = 0; i < 8; ++i) badIndex[24 + i] = uint8_t(sum >> (8 * i));
@@ -131,12 +121,10 @@ int main() {
         assert(!dc::decode(badModule, fp, none).ok && none.empty());
     }
 
-    // A record without SPIR-V is never written.
     dc::Snapshot invalid{{3, entry(a, true, 1)}};
     invalid[0].second.words.reset();
     assert(dc::encode(invalid, fp).empty());
 
-    // Pending compilations: an older binary's publication keeps a newer lease.
     using Entry = std::pair<ShaderSourceId, std::weak_ptr<int>>;
     std::unordered_map<unsigned, Entry> pending;
     auto oldBinary = std::make_shared<int>(1), newBinary = std::make_shared<int>(2);

@@ -54,7 +54,6 @@ struct ControllerDevice {
 };
 std::vector<ControllerDevice> controllers();
 void assign_controller(int player, uint32_t id);
-// Scripting-only virtual Pro pads for players 2–4 (indices 1..3). Main thread only.
 bool scripting_connect_player(int player);
 bool scripting_disconnect_player(int player);
 bool scripting_owns_player(int player);

@@ -1,4 +1,3 @@
-// ax_resample.h: the AX voice SRC (4-tap polyphase) and the 32 -> 48 kHz low-pass keep a tone's level and leave no images
 #include "hle/ax_resample.h"
 #include <cassert>
 #include <cmath>
@@ -7,7 +6,6 @@
 
 namespace {
 constexpr double kPi = 3.14159265358979323846;
-// level (dB re 1) of frequency f in x at rate fs (a single DFT bin with a Hann window)
 double level(const std::vector<double>& x, double f, double fs) {
     double re = 0, im = 0, w = 0;
     for (size_t i = 0; i < x.size(); ++i) {
@@ -19,7 +17,6 @@ double level(const std::vector<double>& x, double f, double fs) {
     return 20 * std::log10(2 * std::sqrt(re * re + im * im) / w + 1e-30);
 }
 double image_of(double f) { return 32000 - f < 24000 ? 32000 - f : 48000 - (32000 - f); }
-// a tone at f through 32 -> 48 kHz: the tone's level and its image (32 kHz - f, folded at 24 kHz)
 void up_tone(double f, double& tone, double& image) {
     ax_resample::UpHist h{};
     std::vector<double> y;
@@ -33,18 +30,15 @@ void up_tone(double f, double& tone, double& image) {
     tone = level(y, f, 48000);
     image = level(y, image_of(f), 48000);
 }
-}  // namespace
+}
 
 int main() {
-    // every phase of every set passes DC unchanged
     for (int s = 0; s < 3; ++s)
         for (int p = 0; p < ax_resample::kPhases; ++p) {
             const float* c = ax_resample::taps(s).c[p];
             assert(std::fabs(c[0] + c[1] + c[2] + c[3] - 1) < 1e-5);
         }
-    // phase 0 of the full-band set is the sample itself
     assert(std::fabs(ax_resample::taps(0).c[0][1] - 1) < 1e-6 && std::fabs(ax_resample::taps(0).c[0][0]) < 1e-6);
-    // 32 -> 48 kHz: flat to 12 kHz (the straight line lost 4 dB there), images far down
     for (double f : {1000.0, 4000.0, 7000.0, 12000.0}) {
         double tone, image;
         up_tone(f, tone, image);
@@ -52,7 +46,6 @@ int main() {
         assert(tone > -0.3 && tone < 0.3);
         assert(image < -60);
     }
-    // DC stays DC across blocks (no seam between frames)
     ax_resample::UpHist h{};
     int32_t in[96], out[144];
     for (int i = 0; i < 96; ++i) in[i] = 1000 << 8;

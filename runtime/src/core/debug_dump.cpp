@@ -230,7 +230,7 @@ bool write_file(const std::string& path, const std::string& text) {
     return bool(f);
 }
 
-}  // namespace
+}
 
 std::string write_now() {
     const std::string text = build_text();

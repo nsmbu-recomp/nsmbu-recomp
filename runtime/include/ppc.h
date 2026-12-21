@@ -119,9 +119,6 @@ static inline void cr_set_u(Cpu* c, int f, uint32_t a, uint32_t b) {
     c->cr[4 * f + 0] = a < b; c->cr[4 * f + 1] = a > b; c->cr[4 * f + 2] = a == b; c->cr[4 * f + 3] = c->xer_so;
 }
 static inline void cr0_rc(Cpu* c, uint32_t v) { cr_set_s(c, 0, (int32_t)v, 0); }
-/* The recompiler's condition-register liveness pass (recomp/crlive.py) stores only the bits
- * that are read later: m has bit 0 = lt, 1 = gt, 2 = eq, 3 = so of the field. With PPC_CR_CHECK, the
- * dropped bits get a poison value that ppc_cr_read() refuses (a check build of the recompiler). */
 #ifdef PPC_CR_CHECK
 #define PPC_CR_DEAD(c, i) ((c)->cr[i] = 0x55)
 void ppc_cr_poisoned(Cpu* c, int bit, uint32_t addr);
@@ -222,8 +219,6 @@ static inline __attribute__((always_inline)) void cr_set_f_m(Cpu* c, int f, doub
     if (m & 8) c->cr[4 * f + 3] = (uint8_t)__builtin_isunordered(a, b); else PPC_CR_DEAD(c, 4 * f + 3);
 }
 
-/* The same compares for leaf functions that keep CR bits in C locals (recomp/leaflocal.py):
- * lt, gt, eq, so point at the field's four locals. */
 #ifdef PPC_CR_CHECK
 #define PPC_CRL_DEAD(p) (*(p) = 0x55)
 static inline uint8_t ppc_crl_read(Cpu* c, uint8_t v, int bit, uint32_t addr) {

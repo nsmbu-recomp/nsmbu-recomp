@@ -1,8 +1,4 @@
 // SPDX-License-Identifier: MPL-2.0
-// Low memory (Android). Any thread may request a trim. The render thread takes the strongest
-// request once per frame and frees CPU-written guest-size color images that can be uploaded again.
-// MemoryPressure.java sends the Android trim level and, while the game is in front, the free-memory
-// headroom. The level map lives here so one host test covers it.
 #pragma once
 #include <atomic>
 #include <cstdint>
@@ -35,7 +31,6 @@ inline Level take(int& source) {
     return Level(level);
 }
 
-// Light frees images idle for this many frames. Full keeps only the last few frames.
 constexpr unsigned kLightIdleFrames = 600;
 constexpr unsigned kFullIdleFrames = 3;
 
@@ -50,7 +45,6 @@ inline int headroom_mb() { return g_headroom_mb.load(std::memory_order_relaxed);
 constexpr int kSaveMinHeadroomMb = 96;
 inline bool save_refused(int headroomMb, int minimumMb) { return headroomMb >= 0 && headroomMb < minimumMb; }
 
-// Light at running-moderate and UI-hidden. Full at running-low (and running-critical) and the background levels.
 inline Level level_for(int trimLevel) {
     if (trimLevel >= kBackground) return kFull;
     if (trimLevel >= kUiHidden) return kLight;
@@ -87,7 +81,6 @@ inline void note_android_trim(int androidLevel) {
     if (level != kNone) request(level, androidLevel);
 }
 
-// Records headroom. When memory is low, requests one full trim per interval.
 inline void note_memory(bool systemLow, long long availBytes, long long thresholdBytes, long long nowMs, Spacing& spacing) {
     set_headroom(headroom_of(availBytes, thresholdBytes));
     if (low(systemLow, availBytes, thresholdBytes) && spacing.allow(nowMs))

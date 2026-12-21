@@ -4,9 +4,6 @@
 #include <cstdint>
 #include <vector>
 
-// Area enter and the per-frame MapActor walk create actors in MapActor index
-// order. A ground enemy then snaps to the tiles before a later platform exists.
-// Hold those non-MapObj spawns until the MapObj actors from the same walk exist.
 
 extern "C" void f_02004C84_orig(Cpu* c);
 

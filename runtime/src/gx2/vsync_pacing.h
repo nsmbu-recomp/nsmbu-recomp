@@ -1,6 +1,3 @@
-// Virtual vsync flip timing without game state. gx2_core.cpp uses it.
-// A frame that is ready on time flips on its tick. A frame that is ready after that tick flips then:
-// lateness under one 59.94 Hz vsync keeps the grid, and more lateness moves the grid to that flip.
 #pragma once
 #include <algorithm>
 #include <cstdint>
@@ -15,9 +12,6 @@ struct Clock {
     int64_t granule_ns(uint64_t granule) const { return int64_t(granule * uint64_t(period) / perVsync); }
 };
 
-// A flip executes at time t (ready, and its due tick has come: t >= time(due)). Returns the tick
-// it counts as executed on and updates shift. Less than one 59.94 Hz vsync late keeps the grid
-// (due). Later moves the grid so t is a granule boundary.
 inline uint64_t flip_executed(const Clock& c, int64_t& shift, uint64_t due, int64_t t, uint64_t granule) {
     const int64_t late = t - c.time(due, shift);
     if (late < c.period) return due;
@@ -40,8 +34,6 @@ inline int step_frames(const Clock& c, int64_t slot, int64_t step, int64_t shift
     return b > a ? int((b - a) / granule) : 1;
 }
 
-// Two steps late or more starts a new schedule one frame after the flip. Less than that keeps
-// the next slot one step after this one.
 inline int64_t next_slot(int64_t slot, int64_t t, int64_t step, int64_t frame) {
     return t - slot < 2 * step ? slot + step : t + frame;
 }

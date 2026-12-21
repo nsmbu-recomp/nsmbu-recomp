@@ -100,7 +100,7 @@ int row_index(const char* name) {
     return -1;
 }
 
-}  // namespace
+}
 
 const Var vulkan_cpu_paths[vulkan_cpu_path_count] = {ENV_ROWS(ENV_CPU)};
 #undef ENV_CPU
@@ -214,4 +214,4 @@ void store_saved(const char* key, const char* value) {
     write_items(path, next);
 }
 
-}  // namespace env
+}

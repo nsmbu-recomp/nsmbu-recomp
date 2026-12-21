@@ -69,9 +69,6 @@ HLE(nn_olv, Initialize__Q2_2nn3olvFPCQ3_2nn3olv15InitializeParam) { ret(c, kResu
 HLE(nn_olv, IsInitialized__Q2_2nn3olvFv) { ret(c, 0); }
 HLE(nn_olv, Finalize__Q2_2nn3olvFv) { ret(c, kResultOk); }
 
-// Stubs, not implementations. Miiverse (nn_olv) is offline here, so the post objects get
-// constructed empty and reports go nowhere. These replace the generated "unimplemented"
-// fallback, so they no longer log to [hle].
 HLE(nn_olv, __ct__Q3_2nn3olv18DownloadedPostDataFv) { ret(c, arg(c, 0)); }
 HLE(nn_olv, SetReportTypes__Q3_2nn3olv6ReportFUi) {}
 
@@ -164,7 +161,6 @@ HLE(vpad, VPADRead) {
     last_p = p;
     if (!repeat) motion::right_stick(p.rx, p.ry);
     if (!repeat && motion::stick_drives_tilt()) p.rx = p.ry = 0;
-    // Boost Mode keeps GamePad touch. Character buttons stay on the KPAD player.
     if (!player_one) {
         p.buttons = 0;
         p.lx = p.ly = p.rx = p.ry = 0;

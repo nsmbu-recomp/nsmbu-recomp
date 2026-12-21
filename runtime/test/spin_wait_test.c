@@ -1,4 +1,4 @@
-/* Recompiled spin waits must see other threads' stores (issue #62).
+    /* Recompiled spin waits must see other threads' stores (issue #62).
  *
  * The game busy-waits on spin locks and flags that another core changes. The recompiler turns such a
  * loop into plain guest loads inside a call-free loop over a __restrict Cpu, which an optimizing
@@ -23,32 +23,32 @@ enum { kLock = 0x10000010u };
 __attribute__((noinline)) void spin_lock(Cpu* __restrict c) {
     c->r[31] = kLock;
 L_02758940: ;
-    c->r[10] = ld32(c->r[31] + 0x00000000u); /* 02758940: 815F0000 */
-    cr_set_s(c, 0, (int32_t)c->r[10], 1); /* 02758944: 2C0A0001 */
-    if (c->cr[2]) { PPC_LOOP(); goto L_02758940; } /* 02758948: 4182FFF8 */
+    c->r[10] = ld32(c->r[31] + 0x00000000u);
+    cr_set_s(c, 0, (int32_t)c->r[10], 1);
+    if (c->cr[2]) { PPC_LOOP(); goto L_02758940; }
 L_0275894C: ;
-    c->r[7] = ppc_lwarx(c, 0u + c->r[31]); /* 0275894C: 7CE0F828 */
-    cr_set_s(c, 0, (int32_t)c->r[7], 0); /* 02758950: 2C070000 */
-    if (!c->cr[2]) { PPC_LOOP(); goto L_0275894C; } /* 02758954: 4082FFF8 */
-    c->r[0] = 0u + 0x00000001u; /* 0275895C: 38000001 */
-    ppc_stwcx(c, 0u + c->r[31], c->r[0]); /* 02758960: 7C00F92D */
-    if (!c->cr[2]) { PPC_LOOP(); goto L_0275894C; } /* 02758964: 4082FFE8 */
+    c->r[7] = ppc_lwarx(c, 0u + c->r[31]);
+    cr_set_s(c, 0, (int32_t)c->r[7], 0);
+    if (!c->cr[2]) { PPC_LOOP(); goto L_0275894C; }
+    c->r[0] = 0u + 0x00000001u;
+    ppc_stwcx(c, 0u + c->r[31], c->r[0]);
+    if (!c->cr[2]) { PPC_LOOP(); goto L_0275894C; }
 }
 
 __attribute__((noinline)) void spin_lock_locals(Cpu* __restrict c) {
     uint32_t r0 = c->r[0], r7 = c->r[7], r10 = c->r[10], r31 = kLock;
     c->r[31] = r31;
 L_02758940: ;
-    r10 = ld32(r31 + 0x00000000u); /* 02758940: 815F0000 */
-    cr_set_s_m(c, 0, (int32_t)r10, 1, 4); /* 02758944: 2C0A0001 */
-    if (c->cr[2]) { PPC_LOOP(); goto L_02758940; } c->r[10] = r10; /* 02758948: 4182FFF8 */
+    r10 = ld32(r31 + 0x00000000u);
+    cr_set_s_m(c, 0, (int32_t)r10, 1, 4);
+    if (c->cr[2]) { PPC_LOOP(); goto L_02758940; } c->r[10] = r10;
 L_0275894C: ;
-    r7 = ppc_lwarx(c, 0u + r31); /* 0275894C: 7CE0F828 */
-    cr_set_s_m(c, 0, (int32_t)r7, 0, 4); /* 02758950: 2C070000 */
-    if (!c->cr[2]) { PPC_LOOP(); goto L_0275894C; } /* 02758954: 4082FFF8 */
-    r0 = 0u + 0x00000001u; /* 0275895C: 38000001 */
-    ppc_stwcx(c, 0u + r31, r0); /* 02758960: 7C00F92D */
-    if (!c->cr[2]) { PPC_LOOP(); goto L_0275894C; } /* 02758964: 4082FFE8 */
+    r7 = ppc_lwarx(c, 0u + r31);
+    cr_set_s_m(c, 0, (int32_t)r7, 0, 4);
+    if (!c->cr[2]) { PPC_LOOP(); goto L_0275894C; }
+    r0 = 0u + 0x00000001u;
+    ppc_stwcx(c, 0u + r31, r0);
+    if (!c->cr[2]) { PPC_LOOP(); goto L_0275894C; }
     c->r[0] = r0; c->r[7] = r7;
 }
 
@@ -57,7 +57,7 @@ static void sleep_ms(int ms) {
     nanosleep(&ts, NULL);
 }
 
-static void* releaser(void* arg) {  // the lock holder on another core
+static void* releaser(void* arg) {
     (void)arg;
     sleep_ms(50);
     __atomic_store_n((uint32_t*)ppc_ptr(kLock), 0u, __ATOMIC_SEQ_CST);
@@ -81,7 +81,7 @@ int main(void) {
     pthread_create(&w, NULL, watchdog, NULL);
     void (*const forms[])(Cpu*) = {spin_lock, spin_lock_locals};
     for (int i = 0; i < 2; i++) {
-        st32(kLock, 1);  // held by the other thread
+        st32(kLock, 1);
         pthread_t r;
         pthread_create(&r, NULL, releaser, NULL);
         static Cpu c;

@@ -24,7 +24,7 @@ void main() {
  result=vec4(c,params.alpha);
 }
 )glsl";
-}  // namespace
+}
 
 uint32_t mask() {
     const char* e = env::VK_PRESENT_TRIM();
@@ -47,4 +47,4 @@ uint32_t mask() {
     return default_mask(false);
 }
 const char* plain_fragment_source() { return kPlain; }
-}  // namespace gfxvk::present_trim
+}

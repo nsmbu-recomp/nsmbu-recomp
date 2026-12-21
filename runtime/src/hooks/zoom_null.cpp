@@ -3,8 +3,6 @@
 #include "core/runtime.h"
 #include "ppc.h"
 
-// Eight zero bytes, plus the fallback ZoomHioData at +0x10 when getZoomHioData's
-// object itself is in the null page. Cleared on use so a save state cannot leave a value here.
 constexpr uint32_t kZoomZero = mem::kFixedStart + 0xF000u;
 
 static void clear_zoom_zero() {

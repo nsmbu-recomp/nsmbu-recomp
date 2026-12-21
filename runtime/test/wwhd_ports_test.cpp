@@ -1,5 +1,3 @@
-// Host checks for the renderer ports: batched vertex-shader text, a colour-target subset,
-// window-composite coverage, stripping a Metal depth output, and near-plane depth clamp.
 #include "gfx/draw_batch.h"
 #include "gfx/vulkan/batch_glsl.h"
 #include "gfx/vulkan/pass_reuse.h"

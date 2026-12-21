@@ -372,7 +372,6 @@ static Surface* with_mip_chain(Surface* s, const SurfaceDesc& d) {
 
     derive_dependency(c->use, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_READ_BIT, true);
     c->layout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
-    // Another unit (or the vertex stage) may already have bound a source for sampling in this draw.
     transition_image(s, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, shaderStages, VK_ACCESS_SHADER_READ_BIT);
     for (uint32_t l = 1; l < mips && l < 16; l++)
         if (levels[l])
@@ -1205,8 +1204,6 @@ void resample(Surface* src,Surface* dst,uint32_t slices,float uMax,float vMax,ui
         throw std::runtime_error("Invalid Vulkan resample extent");
     const uint32_t srcW=std::max(1u,uint32_t(std::lround(src->extent.width*uMax))),srcH=std::max(1u,uint32_t(std::lround(src->extent.height*vMax)));
     const ScaledCopy mode=scaled_copy_mode(src->fmt);
-    // 1280x720 TV targets above 1x are RGBA16 or R16. The previous image is still 8-bit.
-    // A converting blit keeps that picture. A failed conversion must not abort the frame.
     if(formatGap&&(mode!=ScaledCopy::Blit||scaled_copy_mode(dst->fmt)!=ScaledCopy::Blit)) {
         clear_unscalable(dst,dstW,dstH);
         return;
@@ -1305,8 +1302,6 @@ static void restore_evicted(Surface* s) {
     try {
         create_surface_image(s, false);
         s->evicted = false;
-        // The new image is empty. Stale level hashes would make upload_surface
-        // treat the levels as already uploaded and skip the re-upload (#137).
         s->dirty = true;
         s->dirtyOob = true;
         s->contentHash = 0;

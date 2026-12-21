@@ -26,7 +26,6 @@ void GamepadNavigation::feed(ImGuiIO& io, const float* values, const float* prev
         io.AddKeyAnalogEvent(k, v > 0.5f, v);
     };
     auto pad = [&](ImGuiKey k, int p) { key(k, values[p]); };
-    // ImGui moves focus from the D-pad keys only. The left stick uses those same keys so it walks the menu instead of scrolling it.
     auto dir = [&](ImGuiKey k, int dpad, int stick) { key(k, std::max(values[dpad], values[stick])); };
     key(ImGuiKey_GamepadFaceDown, face[0] > 0 ? values[face[0]] : 0.0f);
     key(ImGuiKey_GamepadFaceRight, face[1] > 0 ? values[face[1]] : 0.0f);

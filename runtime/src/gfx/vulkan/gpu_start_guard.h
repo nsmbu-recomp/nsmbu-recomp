@@ -1,17 +1,4 @@
 #pragma once
-// A GPU named by the player setting or NSMBU_VK_GPU that cannot show the picture must not fail
-// every start. dedicated, discrete, integrated, and an empty setting stay automatic and are not
-// armed. backend.cpp passes only a named identity as StartInput.saved.
-//
-// Before the first picture, a lost surface (or the same class of present error) is retried once
-// with a new surface. When that fails too, the saved GPU is cleared, the game restarts, and the
-// next start shows the notice once. Windows and iOS cannot restart, so they show the notice and stop.
-// A start that dies before any picture does not keep that GPU.
-//
-// Settings keys, next to gpu: gpuStarting, gpuFailed.
-// NSMBU_VK_GPU_FAILED is set only for the game's own relaunch.
-//
-// Pure decisions, without Vulkan or SDL (runtime/test/gpu_start_guard_test.cpp).
 #include <cstdint>
 #include <string>
 
@@ -75,8 +62,6 @@ enum class FailureAction {
     FallBack,
     Wait,
 };
-// `surfaceClass`: a lost surface, an incompatible display, a window in use, or an initialization error.
-// `presented`: pictures presented so far.
 inline FailureAction on_failure(FirstPicture& g, int screen, bool surfaceClass, uint64_t presented) {
     if (g.fallingBack) return FailureAction::Wait;
     if (!g.armed || !surfaceClass || presented) return FailureAction::Report;
@@ -89,4 +74,4 @@ inline FailureAction on_failure(FirstPicture& g, int screen, bool surfaceClass, 
     return FailureAction::FallBack;
 }
 
-}  // namespace gfxvk::gpu_guard
+}

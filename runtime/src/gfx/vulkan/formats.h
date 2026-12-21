@@ -32,7 +32,6 @@ struct FormatInfo {
     enum Kind : uint8_t { FLOAT, UINT, SINT } kind = FLOAT;
 };
 
-// Only known normalized colour formats guarantee sampled RGB <= 1.0.
 inline bool bounded_color_format(VkFormat format) {
     switch (format) {
     case VK_FORMAT_R8_UNORM: case VK_FORMAT_R8_SNORM:

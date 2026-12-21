@@ -48,7 +48,6 @@ struct SceneReport {
     int map_players = 0;
     bool banner_known = false;
     uint8_t banner[3] = {};
-    // CourseInfo::mCourseNow (courseN.bin index, NextGoto id, in-file area).
     bool course_file_known = false;
     int course_file = 0;  // 1..4 = course1.bin .. course4.bin
     bool entrance_known = false;
@@ -64,7 +63,6 @@ bool level_open_busy();
 bool load_story_course(int32_t world, int32_t course, std::string& err);
 bool open_course_select(std::string& err);
 bool open_place(const std::string& place, std::string& err);
-// area is 1-based courseN.bin (1-4). entrance is the NextGoto id. Pass entrance < 0 to skip.
 bool open_place_at(const std::string& place, int area, int entrance, std::string& err);
 
 struct ActorRow {
@@ -83,8 +81,6 @@ struct ActorProbe {
 
 bool probe_actors(int limit, float radius, ActorProbe& out, std::string& err);
 
-// Zero Boss::mLifeHP and set BossDemo mIsBattleEdDemo so BattleIn can enter
-// BattleEdDemo on its own (do not force changeState from a guest job).
 bool force_boss_end(uint32_t profile, std::string& err);
 
 struct BossDemoSnap {
@@ -95,14 +91,8 @@ struct BossDemoSnap {
     uint8_t flag = 0;
 };
 
-// Read FinalKoopaDemo BattleEd fields (profile 691).
 bool read_boss_demo(BossDemoSnap& out, std::string& err);
-// Write mDemoPhase (+0x182C). Use after BattleIn has entered BattleEd to skip
-// the isBossDemoLand gate at phase 2 when Mario cannot stay grounded.
 bool set_boss_demo_phase(uint32_t phase, std::string& err);
-// Skip BattleEd phases 2–3 land/clear gates: set mIsClear, +0x1840/+0x1841,
-// idle timer, and mDemoPhase to 4 so the end script can continue without a
-// grounded Mario (Jr clown path).
 bool skip_boss_demo_land(std::string& err);
 
 }

@@ -638,8 +638,6 @@ bool decompile(Shader& shader, const uint32_t* regs, bool vertex, LatteFetchShad
     if (options.areaSampledTextures && ::gfx::area_sample::rewrite(shader.glsl, options.areaSampledTextures, false) <= 0)
         log_msg("[vulkan] pixel shader %08X: area-sampled taps not applied", address);
     if (!vertex && ::gfx::banding_dither::wants(packBase)) {
-        // Bake global res scale — soft-cloud draws often use an sx=1 target, so
-        // fragCoordScale.z is not the Internal resolution scale (#69).
         if (::gfx::banding_dither::rewrite(shader.glsl, false, ::gfxvk::res_scale(), packBase) > 0) {
             const char* kind = ::gfx::banding_dither::probing(packBase)
                                    ? " probe-magenta"
@@ -1148,7 +1146,6 @@ Shader* translate(const uint32_t* regs, bool vertex, LatteFetchShader* fetch, ui
                 std::make_pair(shader->sourceId, shader->compile));
             pendingShaderRecords.push_back(shader);
             note_warm_shader(*shader, false);
-            // Hold the compile until the scene count is fixed, so the total is known first.
             if (counting_warm_shaders() && !warmCompilesReleased) {
                 deferredWarmCompiles.push_back(shader);
                 holdWarmSource = true;
@@ -1345,10 +1342,6 @@ void pack_uniforms_into(const uint32_t* regs, const Shader& shader,
         put(offsets.offset_windowSpaceToClipSpaceTransform + 4, height != 0 ? 2.0f / height : 0);
     }
     if (offsets.offset_fragCoordScale >= 0) {
-        // .xy: host framebuffer pixels (aspect only). Dividing by full sx/sy mapped
-        // dither onto the guest 720p grid and ribbed cloud shadows above 1x (#69).
-        // .zw: global Internal resolution scale (not the current draw target's sx —
-        // soft-cloud often draws to an sx=1 buffer while res_scale is 2+) (#69).
         float hx = orthoKx != 0.f ? orthoKx : 1.f;
         float hy = orthoKy != 0.f ? orthoKy : 1.f;
         float gs = ::gfxvk::res_scale();

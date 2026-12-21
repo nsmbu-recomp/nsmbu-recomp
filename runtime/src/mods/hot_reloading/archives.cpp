@@ -109,8 +109,6 @@ bool rebind_sarc_archive(uint32_t archive, const uint8_t* bytes, size_t len, uin
     return true;
 }
 
-// Point a live SharcArchiveRes at bytes that already sit in guest memory.
-// Pyamoto packs keep actor archives as views into the outer course SARC.
 bool bind_sarc_view(uint32_t archive, uint32_t dest, const uint8_t* bytes, size_t len, std::string& err) {
     if (archive == 0 || dest == 0 || bytes == nullptr || len < 0x20 || std::memcmp(bytes, "SARC", 4) != 0) {
         err = "archive view needs a SARC";
@@ -247,9 +245,6 @@ bool reload_pack_archive(uint32_t heap, uint32_t res_mgr, const std::string& nam
     if (!guest::read_u32(kModelResourceMgrInstance, model_mgr, err)) return false;
     uint32_t model = 0;
     if (model_mgr != 0) model = guest_call(mods::scene::cpu(), kModelResourceMgrGetResource, {model_mgr, key});
-    // ModelResource still points into the live archive, so drop it before the
-    // bytes change. Actor and tileset archives are relocated after load, so the
-    // new disk bytes are written back through the live SharcArchiveRes.
     if (model != 0) {
         guest_call(mods::scene::cpu(), kModelResourceDtor, {model, 1u});
         guest_call(mods::scene::cpu(), kModelResourceMgrRemove, {model_mgr, key});
@@ -292,8 +287,6 @@ bool reload_outer_pack_archive(uint32_t heap, uint32_t res_mgr, uint32_t course_
     if (!guest::read_u32(kModelResourceMgrInstance, model_mgr, err)) return false;
     uint32_t model = 0;
     if (model_mgr != 0) model = guest_call(mods::scene::cpu(), kModelResourceMgrGetResource, {model_mgr, key});
-    // The outer rebind replaced every inner view with unrelocated disk bytes.
-    // Retarget the live archive onto the new slice, then load the model again.
     if (model != 0) {
         guest_call(mods::scene::cpu(), kModelResourceDtor, {model, 1u});
         guest_call(mods::scene::cpu(), kModelResourceMgrRemove, {model_mgr, key});
@@ -346,9 +339,6 @@ bool refresh_course_pack_archives(uint32_t heap, uint32_t course_info, std::stri
 
     std::vector<uint8_t> course_sarc;
     if (!course_sarc_bytes(outer, pack, course_sarc, err)) return false;
-    // Retail packs keep course bins in a nested pack-named SARC. Pyamoto packs
-    // put those files in the outer SARC, and ResMgr then uses that outer
-    // archive as the live course archive. Actor archives stay views into it.
     const bool course_is_outer = course_sarc.size() == outer.size();
     if (!rebind_sarc_archive(course_archive, course_sarc.data(), course_sarc.size(), heap, err)) {
         err = pack + ": " + err;

@@ -98,6 +98,10 @@ The setting is saved as `avoidFastestCores` and defaults off.
 `NSMBU_AVOID_FASTEST_CORES` (`0` or `1`) overrides it for one start and is not saved.
 A core whose speed cannot be read is skipped.
 The control does nothing when every core is equally fast, or when fewer than two cores remain that are fast enough.
+Core groups come from Linux `cpu_capacity` when it is present and nonuniform; otherwise the code uses `cpuinfo_max_freq`.
+Equal values form one group. The fastest group is reserved for other threads when the option is on, and frame threads use the next performance group.
+With capacity data, the slowest group counts as small when it delivers less than 60% of the fastest group's capacity; with clocks only, groups below 2.5 GHz count as small.
+This keeps a Snapdragon 8 Elite's six roughly 80%-speed cores available for frame work while treating a Snapdragon 720G's six roughly one-third-speed cores as small.
 
 ## Touch controls
 

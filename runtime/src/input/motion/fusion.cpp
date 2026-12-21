@@ -170,7 +170,6 @@ VpadMotion VirtualPad::vpad() {
     m.angle = angle_;
 
     Vec3 d = q_.unrotate({0, 0, 1});
-    // The neutral pose has gravity along -Y. A flat GamePad reports it along +Z, so a centered stick is level.
     const Vec3 raw{-d.x, -d.y, d.z};
     m.acc = {raw.x, raw.z, -raw.y};
     m.acc_magnitude = m.acc.length();

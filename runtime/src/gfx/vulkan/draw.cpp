@@ -1054,8 +1054,6 @@ Pipeline &pipeline(const uint32_t *r, vk::Shader *vs, vk::Shader *ps,
   rs.polygonMode = VK_POLYGON_MODE_FILL;
   LATTE_PA_CL_CLIP_CNTL pipelineClip;
   std::memcpy(&pipelineClip, r + REGADDR::PA_CL_CLIP_CNTL, 4);
-  // Far-plane clipping off. Hardware depth clamp, or the vertex-shader variant
-  // when the device has no depthClamp feature (depth_clamp.h).
   if (vk::hardware_depth_clamp(R.enabledFeatures.depthClamp, pipelineClip.getRawValue()))
     rs.depthClampEnable = VK_TRUE;
   rs.lineWidth = 1;
@@ -1246,8 +1244,6 @@ Pipeline &pipeline(const uint32_t *r, vk::Shader *vs, vk::Shader *ps,
   ci.pColorBlendState = &bs;
   ci.pDynamicState = &dy;
   ci.layout = p.layout;
-  // Fast leaves a skippable draw out after the frame budget, so that compile runs on the worker
-  // instead of inside this call. Off and exact waits still compile here unless one is already running.
   const bool deferCompile = fastSkippable || (R.pipelineCompileControl && pipeline_compile_busy());
   VkResult result = VK_SUCCESS;
   if (!deferCompile) {
@@ -2498,8 +2494,6 @@ void draw(const uint32_t *r, uint32_t prim, uint32_t count, uint32_t indexType,
   auto *vs = vk::translate(r, true, fs, fsKey, R.frame, g_shader_state_gen);
   auto *ps = vk::translate(r, false, fs, fsKey, R.frame, g_shader_state_gen,
                            vs && vs->dec ? vs : nullptr);
-  // Warm counts every shader in the frame before it compiles them. A waiting draw
-  // would hide the rest of the count and could leave this step stuck on one compile.
   if (render::shader_warm_active() && ((vs && vs->compiling()) || (ps && ps->compiling())))
     return;
   if (!bgshaders::enabled()) {
@@ -2697,7 +2691,6 @@ void draw(const uint32_t *r, uint32_t prim, uint32_t count, uint32_t indexType,
     return;
   uint32_t width = target->extent.width, height = target->extent.height;
   float sx = target->sx, sy = target->sy;
-  // One-shot: soft-cloud pack draw target size (#69).
   if (ps && ps->packBase == 0x0cb14f0a62ebc460ull) {
     static bool loggedCloudTarget = false;
     if (!loggedCloudTarget) {

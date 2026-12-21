@@ -384,8 +384,6 @@ static void check_dl_race(uint32_t ea, uint32_t bytes) {
         }());
 }
 
-// A thrown command skips the rest of its batch. A fence in that tail is the
-// guest's wait, so complete it or the guest and this thread wait on each other.
 static void finish_aborted_fences(const uint32* words, uint32 count) {
     const uint64_t done = max_fence_payload(words, count);
     if (!done) return;
@@ -975,7 +973,6 @@ static void capped_vsync_ready_flip_last_wake(uint64_t granule) {
     g_capped_vsync_last_wake_valid = true;
     capped_vsync_note_wake(granule);
 }
-// Late flip is the default. Either flag set to 0 restores the sleep until the next tick.
 static bool restore_old_vsync_wait() {
     static const bool old = [] {
         const char* wait = env::VK_READY_FLIP_WAIT();
@@ -1012,7 +1009,6 @@ static void capped_vsync_wait_for_wake(uint64_t granule, bool preciseSleep, void
             hold_phase = !g_pending_flips.empty();
         }
         if (hold_phase) {
-            // The missed tick stays the due time. flip_executed then keeps the grid or moves it.
             g_capped_vsync_last_wake = target;
             g_capped_vsync_last_wake_valid = true;
             capped_vsync_note_wake(granule);
@@ -1070,7 +1066,6 @@ void gx2::pace_host_present() {
     if (uncapped() || g_pacing_present) return;
     const auto period = capped_vsync_wait_period(vsync_granule());
     if (period.count() <= 0) return;
-    // The hold runs on the render thread. The game keeps queuing while this waits.
     const bool even = even_present_pacing();
     if (!even && period.count() > 10'000'000) return;
     if (g_paced_swap_period != period.count()) {
@@ -1232,7 +1227,6 @@ static std::chrono::steady_clock::time_point late_flip_deadline(uint64_t granule
     return now + std::chrono::nanoseconds(kDefaultVsyncNs);
 }
 
-// A flip whose tick has passed waits for the frame here, then flips. It does not sleep out the next tick.
 static bool wait_for_late_flip(std::chrono::steady_clock::time_point deadline) {
     uint64_t flips;
     {
@@ -1450,8 +1444,6 @@ HLE(gx2, GX2SwapScanBuffers) {
         g_pending_flips.push_back({uncapped_benchmark() ? vsync_index() : flip_clock(), g_swap_count});
     }
 
-    // One clock read per swap. The pace line is about every 5 seconds.
-    // A spike writes at most one line each second, unless Performance logs are on.
     static const double env_slow_ms = env::LOG_SLOW_SWAP.real_or(0);
     static auto pace_window = std::chrono::steady_clock::now();
     static auto pace_prev = pace_window;

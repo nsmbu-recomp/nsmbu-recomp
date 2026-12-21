@@ -2,13 +2,6 @@ package org.nsmbrecomp.nsmbu;
 
 import java.util.Locale;
 
-/**
- * The kind of device for the heat guard (runtime/src/platform/heat_guard.h): actively cooled
- * Android handhelds pause the in-between frames later (thermal headroom 1.00, resume below 0.90) than phones and
- * unknown devices (0.72 / 0.60), whose limits were tuned on fanless phones. Matching is pure, so
- * tools/android/HeatGuardDeviceTest.java covers it; the result reaches native code through
- * nativeSetDeviceClass before the game starts.
- */
 final class HeatGuardDevice {
     private HeatGuardDevice() {}
 

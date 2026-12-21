@@ -35,7 +35,6 @@ constexpr uint32_t kBgUnitTableMgrGridOff = 0x40u;
 constexpr uint32_t kBgUnitTableMgrFileStride = 0xCu;
 constexpr uint32_t kBgUnitTableMgrLayerStride = 0x4u;
 
-// clearTables_ / buildLayerGrids_ overwrite slot pointers without freeing.
 bool free_bg_unit_table_mgr_slots(uint32_t mgr, uint32_t table_off, std::string& err) {
     for (uint32_t layer = 0; layer < 3u; ++layer) {
         for (uint32_t file = 0; file < 4u; ++file) {
@@ -51,9 +50,6 @@ bool free_bg_unit_table_mgr_slots(uint32_t mgr, uint32_t table_off, std::string&
     return true;
 }
 
-// clearTables_ with param==0 uses HeapMgr current-heap (0x02A0D554). That is
-// often null on the scripting guest_call thread, so alloc returns 0 and the
-// zero-loop stores to EA 0. Pass the heap that owns a live flat mirror instead.
 bool bg_unit_table_mgr_heap(uint32_t mgr, uint32_t& heap, std::string& err) {
     heap = 0;
     uint32_t heap_mgr = 0;
@@ -128,19 +124,10 @@ bool soft_reload_inplace(std::string& err) {
     uint32_t enter_path = 0;
     if (!guest::read_u32(course_info + kCourseInfoEnterPathOff, enter_path, err)) return false;
 
-    // Drop live actors and Bg first. Those objects still point into the course,
-    // tileset, and actor archives, so the archive bytes cannot change under them.
     guest_call(mods::scene::cpu(), kActorMgrDestroy, {actor_mgr});
     guest_call(mods::scene::cpu(), kAreaTaskSetLoopType, {area});
-    // Free live flats (+0x3B0) and grid roots (+0x40), then initialize with the
-    // owning heap so clearTables_ does not take the null current-heap path.
-    // Nested grid block buffers still leak until a proper grid dtor exists.
     if (!free_bg_unit_table_mgr_slots(bg_mgr, kBgUnitTableMgrFlatOff, err)) return false;
     if (!free_bg_unit_table_mgr_slots(bg_mgr, kBgUnitTableMgrGridOff, err)) return false;
-    // Host-read disk .szs and rebind the live archives. Mid-session
-    // loadCourseResPack needs the outer SZS resident and OOMs on the live
-    // course heap. Then reparse course bins, rebuild Bg from the new bgdat
-    // layers, and respawn MapActors.
     if (!refresh_course_pack_archives(bg_heap, course_info, err)) return false;
     guest_call(mods::scene::cpu(), kCourseDataLoadRecordCourseFiles, {course_data});
     std::fprintf(stderr, "[soft_reload] reparsed course files\n");
@@ -156,7 +143,6 @@ bool soft_reload_inplace(std::string& err) {
         guest_call(mods::scene::cpu(), kBgTexMgrInitialize, {bg_tex, file_no, bg_heap});
         std::fprintf(stderr, "[soft_reload] reloaded tileset textures file=%u\n", file_no);
     }
-    // Retail AreaTask prepare picks B when CourseInfo+0x18 == 3, else A.
     if (enter_path == 3u)
         guest_call(mods::scene::cpu(), kActorCreateForAreaEnterB, {actor_create});
     else

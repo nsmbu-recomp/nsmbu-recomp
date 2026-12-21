@@ -5,8 +5,6 @@
 #include <atomic>
 #include <cstring>
 
-// Extra nsmbu.log detail. Off until Settings → Debug → Logs, or an environment
-// variable for that group, turns it on. The lines are frequent and the game runs slower.
 namespace log_detail {
 
 enum Category : int { kPerformance = 0, kGraphics = 1, kInput = 2, kAudio = 3, kStalls = 4, kCount = 5 };

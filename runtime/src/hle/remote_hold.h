@@ -4,18 +4,6 @@
 
 #include <cstdint>
 
-// A Wii Remote held sideways. calcRemote_Core_ keeps these low bits, and the
-// game turns remote Up into screen Left. Button 2 is Jump and menu accept,
-// the same role as GamePad and Pro A. Button 1 is Run.
-// In a menu, Back is button 1, so east goes back and does not accept.
-// In a level, Back is button 2, so east jumps, the same as GamePad and Pro B.
-// The controls list calls X and Y Run, so those keys press button 1.
-// A core remote has no stick, so a stick push becomes the matching D-pad bit.
-//
-// Spin is a shake. The shake check ORs 0x8 into the controller hold when the
-// remote's acceleration jumps. L, R, ZL, and ZR are Spin, so those buttons
-// set the same bit. The bit stays while the button is held. The game's
-// trigger sees the first frame.
 inline uint32_t remote_buttons(uint32_t v, bool menu = false) {
     uint32_t out = 0;
     if (v & input::kUp) out |= 0x0002;

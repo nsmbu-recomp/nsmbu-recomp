@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MPL-2.0
-// Compile journal (compile_journal.h). From Nycolazs/WindWakerHD-Android-Plus fc5ddee via
-// GreenNaugahyde/ZeldaWWHDRecompAndroid v0.9.9 (db65d60, runtime/src/vk/vk_draw.cpp), MPL-2.0.
 #include "compile_journal.h"
 #include "core/env.h"
 
@@ -26,7 +24,6 @@ struct Entry {
     uint64_t id;
 };
 static_assert(sizeof(Entry) == 16);
-// one slot of compiling.bin (async-signal-safe: one pwrite)
 #ifdef _WIN32
 inline void put_slot(int, const Entry&, int) {}
 #else
@@ -38,7 +35,7 @@ std::atomic<int> g_next{0};
 thread_local int t_slot = -1;
 thread_local Entry t_entry{};
 std::shared_mutex g_mutex;
-std::unordered_set<uint64_t> g_bad;  // under g_mutex
+std::unordered_set<uint64_t> g_bad;
 std::atomic<bool> g_any{false};
 uint64_t key_of(uint32_t type, uint64_t id) { return id ^ uint64_t(type) * 0x9E3779B97F4A7C15ull; }
 std::atomic<Logger> g_logger{nullptr};
@@ -57,7 +54,7 @@ void say(const char* fmt, ...) {
 const char* name(uint32_t type) {
     return type == kModule ? "shader module" : type == kGlslang ? "shader translation (glslang)" : "pipeline";
 }
-}  // namespace
+}
 
 void set_logger(Logger logger) { g_logger.store(logger); }
 
@@ -70,7 +67,7 @@ uint64_t hash_bytes(const void* data, size_t size, uint64_t seed) {
 
 size_t open(const std::string& dir, const std::string& key) {
 #ifdef _WIN32
-    (void)dir, (void)key;  // POSIX files and signal handler only (Windows: no journal)
+    (void)dir, (void)key;
     return 0;
 #else
     if (g_fd.load() >= 0) return g_bad.size();
@@ -173,7 +170,7 @@ void end() {
     put_slot(fd, t_entry, t_slot);
 }
 
-}  // namespace gfxvk::compile_journal
+}
 
 extern "C" void nsmbu_compile_journal_on_crash() {
     using namespace gfxvk::compile_journal;

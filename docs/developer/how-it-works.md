@@ -63,8 +63,13 @@ The ones it uses are reimplemented natively (`runtime/src/hle/`, `runtime/src/co
   Letting same-core threads run truly in parallel corrupted shared data.
 - **Synchronization and services.** Mutexes, events, message queues and alarms are host objects keyed by their guest address.
   Memory heaps run on host-side allocators, and the file system maps to the extracted game files and a local `nsmbu/save/` folder.
+- **Logging.** Game threads format log records and queue them for one writer thread, which writes the file and stderr in queue order.
+  The queue is bounded, so sustained writes can back-pressure logging callers if the writer falls behind.
+  Flush waits for the records already queued; crash reporting can take the records the writer has not started without waiting on a lock.
 - **Audio.** AX voices are decoded and mixed natively (ADPCM/PCM, resampling, filters, the game's own
   final-mix callbacks) and played through CoreAudio.
+- **Controls.** Menu navigation maps south to accept and east to Back while preserving a custom face binding that already assigns the other action.
+  The left stick remains analog movement instead of also pressing the D-pad; if both keyboard Back keys are cleared, the defaults are restored so a menu still has a keyboard exit.
 - **System applets.** The on-screen keyboard is a macOS text field, and the error viewer logs errors and confirms them automatically.
   Online services report "unavailable".
 

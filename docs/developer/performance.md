@@ -284,6 +284,10 @@ These are already in this port:
   That gain existed because Wind Waker was still drawing the extra frame.
   `HoldShed` already drops those frames.
 - The 4-tap audio resample is `runtime/src/hle/ax_resample.h`.
+- Each AX voice uses a 64-phase, four-tap polyphase filter at one of three bandwidth settings before the 32 kHz mix.
+  Device output at 48 kHz uses a separate 24-tap, three-phase low-pass filter with a 15 kHz cutoff; it stays flat through 12 kHz and suppresses images from the conversion.
+- PPC single-precision loads and stores are checked against the PowerPC Book I v2.01 pseudocode and the IBM 750CL denormal store rule.
+  `runtime/test/ppc_f32_exact_test.c` covers named edge values, random double stores, and every single-precision word on load when run with `--exhaustive`; `recomp/test_ppc_f32_exact.py` builds it at `-O0` and `-O2`.
 - The shader crash journal is `runtime/src/gfx/vulkan/compile_journal.h`.
 - Memory trim is `runtime/src/platform/memory_trim.h`.
   Android `onTrimMemory` calls `MemoryPressure`.

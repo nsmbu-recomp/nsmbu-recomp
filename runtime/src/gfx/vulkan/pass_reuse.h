@@ -1,7 +1,3 @@
-// A draw whose colour targets are a strict subset of the open pass stays in that pass.
-// Absent slots keep the pass's surfaces with those write masks cleared. A draw that
-// samples an absent target still ends the pass. NSMBU_VK_PASS_SUBSET=1 forces this on
-// and =0 forces it off. Unset follows the GPU: on for Mali and PowerVR.
 #pragma once
 #include "core/env.h"
 
@@ -90,4 +86,4 @@ inline uint32_t clear_mask(uint32_t absent) {
         if ((absent >> i) & 1) m |= 0xFu << (4 * i);
     return m;
 }
-}  // namespace gfxvk::pass_reuse
+}

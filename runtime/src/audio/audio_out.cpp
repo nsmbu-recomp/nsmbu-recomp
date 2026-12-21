@@ -37,7 +37,7 @@ std::atomic<int> g_source{(int)OutputSelect::kAuto};
 #if defined(__APPLE__) && !defined(NSMBU_SDL_HOST)
 AudioComponentInstance g_unit = nullptr;
 #if TARGET_OS_IPHONE
-std::atomic<float> g_gain{1.0f}; // RemoteIO has no volume parameter; render() scales the samples
+std::atomic<float> g_gain{1.0f};
 #endif
 #else
 SDL_AudioStream* g_unit = nullptr;

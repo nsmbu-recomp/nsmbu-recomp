@@ -3,7 +3,6 @@
 // From VR-WakerHD (https://github.com/VR-WakerHD/VR-WakerHD) runtime/src/gfx/vulkan/batch_glsl.cpp at commit e06fb7b99cbb
 // (ZeldaWWHDRecomp discussion #535). Copyright (C) 2026 VR-WakerHD (https://github.com/VR-WakerHD/).
 // Changes for ZeldaWWHDRecomp: none.
-// A vertex shader's batched variant: batch_glsl.h.
 #include "batch_glsl.h"
 
 #include <algorithm>
@@ -15,7 +14,6 @@ namespace {
 
 bool ident_char(char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '_'; }
 
-// the first occurrence of word (a whole identifier) at or after from; npos if none
 size_t find_word(const std::string& s, const std::string& word, size_t from = 0) {
     for (size_t at = s.find(word, from); at != std::string::npos; at = s.find(word, at + 1)) {
         const bool before = at == 0 || !ident_char(s[at - 1]);
@@ -30,7 +28,6 @@ bool fail(std::string* why, const std::string& what) {
     return false;
 }
 
-// the declared size of `vec4 uf_blockVS<i>[n];` (0 if not laid out so)
 uint32_t block_vec4s(const std::string& s, size_t member, const std::string& var) {
     const size_t open = member + var.size();
     if (open >= s.size() || s[open] != '[') return 0;
@@ -42,7 +39,6 @@ uint32_t block_vec4s(const std::string& s, size_t member, const std::string& var
     return uint32_t(std::strtoul(n.c_str(), nullptr, 10));
 }
 
-// a guest uniform buffer's block: `UNIFORM_BUFFER_LAYOUT(...) uniform uniformBlockVS<i> { vec4 uf_blockVS<i>[n]; };`
 bool rewrite_block(std::string& s, uint32_t i, uint32_t pieces, uint32_t vec4s, std::string* why) {
     const std::string block = "uniformBlockVS" + std::to_string(i);
     const std::string var = "uf_blockVS" + std::to_string(i);
@@ -56,20 +52,16 @@ bool rewrite_block(std::string& s, uint32_t i, uint32_t pieces, uint32_t vec4s, 
     const size_t memberEnd = s.find(';', member);
     if (type == std::string::npos || type < decl || memberEnd == std::string::npos || memberEnd > close)
         return fail(why, "unexpected member of " + block);
-    // the member: the run's pieces, each the block as the shader declares it
     const std::string piece = var + "_piece";
     s.replace(type, memberEnd - type, piece + " " + var + "_in[" + std::to_string(pieces) + "]");
     const size_t closeNow = s.find("};", type);
     s.insert(closeNow + 2, "\n#define " + var + " " + var + "_in[gl_InstanceIndex].v\n");
-    // its type, before the block's line
     size_t line = s.rfind('\n', decl);
     line = line == std::string::npos ? 0 : line + 1;
     s.insert(line, "struct " + piece + " { vec4 v[" + std::to_string(vec4s) + "]; };\n");
     return true;
 }
 
-// the support block: `layout(...) uniform ufBlock { uniform <type> <name>[...]; ... };`, its members referred to by
-// name in the code
 bool rewrite_support_block(std::string& s, uint32_t pieces, std::string* why) {
     const size_t decl = find_word(s, "ufBlock");
     if (decl == std::string::npos) return fail(why, "no support block");
@@ -87,7 +79,6 @@ bool rewrite_support_block(std::string& s, uint32_t pieces, std::string* why) {
         }
         std::string member = body.substr(pos, end - pos);
         pos = end + 1;
-        // (a struct member has no `uniform` qualifier)
         const size_t qualifier = find_word(member, "uniform");
         if (qualifier != std::string::npos) member.erase(qualifier, 7);
         size_t limit = member.find('[');
@@ -109,17 +100,15 @@ bool rewrite_support_block(std::string& s, uint32_t pieces, std::string* why) {
     return true;
 }
 
-}  // namespace
+}
 
 bool rewrite(const std::string& glsl, Variant& v, uint32_t maxRange, std::string& out, std::string* why) {
     out = glsl;
-    // the guest's instance ID: 0 in every draw of the run
     const std::string instanceDefine = "#define gl_InstanceID gl_InstanceIndex";
     const size_t define = out.find(instanceDefine);
     if (define != std::string::npos) out.replace(define, instanceDefine.size(), "#define gl_InstanceID 0");
     else if (find_word(out, "gl_InstanceID") != std::string::npos || find_word(out, "gl_InstanceIndex") != std::string::npos)
         return fail(why, "the instance ID used without the translator's define");
-    // every batched block's declared size, and the pieces they all fit
     uint32_t largest = 0;
     for (uint32_t i = 0; i < 16; ++i) {
         v.vec4s[i] = 0;
@@ -146,4 +135,4 @@ bool rewrite(const std::string& glsl, Variant& v, uint32_t maxRange, std::string
     return true;
 }
 
-}  // namespace gfxvk::vk::batch
+}

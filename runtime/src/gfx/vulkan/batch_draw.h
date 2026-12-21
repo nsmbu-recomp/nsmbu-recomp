@@ -1,4 +1,3 @@
-// The renderer's side of a same-state run (gfx/draw_batch.h).
 #pragma once
 #include <algorithm>
 #include <cstdint>
@@ -56,4 +55,4 @@ inline void batch_support(const BatchDraw& b, const uint32_t* r, const vk::Shade
         }
     }
 }
-}  // namespace gfxvk
+}

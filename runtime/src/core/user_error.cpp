@@ -325,7 +325,6 @@ Choice win_ask(const std::string& message) {
 
 #if TARGET_OS_IPHONE
 Choice apple_ask(const std::string& message) {
-    // the iOS port has no upstream issue tracker to report to
     ::ios_show_error(app_title::kName, message.c_str());
     return kOk;
 }

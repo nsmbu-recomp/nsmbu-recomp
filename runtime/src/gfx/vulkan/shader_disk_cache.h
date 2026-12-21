@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
 #pragma once
-// SPIR-V disk cache file format (vulkan-shaders/spirv.bin). No Vulkan, guest
-// memory or renderer state: the decoder/encoder run on immutable data only.
 #include "shader_source.h"
 #include <bit>
 #include <cstring>
@@ -19,20 +17,12 @@ inline ShaderSourceId shader_source_id(std::string_view text) {
     return {hash.low64, hash.high64, uint32_t(text.size())};
 }
 namespace diskcache {
-// WWVKSC04 stores each distinct SPIR-V module once (zlib) and names it by index from every record: translator
-// variants share words, so a whole-game cache (the setup's model sweep: ~7,900 records, ~1,400 distinct modules)
-// is ~11 MB instead of ~134 MB, and decoded records share one copy in memory.
-// WWVKSC03 (words per record) and WWVKSC02 (exact GLSL per record) files still load and are rewritten as
-// WWVKSC04 at the next save. All share the same 40-byte header: 8-byte schema, fingerprint, payload length,
-// checksum, record count.
 constexpr char kMagic[] = "WWVKSC04", kRecordsMagic[] = "WWVKSC03", kLegacyMagic[] = "WWVKSC02";
-// Limits count distinct words (the memory the cache holds), not the packed file.
 constexpr size_t kMaxBytes = 128u * 1024u * 1024u;
 constexpr size_t kMaxSourceBytes = 4u * 1024u * 1024u;
 constexpr size_t kMaxSpirvWords = 1024u * 1024u;
 constexpr size_t kMaxEntries = 65536;
 constexpr size_t kHeaderBytes = 40;
-// key 8, stage 4, source length 4, source hash 16, usage 4, word count (WWVKSC03) or module index 4
 constexpr size_t kRecordBytes = 40;
 struct Entry {
     ShaderSourceId source;
@@ -67,16 +57,13 @@ inline bool spirv_valid(const std::vector<uint32_t>& words) {
     }
     return words.size() > 5;
 }
-// Bytes a record adds: its fields, plus its words when no other record holds the same module.
 inline size_t record_bytes(size_t wordCount, bool newWords = true) { return kRecordBytes + (newWords ? wordCount * 4 : 0); }
-// One shared copy per distinct module (full word comparison; the digest only finds candidates).
 class WordPool {
     std::unordered_multimap<uint64_t, SpirvWords> entries;
 public:
     static uint64_t digest(const std::vector<uint32_t>& words) {
         return checksum(reinterpret_cast<const uint8_t*>(words.data()), words.size() * 4);
     }
-    // the pooled copy of these words; fresh: they were not pooled before (now they are)
     SpirvWords intern(const SpirvWords& words, bool& fresh) {
         fresh = false;
         if (!words) return words;
@@ -100,7 +87,6 @@ inline bool unpack(const uint8_t* packed, size_t size, std::vector<uint32_t>& wo
     return uncompress(reinterpret_cast<Bytef*>(words.data()), &length, packed, uLong(size)) == Z_OK &&
            length == uLongf(words.size()) * 4;
 }
-// Words in the result are shared between records with the same module (and with pool, when given).
 inline DecodeResult decode(const std::vector<uint8_t>& file, uint64_t fingerprint, Map& result, WordPool* pool = nullptr) {
     DecodeResult out;
     if (file.size() < kHeaderBytes || file.size() > kMaxBytes) return out;
@@ -179,7 +165,6 @@ inline DecodeResult decode(const std::vector<uint8_t>& file, uint64_t fingerprin
     out.ok = true; out.legacy = legacy || records; out.bytes = bytes;
     return out;
 }
-// Empty result: the snapshot does not fit the limit (distinct words, kMaxBytes).
 inline std::vector<uint8_t> encode(const Snapshot& snapshot, uint64_t fingerprint) {
     WordPool pool;
     std::vector<SpirvWords> modules;
@@ -204,7 +189,6 @@ inline std::vector<uint8_t> encode(const Snapshot& snapshot, uint64_t fingerprin
     for (const auto& words : modules) {
         uLongf size = compressBound(uLong(words->size() * 4));
         std::vector<uint8_t> packed(size);
-        // Level 1: ~0.2 ms per module on the saving thread, ~3x smaller than the words.
         if (compress2(packed.data(), &size, reinterpret_cast<const Bytef*>(words->data()), uLong(words->size() * 4), 1) != Z_OK)
             return {};
         put(file, words->size(), 4); put(file, size, 4);

@@ -33,7 +33,6 @@ constexpr uint32_t kVpbIndex = 0x00, kVpbState = 0x04, kVpbPriority = 0x1C, kVpb
 constexpr uint32_t kVpbSize = 0x58;
 
 enum Format : uint16_t { ADPCM = 0, PCM16 = 0x0A, PCM8 = 0x19 };
-// FILTER_TAP is the full-band 4-tap filter, including every voice of an older save.
 enum FilterMode : uint16_t { FILTER_TAP = 0, FILTER_LINEAR = 1, FILTER_NONE = 2, FILTER_TAP_34 = 3, FILTER_TAP_12 = 4 };
 
 struct ChMix {
@@ -76,7 +75,6 @@ struct Voice {
 
 std::mutex g_ax_mutex;
 Voice g_voices[kMaxVoices];
-// The two older samples of the 4-tap filter. Voice keeps prev and cur, so a save stays the same size.
 int32_t g_src_old[kMaxVoices][2] = {};
 bool ax_linear() {
     static const bool on = [] {

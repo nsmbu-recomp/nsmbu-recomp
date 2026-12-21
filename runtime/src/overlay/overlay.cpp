@@ -219,9 +219,6 @@ Ui U;
 bool controller_down(int p) { return U.values[p] > 0.5f; }
 bool controller_pressed(int p) { return U.values[p] > 0.5f && U.prev[p] <= 0.5f; }
 
-// Scripted overlay access. The render thread builds g_items_frame while it
-// draws, then publishes it for the scripting listener. Requests go the other
-// way and are applied here on the render thread.
 struct ScriptRequest {
     enum Kind { Open, Close, Click } kind;
     std::string tab;
@@ -420,8 +417,6 @@ void setup_style() {
     c[ImGuiCol_TableRowBgAlt] = ImVec4(1, 1, 1, 0.03f);
 }
 
-// Settings fills stay a little transparent so the game shows through.
-// Labels, checks, and popup lists keep their own opacity.
 constexpr float kSettingsFillAlpha = 0.95f;
 constexpr ImGuiCol kSettingsGlassCols[] = {
     ImGuiCol_WindowBg,        ImGuiCol_ChildBg,           ImGuiCol_TitleBg,
@@ -633,7 +628,6 @@ void read_controller() {
     if (g_wait_release.load()) {
         bool any = false;
         for (int p = 1; p < kPadCount; p++) {
-            // A resting stick or trigger must not keep the game blank. Only a held button does.
             if (p >= kPadLSUp || p == kPadLT || p == kPadRT) continue;
             any |= U.values[p] > 0.3f;
         }
@@ -644,8 +638,6 @@ void read_controller() {
 void feed_gamepad(ImGuiIO& io, bool enabled, bool mouse_used) {
     std::copy(std::begin(U.prev), std::end(U.prev), std::begin(U.nav_prev));
     std::copy(std::begin(U.values), std::end(U.values), std::begin(U.nav_values));
-    // South accepts and east goes back, including when that binding was cleared.
-    // A button already used for the other face action is left alone.
     const input_map::Mapping menu_face = input_map::Mapping::defaults();
     const input_map::Mapping cur = input_map::current();
     for (int i = 0; i < 4; i++) {
@@ -3288,7 +3280,6 @@ void settings_window() {
     pop_settings_glass();
 
     if (!open) set_open(false);
-    // Back closes an open list through ImGui. It leaves Settings open.
 }
 
 }

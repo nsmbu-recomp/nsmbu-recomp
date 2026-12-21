@@ -24,7 +24,7 @@ layout(location=0) out vec4 color;
 layout(location=1) out vec2 tc;
 void main() {
  color=col;
- // sRGB targets: the UI's colours are display-encoded, the target encodes linear values
+
  if(p.linear!=0)color.rgb=mix(pow((color.rgb+0.055)/1.055,vec3(2.4)),color.rgb/12.92,lessThanEqual(color.rgb,vec3(0.04045)));
  tc=uv;
  gl_Position=vec4(pos*p.scale+p.translate,0.0,1.0);

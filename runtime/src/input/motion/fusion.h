@@ -104,7 +104,6 @@ class VirtualPad {
 public:
     VirtualPad();
     void turn(float dt, Aim a);
-    // Roll and pitch are radians from the flat pose. The center is level.
     void set_tilt(float roll, float pitch, float dt);
 
     VpadMotion vpad();

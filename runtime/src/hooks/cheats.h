@@ -22,10 +22,8 @@ bool invincibility();
 void set_invincibility(bool on);
 bool noclip();
 void set_noclip(bool on);
-// When set, PlayerBase::isBossDemoLand returns true (FinalKoopa BattleEd land gate).
 bool force_boss_demo_land();
 void set_force_boss_demo_land(bool on);
-// Snap the player actor to world x,y,z. Syncs the Noclip fly target when flying.
 bool teleport(float x, float y, float z, int player = 0);
 void request_power(int mode);
 void spawn_yoshi();

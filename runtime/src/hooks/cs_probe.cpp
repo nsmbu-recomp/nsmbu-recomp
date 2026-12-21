@@ -347,8 +347,6 @@ static bool seed_map_return_pose(uint32_t player, bool pack_create_pos) {
             uint8_t file = info != 0 ? ld8(info + 0x12) : 0;
             uint32_t data = field_game + 0x10u;
             int32_t cur = (int32_t)ld32(data);
-            // 0x0259A6B4 shows the red midway mark when this index is >= 0.
-            // Slots 0 and 1 are a flag the course collected. The map node is not.
             bool collected = cur >= 0 && cur < 2 && cur != (int32_t)node_idx &&
                              ld8(data + 0x04u) == world && ld8(data + 0x05u) == course;
             if (!collected) write_checkpoint(data, -1, world, course, file, 0xFF, banner);
@@ -375,11 +373,6 @@ static bool seed_map_return_pose(uint32_t player, bool pack_create_pos) {
     seed_player_map_fields(player, node, world, section, course_slot, pack_create_pos);
     return rail >= 0;
 }
-
-// Directed open can start at a CourseData file + NextGoto instead of course1.
-// file is the 0-based CourseData::getFile index (course3.bin → 2).
-// goto_no is the NextGoto id inside that file (8-43 FinalBoss → 7).
-// setCourse_Story copies these when the checkpoint index is not -1.
 static bool g_story_entrance_set = false;
 static uint8_t g_story_entrance_file = 0;
 static uint8_t g_story_entrance_goto = 0xFF;
@@ -398,8 +391,6 @@ extern "C" void nsmbu_arm_story_checkpoint(uint8_t world, uint8_t course) {
     uint8_t banner[3] = {0xFF, 0xFF, 0xFF};
     banner_digits_for_course(course, banner);
     if (g_story_entrance_set) {
-        // Index 0 makes getCheckPointIndexIfMatches return non -1 so
-        // setCourse_Story applies file/goto and enter type 2.
         write_checkpoint(data, 0, world, course, g_story_entrance_file, g_story_entrance_goto, banner);
         g_story_entrance_set = false;
         return;
@@ -545,11 +536,6 @@ extern "C" void nsmbu_map_pose_tick(void) {
     }
     if (hits == 0) LOG("[map] no bone near the course");
 }
-
-// A pause-menu quit does not pass the course-out site, so g_left_course stays
-// clear and the save-start node is still in the live actor. The first world
-// map after --open is that return. Put Mario on the opened node while the
-// map lock is set, then ask the locked state to clear. A clear lock is the stick.
 static void hold_open_player_on_course_node() {
     if (!g_have_pack) return;
     if (ld32(kAreaTask) != 0) return;
@@ -596,15 +582,6 @@ static void hold_open_player_on_course_node() {
     st8(task + 0xDCAu, 1);
     g_map_unlock_sent = true;
 }
-
-// Map View lives on the course-select manager, not the pointer at 0x101D2E40.
-// Enter (0x0259BA30) sets byte 0x2bea. Leave (0x0259C24C) clears it, but calling
-// that leave from this hook dumps the game to the title. Retail B already leaves
-// the zoom, and a second L does not: the L case only succeeds in states 6 and 7.
-// This hook runs after guest logic, so the exit is a B press on the following
-// frames. The L that opened the view is not an exit.
-// Pan copies bits 20-21 (0xC00) of the hold words into 0x2de4/0x2de8. A stuck
-// 0x800 there makes the view scroll and play the scroll sound with no input.
 static constexpr float kMapViewPanDeadzone = 0.35f;
 static constexpr uint32_t kMapUiOff = 0xB3Cu;
 static constexpr uint32_t kMapPanMask = 0x00000C00u;
@@ -728,8 +705,6 @@ extern "C" void hook_024BD86C(Cpu* c) {
     f_024BD86C_orig(c);
     interp::end_course_setup();
 }
-
-// CourseTask enter steps after setup. The task manager still calls them when setup is skipped.
 extern "C" void hook_024BE4FC(Cpu* c) {
     if (mods::scene::story_leave_pending()) return;
     f_024BE4FC_orig(c);
@@ -757,9 +732,6 @@ extern "C" void hook_0252D9C0(Cpu* c) {
     if (ld32(kAreaTask) == 0) return;
     f_0252D9C0_orig(c);
 }
-
-// Optional light pointers in the null page are absent. The copies compare
-// with zero and then skip the loads.
 extern "C" void hook_024E25F4(Cpu* c) {
     if (!std::getenv("CANNON_RAW")) {
         for (int i = 4; i <= 10; i++) {
@@ -768,9 +740,6 @@ extern "C" void hook_024E25F4(Cpu* c) {
     }
     f_024E25F4_orig(c);
 }
-
-// Course exit can pass the null page to this teardown. The original returns
-// only when the object is exactly zero.
 extern "C" void hook_024E29B8(Cpu* c) {
     if (!std::getenv("CANNON_RAW") && cannon_guest_absent(c->r[3])) return;
     f_024E29B8_orig(c);
@@ -791,10 +760,6 @@ extern "C" void hook_024F009C(Cpu* c) {
     if (!mii_model_drawable()) return;
     f_024F009C_orig(c);
 }
-
-// apply_save writes the host GamePad flag into MainGame+0x14.
-// A manual map leaves that flag clear. With the GamePad screen off, the set
-// flag is the TV ghost. Keep the flag clear and leave the host pad alone.
 static void sync_directed_controller() {
     uint32_t game = ld32(kMainGame);
     if (!in_mem2(game)) return;

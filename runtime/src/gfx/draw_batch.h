@@ -1,7 +1,7 @@
-// Same-state draw runs. A run of one-instance draws that differ only in vertex-shader
-// uniform block addresses is handed to the renderer as one draw. NSMBU_VK_BATCH_RUNS=0
-// turns that off. NSMBU_VK_INDEX_RUNS=0 turns off joining consecutive indexed draws.
-// Render thread only.
+
+
+
+
 #pragma once
 #include "core/env.h"
 
@@ -43,4 +43,4 @@ inline bool index_runs_on() {
     return on;
 }
 
-}  // namespace draw_batch
+}

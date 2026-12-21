@@ -10,8 +10,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Arrays;
 import org.json.JSONObject;
-
-/** Verify our APK-installed extractor before passing its path to Python. */
 public final class AndroidExtractor {
     private AndroidExtractor() {}
 
