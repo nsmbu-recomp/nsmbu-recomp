@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Statically recompile a Wii U RPX into C.
 
-usage: recomp.py game/code/red-pro2.rpx OUTDIR [--insns-per-file N] [--build NAME] [--jobs N] [--decomp-hooks FILE] [--ppc-nan-propagation]
+usage: recomp.py game/code/red-pro2.rpx OUTDIR [--insns-per-file N] [--build NAME] [--jobs N] [--decomp-hooks FILE]
 
 --jobs N (default: the CPU count) translates in that many processes. 0 and NSMBU_RECOMP_JOBS select
 the same count. 1 stays on one process. Windows, and NSMBU_RECOMP_SPAWN=1, start fresh workers;
@@ -22,8 +22,6 @@ Code-quality passes (each on by default; the variable set to 0 when generating t
   NSMBU_RECOMP_RAWSTORE     an stfs of a register still holding an lfs value stores the loaded word (rawstore.py)
 NSMBU_RECOMP_PLAIN=1 turns them all off: the output is then the same as without these passes (the
 plain c->r[N] form).
---ppc-nan-propagation (or NSMBU_RECOMP_PPC_NAN=1) is a verification switch, off for the game build.
-Float instructions then return the NaN operand the PowerPC would (ppc_nan.h, copied next to funcs.h).
 Checking builds (set to 1): NSMBU_RECOMP_CR_CHECK (a dropped CR bit that is read aborts),
 NSMBU_RECOMP_LEAF_POISON (scratch registers get garbage at returns, and locals that were not
 reloaded after a call), NSMBU_RECOMP_SINGLE_CHECK (an operand left unrounded that round25 would
@@ -229,7 +227,6 @@ def _clobber_job(bounds):
 def _emit_job(job):
     index, starts, path = job
     rc = _RC
-    ppc2c.NAN_PROPAGATION = rc.nan_propagation
     ppc2c.single_stats[:] = [0, 0]
     leaflocal.reset_stats()
     rc.unhandled = collections.Counter()
@@ -319,7 +316,6 @@ class Recompiler:
             self._decomp_hooks(decomp_hooks)
         self.raw_stores = 0
         self.single_stores = 0
-        self.nan_propagation = False
 
     def _decomp_hooks(self, path):
         """Listed functions call hook_ADDR. The game body is f_ADDR_orig. See --decomp-hooks."""
@@ -774,7 +770,6 @@ class Recompiler:
 
         self.jobs = max(1, jobs)
         self._check_names()
-        self.nan_propagation = ppc2c.NAN_PROPAGATION
         os.makedirs(outdir, exist_ok=True)
         _log("recomp: %s, %d functions, %d hooks, %d sites, %d workers" % (
             self.build.name, len(self.sorted_entries), len(self.hooks), len(self.sites), self.jobs))
@@ -882,15 +877,10 @@ class Recompiler:
     def write_headers(self, outdir):
         func_slots = sorted(s for s, (lib, name, kind) in self.imports.items() if kind == "f")
 
-        if ppc2c.NAN_PROPAGATION:
-            nan_src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ppc_nan.h")
-            with _Output(os.path.join(outdir, "ppc_nan.h")) as nf:
-                nf.write(open(nan_src, encoding="utf-8").read())
         with _Output(os.path.join(outdir, "funcs.h")) as f:
             gqr = "#define PPC_GQR_STATIC_FLOAT 0x%02X\n" % self.static_float_gqrs() if GQR_STATIC else ""
-            nan = '#include "ppc_nan.h"\n' if ppc2c.NAN_PROPAGATION else ""
-            f.write('#pragma once\n%s%s#include "ppc.h"\n%s\n' % (
-                "#define PPC_CR_CHECK 1\n" if CR_CHECK else "", gqr, nan))
+            f.write('#pragma once\n%s%s#include "ppc.h"\n\n' % (
+                "#define PPC_CR_CHECK 1\n" if CR_CHECK else "", gqr))
             for e in self.sorted_entries:
                 canon = self.sym(e)
                 f.write("void f_%08X(Cpu* __restrict c);\n" % canon)
@@ -997,8 +987,6 @@ class Recompiler:
                 "on" if ppc2c.pass_on("NSMBU_RECOMP_NONLEAF_LIVE") else "off"))
             f.write("functions that change callee-saved registers (save/restore helpers): %d\n" % len(self.saved_clobbers))
             f.write("single-precision multiplier operands: %d rounded (round25), %d known single\n" % tuple(ppc2c.single_stats))
-            if ppc2c.NAN_PROPAGATION:
-                f.write("PowerPC NaN propagation: on (verification build, ppc_nan.h)\n")
             f.write("raw lfs->stfs copies (rawstore.py): %d, stores of single results: %d\n" % (
                 self.raw_stores, self.single_stores))
             f.write("unhandled instruction kinds:\n")
@@ -1018,11 +1006,7 @@ if __name__ == "__main__":
     ap.add_argument("--build", help="which build the rpx is, when it should not be identified by "
                                     "its SHA-256 (%s)" % ", ".join(b.name for b in game_builds.all_builds()))
     ap.add_argument("--decomp-hooks", help="function list for the decomp build (tools/decomp_build/gen.py)")
-    ap.add_argument("--ppc-nan-propagation", action="store_true",
-                    default=os.environ.get("NSMBU_RECOMP_PPC_NAN") == "1",
-                    help="verification builds: float instructions return the NaN operand the PowerPC would (ppc_nan.h)")
     a = ap.parse_args()
-    ppc2c.NAN_PROPAGATION = a.ppc_nan_propagation
     build = None
     if a.build:
         build = game_builds.by_name(a.build)
