@@ -42,12 +42,6 @@ git -C decomp diff --stat
 
 Keep port-only edits.
 Drop or rework files that only belong on Abood's mirror when the nsmbu fork is the source of truth.
-When `include/` changed, refresh extracted names.
-
-```bash
-python3 recomp/names.py
-```
-
 5. Run the catalog test.
 
 ```bash
@@ -60,7 +54,7 @@ Add that date heading at the top when it is missing.
 Record decomp sync notes only there.
 Commit inside `decomp` and bump the parent gitlink only when the user asks.
 
-Done when the diff is ready for review and `recomp/headers_names.txt` matches any `include/` update you kept.
+Done when the diff is ready for review.
 
 ## Presets and remotes
 

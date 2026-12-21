@@ -15,7 +15,6 @@ out/
 __pycache__/
 node_modules/
 filelist.txt
-recomp/headers_names.txt
 extract.log
 .DS_Store
 /ref/

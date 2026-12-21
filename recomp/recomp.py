@@ -65,7 +65,6 @@ import singleflow
 import crlive
 import leaflocal
 import rawstore
-import names
 
 class _Output(io.StringIO):
     """An output file that is written only when its text changed: a run on the same game and tools leaves
@@ -484,7 +483,7 @@ class Recompiler:
                 return "PPC_LOOP(); goto L_%08X;" % tgt
             return "goto L_%08X;" % tgt
         if tgt in self.entries:
-            return "MUSTTAIL return f_%08X(c);%s" % (self.sym(tgt), self.callee(tgt))
+            return "MUSTTAIL return f_%08X(c);" % self.sym(tgt)
         return "c->pc = 0x%08Xu; MUSTTAIL return ppc_dispatch(c);" % tgt
 
     def call(self, addr, tgt):
@@ -495,7 +494,7 @@ class Recompiler:
         if addr in self.p.undef_calls:
             return "ppc_unimplemented(c, 0x%08Xu, 0); /* call to undefined symbol */" % addr
         if tgt in self.entries:
-            return "f_%08X(c);%s" % (self.sym(tgt), self.callee(tgt))
+            return "f_%08X(c);" % self.sym(tgt)
         return "c->pc = 0x%08Xu; ppc_dispatch(c);" % tgt
 
     def ret(self):
@@ -513,8 +512,8 @@ class Recompiler:
                     self.labels.add(slot)
                     cases.append("case 0x%08Xu: goto L_%08X;" % (slot, slot))
                 elif fn is not None:
-                    cases.append("case 0x%08Xu: c->pc = 0x%08Xu; MUSTTAIL return f_%08X(c);%s" % (
-                        slot, slot, self.sym(fn), self.callee(fn)))
+                    cases.append("case 0x%08Xu: c->pc = 0x%08Xu; MUSTTAIL return f_%08X(c);" % (
+                        slot, slot, self.sym(fn)))
             back = any(self.cur_start <= base + 4 * i <= addr for i in range(count))
             return "%sswitch (c->ctr) { %s } c->pc = c->ctr; MUSTTAIL return ppc_dispatch(c);" % (
                 "PPC_LOOP(); " if back else "", " ".join(cases))
@@ -539,11 +538,6 @@ class Recompiler:
         except ValueError:
             pass
         return addr | 0x80000000
-
-    def callee(self, addr):
-        """The comment for a call site: the callee's name from headers_names.txt."""
-        label = self.names.get(self.sym(addr))
-        return " /* %s */" % label if label else ""
 
     def imp_name(self, slot):
         lib, name, kind = self.imports[slot]
@@ -712,9 +706,6 @@ class Recompiler:
         canon = self.sym(start)
         fname = "f_%08X_orig" % canon if hooked else "f_%08X" % canon
         out = []
-        label = self.names.get(canon)
-        if label:
-            out.append("/* %s */" % label)
         if hooked:
             out.append("void f_%08X(Cpu* __restrict c) { hook_%08X(c); }\n" % (canon, canon))
         out += ["void %s(Cpu* __restrict c) {" % fname, "    PPC_ENTER(0x%08Xu);" % start]
@@ -757,8 +748,8 @@ class Recompiler:
         if self.cur_end < self.p.text_hi:
             nxt = self.sym(self.cur_end)
             fname_nxt = "f_%08X_orig" if self.cur_end in self.hooks else "f_%08X"
-            out.append("    %sMUSTTAIL return %s(c);%s" % (
-                tail_wb + " " if tail_wb else "", fname_nxt % nxt, self.callee(self.cur_end)))
+            out.append("    %sMUSTTAIL return %s(c);" % (
+                tail_wb + " " if tail_wb else "", fname_nxt % nxt))
         else:
             out.append("    ppc_unimplemented(c, 0x%08Xu, 0); /* fell off end of text */" % self.cur_end)
         out.append("}")
@@ -789,8 +780,6 @@ class Recompiler:
             self.build.name, len(self.sorted_entries), len(self.hooks), len(self.sites), self.jobs))
         for name, only in self.skipped_hooks:
             _log("recomp: hooks skipped: %s (only for the %s build)" % (name, only))
-        progress(0, 1, "loading names")
-        self.names = names.load()
         self.unhandled = collections.Counter()
         self.cr_stats = [0, 0]
         self.leaf_count = 0
@@ -893,10 +882,6 @@ class Recompiler:
     def write_headers(self, outdir):
         func_slots = sorted(s for s, (lib, name, kind) in self.imports.items() if kind == "f")
 
-        def comment(canon):
-            label = self.names.get(canon)
-            return " /* %s */" % label if label else ""
-
         if ppc2c.NAN_PROPAGATION:
             nan_src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ppc_nan.h")
             with _Output(os.path.join(outdir, "ppc_nan.h")) as nf:
@@ -908,10 +893,10 @@ class Recompiler:
                 "#define PPC_CR_CHECK 1\n" if CR_CHECK else "", gqr, nan))
             for e in self.sorted_entries:
                 canon = self.sym(e)
-                f.write("void f_%08X(Cpu* __restrict c);%s\n" % (canon, comment(canon)))
+                f.write("void f_%08X(Cpu* __restrict c);\n" % canon)
             f.write("\n/* hooked functions: hook_X is implemented in the runtime, f_X_orig is the game's code */\n")
             for e in sorted(self.sym(a) for a in self.hooks):
-                f.write("void f_%08X_orig(Cpu* __restrict c);%s\nvoid hook_%08X(Cpu* c);\n" % (e, comment(e), e))
+                f.write("void f_%08X_orig(Cpu* __restrict c);\nvoid hook_%08X(Cpu* c);\n" % (e, e))
             if self.decomp_kept:
                 f.write("\n/* decomp build: listed functions kept recompiled (table.c g_recomp_decomp_kept) */\n")
                 for a, _why in self.decomp_kept:
@@ -1002,8 +987,6 @@ class Recompiler:
                 for a, why in self.decomp_kept:
                     f.write("  decomp kept: %08X %s\n" % (a, why))
             f.write("functions: %d\nfiles: %d\nfixpoint rounds: %d\n" % (len(self.sorted_entries), nfiles, self.fixpoint_rounds))
-            f.write("functions with a name from nsmbu/headers: %d of %d\n" % (
-                sum(1 for e in self.sorted_entries if self.names.get(self.sym(e))), len(self.sorted_entries)))
             f.write("imports used: %d of %d\n" % (len(self.used_imports), len(self.imports)))
             f.write("CR writers: %d, %d with no live bit (liveness %s%s)\n" % (
                 self.cr_stats[0], self.cr_stats[1], "on" if CRLIVE else "off", ", check build" if CR_CHECK else ""))

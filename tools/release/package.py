@@ -46,7 +46,6 @@ TOOL_FILES = [
     "recomp/leaflocal.py",
     "recomp/singleflow.py",
     "recomp/builds.py",
-    "recomp/names.py",
 ]
 INSTALLER_FILES = [
     "installer/setup.py",

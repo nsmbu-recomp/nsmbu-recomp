@@ -48,9 +48,7 @@ Open one when the task is in that library.
 | `references/Sys` | Extra local checkout of Sys |
 | `vendor/Nintendo-File-Formats` | Nintendo file format notes |
 
-`recomp/names.py` extracts addresses and names from `decomp/include` into gitignored `recomp/headers_names.txt`.
-Run `python3 recomp/names.py` once after you clone or update the decomp submodule; `recomp.py` and `stubgen.py` read that file when present.
-Refresh the file after a headers change with the same command.
+Search `decomp/include` directly for the address or the name.
 
 ## Read a name out of a header
 
@@ -81,7 +79,6 @@ A nested `class` in the file adds to the scope: in `decomp/include/scene/Scene.h
 | Site | Shape | Example | Source of the shape |
 | --- | --- | --- | --- |
 | Generated C | `f_XXXXXXXX`, 8 uppercase hex digits | `f_02994164` | `recomp/recomp.py` names every function by its canonical address |
-| Generated C comments | the header name in a `/* ... */` comment | `/* Scene::setNextScene */` | `recomp/names.py` builds `headers_names.txt` from `decomp/include`; `recomp.py` writes the name above the definition, next to the prototype in `funcs.h`, and at every call site of a named function |
 | `recomp/hooks.txt` | `XXXXXXXX` for a function entry, `@XXXXXXXX` for an instruction site | `@022A79C4` | the recompiler reads this file |
 | A hooked function | `hook_XXXXXXXX` in the runtime, `f_XXXXXXXX_orig` for the game code | `hook_02994164` | `f_` plus the same digits |
 | Runtime code and data | `GC(0xXXXXXXXX)` for code, `GD(0xXXXXXXXX)` for data | `GC(0x02994164)` | [runtime/include/guest_addr.h](../../runtime/include/guest_addr.h) |
@@ -97,13 +94,6 @@ Keep the canonical USA address inside `GC` and `GD`, and give the constant a nam
 
    ```sh
    grep -rn "0x02994164" decomp/include
-   ```
-
-   Without a checkout, generate or search the local extract:
-
-   ```sh
-   python3 recomp/names.py
-   grep "02994164" recomp/headers_names.txt
    ```
 
 2. Read the class and the symbol from the hit.

@@ -33,7 +33,6 @@ class ResourceIdentityTests(unittest.TestCase):
             if (root / name).is_file():
                 self.assertIn(name, bundled)
         self.assertFalse([name for name in bundled if Path(name).name.startswith("test_")])
-        self.assertNotIn("recomp/headers_names.txt", bundled)
         self.assertNotIn("recomp/android_fixture.py", bundled)
         self.assertFalse([name for name in bundled if name.startswith(("tools/guestmod/", "tools/story_mods/"))])
         fixtures = {path.relative_to(root).as_posix() for path in source_files(root, True)}

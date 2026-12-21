@@ -24,7 +24,6 @@ Use the `decompile` skill's `references/decomp-tools.md` when you need an assert
 1. Resolve the address, the symbol, the parameters, and the mode.
    An address is `0x` plus eight hex digits.
    Read the neighbors already in `decomp`.
-   Read `recomp/headers_names.txt` when that file exists.
    List the function with `python3 tools/rpx/ppcdis.py ADDR COUNT`.
    Raise `COUNT` until the listing shows the last instruction.
    Pass an RPX path only for a dump other than the `game/active` choice.
