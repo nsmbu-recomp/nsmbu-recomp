@@ -585,11 +585,11 @@ class Recompiler:
         for a in range(start, end, 4):
             w = self.p.word(a)
             op, rd, ra = w >> 26, (w >> 21) & 31, (w >> 16) & 31
-            if op == 37 and rd == 1 and ra == 1:  # stwu r1, d(r1): a frame is pushed
+            if op == 37 and rd == 1 and ra == 1:
                 push = True
             if (op == 14 and rd == 1 and ra == 1 and not w & 0x8000) or (op == 32 and rd == 1 and ra == 1):
-                pop = True  # addi r1, r1, +d / lwz r1, d(r1): and popped again
-            if op == 31 and rd == 1 and ra == 1 and ((w >> 1) & 0x3FF) == 183:  # stwux r1, r1, rB
+                pop = True
+            if op == 31 and rd == 1 and ra == 1 and ((w >> 1) & 0x3FF) == 183:
                 push = True
             try:
                 st = translate(a, w, self)
@@ -600,7 +600,6 @@ class Recompiler:
             targets.update(int(t, 16) for t in _TAIL_RE.findall(st))
         if end < self.p.text_hi:
             targets.add(end)
-        # the frame helpers that push or pop the caller's frame have only one of the two
         return start, push and pop, assigns, targets
 
     def single_dataflow(self, start, end):
@@ -636,7 +635,7 @@ class Recompiler:
             """a call whose callee restores f14-f31: not a register save/restore helper or a hook"""
             a = start + 4 * i
             if (w >> 26) == 19:
-                return True  # indirect: the calling convention
+                return True
             if a in self.p.import_calls or a in self.p.undef_calls:
                 return True
             t = (sext(w & 0x03FFFFFC, 26) + (0 if w & 2 else a)) & 0xFFFFFFFF if (w >> 26) == 18 else \
@@ -709,9 +708,6 @@ class Recompiler:
         if interior:
             icases = []
             for slot, label in sorted(interior):
-                # Prefer the slot instruction (usually `b label`) when it lives in this
-                # body so out-of-function labels still re-enter correctly. Fall back to
-                # the branch target when only that label is local (classic switch cases).
                 if self.cur_start <= slot < self.cur_end:
                     icases.append("case 0x%08Xu: goto L_%08X;" % (slot, slot))
                 elif self.cur_start <= label < self.cur_end:

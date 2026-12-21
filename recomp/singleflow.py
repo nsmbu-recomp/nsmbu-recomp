@@ -181,7 +181,7 @@ class Func:
         for i, w in enumerate(self.words):
             a = start + 4 * i
             op, lk = w >> 26, w & 1
-            nxt = [i + 1]  # (i + 1 == n: off the end, into the next function)
+            nxt = [i + 1]
             self.writes |= _fp_written(w)
             if op in (16, 18):
                 t = (_sext(w & 0x03FFFFFC, 26) if op == 18 else _sext(w & 0xFFFC, 16)) + (0 if w & 2 else a)
@@ -221,11 +221,10 @@ class Func:
                     if xo == 16:
                         self.exits[i] = ("return", None)
                     else:
-                        self.exits[i] = ("ijump", None)  # anything left by the table's cases jumps away
+                        self.exits[i] = ("ijump", None)
                     self.succ.append(out)
             else:
                 self.succ.append(nxt)
-        # control can run off the end into the next function
         self.falls = n > 0 and n in self.succ[n - 1]
         for i in range(n):
             if n in self.succ[i]:
@@ -262,7 +261,6 @@ class Solver:
             if f.falls and f.end in self.funcs:
                 self.funcs[f.end].callers.add(s)
         self.helpers = set(rc.saved_clobbers)
-        # halves a helper (and whatever it falls or jumps into) may write
         self.helper_writes = {}
         open_ = set(rc.p.addr_taken) | {rc.p.entry} | set(rc.hooks) | runtime_addresses()
         self.entry = {s: (0 if s in open_ or not f.callers else TOP) for s, f in self.funcs.items()}
@@ -295,7 +293,7 @@ class Solver:
             return (state & SAVED) | (self.ret.get(t, 0) & VOLATILE)
         if kind in ("import", "indirect"):
             return state & SAVED
-        return 0  # hook, unknown
+        return 0
 
     def run(self, f, entry):
         """forward dataflow over f from `entry`: the state before each instruction, the states at its

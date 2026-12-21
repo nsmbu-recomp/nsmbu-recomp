@@ -17,7 +17,7 @@ instructions and instruction-level hooks.
 import re
 
 ALL = 0xFFFFFFFF
-NONVOLATILE = 0x000FFF00  # cr2, cr3, cr4 (bits 8-19)
+NONVOLATILE = 0x000FFF00
 CR1_EQ = 1 << 6
 
 _WRITER = re.compile(r"\b(cr_set_s|cr_set_u|cr_set_f)\(c, (\d+), (.*?)\);|\bcr0_rc\(c, (.*?)\);")
@@ -34,43 +34,43 @@ def effects(addr, w, s):
     reads = kills = 0
     if "ppc_unimplemented" in s or "ppc_trap" in s:
         reads = ALL
-    if op == 16:  # bc
+    if op == 16:
         bo, bi = (w >> 21) & 31, (w >> 16) & 31
         if not bo & 0x10:
             reads |= 1 << bi
     elif op == 19:
         xo = (w >> 1) & 0x3FF
         d, a, b = (w >> 21) & 31, (w >> 16) & 31, (w >> 11) & 31
-        if xo in (16, 528):  # bclr / bcctr
+        if xo in (16, 528):
             if not d & 0x10:
                 reads |= 1 << a
-        elif xo in (257, 449, 193, 225, 33, 289, 129, 417):  # cr logical
+        elif xo in (257, 449, 193, 225, 33, 289, 129, 417):
             reads |= (1 << a) | (1 << b)
             kills |= 1 << d
-        elif xo == 0:  # mcrf
+        elif xo == 0:
             reads |= field_bits(a >> 2)
             kills |= field_bits(d >> 2)
     elif op == 31:
         xo = (w >> 1) & 0x3FF
         d = (w >> 21) & 31
-        if xo == 19:  # mfcr
+        if xo == 19:
             reads = ALL
-        elif xo == 144:  # mtcrf
+        elif xo == 144:
             fxm = (w >> 12) & 0xFF
             for i in range(8):
                 if fxm & (0x80 >> i):
                     kills |= field_bits(i)
-        elif xo == 512:  # mcrxr
+        elif xo == 512:
             kills |= field_bits(d >> 2)
-        elif xo == 150:  # stwcx.
+        elif xo == 150:
             kills |= field_bits(0)
-        elif xo == 4:  # tw
+        elif xo == 4:
             reads = ALL
-    elif op == 63 and ((w >> 1) & 0x3FF) == 64:  # mcrfs
+    elif op == 63 and ((w >> 1) & 0x3FF) == 64:
         kills |= field_bits(((w >> 21) & 31) >> 2)
-    elif op in (3, 17):  # twi, sc
+    elif op in (3, 17):
         reads = ALL
-    if "c->cr[4] = c->cr[5] = c->cr[6] = c->cr[7] = 0;" in s:  # FP record form
+    if "c->cr[4] = c->cr[5] = c->cr[6] = c->cr[7] = 0;" in s:
         kills |= field_bits(1)
     m = _WRITER.search(s)
     field = None
@@ -93,9 +93,9 @@ def analyze(insns, cur_start, cur_end, jump_tables, branch_target, sites):
         reads[i], kills[i], fields[i] = r, k, f
         op = w >> 26
         nxt = [i + 1] if i + 1 < n else []
-        ex = 0 if i + 1 < n else ALL  # falling off the chunk continues in the next one
+        ex = 0 if i + 1 < n else ALL
         targets = []
-        if op == 18 or op == 16:  # b, bc
+        if op == 18 or op == 16:
             conditional = op == 16 and ((w >> 21) & 0x14) != 0x14
             if w & 1:
                 is_call[i] = True
@@ -104,21 +104,21 @@ def analyze(insns, cur_start, cur_end, jump_tables, branch_target, sites):
                 inside = t is not None and cur_start <= t < cur_end and t in index
                 if inside:
                     targets.append(index[t])
-                taken = 0 if inside else ALL  # out of the chunk: a tail call or another chunk
+                taken = 0 if inside else ALL
                 if conditional:
                     ex |= taken
                 else:
                     nxt, ex = [], taken
-        elif op == 19 and ((w >> 1) & 0x3FF) in (16, 528):  # bclr, bcctr
+        elif op == 19 and ((w >> 1) & 0x3FF) in (16, 528):
             xo = (w >> 1) & 0x3FF
             conditional = ((w >> 21) & 0x14) != 0x14
             if w & 1:
                 is_call[i] = True
             else:
                 if xo == 16:
-                    taken = NONVOLATILE  # return
+                    taken = NONVOLATILE
                 else:
-                    taken = ALL  # indirect jump: jump-table cases inside the chunk, or dispatch
+                    taken = ALL
                     jt = jump_tables.get(a)
                     if jt:
                         base, count = jt

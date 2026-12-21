@@ -123,8 +123,6 @@ def align_functions(canon, other, bodies_c, bodies_o):
     if len(anchors) < n // 8:
         raise Mismatch("only %d of %d functions have a body unique to both builds: too few to tie "
                        "the two together" % (len(anchors), n))
-    # Keep the longest increasing subsequence of other-build indices so a few relocated unique
-    # bodies (base disc vs 1.3.0) do not abort the whole map.
     prev = [-1] * len(anchors)
     tails_val, tails_pos = [], []
     for i, (_, j) in enumerate(anchors):
@@ -161,9 +159,6 @@ def align_functions(canon, other, bodies_c, bodies_o):
             continue
         usa_idx = list(range(i0 + 1, i1))
         other_idx = list(range(j0 + 1, j1))
-        # LCS on digests so identical bodies line up; leftover USA slots pair in order with
-        # leftover other slots (differing bodies); leftover other-only slots are inserts;
-        # leftover USA-only slots are absent in the other build (pair to the next anchor).
         a = [dc[i] for i in usa_idx]
         b = [do[j] for j in other_idx]
         lcs = _lcs_index_pairs(a, b)
@@ -175,7 +170,6 @@ def align_functions(canon, other, bodies_c, bodies_o):
         rest_o = [other_idx[v] for v in range(len(other_idx)) if v not in used_o]
         for u, o in zip(rest_u, rest_o):
             pair[u] = o
-        # USA functions with no partner in this gap are absent in the other build.
 
     missing = [i for i, j in enumerate(pair) if j < 0]
     if missing and len(missing) > n // 20:
@@ -189,7 +183,6 @@ def _lcs_index_pairs(a, b):
     na, nb = len(a), len(b)
     if na == 0 or nb == 0:
         return []
-    # For typical short gaps this is fine; long equal-length gaps use the O(n*m) DP.
     dp = [[0] * (nb + 1) for _ in range(na + 1)]
     for i in range(na - 1, -1, -1):
         ai = a[i]
@@ -223,7 +216,6 @@ def derive(canon, other):
     paired = [i for i in range(n) if pair[i] >= 0]
     missing = [i for i in range(n) if pair[i] < 0]
     differs = [i for i in paired if bodies_c[i] != bodies_o[pair[i]]]
-    # Only one USA function may claim each other function; keep the first.
     seen_other = {}
     unique_paired = []
     for i in paired:
@@ -304,8 +296,6 @@ def derive(canon, other):
         differing.append([canon.entries[i], canon.ends[i] - canon.entries[i],
                           other.entries[j], other.ends[j] - other.entries[j]])
     for i in missing:
-        # Absent in the other build: keep a code entry so the piecewise map jumps, and mark the
-        # whole USA function as changed so instruction hooks are refused.
         mapped = code(canon.entries[i])
         differing.append([canon.entries[i], canon.ends[i] - canon.entries[i], mapped, 0])
     differing.sort(key=lambda row: row[0])

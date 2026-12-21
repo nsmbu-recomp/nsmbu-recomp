@@ -24,8 +24,6 @@ import re
 
 import ppc2c
 
-# NSMBU_RECOMP_LEAF_POISON=1: a checking build; at each return the scratch registers the function
-# used get garbage, so a caller that relied on one would break visibly
 POISON = os.environ.get("NSMBU_RECOMP_LEAF_POISON", "0") == "1"
 
 _R = re.compile(r"c->r\[(\d+)\]")
@@ -45,7 +43,7 @@ _CR0_RC = re.compile(r"\bcr0_rc(_m)?\(c, ")
 _CR_READ = re.compile(r"\bppc_cr_read\(c, (\d+), ")
 _CR_LEFT = re.compile(r"c->cr\b|\bppc_mfcr\b|\bppc_mtcrf\b|\bppc_stwcx\b|\bcr_set_|\bcr0_rc|\bppc_cr_read\(")
 _CR_LOCAL = re.compile(r"\bcr(\d+)\b")
-RET_CR = set(range(8, 20))  # cr2-cr4
+RET_CR = set(range(8, 20))
 
 
 def _field_ptrs(f):
@@ -75,7 +73,6 @@ def localize_cr(stmts):
 
 RET_GPR = {1, 2, 3, 4, 13} | set(range(14, 32))
 RET_FPR = {1, 2} | set(range(14, 32))
-# Whole-register ids (GPR n, FPR as 32+n) that EABI treats as callee-saved.
 CALLEE_SAVED = {1} | set(range(14, 32)) | {32 + n for n in range(14, 32)}
 
 
@@ -101,8 +98,6 @@ def transform(stmts):
     localized = localize_cr(out)
     if localized:
         out, crs = localized
-    # every register the function uses is written back where callers may see it (written or not:
-    # no reliance on spotting each assignment form in the C)
     gw, fw = gprs, fprs
     prologue = []
     if crs:
@@ -126,8 +121,6 @@ def transform(stmts):
 
     ret_wb = wb(gw & RET_GPR, fw & RET_FPR, crs & RET_CR)
     if POISON:
-        # only registers the function changes: a register it merely reads keeps its value in the
-        # struct, as on the hardware
         text = "\n".join(out)
         g_set = {n for n in gprs if re.search(r"\br%d\s*(=[^=]|\|=|&=|\^=|\+=|-=|<<=|>>=)" % n, text)}
         f_set = {n for n in fprs if re.search(r"(\bf%d_[01]\s*=[^=]|&f%d_[01])" % (n, n), text)}
@@ -139,23 +132,6 @@ def transform(stmts):
     return prologue, out, all_wb
 
 
-# The same locals in a function that calls others. Before each call the registers the function
-# assigned since the last sync go back to the Cpu struct. Callee-saved registers that will be
-# reloaded after the call are written too, even when not dirty: a callee may leave its own value
-# in that slot (ActorMgr leaves list offset 0x38 in r31), and a reload would then adopt it.
-# Volatile registers are written only when dirty — writing a stale local over the struct breaks
-# boot when a later path still needs the callee's return value. A later return, tail call or
-# loop-head sync also stores dirty registers. After the call, a register is read again only when
-# it is live (NSMBU_RECOMP_NONLEAF_LIVE=0 reads every used register again). r0, r11 and r12 are
-# still tracked as dirty locals between calls like any other register, and they are written
-# before a call when dirty. One float half does not stand in for the other: a store writes only
-# the half that changed. The callee-saved registers (r1, r14-r31, f14-f31) are read again when
-# they are live, although the PowerPC EABI has callees preserve them: a full save state may
-# replace a thread's registers while it waits inside a call, and the compiler's save/restore
-# helpers change them on purpose. Between calls the values stay in locals, so the C compiler can
-# keep them in host registers and drop the stores of values that are
-# overwritten before the next call or exit. Functions whose code passes the Cpu to anything else
-# keep the struct form.
 _NL_CALL = re.compile(r"(?<!MUSTTAIL return )\b(f_[0-9A-F]{8}(?:_orig)?|imp_\w+|ppc_dispatch|site_[0-9A-F]{8})\(c\);"
                       r"|\b(?:ppc_trap|ppc_unimplemented)\(c[^;]*\);")
 _C_USE = re.compile(r"\b(\w+)\(c\b")
@@ -369,7 +345,6 @@ def transform_nonleaf(stmts, addrs):
                 out_regs.add(_half_id(nreg, 1))
         return out_regs
 
-    # per statement: segments between calls (assignments), the calls, successors
     reads, kills, calls, succ = [], [], [], []
     for i, s in enumerate(out):
         rparts, kparts, pos, cs = [], [], 0, []
@@ -385,11 +360,9 @@ def transform_nonleaf(stmts, addrs):
         reads.append(rparts)
         kills.append(kparts)
         calls.append(cs)
-        nx = [i + 1] if i + 1 < n else []  # falling through (a superset after an unconditional jump: safe)
+        nx = [i + 1] if i + 1 < n else []
         nx += [index[int(t, 16)] for t in _GOTO.findall(s) if int(t, 16) in index]
         succ.append(nx)
-    # loop heads (targets of backward jumps): the edges entering them from before write back what is
-    # dirty, so registers set up before a loop are not written back again at each call inside it
     heads = {j for i in range(n) for j in succ[i] if j <= i}
     d_in = [None] * n
     d_in[0] = set()
@@ -402,13 +375,13 @@ def transform_nonleaf(stmts, addrs):
             if k < len(calls[i]):
                 d = set()
         for j in succ[i]:
-            arrive = set() if (j in heads and j > i) else d  # a forward edge into a loop head syncs
+            arrive = set() if (j in heads and j > i) else d
             if d_in[j] is None or not arrive <= d_in[j]:
                 d_in[j] = set(arrive) if d_in[j] is None else d_in[j] | arrive
                 work.append(j)
     for i in range(n):
         if d_in[i] is None:
-            d_in[i] = every_half()  # not reached by the analysis (cannot happen): write back everything
+            d_in[i] = every_half()
 
     def for_return(regs):
         out_regs = {r for r in regs if r < 32 and r in RET_GPR}
@@ -463,10 +436,7 @@ def transform_nonleaf(stmts, addrs):
             d |= kills[i][k]
             pieces.append(s[pos:m.start()])
             live = live_after[i][k]
-            # reload_regs uses whole FPR ids (32+n); dirty d and wb() use half-ids.
             reload_regs = set(fn_used if not live_on else _wholes(live))
-            # Locals are truth for dirty regs. For callee-saved reloads, also write even when
-            # clean so a callee's leftover value cannot poison the reload (r31 = 0x38 case).
             wb_regs = set(d) | _wholes_to_halves(reload_regs & CALLEE_SAVED)
             if live_on:
                 reloads_written += len(reload_regs)
@@ -488,7 +458,6 @@ def transform_nonleaf(stmts, addrs):
             d = set()
         pieces.append(s[pos:])
         s = "".join(pieces)
-        # forward jumps into a loop head write back first (see heads above)
         if "goto L_" in s:
             sync = wb(exit_dirty)
             if sync:
@@ -505,7 +474,6 @@ def transform_nonleaf(stmts, addrs):
             if uses_ctr and has_tail:
                 all_wb = (all_wb + " c->ctr = ctr;").strip()
             if POISON and has_ret:
-                # checking build: the volatile registers this function sets get garbage at its returns
                 g_set = {r for r in exit_dirty if r < 32 and r not in RET_GPR}
                 f_set = {(h - 32) // 2 for h in exit_dirty if h >= 32 and (h - 32) // 2 not in RET_FPR}
                 ret_wb = (ret_wb + " " + " ".join(["c->r[%d] = 0xDEADBEEFu;" % r for r in sorted(g_set)] +

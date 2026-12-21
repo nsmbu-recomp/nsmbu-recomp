@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: MPL-2.0
 """Unit tests for rawstore.py (lfs -> stfs copies store the loaded word): python3 test_rawstore.py
 
 Which stores take the raw path (and which must not), checked on ppc2c statements: the real
@@ -26,23 +25,23 @@ class Ctx:
         return "f_%08X(c);" % target
 
 
-def lfs(d, a, off):   # lfs fD, off(rA)
+def lfs(d, a, off):
     return (48 << 26) | (d << 21) | (a << 16) | (off & 0xFFFF)
 
 
-def stfs(s, a, off):  # stfs fS, off(rA)
+def stfs(s, a, off):
     return (52 << 26) | (s << 21) | (a << 16) | (off & 0xFFFF)
 
 
-def fadds(d, a, b):   # fadds fD, fA, fB
+def fadds(d, a, b):
     return (59 << 26) | (d << 21) | (a << 16) | (b << 11) | (21 << 1)
 
 
-def fadd(d, a, b):    # fadd fD, fA, fB (double: not a single result)
+def fadd(d, a, b):
     return (63 << 26) | (d << 21) | (a << 16) | (b << 11) | (21 << 1)
 
 
-def fmr(d, b):        # fmr fD, fB
+def fmr(d, b):
     return (63 << 26) | (d << 21) | (b << 11) | (72 << 1)
 
 
@@ -67,7 +66,7 @@ def run(words, labels=(), sites=()):
     body = []
     for i, w in enumerate(words):
         a = 0x02000000 + 4 * i
-        s = "f_%08X(c);" % (a + 0x100) if w >> 26 == 18 else ppc2c.translate(a, w, ctx)  # bl: a call statement
+        s = "f_%08X(c);" % (a + 0x100) if w >> 26 == 18 else ppc2c.translate(a, w, ctx)
         body.append((a, w, s))
     out, raws = rawstore.transform(body, {0x02000000 + 4 * i for i in labels}, {0x02000000 + 4 * i for i in sites})
     return [s for _, _, s in out], raws
@@ -107,7 +106,7 @@ class RawStore(unittest.TestCase):
         self.assertEqual(kinds(st), "--P")
         st, _ = run([lfs(1, 3, 8), fmr(1, 2), stfs(1, 4, 0)])
         self.assertEqual(kinds(st), "--P")
-        st, _ = run([lfs(1, 3, 8), lfs(1, 3, 12), stfs(1, 4, 0)])  # the second load is stored
+        st, _ = run([lfs(1, 3, 8), lfs(1, 3, 12), stfs(1, 4, 0)])
         self.assertEqual(kinds(st), "-LR")
         self.assertIn("0x0000000Cu", st[1])
 
@@ -128,11 +127,11 @@ class RawStore(unittest.TestCase):
         self.assertEqual(kinds(st), "--P")
 
     def test_paired_single(self):
-        st, _ = run([psq_l(1, 3, 8), stfs(1, 4, 0)])      # psq_l: never a raw source
+        st, _ = run([psq_l(1, 3, 8), stfs(1, 4, 0)])
         self.assertEqual(kinds(st), "-P")
         st, _ = run([lfs(1, 3, 8), psq_l(1, 3, 16), stfs(1, 4, 0)])
         self.assertEqual(kinds(st), "--P")
-        st, _ = run([lfs(1, 3, 8), psq_st(1, 4, 0)])      # psq_st: never a raw store
+        st, _ = run([lfs(1, 3, 8), psq_st(1, 4, 0)])
         self.assertEqual(kinds(st), "--")
         self.assertIn("psq_store(c, 1,", st[1])
 
@@ -141,7 +140,7 @@ class RawStore(unittest.TestCase):
         self.assertEqual(kinds(st), "-S")
         st, _ = run([frsp(1, 2), stfs(1, 4, 0)])
         self.assertEqual(kinds(st), "-S")
-        st, _ = run([fadd(1, 2, 3), stfs(1, 4, 0)])       # a double result keeps the exact store
+        st, _ = run([fadd(1, 2, 3), stfs(1, 4, 0)])
         self.assertEqual(kinds(st), "-P")
         st, _ = run([fadds(1, 2, 3), fmr(1, 2), stfs(1, 4, 0)])
         self.assertEqual(kinds(st), "--P")

@@ -348,8 +348,6 @@ def read_hooks(paths, build):
             try:
                 mapped = build.code(canon)
             except ValueError:
-                # Interior of a differently compiled function: keep the piecewise address so the
-                # recompiler can skip or error with a useful location.
                 mapped = build._code.apply(canon)
             entries.append((site, canon, mapped, where, same, word))
     return entries, skipped

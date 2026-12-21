@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: MPL-2.0
 """Bit-exact lfs / stfs float loads and stores (ppc.h): python3 test_ppc_f32_exact.py
 
 Builds runtime/tools/ppc_f32_exact_test.c at -O0 and -O2 with the game code's floating-point flags and

@@ -102,8 +102,6 @@ class Nonleaf(unittest.TestCase):
         self.assertEqual(gpr_reloads(out[1]), {5})
 
     def test_call_writes_back_a_live_callee_saved_before_reload(self):
-        # ActorMgr leaves r31 = list offset 0x38 across a bctrl into actor execute. A later call
-        # that reloads live r31 without writing the local first would adopt that 0x38 as `this`.
         _, out, _ = self.nonleaf([
             "c->r[31] = c->r[3];",
             "f_02000000(c);",
@@ -116,7 +114,6 @@ class Nonleaf(unittest.TestCase):
         self.assertIn("r31 = c->r[31];", out[3].split("f_02000004(c);", 1)[1])
 
     def test_call_writes_back_a_live_fpr_with_half_ids(self):
-        # reload_regs is whole-FPR encoded; wb must expand to both halves of locals that exist.
         _, out, _ = self.nonleaf([
             "c->f[14].ps0 = c->f[1].ps0;",
             "f_02000000(c);",
@@ -131,8 +128,6 @@ class Nonleaf(unittest.TestCase):
         self.assertIn("f14_0 = c->f[14].ps0; f14_1 = c->f[14].ps1;", out[3].split("f_02000004(c);", 1)[1])
 
     def test_call_does_not_write_a_clean_volatile_before_reload(self):
-        # Writing a stale volatile local over the struct drops the callee's return value.
-        # r31 stays live across the second call so it is written; r3 is only reloaded.
         _, out, _ = self.nonleaf([
             "c->r[31] = c->r[3];",
             "f_02000000(c);",
@@ -204,7 +199,6 @@ class Nonleaf(unittest.TestCase):
         self.assertNotIn("f1_0 = f1_1 = __builtin_nan", out[0])
 
     def test_a_later_call_stores_only_the_float_half_it_wrote(self):
-        # Volatile f1: only the dirty half is written; clean ps1 is not (would need callee-saved).
         _, out, _ = self.nonleaf([
             "f_02000000(c);",
             "c->f[1].ps0 = c->f[2].ps0;",
@@ -216,7 +210,6 @@ class Nonleaf(unittest.TestCase):
         self.assertIn("f1_0 = c->f[1].ps0; f1_1 = c->f[1].ps1;", out[2])
 
     def test_callee_saved_fpr_reload_writes_both_halves(self):
-        # f14 is callee-saved: a live reload writes both halves even when only ps0 is dirty.
         _, out, _ = self.nonleaf([
             "f_02000000(c);",
             "c->f[14].ps0 = c->f[2].ps0;",

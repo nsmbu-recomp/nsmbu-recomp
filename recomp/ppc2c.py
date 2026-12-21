@@ -8,6 +8,86 @@ Semantics follow Cemu's interpreter (src/Cafe/HW/Espresso/Interpreter).
 """
 import os
 import sys
+from enum import IntEnum
+
+
+# Espresso instruction encoding and register-file dimensions.
+GPR_COUNT = 32
+FPR_COUNT = 32
+OPCODE_SHIFT = 26
+XO_SHIFT = 1
+XO10_MASK = 0x3FF
+XO9_MASK = 0x1FF
+XO5_MASK = 0x1F
+REGISTER_MASK = 0x1F
+IMMEDIATE16_MASK = 0xFFFF
+IMMEDIATE26_MASK = 0x03FFFFFC
+BRANCH_DISPLACEMENT16_MASK = 0xFFFC
+IMMEDIATE12_MASK = 0xFFF
+BRANCH_ABSOLUTE_BIT = 0x02
+INSTRUCTION_FLAG_BIT = 0x01
+WORD_MASK = 0xFFFFFFFF
+FPR_HALF_BITS = 2
+FPR_HALF_MASK = 0x3
+FIRST_CALLEE_SAVED_FPR = 14
+
+
+class Opcode(IntEnum):
+    ADDIC = 12
+    ADDIC_RECORD = 13
+    ADDI = 14
+    ADDIS = 15
+    BC = 16
+    SC = 17
+    B = 18
+    XL = 19
+    RLWIMI = 20
+    RLWINM = 21
+    RLWNM = 23
+    ORI = 24
+    ANDI_RECORD = 28
+    ANDIS_RECORD = 29
+    X = 31
+    LMW = 46
+    STMW = 47
+    LFS = 48
+    LFSU = 49
+    LFD = 50
+    LFDU = 51
+    STFS = 52
+    STFSU = 53
+    STFD = 54
+    STFDU = 55
+    PSQ_LOAD = 56
+    PSQ_LOAD_UPDATE = 57
+    PSQ_STORE = 60
+    PSQ_STORE_UPDATE = 61
+    FLOAT_SINGLE = 59
+    FLOAT_DOUBLE = 63
+    PAIRED_SINGLE = 4
+
+
+class Xo(IntEnum):
+    MCRF = 0
+    CRANDC = 129
+    CRORC = 417
+    CRNAND = 225
+    CRNOR = 33
+    CREQV = 289
+    BCLR = 16
+    LWARX = 20
+    MCRXR = 512
+    STWCX_RECORD = 150
+    ISYNC = 150
+    BCCTR = 528
+    LFSX = 535
+    LFSUX = 567
+    FRSP = 12
+    FMR = 72
+    FNEG = 40
+    FABS = 264
+    FNABS = 136
+    MCRFS = 64
 
 
 def sext16(v):
@@ -45,26 +125,18 @@ def pass_on(var):
     return os.environ.get(var, "0" if os.environ.get("NSMBU_RECOMP_PLAIN") == "1" else "1") != "0"
 
 
-# fmuls, fmadds and the ps_mul/ps_madd family round their multiplier operand to 25 mantissa bits
-# (round25, ppc.h), as the Wii U's FPU does: bit operations that move the value to an integer
-# register and back for every multiplication. A value that is already single precision (loaded by
-# lfs or psq_l, or the result of a single-precision instruction) has no bits below those, so round25
-# returns it unchanged. recomp.py follows which register halves hold such values through each
-# function (forward dataflow over its branches; the callee-saved f14-f31 survive calls) and the
-# translation leaves round25 out for them. NSMBU_RECOMP_SINGLE=0 turns it off;
-# NSMBU_RECOMP_SINGLE_CHECK=1 checks every operand left as it is at run time (ppc_single_check).
 SINGLE = pass_on("NSMBU_RECOMP_SINGLE")
 SINGLE_CHECK = os.environ.get("NSMBU_RECOMP_SINGLE_CHECK", "0") == "1"
-fp_state = 0  # bit 2n + half: register n's half (0 ps0, 1 ps1) holds a single-precision value
-cur_addr = 0  # the instruction being translated (for the check build)
-single_stats = [0, 0]  # multiplier operands: rounded, left as they are
-SAVED_FPRS = sum(3 << (2 * n) for n in range(14, 32))  # f14-f31, both halves
+fp_state = 0
+cur_addr = 0
+single_stats = [0, 0]
+SAVED_FPRS = sum(FPR_HALF_MASK << (FPR_HALF_BITS * n) for n in range(FIRST_CALLEE_SAVED_FPR, FPR_COUNT))
 
 
 def M(n, half):
     """the multiplier operand of a single-precision multiplication: register n, half 0 (ps0) or 1"""
     e = F0(n) if half == 0 else F1(n)
-    if SINGLE and fp_state >> (2 * n + half) & 1:
+    if SINGLE and fp_state >> (FPR_HALF_BITS * n + half) & 1:
         single_stats[1] += 1
         return "ppc_single_check(%s, 0x%08Xu)" % (e, cur_addr) if SINGLE_CHECK else e
     single_stats[0] += 1
@@ -74,63 +146,64 @@ def M(n, half):
 def fp_transfer(state, w, call_keeps_saved):
     """the single-precision halves after the instruction w, given those before it. A call keeps the
     callee-saved halves only when call_keeps_saved (ordinary callees restore f14-f31)."""
-    op = w >> 26
-    d, a, b, cc = (w >> 21) & 31, (w >> 16) & 31, (w >> 11) & 31, (w >> 6) & 31
-    k = lambda n, half: bool(state >> (2 * n + half) & 1)
+    op = w >> OPCODE_SHIFT
+    d, a, b, cc = (w >> 21) & REGISTER_MASK, (w >> 16) & REGISTER_MASK, (w >> 11) & REGISTER_MASK, (w >> 6) & REGISTER_MASK
+    k = lambda n, half: bool(state >> (FPR_HALF_BITS * n + half) & 1)
 
     def put(n, s0, s1):
-        m = 3 << (2 * n)
-        return (state & ~m) | (int(s0) << (2 * n)) | (int(s1) << (2 * n + 1))
+        shift = FPR_HALF_BITS * n
+        m = FPR_HALF_MASK << shift
+        return (state & ~m) | (int(s0) << shift) | (int(s1) << (shift + 1))
 
-    if (op in (16, 18) and w & 1) or (op == 19 and ((w >> 1) & 0x3FF) in (16, 528) and w & 1):
+    if (op in (Opcode.BC, Opcode.B) and w & INSTRUCTION_FLAG_BIT) or (op == Opcode.XL and ((w >> XO_SHIFT) & XO10_MASK) in (Xo.BCLR, Xo.BCCTR) and w & INSTRUCTION_FLAG_BIT):
         return state & SAVED_FPRS if call_keeps_saved else 0
-    if op in (48, 49, 56, 57):  # lfs lfsu psq_l psq_lu (both halves)
+    if op in (Opcode.LFS, Opcode.LFSU, Opcode.PSQ_LOAD, Opcode.PSQ_LOAD_UPDATE):
         return put(d, True, True)
-    if op in (50, 51):  # lfd lfdu (ps0 only)
+    if op in (Opcode.LFD, Opcode.LFDU):
         return put(d, False, k(d, 1))
-    if op == 59:  # single-precision arithmetic: both halves get the rounded result
+    if op == Opcode.FLOAT_SINGLE:
         return put(d, True, True)
-    if op == 31:
-        xo = (w >> 1) & 0x3FF
-        if xo in (535, 567):  # lfsx lfsux
+    if op == Opcode.X:
+        xo = (w >> XO_SHIFT) & XO10_MASK
+        if xo in (Xo.LFSX, Xo.LFSUX):
             return put(d, True, True)
-        if xo in (599, 631):  # lfdx lfdux
+        if xo in (599, 631):
             return put(d, False, k(d, 1))
         return state
-    if op == 63:  # double-precision forms write ps0 only
-        xo5 = (w >> 1) & 31
-        xo = (w >> 1) & 0x3FF
-        if xo5 == 23:  # fsel: one of its inputs
+    if op == Opcode.FLOAT_DOUBLE:
+        xo5 = (w >> XO_SHIFT) & XO5_MASK
+        xo = (w >> XO_SHIFT) & XO10_MASK
+        if xo5 == 23:
             return put(d, k(b, 0) and k(cc, 0), k(d, 1))
         if xo5 in (18, 20, 21, 22, 25, 26, 28, 29, 30, 31):
             return put(d, False, k(d, 1))
-        if xo in (0, 32, 64, 711, 134, 38, 70):  # compares, FPSCR moves: no register written
+        if xo in (0, 32, 64, 711, 134, 38, 70):
             return state
-        if xo == 12:  # frsp
+        if xo == Xo.FRSP:
             return put(d, True, True)
-        if xo in (72, 40, 264, 136):  # fmr fneg fabs fnabs: ps0 from frB
+        if xo in (72, 40, 264, 136):
             return put(d, k(b, 0), k(d, 1))
-        return put(d, False, k(d, 1))  # fctiw(z), mffs, anything else
-    if op == 4:  # paired singles
-        xo5 = (w >> 1) & 31
-        xo = (w >> 1) & 0x3FF
-        if xo5 == 10:  # ps_sum0: ps1 from frC
+        return put(d, False, k(d, 1))
+    if op == Opcode.PAIRED_SINGLE:
+        xo5 = (w >> XO_SHIFT) & XO5_MASK
+        xo = (w >> XO_SHIFT) & XO10_MASK
+        if xo5 == 10:
             return put(d, True, k(cc, 1))
-        if xo5 == 11:  # ps_sum1: ps0 from frC
+        if xo5 == 11:
             return put(d, k(cc, 0), True)
-        if xo5 == 23:  # ps_sel
+        if xo5 == 23:
             return put(d, k(b, 0) and k(cc, 0), k(b, 1) and k(cc, 1))
         if xo5 in (12, 13, 14, 15, 18, 20, 21, 24, 25, 26, 28, 29, 30, 31):
             return put(d, True, True)
-        if xo5 == 6:  # psq_lx psq_lux
+        if xo5 == 6:
             return put(d, True, True)
-        if xo5 == 7:  # psq_stx psq_stux
+        if xo5 == 7:
             return state
-        if xo in (0, 32, 64, 96, 1014):  # compares, dcbz_l
+        if xo in (0, 32, 64, 96, 1014):
             return state
-        if xo in (40, 72, 136, 264):  # ps_neg ps_mr ps_nabs ps_abs
+        if xo in (40, 72, 136, 264):
             return put(d, k(b, 0), k(b, 1))
-        if xo in (528, 560, 592, 624):  # ps_merge
+        if xo in (528, 560, 592, 624):
             src = {528: ((a, 0), (b, 0)), 560: ((a, 0), (b, 1)), 592: ((a, 1), (b, 0)), 624: ((a, 1), (b, 1))}[xo]
             return put(d, k(*src[0]), k(*src[1]))
         return put(d, False, False)
@@ -153,52 +226,51 @@ def cond_expr(bo, bi):
 
 
 def rc(w, dst_expr):
-    return " cr0_rc(c, %s);" % dst_expr if w & 1 else ""
+    return " cr0_rc(c, %s);" % dst_expr if w & INSTRUCTION_FLAG_BIT else ""
 
 
 def translate(addr, w, ctx):
     """Return C source for the instruction word `w` at `addr`."""
-    op = w >> 26
-    d = (w >> 21) & 31
-    a = (w >> 16) & 31
-    b = (w >> 11) & 31
-    cc = (w >> 6) & 31
-    simm = sext16(w & 0xFFFF)
-    uimm = w & 0xFFFF
+    op = w >> OPCODE_SHIFT
+    d = (w >> 21) & REGISTER_MASK
+    a = (w >> 16) & REGISTER_MASK
+    b = (w >> 11) & REGISTER_MASK
+    cc = (w >> 6) & REGISTER_MASK
+    simm = sext16(w & IMMEDIATE16_MASK)
+    uimm = w & IMMEDIATE16_MASK
 
     if addr in ctx.imm_override:
         value = ctx.imm_override[addr]
-        # instruction forms using a relocated immediate: addi/addis/lwz etc.
         simm = sext16(value)
         uimm = value
 
-    if op == 18:  # b / ba / bl / bla
-        tgt = (sext(w & 0x03FFFFFC, 26) + (0 if w & 2 else addr)) & 0xFFFFFFFF
-        if w & 1:
+    if op == Opcode.B:
+        tgt = (sext(w & IMMEDIATE26_MASK, 26) + (0 if w & BRANCH_ABSOLUTE_BIT else addr)) & WORD_MASK
+        if w & INSTRUCTION_FLAG_BIT:
             return "c->lr = 0x%08Xu; %s" % (addr + 4, ctx.call(addr, tgt))
         return ctx.branch(addr, tgt)
 
-    if op == 16:  # bc
+    if op == Opcode.BC:
         bo, bi = d, a
-        tgt = (sext(w & 0xFFFC, 16) + (0 if w & 2 else addr)) & 0xFFFFFFFF
+        tgt = (sext(w & BRANCH_DISPLACEMENT16_MASK, 16) + (0 if w & BRANCH_ABSOLUTE_BIT else addr)) & WORD_MASK
         pre = "" if bo & 0x04 else "c->ctr--; "
         cond = cond_expr(bo, bi)
-        if w & 1:
+        if w & INSTRUCTION_FLAG_BIT:
             body = "c->lr = 0x%08Xu; %s" % (addr + 4, ctx.call(addr, tgt))
         else:
             body = ctx.branch(addr, tgt)
         return pre + ("if (%s) { %s }" % (cond, body) if cond else body)
 
-    if op == 19:
-        xo = (w >> 1) & 0x3FF
-        if xo in (16, 528):  # bclr / bcctr
+    if op == Opcode.XL:
+        xo = (w >> XO_SHIFT) & XO10_MASK
+        if xo in (Xo.BCLR, Xo.BCCTR):
             bo, bi = d, a
-            if xo == 528 and not (bo & 0x04):
+            if xo == Xo.BCCTR and not (bo & 0x04):
                 raise Unhandled("bcctr with ctr decrement")
             pre = "" if bo & 0x04 else "c->ctr--; "
             cond = cond_expr(bo, bi)
             src = "c->lr" if xo == 16 else "c->ctr"
-            if w & 1:
+            if w & INSTRUCTION_FLAG_BIT:
                 body = "{ uint32_t t = %s; c->lr = 0x%08Xu; c->pc = t; ppc_dispatch(c); }" % (src, addr + 4)
             elif xo == 16:
                 body = ctx.ret()
@@ -208,41 +280,41 @@ def translate(addr, w, ctx):
         crop = {257: "&", 449: "|", 193: "^"}
         if xo in crop:
             return "c->cr[%d] = c->cr[%d] %s c->cr[%d];" % (d, a, crop[xo], b)
-        if xo == 225:  # crnand
+        if xo == Xo.CRNAND:
             return "c->cr[%d] = !(c->cr[%d] & c->cr[%d]);" % (d, a, b)
-        if xo == 33:  # crnor
+        if xo == Xo.CRNOR:
             return "c->cr[%d] = !(c->cr[%d] | c->cr[%d]);" % (d, a, b)
-        if xo == 289:  # creqv
+        if xo == Xo.CREQV:
             return "c->cr[%d] = !(c->cr[%d] ^ c->cr[%d]);" % (d, a, b)
-        if xo == 129:  # crandc
+        if xo == Xo.CRANDC:
             return "c->cr[%d] = c->cr[%d] & !c->cr[%d];" % (d, a, b)
-        if xo == 417:  # crorc
+        if xo == Xo.CRORC:
             return "c->cr[%d] = c->cr[%d] | !c->cr[%d];" % (d, a, b)
-        if xo == 0:  # mcrf
+        if xo == Xo.MCRF:
             fd, fs = d >> 2, a >> 2
             return "memmove(&c->cr[%d], &c->cr[%d], 4);" % (4 * fd, 4 * fs)
-        if xo == 150:  # isync: orders later loads after earlier ones (acquire on Espresso's lock idioms)
+        if xo == Xo.ISYNC:
             return "__atomic_thread_fence(__ATOMIC_ACQUIRE);"
         raise Unhandled("op19 xo=%d" % xo)
 
-    if op == 14:  # addi / li
-        return "%s = %s + 0x%08Xu;" % (R(d), ra0(a), simm & 0xFFFFFFFF)
-    if op == 15:  # addis / lis
-        return "%s = %s + 0x%08Xu;" % (R(d), ra0(a), (uimm << 16) & 0xFFFFFFFF)
-    if op in (12, 13):  # addic / addic.
+    if op == Opcode.ADDI:
+        return "%s = %s + 0x%08Xu;" % (R(d), ra0(a), simm & WORD_MASK)
+    if op == Opcode.ADDIS:
+        return "%s = %s + 0x%08Xu;" % (R(d), ra0(a), (uimm << 16) & WORD_MASK)
+    if op in (Opcode.ADDIC, Opcode.ADDIC_RECORD):
         s = "{ uint64_t t = (uint64_t)%s + 0x%08Xu; %s = (uint32_t)t; c->xer_ca = (uint8_t)(t >> 32); }" % (
-            R(a), simm & 0xFFFFFFFF, R(d))
-        return s + (" cr0_rc(c, %s);" % R(d) if op == 13 else "")
-    if op == 8:  # subfic
+            R(a), simm & WORD_MASK, R(d))
+        return s + (" cr0_rc(c, %s);" % R(d) if op == Opcode.ADDIC_RECORD else "")
+    if op == 8:
         return "{ uint64_t t = (uint64_t)(uint32_t)~%s + 0x%08Xu + 1; %s = (uint32_t)t; c->xer_ca = (uint8_t)(t >> 32); }" % (
-            R(a), simm & 0xFFFFFFFF, R(d))
-    if op == 7:  # mulli
+            R(a), simm & WORD_MASK, R(d))
+    if op == 7:
         return "%s = (uint32_t)((int32_t)%s * %d);" % (R(d), R(a), simm)
-    if op == 10:  # cmpli
+    if op == 10:
         return "cr_set_u(c, %d, %s, 0x%04Xu);" % (d >> 2, R(a), uimm)
-    if op == 11:  # cmpi
+    if op == 11:
         return "cr_set_s(c, %d, (int32_t)%s, %d);" % (d >> 2, R(a), simm)
-    if op == 24:  # ori
+    if op == Opcode.ORI:
         return ";" if (a == d == 0 and uimm == 0) else "%s = %s | 0x%04Xu;" % (R(a), R(d), uimm)
     if op == 25:
         return "%s = %s | 0x%08Xu;" % (R(a), R(d), uimm << 16)
@@ -250,20 +322,20 @@ def translate(addr, w, ctx):
         return "%s = %s ^ 0x%04Xu;" % (R(a), R(d), uimm)
     if op == 27:
         return "%s = %s ^ 0x%08Xu;" % (R(a), R(d), uimm << 16)
-    if op == 28:  # andi.
+    if op == Opcode.ANDI_RECORD:
         return "%s = %s & 0x%04Xu; cr0_rc(c, %s);" % (R(a), R(d), uimm, R(a))
-    if op == 29:  # andis.
+    if op == Opcode.ANDIS_RECORD:
         return "%s = %s & 0x%08Xu; cr0_rc(c, %s);" % (R(a), R(d), uimm << 16, R(a))
 
-    if op in (20, 21, 23):
-        sh, mb, me = b, cc, (w >> 1) & 31
+    if op in (Opcode.RLWIMI, Opcode.RLWINM, Opcode.RLWNM):
+        sh, mb, me = b, cc, (w >> XO_SHIFT) & XO5_MASK
         m = mask(mb, me)
-        if op == 21:  # rlwinm
+        if op == Opcode.RLWINM:
             rot = "rotl32(%s, %d)" % (R(d), sh) if sh else R(d)
             s = "%s = %s & 0x%08Xu;" % (R(a), rot, m)
-        elif op == 20:  # rlwimi
-            s = "%s = (rotl32(%s, %d) & 0x%08Xu) | (%s & 0x%08Xu);" % (R(a), R(d), sh, m, R(a), (~m) & 0xFFFFFFFF)
-        else:  # rlwnm
+        elif op == Opcode.RLWIMI:
+            s = "%s = (rotl32(%s, %d) & 0x%08Xu) | (%s & 0x%08Xu);" % (R(a), R(d), sh, m, R(a), (~m) & WORD_MASK)
+        else:
             s = "%s = rotl32(%s, %s & 31) & 0x%08Xu;" % (R(a), R(d), R(b), m)
         return s + rc(w, R(a))
 
@@ -273,36 +345,36 @@ def translate(addr, w, ctx):
         fn, cast = ld[op - 1 if upd else op]
         if upd:
             return "{ uint32_t ea = %s + 0x%08Xu; %s = %s%s(ea); %s = ea; }" % (
-                R(a), simm & 0xFFFFFFFF, R(d), cast, fn, R(a))
-        return "%s = %s%s(%s + 0x%08Xu);" % (R(d), cast, fn, ra0(a), simm & 0xFFFFFFFF)
+                R(a), simm & WORD_MASK, R(d), cast, fn, R(a))
+        return "%s = %s%s(%s + 0x%08Xu);" % (R(d), cast, fn, ra0(a), simm & WORD_MASK)
     st = {36: "st32", 38: "st8", 44: "st16"}
     if op in st or op in (37, 39, 45):
         upd = op in (37, 39, 45)
         fn = st[op - 1 if upd else op]
         if upd:
-            return "{ uint32_t ea = %s + 0x%08Xu; %s(ea, %s); %s = ea; }" % (R(a), simm & 0xFFFFFFFF, fn, R(d), R(a))
-        return "%s(%s + 0x%08Xu, %s);" % (fn, ra0(a), simm & 0xFFFFFFFF, R(d))
-    if op == 46:  # lmw
+            return "{ uint32_t ea = %s + 0x%08Xu; %s(ea, %s); %s = ea; }" % (R(a), simm & WORD_MASK, fn, R(d), R(a))
+        return "%s(%s + 0x%08Xu, %s);" % (fn, ra0(a), simm & WORD_MASK, R(d))
+    if op == Opcode.LMW:
         return "{ uint32_t ea = %s + 0x%08Xu; %s }" % (
-            ra0(a), simm & 0xFFFFFFFF, " ".join("%s = ld32(ea + %d);" % (R(r), 4 * (r - d)) for r in range(d, 32)))
-    if op == 47:  # stmw
+            ra0(a), simm & WORD_MASK, " ".join("%s = ld32(ea + %d);" % (R(r), 4 * (r - d)) for r in range(d, GPR_COUNT)))
+    if op == Opcode.STMW:
         return "{ uint32_t ea = %s + 0x%08Xu; %s }" % (
-            ra0(a), simm & 0xFFFFFFFF, " ".join("st32(ea + %d, %s);" % (4 * (r - d), R(r)) for r in range(d, 32)))
+            ra0(a), simm & WORD_MASK, " ".join("st32(ea + %d, %s);" % (4 * (r - d), R(r)) for r in range(d, GPR_COUNT)))
 
-    if op in (48, 49, 50, 51):  # lfs lfsu lfd lfdu
+    if op in (Opcode.LFS, Opcode.LFSU, Opcode.LFD, Opcode.LFDU):
         upd = op in (49, 51)
         single = op in (48, 49)
         base = R(a) if upd else ra0(a)
         load = ("{ double v = ldf32(ea); %s = v; %s = v; }" % (F0(d), F1(d))) if single else ("%s = ldf64(ea);" % F0(d))
-        return "{ uint32_t ea = %s + 0x%08Xu; %s%s }" % (base, simm & 0xFFFFFFFF, load, " %s = ea;" % R(a) if upd else "")
-    if op in (52, 53, 54, 55):  # stfs stfsu stfd stfdu
+        return "{ uint32_t ea = %s + 0x%08Xu; %s%s }" % (base, simm & WORD_MASK, load, " %s = ea;" % R(a) if upd else "")
+    if op in (Opcode.STFS, Opcode.STFSU, Opcode.STFD, Opcode.STFDU):
         upd = op in (53, 55)
         fn = "stf32" if op in (52, 53) else "stf64"
         base = R(a) if upd else ra0(a)
         return "{ uint32_t ea = %s + 0x%08Xu; %s(ea, %s);%s }" % (
-            base, simm & 0xFFFFFFFF, fn, F0(d), " %s = ea;" % R(a) if upd else "")
-    if op in (56, 57, 60, 61):  # psq_l psq_lu psq_st psq_stu
-        off = sext(w & 0xFFF, 12) & 0xFFFFFFFF
+            base, simm & WORD_MASK, fn, F0(d), " %s = ea;" % R(a) if upd else "")
+    if op in (Opcode.PSQ_LOAD, Opcode.PSQ_LOAD_UPDATE, Opcode.PSQ_STORE, Opcode.PSQ_STORE_UPDATE):
+        off = sext(w & IMMEDIATE12_MASK, 12) & WORD_MASK
         pw, pi = (w >> 15) & 1, (w >> 12) & 7
         upd = op in (57, 61)
         base = R(a) if upd else ra0(a)
@@ -310,18 +382,18 @@ def translate(addr, w, ctx):
         return "{ uint32_t ea = %s + 0x%08Xu; %s(c, %d, ea, %d, %d);%s }" % (
             base, off, fn, d, pw, pi, " %s = ea;" % R(a) if upd else "")
 
-    if op == 31:
+    if op == Opcode.X:
         return translate31(addr, w, ctx, d, a, b)
-    if op == 59:
+    if op == Opcode.FLOAT_SINGLE:
         return translate59(w, d, a, b, cc)
-    if op == 63:
+    if op == Opcode.FLOAT_DOUBLE:
         return translate63(w, d, a, b, cc)
-    if op == 4:
+    if op == Opcode.PAIRED_SINGLE:
         return translate4(w, d, a, b, cc)
-    if op == 3:  # twi
+    if op == 3:
         to = d
-        return trap_cond(to, R(a), "0x%08Xu" % (simm & 0xFFFFFFFF), addr)
-    if op == 17:  # sc
+        return trap_cond(to, R(a), "0x%08Xu" % (simm & WORD_MASK), addr)
+    if op == 17:
         return "ppc_unimplemented(c, 0x%08Xu, 0x%08Xu); /* sc */" % (addr, w)
     raise Unhandled("op=%d" % op)
 
@@ -341,92 +413,90 @@ def trap_cond(to, x, y, addr):
 
 
 def translate31(addr, w, ctx, d, a, b):
-    xo = (w >> 1) & 0x3FF
-    xo9 = (w >> 1) & 0x1FF
+    xo = (w >> XO_SHIFT) & XO10_MASK
+    xo9 = (w >> XO_SHIFT) & XO9_MASK
     oe = (w >> 10) & 1
     rD, rA, rB = R(d), R(a), R(b)
 
     def ov_add(x, y, res):
         return " { uint8_t o = (uint8_t)((~(%s ^ %s) & (%s ^ %s)) >> 31); c->xer_ov = o; c->xer_so |= o; }" % (x, y, x, res)
 
-    # XO-form arithmetic (9-bit XO with OE)
-    if xo9 == 266:  # add
+    if xo9 == 266:
         s = "%s = %s + %s;" % (rD, rA, rB)
         if oe:
             s = "{ uint32_t x = %s, y = %s, r = x + y; %s = r;%s }" % (rA, rB, rD, ov_add("x", "y", "r"))
         return s + rc(w, rD)
-    if xo9 == 40:  # subf
+    if xo9 == 40:
         s = "%s = %s - %s;" % (rD, rB, rA)
         if oe:
             s = "{ uint32_t x = ~%s, y = %s, r = y - %s; %s = r;%s }" % (rA, rB, rA, rD, ov_add("x", "y", "r"))
         return s + rc(w, rD)
-    if xo9 == 10:  # addc
+    if xo9 == 10:
         return "{ uint64_t t = (uint64_t)%s + %s; %s = (uint32_t)t; c->xer_ca = (uint8_t)(t >> 32); }%s" % (rA, rB, rD, rc(w, rD))
-    if xo9 == 138:  # adde
+    if xo9 == 138:
         return "{ uint64_t t = (uint64_t)%s + %s + c->xer_ca; %s = (uint32_t)t; c->xer_ca = (uint8_t)(t >> 32); }%s" % (rA, rB, rD, rc(w, rD))
-    if xo9 == 8:  # subfc
+    if xo9 == 8:
         return "{ uint64_t t = (uint64_t)(uint32_t)~%s + %s + 1; %s = (uint32_t)t; c->xer_ca = (uint8_t)(t >> 32); }%s" % (rA, rB, rD, rc(w, rD))
-    if xo9 == 136:  # subfe
+    if xo9 == 136:
         return "{ uint64_t t = (uint64_t)(uint32_t)~%s + %s + c->xer_ca; %s = (uint32_t)t; c->xer_ca = (uint8_t)(t >> 32); }%s" % (rA, rB, rD, rc(w, rD))
-    if xo9 == 234:  # addme
+    if xo9 == 234:
         return "{ uint64_t t = (uint64_t)%s + c->xer_ca + 0xFFFFFFFFu; %s = (uint32_t)t; c->xer_ca = (uint8_t)(t >> 32); }%s" % (rA, rD, rc(w, rD))
-    if xo9 == 202:  # addze
+    if xo9 == 202:
         return "{ uint64_t t = (uint64_t)%s + c->xer_ca; %s = (uint32_t)t; c->xer_ca = (uint8_t)(t >> 32); }%s" % (rA, rD, rc(w, rD))
-    if xo9 == 232:  # subfme
+    if xo9 == 232:
         return "{ uint64_t t = (uint64_t)(uint32_t)~%s + c->xer_ca + 0xFFFFFFFFu; %s = (uint32_t)t; c->xer_ca = (uint8_t)(t >> 32); }%s" % (rA, rD, rc(w, rD))
-    if xo9 == 200:  # subfze
+    if xo9 == 200:
         return "{ uint64_t t = (uint64_t)(uint32_t)~%s + c->xer_ca; %s = (uint32_t)t; c->xer_ca = (uint8_t)(t >> 32); }%s" % (rA, rD, rc(w, rD))
-    if xo9 == 104:  # neg
+    if xo9 == 104:
         s = "%s = (uint32_t)-(int32_t)%s;" % (rD, rA) if not oe else \
             "{ uint8_t o = %s == 0x80000000u; %s = 0u - %s; c->xer_ov = o; c->xer_so |= o; }" % (rA, rD, rA)
         return s + rc(w, rD)
-    if xo9 == 235:  # mullw
+    if xo9 == 235:
         s = "%s = (uint32_t)((int32_t)%s * (int32_t)%s);" % (rD, rA, rB)
         if oe:
             s = "{ int64_t t = (int64_t)(int32_t)%s * (int32_t)%s; %s = (uint32_t)t; uint8_t o = t != (int32_t)t; c->xer_ov = o; c->xer_so |= o; }" % (rA, rB, rD)
         return s + rc(w, rD)
-    if xo9 == 75:  # mulhw
+    if xo9 == 75:
         return "%s = (uint32_t)(((int64_t)(int32_t)%s * (int32_t)%s) >> 32);%s" % (rD, rA, rB, rc(w, rD))
-    if xo9 == 11:  # mulhwu
+    if xo9 == 11:
         return "%s = (uint32_t)(((uint64_t)%s * %s) >> 32);%s" % (rD, rA, rB, rc(w, rD))
-    if xo9 == 491:  # divw
+    if xo9 == 491:
         s = "%s = ppc_divw(%s, %s);" % (rD, rA, rB)
         if oe:
             s = "{ uint8_t o = %s == 0 || (%s == 0x80000000u && %s == 0xFFFFFFFFu); %s c->xer_ov = o; c->xer_so |= o; }" % (rB, rA, rB, s)
         return s + rc(w, rD)
-    if xo9 == 459:  # divwu
+    if xo9 == 459:
         s = "%s = ppc_divwu(%s, %s);" % (rD, rA, rB)
         if oe:
             s = "{ uint8_t o = %s == 0; %s c->xer_ov = o; c->xer_so |= o; }" % (rB, s)
         return s + rc(w, rD)
 
-    # X-form logical: rS = d
     rS = rD
     logic = {28: "%s & %s", 444: "%s | %s", 316: "%s ^ %s", 60: "%s & ~%s", 412: "%s | ~%s",
              476: "~(%s & %s)", 124: "~(%s | %s)", 284: "~(%s ^ %s)"}
     if xo in logic:
-        if xo == 444 and d == b:  # mr
+        if xo == 444 and d == b:
             return "%s = %s;%s" % (rA, rS, rc(w, rA))
         return "%s = %s;%s" % (rA, logic[xo] % (rS, rB), rc(w, rA))
-    if xo == 24:  # slw
+    if xo == 24:
         return "%s = (%s & 0x20) ? 0 : %s << (%s & 31);%s" % (rA, rB, rS, rB, rc(w, rA))
-    if xo == 536:  # srw
+    if xo == 536:
         return "%s = (%s & 0x20) ? 0 : %s >> (%s & 31);%s" % (rA, rB, rS, rB, rc(w, rA))
-    if xo == 792:  # sraw
+    if xo == 792:
         return ("{ uint32_t n = %s & 0x3F; int32_t s = (int32_t)%s; if (n > 31) { %s = (uint32_t)(s >> 31); c->xer_ca = s < 0; }"
                 " else { %s = (uint32_t)(s >> n); c->xer_ca = s < 0 && n && ((uint32_t)s << (32 - n)) != 0; } }%s") % (
             rB, rS, rA, rA, rc(w, rA))
-    if xo == 824:  # srawi
+    if xo == 824:
         sh = b
         if sh == 0:
             return "%s = %s; c->xer_ca = 0;%s" % (rA, rS, rc(w, rA))
         return "{ int32_t s = (int32_t)%s; c->xer_ca = s < 0 && (s & 0x%08X); %s = (uint32_t)(s >> %d); }%s" % (
             rS, (1 << sh) - 1, rA, sh, rc(w, rA))
-    if xo == 26:  # cntlzw
+    if xo == 26:
         return "%s = %s ? (uint32_t)__builtin_clz(%s) : 32;%s" % (rA, rS, rS, rc(w, rA))
-    if xo == 954:  # extsb
+    if xo == 954:
         return "%s = (uint32_t)(int32_t)(int8_t)%s;%s" % (rA, rS, rc(w, rA))
-    if xo == 922:  # extsh
+    if xo == 922:
         return "%s = (uint32_t)(int32_t)(int16_t)%s;%s" % (rA, rS, rc(w, rA))
 
     if xo == 0:
@@ -449,33 +519,33 @@ def translate31(addr, w, ctx, d, a, b):
         return "%s(%s, %s);" % (stx[xo], ea, rS)
     if xo in stux:
         return "{ uint32_t ea = %s + %s; %s(ea, %s); %s = ea; }" % (rA, rB, stx[stux[xo]], rS, rA)
-    if xo == 534:  # lwbrx
+    if xo == 534:
         return "%s = __builtin_bswap32(ld32(%s));" % (rD, ea)
-    if xo == 790:  # lhbrx
+    if xo == 790:
         return "%s = __builtin_bswap16(ld16(%s));" % (rD, ea)
-    if xo == 662:  # stwbrx
+    if xo == 662:
         return "st32(%s, __builtin_bswap32(%s));" % (ea, rS)
-    if xo == 918:  # sthbrx
+    if xo == 918:
         return "st16(%s, __builtin_bswap16((uint16_t)%s));" % (ea, rS)
-    if xo == 20:  # lwarx
+    if xo == Xo.LWARX:
         return "%s = ppc_lwarx(c, %s);" % (rD, ea)
-    if xo == 150:  # stwcx.
+    if xo == Xo.STWCX_RECORD:
         return "ppc_stwcx(c, %s, %s);" % (ea, rS)
-    if xo == 597:  # lswi
+    if xo == 597:
         n = b or 32
         stmts, r = [], d - 1
         for i in range(n):
             if i % 4 == 0:
-                r = (r + 1) & 31
+                r = (r + 1) & REGISTER_MASK
                 stmts.append("%s = 0;" % R(r))
             stmts.append("%s |= (uint32_t)ld8(ea + %d) << %d;" % (R(r), i, 24 - 8 * (i % 4)))
         return "{ uint32_t ea = %s; %s }" % (ra0(a), " ".join(stmts))
-    if xo == 725:  # stswi
+    if xo == 725:
         n = b or 32
         stmts, r = [], d - 1
         for i in range(n):
             if i % 4 == 0:
-                r = (r + 1) & 31
+                r = (r + 1) & REGISTER_MASK
             stmts.append("st8(ea + %d, (uint8_t)(%s >> %d));" % (i, R(r), 24 - 8 * (i % 4)))
         return "{ uint32_t ea = %s; %s }" % (ra0(a), " ".join(stmts))
 
@@ -490,21 +560,18 @@ def translate31(addr, w, ctx, d, a, b):
         fn, upd = fsx[xo]
         base = "%s + %s" % (rA if upd else ra0(a), rB)
         return "{ uint32_t ea = %s; %s(ea, %s);%s }" % (base, fn, F0(d), " %s = ea;" % rA if upd else "")
-    if xo == 983:  # stfiwx
+    if xo == 983:
         return "st32(%s, (uint32_t)f64_as_u64(%s));" % (ea, F0(d))
 
-    # cache ops are no-ops except dcbz; sync/lwsync/eieio are real barriers: the host (ARM) reorders
-    # memory accesses across cores more aggressively than Espresso, and games publish data to other
-    # cores with them
-    if xo == 1014:  # dcbz
+    if xo == 1014:
         return "ppc_dcbz(%s);" % ea
-    if xo in (598, 854):  # sync (incl. lwsync), eieio
+    if xo in (598, 854):
         return "__atomic_thread_fence(__ATOMIC_SEQ_CST);"
-    if xo in (86, 54, 278, 246, 470, 982):  # dcbf dcbst dcbt dcbtst dcbi icbi
+    if xo in (86, 54, 278, 246, 470, 982):
         return ";"
 
     spr = ((w >> 16) & 0x1F) | (((w >> 11) & 0x1F) << 5)
-    if xo == 339:  # mfspr
+    if xo == 339:
         if spr == 8: return "%s = c->lr;" % rD
         if spr == 9: return "%s = c->ctr;" % rD
         if spr == 1: return "%s = ppc_mfxer(c);" % rD
@@ -512,34 +579,34 @@ def translate31(addr, w, ctx, d, a, b):
         if 896 <= spr <= 903: return "%s = c->gqr[%d];" % (rD, spr - 896)
         if spr in (268, 269): return "%s = (uint32_t)(ppc_timebase() >> %d);" % (rD, 0 if spr == 268 else 32)
         return "%s = 0; /* mfspr %d */" % (rD, spr)
-    if xo == 467:  # mtspr
+    if xo == 467:
         if spr == 8: return "c->lr = %s;" % rS
         if spr == 9: return "c->ctr = %s;" % rS
         if spr == 1: return "ppc_mtxer(c, %s);" % rS
         if 912 <= spr <= 919: return "c->gqr[%d] = %s;" % (spr - 912, rS)
         if 896 <= spr <= 903: return "c->gqr[%d] = %s;" % (spr - 896, rS)
         return "; /* mtspr %d */" % spr
-    if xo == 371:  # mftb
+    if xo == 371:
         return "%s = (uint32_t)(ppc_timebase() >> %d);" % (rD, 0 if spr == 268 else 32)
-    if xo == 19:  # mfcr
+    if xo == 19:
         return "%s = ppc_mfcr(c);" % rD
-    if xo == 144:  # mtcrf
+    if xo == 144:
         return "ppc_mtcrf(c, 0x%02X, %s);" % ((w >> 12) & 0xFF, rS)
-    if xo == 512:  # mcrxr
+    if xo == 512:
         f = d >> 2
         return "c->cr[%d] = c->xer_so; c->cr[%d] = c->xer_ov; c->cr[%d] = c->xer_ca; c->cr[%d] = 0; c->xer_so = c->xer_ov = c->xer_ca = 0;" % (
             4 * f, 4 * f + 1, 4 * f + 2, 4 * f + 3)
-    if xo == 4:  # tw
+    if xo == 4:
         return trap_cond(d, rA, rB, addr)
     raise Unhandled("op31 xo=%d" % xo)
 
 
 def fp_rc(w):
-    return " c->cr[4] = c->cr[5] = c->cr[6] = c->cr[7] = 0;" if w & 1 else ""
+    return " c->cr[4] = c->cr[5] = c->cr[6] = c->cr[7] = 0;" if w & INSTRUCTION_FLAG_BIT else ""
 
 
 def translate59(w, d, a, b, cc):
-    xo = (w >> 1) & 31
+    xo = (w >> XO_SHIFT) & XO5_MASK
     fa, fb, fc = F0(a), F0(b), F0(cc)
     ex = {
         18: "%s / %s" % (fa, fb),
@@ -562,7 +629,7 @@ def translate59(w, d, a, b, cc):
 
 
 def translate63(w, d, a, b, cc):
-    xo5 = (w >> 1) & 31
+    xo5 = (w >> XO_SHIFT) & XO5_MASK
     fa, fb, fc = F0(a), F0(b), F0(cc)
     if xo5 in (18, 20, 21, 22, 23, 25, 26, 28, 29, 30, 31):
         ex = {
@@ -579,43 +646,43 @@ def translate63(w, d, a, b, cc):
             31: "-fma(%s, %s, %s)" % (fa, fc, fb),
         }[xo5]
         return "%s = %s;%s" % (F0(d), ex, fp_rc(w))
-    xo = (w >> 1) & 0x3FF
-    if xo in (0, 32):  # fcmpu / fcmpo
+    xo = (w >> XO_SHIFT) & XO10_MASK
+    if xo in (0, 32):
         return "cr_set_f(c, %d, %s, %s);" % (d >> 2, fa, fb)
-    if xo == 12:  # frsp
+    if xo == Xo.FRSP:
         return "{ double v = to_single(%s); %s = v; %s = v; }%s" % (fb, F0(d), F1(d), fp_rc(w))
     if xo == 15:
         return "%s = u64_as_f64(ppc_fctiwz(%s));%s" % (F0(d), fb, fp_rc(w))
     if xo == 14:
         return "%s = u64_as_f64(ppc_fctiw(c, %s));%s" % (F0(d), fb, fp_rc(w))
-    if xo == 72:  # fmr
+    if xo == Xo.FMR:
         return "%s = %s;%s" % (F0(d), fb, fp_rc(w))
-    if xo == 40:
+    if xo == Xo.FNEG:
         return "%s = -%s;%s" % (F0(d), fb, fp_rc(w))
-    if xo == 264:
+    if xo == Xo.FABS:
         return "%s = fabs(%s);%s" % (F0(d), fb, fp_rc(w))
-    if xo == 136:
+    if xo == Xo.FNABS:
         return "%s = -fabs(%s);%s" % (F0(d), fb, fp_rc(w))
-    if xo == 583:  # mffs
+    if xo == 583:
         _fpcc_reader("mffs", w)
         return "%s = u64_as_f64(0xFFF8000000000000ull | c->fpscr);" % F0(d)
-    if xo == 711:  # mtfsf
+    if xo == 711:
         fm = (w >> 17) & 0xFF
         m = 0
         for i in range(8):
             if fm & (0x80 >> i):
                 m |= 0xF0000000 >> (4 * i)
-        return "c->fpscr = (c->fpscr & 0x%08Xu) | ((uint32_t)f64_as_u64(%s) & 0x%08Xu);" % ((~m) & 0xFFFFFFFF, fb, m)
-    if xo == 134:  # mtfsfi
+        return "c->fpscr = (c->fpscr & 0x%08Xu) | ((uint32_t)f64_as_u64(%s) & 0x%08Xu);" % ((~m) & WORD_MASK, fb, m)
+    if xo == 134:
         crf = d >> 2
         imm = (w >> 12) & 0xF
         sh = 28 - 4 * crf
         return "c->fpscr = (c->fpscr & ~0x%08Xu) | 0x%08Xu;" % (0xF << sh, imm << sh)
-    if xo == 38:  # mtfsb1
+    if xo == 38:
         return "c->fpscr |= 0x%08Xu;" % (0x80000000 >> d)
-    if xo == 70:  # mtfsb0
+    if xo == 70:
         return "c->fpscr &= ~0x%08Xu;" % (0x80000000 >> d)
-    if xo == 64:  # mcrfs
+    if xo == 64:
         _fpcc_reader("mcrfs", w)
         fd, fs = d >> 2, a >> 2
         sh = 28 - 4 * fs
@@ -635,7 +702,7 @@ def _fpcc_reader(name, w):
 
 
 def translate4(w, d, a, b, cc):
-    xo5 = (w >> 1) & 31
+    xo5 = (w >> XO_SHIFT) & XO5_MASK
     A0, A1, B0, B1, C0, C1 = F0(a), F1(a), F0(b), F1(b), F0(cc), F1(cc)
 
     def pair(e0, e1):
@@ -669,14 +736,14 @@ def translate4(w, d, a, b, cc):
                                   "-(%s * %s - %s)" % (A1, M(cc, 1), B1))
         if xo5 == 31: return pair("-(%s * %s + %s)" % (A0, M(cc, 0), B0),
                                   "-(%s * %s + %s)" % (A1, M(cc, 1), B1))
-    if xo5 in (6, 7):  # psq_lx psq_stx psq_lux psq_stux
+    if xo5 in (6, 7):
         xo6 = (w >> 1) & 0x3F
         upd = xo6 in (38, 39)
         pw, pi = (w >> 10) & 1, (w >> 7) & 7
         base = "%s + %s" % (R(a) if upd else ra0(a), R(b))
         fn = "psq_load" if xo5 == 6 else "psq_store"
         return "{ uint32_t ea = %s; %s(c, %d, ea, %d, %d);%s }" % (base, fn, d, pw, pi, " %s = ea;" % R(a) if upd else "")
-    xo = (w >> 1) & 0x3FF
+    xo = (w >> XO_SHIFT) & XO10_MASK
     if xo in (0, 32):
         return "cr_set_f(c, %d, %s, %s);" % (d >> 2, A0, B0)
     if xo in (64, 96):
@@ -688,9 +755,7 @@ def translate4(w, d, a, b, cc):
     merge = {528: (A0, B0), 560: (A0, B1), 592: (A1, B0), 624: (A1, B1)}
     if xo in merge:
         e0, e1 = merge[xo]
-        # ps_merge rounds ps0 of the double source to single on real hardware only
-        # when the source holds a non-single value; Cemu copies directly.
         return "{ double v0 = %s, v1 = %s; %s = v0; %s = v1; }%s" % (e0, e1, F0(d), F1(d), fp_rc(w))
-    if xo == 1014:  # dcbz_l
+    if xo == 1014:
         return "ppc_dcbz(%s + %s);" % (ra0(a), R(b))
     raise Unhandled("op4 xo=%d" % xo)

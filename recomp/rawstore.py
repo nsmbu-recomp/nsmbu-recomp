@@ -24,25 +24,22 @@ of ppc2c, before leaflocal.py turns c->f[N] into locals (fwN stays a plain local
 import re
 
 _LFS = re.compile(r"\{ double v = ldf32\(ea\); c->f\[(\d+)\]\.ps0 = v; c->f\[\1\]\.ps1 = v; \}")
-# single-precision results: ppc2c's "{ double v = to_single(...); c->f[N].ps0 = v; ..." and the paired form
 _SINGLE = re.compile(r"^\{ double (v0?) = to_single\(")
 _STFS = re.compile(r"\bstf32\(ea, c->f\[(\d+)\]\.ps0\);")
-# any write of an FPR's ps0 (or the whole register), its address, or a psq load into it
 _WRITE = re.compile(r"c->f\[(\d+)\](?:\.ps0)?\s*(?:[-+*/|&^]|<<|>>)?=(?!=)")
 _ADDR = re.compile(r"&c->f\[(\d+)\]")
 _PSQ_LOAD = re.compile(r"\bpsq_load(?:_l)?\(c, (\d+),")
-# anything that may run other code that sees or changes the register file
 _CALL = re.compile(r"\b(?:f_[0-9A-F]{8}(?:_orig)?|imp_\w+|ppc_dispatch|ppc_host_call|ppc_mod_run|hook_\w+|site_\w+)\(|"
                    r"MUSTTAIL|ppc_unimplemented|ppc_trap|PPC_MOD_HOOK")
 
 
 def transform(body, labels, sites):
     """body: [(addr, word, stmt)] of one function in address order. Returns (body, raw FPRs used)."""
-    holder = {}      # FPR -> index of the lfs statement whose word it still holds
-    single = set()   # FPRs whose ps0 holds a single-precision result
-    singles = {}     # stfs index -> FPR stored from a single-precision result
-    uses = {}        # lfs index -> FPR, for lfs statements that feed at least one raw store
-    stores = {}      # stfs index -> FPR
+    holder = {}
+    single = set()
+    singles = {}
+    uses = {}
+    stores = {}
     for i, (a, _, s) in enumerate(body):
         if a in labels or a in sites:
             holder.clear()
