@@ -1,13 +1,13 @@
 # Hooks
 
 A hook is a runtime intercept of one USA v1.3.0 address.
-The recompiler reads `recomp/hooks.txt` and every `recomp/hooks_*.txt`.
+The recompiler reads every `recomp/hooks/*.ini`.
 A listed function entry becomes `hook_XXXXXXXX`, and the game body becomes `f_XXXXXXXX_orig`.
 A listed instruction site becomes `site_XXXXXXXX`, and generated C calls that site immediately before the original instruction.
 The hooks files list 74 intercepts: 44 function hooks and 30 instruction sites.
-USA 1.3.0, Europe 1.3.0, and both combo packs skip `hooks_base_hud.txt`, so each applies 73 of those intercepts.
-A base disc skips `hooks_course_return.txt` and `hooks_menu_cursor.txt`, so it lists 72 intercepts.
-Translation then skips `0252F900` and `@02512088` on a base disc, because those canonical functions are missing there.
+USA 1.3.0, Europe 1.3.0, and both combo packs skip the `0252D9C0` hook in `course.ini`, so each applies 73 of those intercepts.
+A base disc also skips the site sections at `024B814C` and `025A4C5C`, so it lists 72 intercepts.
+Translation then skips `0252F900` and the site at `02512088` on a base disc, because those canonical functions are missing there.
 Addresses in this page are those canonical USA addresses.
 A regional rebuild shifts them through [builds.md](builds.md) and keeps the `hook_` and `site_` names.
 Function names and the naming rules are in [names.md](names.md).
@@ -26,31 +26,53 @@ A body named `hook_` or `site_` runs only when its address is on a hooks list.
 
 ## Hook files
 
+Each `.ini` file holds one group of intercepts.
+
 | File | Builds | Intercepts |
 | --- | --- | --- |
-| [recomp/hooks.txt](../../recomp/hooks.txt) | Every supported build | 67 |
-| [recomp/hooks_aspect.txt](../../recomp/hooks_aspect.txt) | Every supported build | 4 pane intercepts |
-| [recomp/hooks_course_return.txt](../../recomp/hooks_course_return.txt) | USA, Europe, and both combo packs | `@024B814C` |
-| [recomp/hooks_menu_cursor.txt](../../recomp/hooks_menu_cursor.txt) | USA, Europe, and both combo packs | `@025A4C5C` |
-| [recomp/hooks_base_hud.txt](../../recomp/hooks_base_hud.txt) | USA base and Europe base | `0252D9C0` |
-| [recomp/hooks_perf.txt](../../recomp/hooks_perf.txt) | Every supported build | None yet |
+| [recomp/hooks/cheats.ini](../../recomp/hooks/cheats.ini) | Every supported build | 3 |
+| [recomp/hooks/course.ini](../../recomp/hooks/course.ini) | Every supported build; `0252D9C0` only on base discs, site `024B814C` off base discs | 11 |
+| [recomp/hooks/crash_guards.ini](../../recomp/hooks/crash_guards.ini) | Every supported build | 18 |
+| [recomp/hooks/host_replacements.ini](../../recomp/hooks/host_replacements.ini) | Every supported build | 1 |
+| [recomp/hooks/input.ini](../../recomp/hooks/input.ini) | Every supported build | 4 |
+| [recomp/hooks/interpolation.ini](../../recomp/hooks/interpolation.ini) | Every supported build | 7 |
+| [recomp/hooks/map_actor_spawn.ini](../../recomp/hooks/map_actor_spawn.ini) | Every supported build | 4 |
+| [recomp/hooks/performance.ini](../../recomp/hooks/performance.ini) | Every supported build | None yet |
+| [recomp/hooks/quick_save.ini](../../recomp/hooks/quick_save.ini) | Every supported build | 8 |
+| [recomp/hooks/widescreen.ini](../../recomp/hooks/widescreen.ini) | Every supported build | 11 |
+| [recomp/hooks/world_map_settings.ini](../../recomp/hooks/world_map_settings.ini) | Every supported build; site `025A4C5C` off base discs | 7 |
 
-`# builds:` at the top of a file limits that file to the named builds.
-`hooks_perf.txt` has no intercept yet.
+`performance.ini` has no intercept yet.
 The recompiler still reads that file.
 
-A line is an 8-digit address, or `@` plus that address for a site.
+Each file has one INI section per intercept.
+A section name is an 8-digit address.
+`site = true` marks the address as an instruction site inside a function.
 Text after `#` is a comment.
-`same` after a function address keeps the whole-function replacement on a build whose body differs.
-An 8-digit word after a site keeps that site when the mapped instruction equals that word.
-`@02631DD4 880A0044` is that pin: the site stays only when the mapped word is `lbz r0, 0x44(r10)`.
+A section may set optional keys:
+
+```ini
+[0252D9C0]
+builds = USA_V0 EU_V0
+same = true
+
+[02631DD4]
+site = true
+word = 880A0044
+```
+
+`builds` lists the builds that read that hook.
+`site = true` makes the hook an instruction site inside a function.
+`same = true` keeps a whole-function replacement on a build whose body differs; it says that the replacement was checked against every body.
+`word` keeps a site when the mapped instruction equals that word.
+`02631DD4` with `site = true` pins `880A0044`: the site stays only when the mapped word is `lbz r0, 0x44(r10)`.
 
 ## Version-specific hooks
 
 The recompiler names every hook by its USA 1.3.0 address.
 A build map shifts that address for the other builds.
 An unguarded hook patches the wrong instruction when the mapped function is missing or compiled differently.
-A `# builds:` line keeps that hook off those builds.
+A `builds` key keeps that hook off those builds.
 
 USA 1.3.0, Europe 1.3.0, and both combo packs share these bodies.
 Europe 1.3.0 was checked against its executable and the build maps.
@@ -68,26 +90,26 @@ There is not always a matching 1.3.0 or combo hook for a base-disc hook, or the 
 The course HUD is the one real pair.
 The 1.3.0 update moved that 400-byte body to `0252F900`.
 The base discs still keep it at `0252D9C0`.
-On 1.3.0, `0252D9C0` is a different 732-byte function, so `hooks_base_hud.txt` stays off those builds.
+On 1.3.0, `0252D9C0` is a different 732-byte function, so its `builds = USA_V0 EU_V0` section in `course.ini` stays off those builds.
 
 `AreaTask::setCourseOut` still exists on a base disc, at `0249F358`.
 It stores the course-out flag at `AreaTask+0x749`.
 USA 1.3.0 stores that flag at `+0x74D`.
-`hooks_course_return.txt` skips the base discs because the function body differs.
+The `024B814C` site section in `course.ini` skips the base discs because the function body differs.
 
 The menu site runs inside `CourseSelectMenu::execute` before the menu animates.
 The base-disc function at the mapped address is a different body, and the map has no instruction for `025A4C5C`.
 The shared menu hooks still wrap the mapped base functions.
-Those wraps are not in the version-specific file.
+Those wraps are not restricted by a `builds` key.
 
-`@02512088` is in the shared `hooks.txt`.
+`02512088` is an instruction site in `input.ini`.
 `SysController::calcRemote_URCC_` does not exist on a base disc.
 Translation skips that site because the mapped address sits inside a different function.
 
 Most hooks stay in the shared files.
-A whole-function hook on a changed body can stay, and `same` marks a wrap that was checked.
+A whole-function hook on a changed body can stay, and `same = true` marks a wrap that was checked.
 A site can name its instruction word and stay only when that word is still there.
-The version-specific files cover the cases where the 1.3.0 address is the wrong function on a base disc.
+The version-specific sections cover the cases where the 1.3.0 address is the wrong function on a base disc.
 
 ## Crash guards
 

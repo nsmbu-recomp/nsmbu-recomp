@@ -129,8 +129,8 @@ class TranslationTests(unittest.TestCase):
             return value
         previous = adapter().translate(self.game)
         expected = inventory(previous)
-        hooks = package / "recomp/hooks_update_test.txt"
-        hooks.write_text("02000000\n")
+        hooks = package / "recomp/hooks/hooks_update_test.ini"
+        hooks.write_text("[02000000]\n")
         updated = adapter().translate(self.game)
         self.assertNotEqual(previous, updated)
         self.assertEqual(inventory(previous), expected)

@@ -50,9 +50,11 @@ When the running build is Europe or a Europe combo pack, its own text files are 
   Functions only present in a pack build get a distinct symbol id so names never collide.
 - **The runtime** uses `GC(…)` / `GD(…)` ([runtime/include/guest_addr.h](../../runtime/include/guest_addr.h)).
   For the USA build the map is the identity.
-- **A hooks file** may say which builds it is for (`# builds: USA`).
+- **A hooks file** (`recomp/hooks/*.ini`) has one section per hook.
+  A section name is an 8-digit address, and `site = true` marks an instruction site.
+  A section's `builds` key limits it to the named builds (`builds = USA`).
   An entry wrap on a function whose body differs between builds is allowed.
   The recompiler warns so you can check it.
-  Write `same` after that address once the replacement applies to every body.
-  A site may name the instruction word.
+  Write `same = true` in that section once the replacement applies to every body.
+  A site may set `word` to its instruction word.
   When the function differs, the site stays only if that word is at the mapped address.

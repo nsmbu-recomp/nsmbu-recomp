@@ -326,7 +326,7 @@ class Recompiler:
         if not self.build.canonical:
             raise SystemExit("--decomp-hooks: the decomp build is made from the USA game only (this is the %s "
                              "build); the decompiled code uses the USA build's addresses" % self.build.name)
-        entries, _skipped = game_builds.read_hooks([path], self.build)
+        entries = game_builds.read_hook_list(path, self.build)
         if not entries:
             raise SystemExit("--decomp-hooks: %s lists no functions" % path)
         sites = sorted(self.sites)
@@ -363,8 +363,8 @@ class Recompiler:
         the instruction word and that word is at the mapped address. A word that does not match is
         skipped when the body differs, and it is an error when the body does not. A hook on the
         entry of such a function wraps it whole, which usually still holds, but it is reported. A
-        line marked `same` was already checked, so that wrap is quiet. A function this build does
-        not have is skipped. Its mapped address sits inside a different function."""
+        hook marked `same = true` was already checked, so that wrap is quiet. A function this build
+        does not have is skipped. Its mapped address sits inside a different function."""
         self.hooks_in_changed = []
         self.hooks_missing = []
         kept = []
@@ -901,7 +901,7 @@ class Recompiler:
                 f.write("\n/* decomp build: listed functions kept recompiled (table.c g_recomp_decomp_kept) */\n")
                 for a, _why in self.decomp_kept:
                     f.write("void f_%08X_orig(Cpu* __restrict c);\n" % self.sym(a))
-            f.write("\n/* instruction-level hooks (\"@ADDR\" in hooks.txt), run before the instruction at ADDR */\n")
+            f.write("\n/* instruction-level hooks (sections with site = true in recomp/hooks/*.ini), run before the instruction at ADDR */\n")
             for e in sorted(self.sym(a) for a in self.sites):
                 f.write("void site_%08X(Cpu* c);\n" % e)
             f.write("\n/* imported functions */\n")

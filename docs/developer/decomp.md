@@ -73,7 +73,7 @@ The procedure is the `decompile` skill's decomp build reference (`.cursor/skills
 `NSMBU_DECOMP_EXCLUDE` is a comma-separated address list, and those functions stay off.
 
 `tools/decomp_build/gen.py` walks `decomp` and keeps a function when the previous line is `// Address: 0xXXXXXXXX` and the function has a body.
-It skips a declaration with no body, a header-inline body, a template-class method, a duplicate address, an address in `recomp/hooks.txt` or `recomp/hooks_*.txt`, an Address body under `#if 0`, and a file listed in `tools/decomp_build/drop.txt`.
+It skips a declaration with no body, a header-inline body, a template-class method, a duplicate address, an address in `recomp/hooks/*.ini`, an Address body under `#if 0`, and a file listed in `tools/decomp_build/drop.txt`.
 `cmake/Decomp.cmake` compiles one generated wrapper per remaining source.
 Each wrapper includes that source.
 An opted-in `/* NSMBU glue` source is rewritten into the build directory first.

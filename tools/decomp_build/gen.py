@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Write the decomp build function list and the hook wrappers.
 
-usage: gen.py --out DIR [--root decomp] [--hooks recomp]
+usage: gen.py --out DIR [--root decomp] [--hooks recomp/hooks]
 
 A candidate is a function body whose previous line is `// Address: 0xXXXXXXXX`.
 A declaration with no body stays recompiled.
-An address already in recomp/hooks.txt or recomp/hooks_*.txt stays on the port hook.
+An address already in recomp/hooks/*.ini stays on the port hook.
 The list is one address per line in DIR/decomp_hooks.txt.
 """
 import argparse
+import configparser
 import glob
 import hashlib
 import os
@@ -41,21 +42,25 @@ def repo_root():
 
 def hook_addresses(hooks_dir):
     found = set()
-    paths = [os.path.join(hooks_dir, "hooks.txt")]
-    paths += sorted(glob.glob(os.path.join(glob.escape(hooks_dir), "hooks_*.txt")))
+    paths = sorted(glob.glob(os.path.join(glob.escape(hooks_dir), "*.ini")))
     for path in paths:
         if not os.path.isfile(path):
             continue
-        with open(path, encoding="utf-8", errors="replace") as handle:
-            raw_lines = handle.readlines()
-        for raw in raw_lines:
-            text = raw.split("#")[0].strip()
-            if not text or text.startswith("@") or text.startswith("#"):
+        parser = configparser.ConfigParser(interpolation=None, inline_comment_prefixes=("#",))
+        try:
+            with open(path, encoding="utf-8", errors="replace") as handle:
+                parser.read_file(handle)
+        except configparser.Error:
+            continue
+        for section in parser.sections():
+            if parser.get(section, "site", fallback="false").strip().lower() == "true":
                 continue
-            parts = text.split()
+            text = section.strip()
+            if not text:
+                continue
             try:
-                found.add(int(parts[0], 16))
-            except (ValueError, IndexError):
+                found.add(int(text, 16))
+            except ValueError:
                 continue
     return found
 
@@ -1106,7 +1111,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
     ap.add_argument("--root", default=os.path.join(repo_root(), "decomp"))
-    ap.add_argument("--hooks", default=os.path.join(repo_root(), "recomp"))
+    ap.add_argument("--hooks", default=os.path.join(repo_root(), "recomp", "hooks"))
     ap.add_argument("--drop", default="")
     args = ap.parse_args()
     funcs, skipped = collect(args.root, args.hooks)

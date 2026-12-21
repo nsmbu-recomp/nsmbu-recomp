@@ -76,34 +76,32 @@ class Identify(unittest.TestCase):
 class Hooks(unittest.TestCase):
     def test_every_file_is_read_for_the_canonical_build(self):
         entries, skipped = builds.read_hooks(builds.hook_files(), builds.canonical_build())
-        self.assertEqual(skipped, [("hooks_base_hud.txt", "USA_V0 EU_V0")])
+        self.assertEqual(skipped, [("course.ini:0252D9C0", "USA_V0 EU_V0")])
         self.assertEqual(
             [(site, addr) for site, _, addr, *_ in entries],
-            [(False, 0x02ACD218), (False, 0x024D752C), (True, 0x022A79C4), (False, 0x022A7760),
-             (False, 0x029A6170), (False, 0x029B85C8), (False, 0x02A06818), (False, 0x02A061AC),
-             (False, 0x02A062EC), (False, 0x02994164), (False, 0x029CBBB4), (False, 0x024BD86C),
-             (False, 0x024BE4FC), (False, 0x024BFA50),
-             (True, 0x024B8324), (False, 0x0226FBC4), (False, 0x021E0288),
-             (False, 0x0252F900), (False, 0x025CF020), (False, 0x024E25F4), (False, 0x024E29B8),
+            [(False, 0x02930858), (False, 0x029376B8), (False, 0x02900B68),
+             (False, 0x02994164), (False, 0x024BD86C), (False, 0x024BE4FC), (False, 0x024BFA50),
+             (True, 0x024B814C), (True, 0x024B8324), (False, 0x0226FBC4), (False, 0x021E0288),
+             (False, 0x0252F900), (False, 0x025CF020),
+             (False, 0x02ACD218), (False, 0x024D752C), (False, 0x024E25F4), (False, 0x024E29B8),
              (True, 0x029B00D8), (True, 0x029A9A48), (True, 0x029ACB5C),
              (True, 0x029B03C4), (True, 0x029B03C8),
              (True, 0x0267236C), (True, 0x02672514), (True, 0x02672568),
              (True, 0x026725DC), (True, 0x02672650), (True, 0x026726C4),
-             (True, 0x02631DD4),
-             (False, 0x024EFE58), (False, 0x024F009C),
+             (True, 0x02631DD4), (False, 0x024EFE58), (False, 0x024F009C),
+             (False, 0x029CBBB4),
+             (False, 0x0250ECAC), (True, 0x02512088), (True, 0x029F3B24), (True, 0x02512DB0),
              (False, 0x029C52CC), (False, 0x024FBF6C), (True, 0x0269110C), (False, 0x0268B70C),
-             (False, 0x029C4FE4),
-             (False, 0x029FD94C), (False, 0x024F30DC),
-             (False, 0x029D8304),
-             (False, 0x029D8478), (False, 0x029D8C10), (True, 0x029D8C48),
+             (False, 0x029C4FE4), (False, 0x029FD94C), (False, 0x024F30DC),
+             (False, 0x02004C84), (False, 0x0200684C), (False, 0x02006F18), (False, 0x02007A5C),
+             (False, 0x029D8304), (False, 0x029D8478), (False, 0x029D8C10), (True, 0x029D8C48),
              (True, 0x029D71A4), (True, 0x02631BE4), (True, 0x0263ADD8), (True, 0x02641A4C),
+             (False, 0x02ABC054), (False, 0x02ABCAE8), (True, 0x02ABCB34), (True, 0x02ABCB38),
+             (True, 0x022A79C4), (False, 0x022A7760),
+             (False, 0x029A6170), (False, 0x029B85C8), (False, 0x02A06818), (False, 0x02A061AC),
+             (False, 0x02A062EC),
              (True, 0x026730C4), (True, 0x02AB7040), (True, 0x02682674),
              (False, 0x025A4218), (False, 0x025A42CC), (False, 0x025A4B98),
-             (False, 0x0250ECAC), (True, 0x02512088), (True, 0x029F3B24), (True, 0x02512DB0),
-             (False, 0x02930858), (False, 0x029376B8), (False, 0x02900B68),
-             (False, 0x02004C84), (False, 0x0200684C), (False, 0x02006F18), (False, 0x02007A5C),
-             (False, 0x02ABC054), (False, 0x02ABCAE8),              (True, 0x02ABCB34), (True, 0x02ABCB38),
-             (True, 0x024B814C),
              (True, 0x025A4C5C)],
         )
         same_addrs = {0x024D752C, 0x029CBBB4, 0x024BD86C, 0x02930858}
@@ -113,11 +111,11 @@ class Hooks(unittest.TestCase):
             self.assertEqual(same, canon in same_addrs, where)
             self.assertEqual(word, pinned.get(canon), where)
 
-    def test_build_directive_skips_a_file(self):
+    def test_builds_list_skips_a_hook(self):
         with tempfile.TemporaryDirectory() as directory:
-            path = os.path.join(directory, "hooks_language.txt")
+            path = os.path.join(directory, "hooks_language.ini")
             with open(path, "w", encoding="utf-8") as source:
-                source.write("# builds: USA\n022A79C4\n")
+                source.write("[022A79C4]\nbuilds = USA\n")
             other = builds.Build({
                 "name": "EU",
                 "title_id": "0005000010101e00",
@@ -126,21 +124,21 @@ class Hooks(unittest.TestCase):
                 "data_bounds": ["10000000", "104DA1C8"],
             })
             entries, skipped = builds.read_hooks([path], other)
-        self.assertEqual(skipped, [("hooks_language.txt", "USA")])
+        self.assertEqual(skipped, [("hooks_language.ini:022A79C4", "USA")])
         self.assertEqual(entries, [])
 
     def test_europe_hooks_map(self):
         eu = builds.by_name("EU")
         self.assertIsNotNone(eu)
         entries, skipped = builds.read_hooks(builds.hook_files(), eu)
-        self.assertEqual(skipped, [("hooks_base_hud.txt", "USA_V0 EU_V0")])
+        self.assertEqual(skipped, [("course.ini:0252D9C0", "USA_V0 EU_V0")])
         by_canon = {canon: addr for _, canon, addr, *_ in entries}
         self.assertEqual(by_canon[0x024D752C], 0x024D752C)
         self.assertEqual(by_canon[0x02ACD218], 0x02ACD618)
         self.assertEqual(by_canon[0x029CBBB4], 0x029CBC58)
         self.assertTrue(eu.body_differs(0x029CBBB4))
         same = [canon for _, canon, _, _, checked, _word in entries if checked]
-        self.assertEqual(same, [0x024D752C, 0x029CBBB4, 0x024BD86C, 0x02930858])
+        self.assertEqual(same, [0x02930858, 0x024BD86C, 0x024D752C, 0x029CBBB4])
 
     def test_same_is_a_checked_wrap(self):
         self.assertEqual(builds.differing_hook(False, True, True), "keep")
@@ -149,9 +147,9 @@ class Hooks(unittest.TestCase):
         self.assertEqual(builds.differing_hook(True, False, False), "refuse")
         self.assertEqual(builds.differing_hook(False, True, False), "refuse")
         with tempfile.TemporaryDirectory() as directory:
-            path = os.path.join(directory, "hooks.txt")
+            path = os.path.join(directory, "hooks.ini")
             with open(path, "w", encoding="utf-8") as source:
-                source.write("029CBBB4 same\n@022A79C4 same\n")
+                source.write("[029CBBB4]\nsame = true\n\n[022A79C4]\nsite = true\nsame = true\n")
             with self.assertRaises(ValueError):
                 builds.read_hooks([path], builds.by_name("EU"))
 
@@ -161,17 +159,17 @@ class Hooks(unittest.TestCase):
         self.assertEqual(builds.pinned_word_fate(False, False, 0x8108000C, 0x880A0044), "stale")
         self.assertEqual(builds.pinned_word_fate(True, True, 0x880A0044, 0x880A0044), "skip")
         with tempfile.TemporaryDirectory() as directory:
-            path = os.path.join(directory, "hooks.txt")
+            path = os.path.join(directory, "hooks.ini")
             with open(path, "w", encoding="utf-8") as source:
-                source.write("@02631DD4 880A0044\n")
+                source.write("[02631DD4]  # file select\nsite = true\nword = 880A0044  # lbz r0, 0x44(r10)\n")
             entries, skipped = builds.read_hooks([path], builds.canonical_build())
         self.assertEqual(skipped, [])
         site, canon, addr, _where, same, word = entries[0]
         self.assertEqual((site, canon, addr, same, word), (True, 0x02631DD4, 0x02631DD4, False, 0x880A0044))
         with tempfile.TemporaryDirectory() as directory:
-            path = os.path.join(directory, "hooks.txt")
+            path = os.path.join(directory, "hooks.ini")
             with open(path, "w", encoding="utf-8") as source:
-                source.write("02631D40 880A0044\n")
+                source.write("[02631D40]\nword = 880A0044\n")
             with self.assertRaises(ValueError):
                 builds.read_hooks([path], builds.canonical_build())
 
@@ -189,7 +187,7 @@ class Hooks(unittest.TestCase):
         combo = builds.by_name("NSMBU_NSLU_USA")
         self.assertIsNotNone(combo)
         entries, skipped = builds.read_hooks(builds.hook_files(), combo)
-        self.assertEqual(skipped, [("hooks_base_hud.txt", "USA_V0 EU_V0")])
+        self.assertEqual(skipped, [("course.ini:0252D9C0", "USA_V0 EU_V0")])
         by_canon = {canon: addr for _, canon, addr, *_ in entries}
         self.assertNotEqual(by_canon[0x02ACD218], 0x02ACD218)
         self.assertEqual(by_canon[0x029CBBB4], combo.code(0x029CBBB4))
@@ -199,7 +197,7 @@ class Hooks(unittest.TestCase):
         combo = builds.by_name("NSMBU_NSLU_EU")
         self.assertIsNotNone(combo)
         entries, skipped = builds.read_hooks(builds.hook_files(), combo)
-        self.assertEqual(skipped, [("hooks_base_hud.txt", "USA_V0 EU_V0")])
+        self.assertEqual(skipped, [("course.ini:0252D9C0", "USA_V0 EU_V0")])
         by_canon = {canon: addr for _, canon, addr, *_ in entries}
         self.assertNotEqual(by_canon[0x02ACD218], 0x02ACD218)
         self.assertEqual(by_canon[0x029CBBB4], combo.code(0x029CBBB4))
@@ -221,8 +219,8 @@ class Hooks(unittest.TestCase):
             entries, skipped = builds.read_hooks(builds.hook_files(), build)
             self.assertEqual(
                 skipped,
-                [("hooks_course_return.txt", "USA EU NSMBU_NSLU_USA NSMBU_NSLU_EU"),
-                 ("hooks_menu_cursor.txt", "USA EU NSMBU_NSLU_USA NSMBU_NSLU_EU")],
+                [("course.ini:024B814C", "USA EU NSMBU_NSLU_USA NSMBU_NSLU_EU"),
+                 ("world_map_settings.ini:025A4C5C", "USA EU NSMBU_NSLU_USA NSMBU_NSLU_EU")],
             )
             by_canon = {canon: addr for _, canon, addr, *_ in entries}
             self.assertNotIn(0x025A4C5C, by_canon)
@@ -250,11 +248,12 @@ class Hooks(unittest.TestCase):
             d = os.path.join(temporary, "tools [recomp]")
             os.makedirs(d)
             open(os.path.join(d, "hooks.txt"), "w").close()
-            with open(os.path.join(d, "hooks_perf.txt"), "w", encoding="utf-8") as source:
-                source.write("029C52CC\n")
+            with open(os.path.join(d, "z.ini"), "w", encoding="utf-8") as source:
+                source.write("[029C52CC]\n")
+            with open(os.path.join(d, "a.ini"), "w", encoding="utf-8") as source:
+                source.write("[024EFE58]\n")
             paths = builds.hook_files(d)
-        self.assertEqual(paths[0], os.path.join(d, "hooks.txt"))
-        self.assertEqual([os.path.basename(p) for p in paths[1:]], ["hooks_perf.txt"])
+        self.assertEqual([os.path.basename(p) for p in paths], ["a.ini", "z.ini"])
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

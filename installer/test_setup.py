@@ -1328,12 +1328,12 @@ class TranslationHooks(unittest.TestCase):
         self.assertEqual(problems, [])
 
     def test_base_disc_cursor_site_stops_translation(self):
-        """The USA base disc setup failure: @025A4C5C in the shared hooks file."""
-        line = "@025A4C5C  # CourseSelectMenu::execute: place the cursor before it animates\n"
+        """The USA base disc setup failure: site 025A4C5C without a builds list."""
+        line = "[025A4C5C]\nsite = true\n"
         for name in ("USA_V0", "EU_V0"):
             build = setup.game_builds.by_name(name)
             with tempfile.TemporaryDirectory() as directory:
-                path = os.path.join(directory, "hooks.txt")
+                path = os.path.join(directory, "hooks.ini")
                 with open(path, "w", encoding="utf-8") as source:
                     source.write(line)
                 entries, skipped = setup.game_builds.read_hooks([path], build)
@@ -1344,7 +1344,7 @@ class TranslationHooks(unittest.TestCase):
             self.assertIn("025A4C5C", setup.game_builds.hook_refuse_message(where, canon, build.name))
 
     def test_recompile_stops_when_translation_rejects_a_hook(self):
-        line = setup.game_builds.hook_refuse_message("hooks.txt:87", 0x025A4C5C, "USA_V0")
+        line = setup.game_builds.hook_refuse_message("hooks.ini:025A4C5C", 0x025A4C5C, "USA_V0")
 
         class FakeProc:
             def __init__(self):

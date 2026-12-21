@@ -7,7 +7,7 @@ The NSMBU recompiler does not emit the old addresses.
 The runtime hook code still refers to them.
 A weak stub satisfies the link.
 A real function in the generated game code replaces the stub.
-hooks.txt addresses with no hook_ function in the runtime get a weak hook too.
+A hooks config address with no hook_ function in the runtime gets a weak hook too.
 """
 import glob
 import os
@@ -36,15 +36,10 @@ def symbols():
     return sorted(found)
 
 def hook_lists():
-    from builds import _parse_hook, hook_files
+    from builds import hook_files, read_hook_entries
     hooks, sites = set(), set()
-    for path in hook_files():
-        for lineno, raw in enumerate(open(path), 1):
-            line = raw.split("#")[0].strip()
-            if not line:
-                continue
-            site, canon, _same, _word = _parse_hook(line, "%s:%d" % (os.path.basename(path), lineno))
-            (sites if site else hooks).add(canon)
+    for site, canon, _same, _word, _where in read_hook_entries(hook_files()):
+        (sites if site else hooks).add(canon)
     return hooks, sites
 
 def defined(pattern):

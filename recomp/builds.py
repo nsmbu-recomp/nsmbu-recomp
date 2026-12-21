@@ -5,21 +5,23 @@ of that function or that global. `recomp/builds/*.json` holds, for every other b
 piecewise constant shift from a canonical address to that build's address, derived and checked from
 the two executables by `recomp/mkbuildmap.py` (numbers only, never any of the game's code).
 
-A hooks file (`hooks*.txt`) may start with
+Hook configuration lives in `recomp/hooks/*.ini`, grouped by feature. Each INI section is a
+canonical USA address. Optional keys on a section are:
 
-    # builds: USA
+    builds = USA EU    # only these builds read the hook
+    site = true        # the address is an instruction site inside a function
+    same = true        # checked wrap that applies to differently compiled bodies
+    word = 880A0044    # instruction site: stay only while the mapped word matches
 
-to say that its hooks belong to one build only. That is for hooks that patch code which another
-build already has, like the European language code the USA build lacks (`hooks_language.txt`).
 Everything else is checked automatically: a hook or site inside a function whose body differs
-between the builds is refused, because the code it patches is not the same code there. A site
-may name the instruction word (`@ADDR WORD`). When the function differs, that site stays only
-if the word is at the mapped address; otherwise it is skipped. A wrap of the whole function is
-allowed and reported, unless the line says `same`: the replacement was checked and applies to
-that function in every build. A hook on a function this build does not have is skipped. Its
-mapped address sits inside a different function.
+between the builds is refused, because the code it patches is not the same code there. When a
+pinned site's function differs, that site stays only if the word is at the mapped address;
+otherwise it is skipped. A wrap of the whole function is allowed and reported, unless `same = true`:
+the replacement was checked and applies to that function in every build. A hook on a function this
+build does not have is skipped. Its mapped address sits inside a different function.
 """
 import bisect
+import configparser
 import glob
 import hashlib
 import json
@@ -27,6 +29,7 @@ import os
 import re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+HOOKS_DIR = os.path.join(HERE, "hooks")
 CANONICAL = "USA"
 
 class Build:
@@ -201,8 +204,6 @@ def identify(rpx_path):
     """Which build `rpx_path` is, or None if it is not one the port knows."""
     return by_sha256(file_sha256(rpx_path))
 
-_BUILDS_RE = re.compile(r"^#\s*builds:\s*(.+)$", re.I)
-
 def hook_on_differing(build, site, canon, same, is_entry):
     """Fate of a hook in code this build compiled differently. See differing_hook.
 
@@ -257,15 +258,82 @@ def hook_refused(build, site, canon, same, is_entry, word=None):
 def hook_refuse_message(where, canon, build_name):
     """The line translation prints before it exits. Setup shows this in its error."""
     return ('%s: %08X is inside a function the %s build compiled differently; the '
-            'hook is written for the canonical (USA) code. Mark its file with '
-            '"# builds: USA" or write the hook for this build.' % (where, canon, build_name))
+            'hook is written for the canonical (USA) code. Add a builds list to the '
+            'hook or write the hook for this build.' % (where, canon, build_name))
+
+_HOOK_ADDR_RE = re.compile(r"^([0-9A-Fa-f]{8})$")
+_WORD_RE = re.compile(r"^[0-9A-Fa-f]{8}$")
+
+def _parse_hook_file(path):
+    """Read one hooks INI file.
+
+    Returns [(is_site, canonical address, same, word, builds, "file:section")]. `builds` is
+    None when the hook applies to every build, else the list of build names from the section.
+    """
+    parser = configparser.ConfigParser(interpolation=None, inline_comment_prefixes=("#",))
+    parser.optionxform = str
+    try:
+        with open(path, encoding="utf-8") as source:
+            parser.read_file(source, source=os.path.basename(path))
+    except (configparser.Error, UnicodeError) as exc:
+        raise ValueError("%s: %s" % (os.path.basename(path), exc)) from exc
+    entries = []
+    for section in parser.sections():
+        where = "%s:%s" % (os.path.basename(path), section)
+        match = _HOOK_ADDR_RE.match(section)
+        if not match:
+            raise ValueError("%s: a hook section is an 8-digit address" % where)
+        canon = int(match.group(1), 16)
+        options = dict(parser.items(section))
+        unknown = sorted(set(options) - {"builds", "site", "same", "word"})
+        if unknown:
+            raise ValueError("%s: unknown option %s" % (where, unknown[0]))
+        site = False
+        if "site" in options:
+            value = options["site"].strip().lower()
+            if value not in ("true", "false"):
+                raise ValueError("%s: 'site' must be true or false" % where)
+            site = value == "true"
+        same = False
+        if "same" in options:
+            if site:
+                raise ValueError("%s: 'same' is for a whole-function hook" % where)
+            value = options["same"].strip().lower()
+            if value not in ("true", "false"):
+                raise ValueError("%s: 'same' must be true or false" % where)
+            same = value == "true"
+        word = None
+        if "word" in options:
+            if not site:
+                raise ValueError("%s: 'word' is for an instruction site" % where)
+            value = options["word"].strip()
+            if not _WORD_RE.match(value):
+                raise ValueError("%s: 'word' must be 8 hex digits" % where)
+            word = int(value, 16)
+        builds = None
+        if "builds" in options:
+            builds = [item for item in re.split(r"[,\s]+", options["builds"].strip()) if item]
+            if not builds:
+                raise ValueError("%s: 'builds' needs at least one build name" % where)
+        entries.append((site, canon, same, word, builds, where))
+    return entries
+
+def read_hook_entries(paths):
+    """Read every hook in the files regardless of build: [(site, canon, same, word, where)]."""
+    entries = []
+    for path in paths:
+        if not os.path.exists(path):
+            continue
+        for site, canon, same, word, _builds, where in _parse_hook_file(path):
+            entries.append((site, canon, same, word, where))
+    return entries
 
 def read_hooks(paths, build):
     """Read the hooks files that apply to `build`.
 
     Returns (entries, skipped): entries is a list of (is_site, canonical address, this build's
-    address, "file:line", same, word), skipped names the files that belong to another build.
-    `same` is true when the line says the whole-function replacement applies to every build.
+    address, "file:section", same, word), skipped names the hooks that belong to another build.
+    `same` is true when the section says the whole-function replacement applies to every build.
     `word` is the pinned instruction, or None. The caller checks that every entry applies to the
     build (the recompiler does, once it knows every function).
     """
@@ -273,21 +341,10 @@ def read_hooks(paths, build):
     for path in paths:
         if not os.path.exists(path):
             continue
-        with open(path, encoding="utf-8") as source:
-            lines = source.readlines()
-        for lineno, line in enumerate(lines, 1):
-            m = _BUILDS_RE.match(line.strip())
-            if m:
-                only = [s.strip().lower() for s in re.split(r"[,\s]+", m.group(1)) if s.strip()]
-                if build.name.lower() not in only:
-                    skipped.append((os.path.basename(path), m.group(1).strip()))
-                    break
+        for site, canon, same, word, builds, where in _parse_hook_file(path):
+            if builds is not None and build.name.lower() not in {name.lower() for name in builds}:
+                skipped.append((where, " ".join(builds)))
                 continue
-            text = line.split("#")[0].strip()
-            if not text:
-                continue
-            where = "%s:%d" % (os.path.basename(path), lineno)
-            site, canon, same, word = _parse_hook(text, where)
             try:
                 mapped = build.code(canon)
             except ValueError:
@@ -297,32 +354,28 @@ def read_hooks(paths, build):
             entries.append((site, canon, mapped, where, same, word))
     return entries, skipped
 
-_WORD_RE = re.compile(r"^[0-9A-Fa-f]{8}$")
-
-def _parse_hook(text, where):
-    site = text.startswith("@")
-    body = text[1:].strip() if site else text
-    parts = body.split()
-    same = False
-    word = None
-    if len(parts) == 2 and parts[1].lower() == "same":
-        same = True
-    elif len(parts) == 2 and site and _WORD_RE.match(parts[1]):
-        word = int(parts[1], 16)
-    elif len(parts) != 1:
-        raise ValueError("%s: a hook is an address, optionally followed by 'same', "
-                         "or a site followed by its 8-digit instruction word" % where)
-    if site and same:
-        raise ValueError("%s: 'same' is for a whole-function hook" % where)
-    try:
-        canon = int(parts[0], 16)
-    except ValueError:
-        raise ValueError("%s: %s is not an address" % (where, parts[0]))
-    return site, canon, same, word
+def read_hook_list(path, build):
+    """Read a plain one-address-per-line hook list (the decomp build list)."""
+    entries = []
+    with open(path, encoding="utf-8") as source:
+        for lineno, raw in enumerate(source, 1):
+            text = raw.split("#", 1)[0].strip()
+            if not text:
+                continue
+            where = "%s:%d" % (os.path.basename(path), lineno)
+            if not _WORD_RE.match(text):
+                raise ValueError("%s: expected one 8-digit function address per line" % where)
+            canon = int(text, 16)
+            try:
+                mapped = build.code(canon)
+            except ValueError:
+                mapped = build._code.apply(canon)
+            entries.append((False, canon, mapped, where, False, None))
+    return entries
 
 def hook_files(directory=None):
-    d = directory or HERE
-    return [os.path.join(d, "hooks.txt")] + sorted(glob.glob(os.path.join(glob.escape(d), "hooks_*.txt")))
+    d = directory or HOOKS_DIR
+    return sorted(glob.glob(os.path.join(glob.escape(d), "*.ini")))
 
 def hook_inputs_stamp(directory=None):
     lines = []

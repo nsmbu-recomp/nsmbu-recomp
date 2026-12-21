@@ -14,7 +14,7 @@ def write_tree(root, files, hooks=""):
         with open(path, "w", encoding="utf-8") as handle:
             handle.write(text)
     os.makedirs(os.path.join(root, "hooks"), exist_ok=True)
-    with open(os.path.join(root, "hooks", "hooks.txt"), "w", encoding="utf-8") as handle:
+    with open(os.path.join(root, "hooks", "test.ini"), "w", encoding="utf-8") as handle:
         handle.write(hooks)
 
 
@@ -47,10 +47,24 @@ void hooked()
 {
 }
 """,
-            }, hooks="02000030\n")
+            }, hooks="[02000030]\n")
             funcs, skipped = gen.collect(root, os.path.join(root, "hooks"))
             self.assertEqual(funcs, [])
             self.assertIn("port hook", skipped[0][2])
+
+    def test_site_hook_does_not_stay_off_the_list(self):
+        with tempfile.TemporaryDirectory() as root:
+            write_tree(root, {
+                "src/a.cpp": """
+// Address: 0x02000030
+void site_hooked()
+{
+}
+""",
+            }, hooks="[02000030]\nsite = true\n")
+            funcs, skipped = gen.collect(root, os.path.join(root, "hooks"))
+            self.assertEqual([f.addr for f in funcs], [0x02000030])
+            self.assertEqual(skipped, [])
 
     def test_method_reads_r3_and_r4(self):
         with tempfile.TemporaryDirectory() as root:

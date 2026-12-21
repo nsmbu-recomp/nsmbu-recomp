@@ -5,7 +5,7 @@ usage:
   mkbuildmap.py CANONICAL.rpx OTHER.rpx --name EU --title 0005000010101e00 [--out FILE]
   mkbuildmap.py --check FILE [CANONICAL.rpx OTHER.rpx]
 
-Every game address in this repository (recomp/hooks*.txt, runtime/src, the docs) is an
+Every game address in this repository (recomp/hooks/*.ini, runtime/src, the docs) is an
 address of the USA build: the canonical id of that function or object. Another build of the same
 game (a region, or a pack that inserts more functions) has the same core code at shifted
 addresses. A build map (recomp/builds/*.json) is a piecewise constant shift that turns a
