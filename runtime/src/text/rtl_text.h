@@ -61,7 +61,3 @@ struct Glyph {
 std::vector<float> reorder_line(const std::vector<Glyph>& line, int para_level);
 
 }
-
-namespace rtl_text {
-void language_pack_opened(const std::string& host_path);
-}

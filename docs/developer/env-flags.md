@@ -4,7 +4,8 @@ Catalog of every `NSMBU_*` **flag** in `runtime/src/core/env.h`.
 A flag is on when the variable is set to a non-zero value (Settings → Debug uses `1`).
 Value variables (paths, numbers, timelines) are not listed here; see [env.md](env.md).
 
-Restart the game after a change. Names set in the shell or installer at launch stay locked for that run.
+Restart the game after a change.
+Names set in the shell or installer at launch stay locked for that run.
 See the [Debug tab](env.md#debug-tab) section for how choices are saved under `dbg.*` in `settings.ini`.
 
 ## Player-facing shortcuts
@@ -34,7 +35,8 @@ Paths, profiling, and thread policy for this process.
 
 ## Display
 
-Windows, aspect, and graphics overrides. Many mirror Settings → Graphics or Display.
+Windows, aspect, and graphics overrides.
+Many mirror Settings → Graphics or Display.
 
 | Variable | Debug label | Effect |
 | --- | --- | --- |
@@ -75,7 +77,6 @@ Output mode and AX diagnostics.
 | `NSMBU_NO_AUDIO` | No audio | Disables audio output and skips most audio work. *(Settings has this control. Debug does not list it)* |
 | `NSMBU_AX_STATS` | AX voice stats | Periodically logs AX voice statistics to nsmbu.log. |
 | `NSMBU_VOICE_RATE` | Log the voice rate | Logs voice playback rate to nsmbu.log. Covered by Settings → Debug → Logs → Audio. |
-| `NSMBU_HOOK_CHECK` | Check audio hooks | Validates audio hook layouts at startup (developer sanity check). |
 | `NSMBU_AX_LINEAR` | Straight-line audio | Uses the straight-line AX resampling path instead of the default curve. |
 
 ## Interpolation
@@ -107,7 +108,8 @@ Screenshots and frame dumps for compare runs.
 
 ## Shaders
 
-Shader compile, logging, and render-thread behavior. Several log flags duplicate Settings → Debug → Logs.
+Shader compile, logging, and render-thread behavior.
+Several log flags duplicate Settings → Debug → Logs.
 
 | Variable | Debug label | Effect |
 | --- | --- | --- |
@@ -184,11 +186,11 @@ Guest tracing, watches, and scheduler probes.
 | `NSMBU_TRACE_MSG` | Trace messages | Logs OS message dispatch on the game thread. |
 | `NSMBU_NAN_PROBE` | NaN probe | Traces guest floating-point when a result is NaN. |
 | `NSMBU_TICK_STATS` | Tick stats | Logs scheduler tick statistics from the thread pool. |
-| `NSMBU_RTL_TRACE` | Trace right-to-left text | Logs right-to-left text layout hook events (language debugging). |
 
 ## Tests
 
-Automation hooks (`NSMBU_TEST_*`). Hidden on Settings → Debug until you turn on **Show automation variables**.
+Automation hooks (`NSMBU_TEST_*`).
+Hidden on Settings → Debug until you turn on **Show automation variables**.
 
 | Variable | Debug label | Effect |
 | --- | --- | --- |

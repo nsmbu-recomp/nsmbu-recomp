@@ -91,7 +91,6 @@ struct Row {
     M(LAUNCHER_MODS, "NSMBU_LAUNCHER_MODS", Value, Session, "", none) \
     M(QUIT_PROMPT, "NSMBU_QUIT_PROMPT", Value, Session, "", none) \
     M(LANGUAGE, "NSMBU_LANGUAGE", Value, Session, "", placed) \
-    M(RTL, "NSMBU_RTL", Value, Session, "", none) \
     M(SWKBD_TEXT, "NSMBU_SWKBD_TEXT", Value, Session, "", none) \
     M(RENDERER_RUNTIME, "NSMBU_RENDERER_RUNTIME", Value, Session, "", placed) \
     M(RUN_IN_BACKGROUND, "NSMBU_RUN_IN_BACKGROUND", Value, Session, "", placed) \
@@ -166,7 +165,6 @@ struct Row {
     M(AX_STATS, "NSMBU_AX_STATS", Flag, Audio, "AX voice stats", none) \
     M(SOUND_TRACE, "NSMBU_SOUND_TRACE", Value, Audio, "", none) \
     M(VOICE_RATE, "NSMBU_VOICE_RATE", Flag, Audio, "Log the voice rate", none) \
-    M(HOOK_CHECK, "NSMBU_HOOK_CHECK", Flag, Audio, "Check audio hooks", none) \
     M(AX_LINEAR, "NSMBU_AX_LINEAR", Flag, Audio, "Straight-line audio", none) \
     /* Interpolation */ \
     M(INTERP, "NSMBU_INTERP", Value, Interpolation, "", placed) \
@@ -336,11 +334,9 @@ struct Row {
     M(WATCH_MEM, "NSMBU_WATCH_MEM", Value, Traces, "", none) \
     M(WATCH_R3, "NSMBU_WATCH_R3", Value, Traces, "", none) \
     M(NAN_PROBE, "NSMBU_NAN_PROBE", Flag, Traces, "NaN probe", none) \
-    M(PROBE_MODEL, "NSMBU_PROBE_MODEL", Value, Traces, "", none) \
     M(THREAD_DUMP, "NSMBU_THREAD_DUMP", Value, Traces, "", none) \
     M(TICK_STATS, "NSMBU_TICK_STATS", Flag, Traces, "Tick stats", none) \
     M(SCHED_STATS, "NSMBU_SCHED_STATS", Value, Traces, "", none) \
-    M(RTL_TRACE, "NSMBU_RTL_TRACE", Flag, Traces, "Trace right-to-left text", none) \
     /* Tests */ \
     M(TEST_ALIGN_SCENE, "NSMBU_TEST_ALIGN_SCENE", Value, Tests, "", none) \
     M(TEST_BATCH_CHUNK, "NSMBU_TEST_BATCH_CHUNK", Value, Tests, "", none) \

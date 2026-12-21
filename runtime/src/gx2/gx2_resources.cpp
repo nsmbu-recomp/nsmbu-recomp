@@ -7,7 +7,6 @@
 #include "gx2_surface_calc.h"
 #include "gx2_texture_regs.h"
 #include "core/runtime.h"
-#include "gfx/aspect.h"
 #include "hooks/interp.h"
 
 using namespace Latte;
@@ -286,13 +285,6 @@ static void uniform_regs(uint32 stageBase, uint32 offset, uint32 count, uint32 v
     for (uint32 i = 0; i < count; i++) tmp[i] = ld32(values + 4 * i);
     if (stageBase == 0x400 && count == 16 && interp::note_tile_uniform(values))
         interp::retarget_tile_uniform(tmp);
-    if (stageBase == 0x400 && count == 16 && aspect::tagged_projection()) {
-        uint32 w[17];
-        w[0] = mmSQ_ALU_CONSTANT0_0 + stageBase + offset;
-        memcpy(w + 1, tmp, 16 * 4);
-        gx2::emit(gx2::OP_SET_PROJ_REGS, w, 17);
-        return;
-    }
     set_regs(mmSQ_ALU_CONSTANT0_0 + stageBase + offset, tmp, count);
     if (stageBase == 0x400 && count == 16) {
         const uint32 end = gx2::recording_pos();

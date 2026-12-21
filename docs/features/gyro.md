@@ -120,9 +120,11 @@ frame.
   The mouse source only takes movement while the game aims.
   `motion::set_aiming` records that state.
   The pointer is captured then (`platform/mouse_sdl.cpp`, `mods/mouse.mm`).
-- `runtime/src/hooks/game_hooks.cpp` (`recomp/hooks_gyro.txt`): in Pro Controller mode, while a source is on, `02618604` skips its mode-0 check, so the game reads the virtual GamePad's motion exactly as with the GamePad.
-  That is the same camera code, the in-game Gyro switch, its stick dead zone (now the Pro Controller's right stick), and its per-frame calibration.
-  With the source off nothing changes.
+- `runtime/src/hle/system_stubs.cpp` fills GamePad motion in `VPADRead` from `motion::vpad`.
+  The game then uses the same camera code, the in-game Gyro switch, its stick dead zone, and its per-frame calibration.
+  In Pro Controller mode that path still reads the virtual GamePad while a gyro source is on.
+- `runtime/src/hooks/game_hooks.cpp` (`hook_0250ECAC`): tilt bindings write the platform angle that `InputMgr::Controller::getTilt` returns.
+  When those bindings are off, the hook leaves the guest angle unchanged.
 - Hosts are `platform/input_sdl.cpp` (SDL3 sensors, on only for the controller source; a watchdog turns a controller's sensors off and on again when they stay silent for 2 s while the game window has the focus), `gfx/metal/input.mm` (GameController.framework, macOS 11+; sensors that the system switched off are switched on again), `platform/mouse_sdl.cpp`, and `mods/mouse.mm` (mouse).
 
 ## Troubleshooting

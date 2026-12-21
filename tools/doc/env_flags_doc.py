@@ -41,7 +41,6 @@ DESCRIPTIONS: dict[str, str] = {
     "NSMBU_NO_AUDIO": "Disables audio output and skips most audio work.",
     "NSMBU_AX_STATS": "Periodically logs AX voice statistics to nsmbu.log.",
     "NSMBU_VOICE_RATE": "Logs voice playback rate to nsmbu.log. Covered by Settings → Debug → Logs → Audio.",
-    "NSMBU_HOOK_CHECK": "Validates audio hook layouts at startup (developer sanity check).",
     "NSMBU_AX_LINEAR": "Uses the straight-line AX resampling path instead of the default curve.",
     "NSMBU_INTERP_NO_REPEAT": "Does not emit duplicate in-between frames when the blend weight is unchanged.",
     "NSMBU_INTERP_PASS_STATS": "Logs interpolation pass counts while in-between frames are active.",
@@ -108,7 +107,6 @@ DESCRIPTIONS: dict[str, str] = {
     "NSMBU_TRACE_MSG": "Logs OS message dispatch on the game thread.",
     "NSMBU_NAN_PROBE": "Traces guest floating-point when a result is NaN.",
     "NSMBU_TICK_STATS": "Logs scheduler tick statistics from the thread pool.",
-    "NSMBU_RTL_TRACE": "Logs right-to-left text layout hook events (language debugging).",
     "NSMBU_TEST_CEMU_TRACE": "Logs Cemu-style pack reads during automated tests.",
     "NSMBU_TEST_CONTENT_TRACE": "Logs mod content file reads during automated tests.",
     "NSMBU_TEST_DEBUG": "Enables extra `[test]` logging for harness-driven runs.",
@@ -119,16 +117,16 @@ DESCRIPTIONS: dict[str, str] = {
 
 GROUP_INTRO = {
     "Session": "Paths, profiling, and thread policy for this process.",
-    "Display": "Windows, aspect, and graphics overrides. Many mirror Settings → Graphics or Display.",
+    "Display": "Windows, aspect, and graphics overrides.\nMany mirror Settings → Graphics or Display.",
     "Input": "Controllers, replay, and input logging.",
     "Audio": "Output mode and AX diagnostics.",
     "Interpolation": "In-between frame research toggles (see [framerate.md](framerate.md)).",
     "Saves": "Save states, crash recovery, and portable loads.",
     "Capture": "Screenshots and frame dumps for compare runs.",
-    "Shaders": "Shader compile, logging, and render-thread behavior. Several log flags duplicate Settings → Debug → Logs.",
+    "Shaders": "Shader compile, logging, and render-thread behavior.\nSeveral log flags duplicate Settings → Debug → Logs.",
     "Vulkan": "Vulkan-only behavior, stats, and CPU-path optimizations (see [vulkan.md](vulkan.md)).",
     "Traces": "Guest tracing, watches, and scheduler probes.",
-    "Tests": "Automation hooks (`NSMBU_TEST_*`). Hidden on Settings → Debug until you turn on **Show automation variables**.",
+    "Tests": "Automation hooks (`NSMBU_TEST_*`).\nHidden on Settings → Debug until you turn on **Show automation variables**.",
 }
 
 
@@ -167,7 +165,8 @@ def render(flags: list[FlagRow]) -> str:
         "A flag is on when the variable is set to a non-zero value (Settings → Debug uses `1`).",
         "Value variables (paths, numbers, timelines) are not listed here; see [env.md](env.md).",
         "",
-        "Restart the game after a change. Names set in the shell or installer at launch stay locked for that run.",
+        "Restart the game after a change.",
+        "Names set in the shell or installer at launch stay locked for that run.",
         "See the [Debug tab](env.md#debug-tab) section for how choices are saved under `dbg.*` in `settings.ini`.",
         "",
         "## Player-facing shortcuts",

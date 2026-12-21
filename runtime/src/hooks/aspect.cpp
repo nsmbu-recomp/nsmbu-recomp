@@ -47,34 +47,7 @@ void factors(float a, float& kx, float& ky) {
 
 bool same(float a, float b) { return std::fabs(a - b) <= 1e-4f * std::fmax(1.0f, std::fabs(a)); }
 
-float g_stored[4] = {};
-bool ours(float v) {
-    for (float x : g_stored)
-        if (x && same(v, x)) return true;
-    return false;
-}
-void remember(float v) {
-    if (same(v, kBase) || ours(v)) return;
-    memmove(g_stored + 1, g_stored, sizeof g_stored - sizeof *g_stored);
-    g_stored[0] = v;
-}
-bool standard_aspect(float v) { return same(v, kBase) || same(v, g_game) || ours(v); }
-float vert_plus_fovy(float fovyDeg, float ky) {
-    if (ky == 1.0f) return fovyDeg;
-    float t = std::tan(fovyDeg * 0.5f * (float)M_PI / 180.0f) * ky;
-    return 2.0f * std::atan(t) * 180.0f / (float)M_PI;
-}
-
 bool original() { return g_game == kBase; }
-void adjust_projection_args(Cpu* c, int fovyReg, int aspectReg) {
-    if (original() && !ours((float)c->f[aspectReg].ps0)) return;
-    if (!standard_aspect((float)c->f[aspectReg].ps0)) return;
-    remember(g_game);
-    float kx, ky;
-    factors(g_game, kx, ky);
-    c->f[aspectReg].ps0 = c->f[aspectReg].ps1 = g_game;
-    c->f[fovyReg].ps0 = c->f[fovyReg].ps1 = vert_plus_fovy((float)c->f[fovyReg].ps0, ky);
-}
 }
 
 const char* mode_name(int m) {
@@ -165,23 +138,7 @@ float on_swap() {
 
 using namespace aspect;
 
-static void store_aspect(Cpu* c) {
-    if (original() || !standard_aspect((float)c->f[0].ps0)) return;
-    remember(game());
-    c->f[0].ps0 = c->f[0].ps1 = game();
-}
-extern "C" void site_024FFA98(Cpu* c) { store_aspect(c); }
-extern "C" void site_025020E0(Cpu* c) { store_aspect(c); }
-
-extern "C" void site_024FFD60(Cpu* c) { adjust_projection_args(c, 1, 2); }
-
-extern "C" void site_024F811C(Cpu* c) { adjust_projection_args(c, 1, 2); }
-extern "C" void site_024F8168(Cpu* c) { adjust_projection_args(c, 1, 2); }
-
-extern "C" void site_025ADB38(Cpu* c) { adjust_projection_args(c, 1, 2); }
-
 extern "C" {
-void f_02874038_orig(Cpu* c);
 void f_02ABC054_orig(Cpu* c);
 void f_02ABCAE8_orig(Cpu* c);
 }
@@ -405,22 +362,9 @@ extern "C" void hook_02ABCAE8(Cpu* c) {
     f_02ABCAE8_orig(c);
 }
 
-static thread_local int t_tag = 0;
-static void with_tv_projection(Cpu* c, void (*fn)(Cpu*)) {
-    if (aspect::original()) { fn(c); return; }
-    t_tag++;
-    fn(c);
-    t_tag--;
-}
 namespace aspect {
-bool tagged_projection() { return t_tag > 0; }
 void layout_root_target(uint32_t root, bool tv) { set_root_tv(root, tv); }
 }
-
-extern "C" void hook_02874038(Cpu* c) { with_tv_projection(c, f_02874038_orig); }
-
-extern "C" void f_028F8250_orig(Cpu* c);
-extern "C" void hook_028F8250(Cpu* c) { with_tv_projection(c, f_028F8250_orig); }
 
 static void adjust_perspective(Cpu* c) {
     float fovy = (float)c->f[3].ps0, aspect_arg = (float)c->f[4].ps0;

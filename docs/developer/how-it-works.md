@@ -37,6 +37,7 @@ It writes `build/gen/code_*.c`, `table.c` (guest address to host function), and 
   build, which is the canonical id; translating another regional build shifts the hooks' and the
   runtime's addresses through that build's map, so the generated symbols stay the same
   ([builds.md](builds.md)).
+  The listed intercepts are in [hooks.md](hooks.md).
 - **Exact semantics where it matters.**
   - Paired-single math, the GQR quantization registers, and Espresso's `fres`/`frsqrte` tables.
   - Single-precision rounding, with FMA contraction disabled.

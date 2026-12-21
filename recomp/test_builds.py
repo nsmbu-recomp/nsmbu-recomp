@@ -104,7 +104,7 @@ class Hooks(unittest.TestCase):
              (False, 0x02004C84), (False, 0x0200684C), (False, 0x02006F18), (False, 0x02007A5C),
              (False, 0x02ABC054), (False, 0x02ABCAE8),              (True, 0x02ABCB34), (True, 0x02ABCB38),
              (True, 0x024B814C),
-             (True, 0x025A4C5C), (False, 0x02632418)],
+             (True, 0x025A4C5C)],
         )
         same_addrs = {0x024D752C, 0x029CBBB4, 0x024BD86C, 0x02930858}
         pinned = {0x02631DD4: 0x880A0044}
@@ -222,8 +222,7 @@ class Hooks(unittest.TestCase):
             self.assertEqual(
                 skipped,
                 [("hooks_course_return.txt", "USA EU NSMBU_NSLU_USA NSMBU_NSLU_EU"),
-                 ("hooks_menu_cursor.txt", "USA EU NSMBU_NSLU_USA NSMBU_NSLU_EU"),
-                 ("hooks_nslu_notice.txt", "USA EU NSMBU_NSLU_USA NSMBU_NSLU_EU")],
+                 ("hooks_menu_cursor.txt", "USA EU NSMBU_NSLU_USA NSMBU_NSLU_EU")],
             )
             by_canon = {canon: addr for _, canon, addr, *_ in entries}
             self.assertNotIn(0x025A4C5C, by_canon)

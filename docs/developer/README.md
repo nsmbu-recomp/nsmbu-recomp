@@ -23,6 +23,7 @@ Install steps are in the [Install](../../README.md#install) section of the READM
 | In-between pictures and the present cap | [framerate.md](framerate.md) |
 | Regional address maps | [builds.md](builds.md) |
 | Function names and hook addresses | [names.md](names.md) |
+| Every listed intercept | [hooks.md](hooks.md) |
 | Shader course list file | [shadercache/README.md](../../tools/shadercache/README.md) |
 | Course runtime | [course.md](course.md) |
 | `rp_personal_savedata.dat` | [personal-savedata.md](personal-savedata.md) |

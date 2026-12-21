@@ -100,7 +100,7 @@ class CoverageTests(unittest.TestCase):
              (False, 0x02004C84), (False, 0x0200684C), (False, 0x02006F18), (False, 0x02007A5C),
              (False, 0x02ABC054), (False, 0x02ABCAE8),              (True, 0x02ABCB34), (True, 0x02ABCB38),
              (True, 0x024B814C),
-             (True, 0x025A4C5C), (False, 0x02632418)],
+             (True, 0x025A4C5C)],
         )
         for site, canon, native, where, _same, _word in entries:
             self.assertEqual(canon, native, where)
