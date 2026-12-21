@@ -82,12 +82,10 @@ static uint64_t next(void) { rng ^= rng << 13; rng ^= rng >> 7; rng ^= rng << 17
 
 enum { kSrc = 0x10000000u, kDst = 0x10000100u };
 
-/* the shapes the recompiler emits: lfs f; stfs f (value in a local) */
 __attribute__((noinline)) static void copy_local(uint32_t s, uint32_t d) {
     double v = ldf32(s);
     stf32(d, v);
 }
-/* lfs into the Cpu FPR slot (ps0 and ps1, paired-single mode duplicates), stfs from it */
 __attribute__((noinline)) static void copy_fpr(Cpu* c, uint32_t s, uint32_t d) {
     { double v = ldf32(s); c->f[5].ps0 = v; c->f[5].ps1 = v; }
     stf32(d, c->f[5].ps0);

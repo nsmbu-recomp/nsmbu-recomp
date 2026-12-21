@@ -71,13 +71,8 @@ struct Row {
     unsigned tags;
 };
 
-// id, name, kind, group, Debug label, tag.
-// A flag has a label. A value has an empty label.
-// The tag is none, placed, cpu, quit, or debug.
-// placed: Settings already has this control, so Debug skips the row.
-// debug: listed on Settings → Debug for the next start.
 #define ENV_ROWS(M) \
-    /* Session */ \
+    \
     M(SESSION, "NSMBU_SESSION", Value, Session, "", none) \
     M(USER_DIR, "NSMBU_USER_DIR", Value, Session, "", none) \
     M(GAME_DIR, "NSMBU_GAME_DIR", Value, Session, "", none) \
@@ -100,7 +95,7 @@ struct Row {
     M(NO_QOS, "NSMBU_NO_QOS", Flag, Session, "No quality of service", none) \
     M(NO_SCHED, "NSMBU_NO_SCHED", Flag, Session, "No thread scheduler", none) \
     M(PROFILE, "NSMBU_PROFILE", Value, Session, "", none) \
-    /* Display */ \
+    \
     M(FULLSCREEN, "NSMBU_FULLSCREEN", Value, Display, "", placed) \
     M(HIDDEN_WINDOWS, "NSMBU_HIDDEN_WINDOWS", Flag, Display, "Hide the windows", none) \
     M(DISPLAY_HZ, "NSMBU_DISPLAY_HZ", Value, Display, "", none) \
@@ -130,7 +125,7 @@ struct Row {
     M(AVOID_FASTEST_CORES, "NSMBU_AVOID_FASTEST_CORES", Flag, Display, "Keep off the fastest cores", placed) \
     M(UNCAPPED, "NSMBU_UNCAPPED", Flag, Display, "Fast forward", placed) \
     M(COLLISION_VIEWER, "NSMBU_COLLISION_VIEWER", Flag, Display, "Collision viewer", placed) \
-    /* Input */ \
+    \
     M(NO_HOST_INPUT, "NSMBU_NO_HOST_INPUT", Flag, Input, "No host input", none) \
     M(NO_CONTROLLERS, "NSMBU_NO_CONTROLLERS", Flag, Input, "No controllers", none) \
     M(ANDROID_KEYBOARD, "NSMBU_ANDROID_KEYBOARD", Flag, Input, "Android keyboard", debug) \
@@ -157,7 +152,7 @@ struct Row {
     M(LOG_RUMBLE, "NSMBU_LOG_RUMBLE", Flag, Input, "Log rumble calls", none) \
     M(PHONE_RUMBLE, "NSMBU_PHONE_RUMBLE", Value, Input, "", placed) \
     M(PAD_TRACE, "NSMBU_PAD_TRACE", Value, Input, "", none) \
-    /* Audio */ \
+    \
     M(NO_AUDIO, "NSMBU_NO_AUDIO", Flag, Audio, "No audio", placed) \
     M(AUDIO_DUMP, "NSMBU_AUDIO_DUMP", Value, Audio, "", none) \
     M(AUDIO_OUTPUT, "NSMBU_AUDIO_OUTPUT", Value, Audio, "", placed) \
@@ -166,7 +161,7 @@ struct Row {
     M(SOUND_TRACE, "NSMBU_SOUND_TRACE", Value, Audio, "", none) \
     M(VOICE_RATE, "NSMBU_VOICE_RATE", Flag, Audio, "Log the voice rate", none) \
     M(AX_LINEAR, "NSMBU_AX_LINEAR", Flag, Audio, "Straight-line audio", none) \
-    /* Interpolation */ \
+    \
     M(INTERP, "NSMBU_INTERP", Value, Interpolation, "", placed) \
     M(INTERP_AT_STEP, "NSMBU_INTERP_AT_STEP", Value, Interpolation, "", none) \
     M(INTERP_CAM_TRACE, "NSMBU_INTERP_CAM_TRACE", Value, Interpolation, "", none) \
@@ -179,7 +174,7 @@ struct Row {
     M(INTERP_PASS_STATS, "NSMBU_INTERP_PASS_STATS", Flag, Interpolation, "Interpolation pass stats", none) \
     M(INTERP_EVEN_PACING, "NSMBU_INTERP_EVEN_PACING", Value, Interpolation, "", none) \
     M(TRACE_INPUT_PHASE, "NSMBU_TRACE_INPUT_PHASE", Value, Interpolation, "", none) \
-    /* Saves */ \
+    \
     M(STATE_DEBUG, "NSMBU_STATE_DEBUG", Flag, Saves, "Save state debug", debug) \
     M(STATE_DIR, "NSMBU_STATE_DIR", Value, Saves, "", none) \
     M(STATE_DUMP, "NSMBU_STATE_DUMP", Value, Saves, "", none) \
@@ -195,7 +190,7 @@ struct Row {
     M(CRASH_RECOVERY_INTERVAL, "NSMBU_CRASH_RECOVERY_INTERVAL", Value, Saves, "", none) \
     M(REPLAY, "NSMBU_REPLAY", Value, Saves, "", none) \
     M(REPLAY_AT, "NSMBU_REPLAY_AT", Value, Saves, "", none) \
-    /* Capture */ \
+    \
     M(SCREENSHOT_DIR, "NSMBU_SCREENSHOT_DIR", Value, Capture, "", none) \
     M(SCREENSHOT_GAMEPAD, "NSMBU_SCREENSHOT_GAMEPAD", Flag, Capture, "Screenshot the GamePad", placed) \
     M(CAPTURE, "NSMBU_CAPTURE", Value, Capture, "", none) \
@@ -207,7 +202,7 @@ struct Row {
     M(DUMP_LOAD_FRAMES, "NSMBU_DUMP_LOAD_FRAMES", Value, Capture, "", none) \
     M(DUMP_PRESENT, "NSMBU_DUMP_PRESENT", Flag, Capture, "Dump the presented picture", debug) \
     M(EXIT_AT_FRAME, "NSMBU_EXIT_AT_FRAME", Value, Capture, "", quit) \
-    /* Shaders */ \
+    \
     M(SHADER_CACHE, "NSMBU_SHADER_CACHE", Value, Shaders, "", none) \
     M(STRICT_MUL, "NSMBU_STRICT_MUL", Value, Shaders, "", none) \
     M(SYNC_GPU, "NSMBU_SYNC_GPU", Flag, Shaders, "Sync the GPU", none) \
@@ -254,7 +249,7 @@ struct Row {
     M(VSYNC_SPIN_US, "NSMBU_VSYNC_SPIN_US", Value, Shaders, "", none) \
     M(DECODE_CHECK, "NSMBU_DECODE_CHECK", Flag, Shaders, "Check texture decode", none) \
     M(UPLOAD_PROFILE, "NSMBU_UPLOAD_PROFILE", Flag, Shaders, "Profile uploads", none) \
-    /* Vulkan */ \
+    \
     M(VK_ATTACHMENT_VIEW_USAGE, "NSMBU_VK_ATTACHMENT_VIEW_USAGE", Value, Vulkan, "", none) \
     M(VK_ASYNC_PRESENT, "NSMBU_VK_ASYNC_PRESENT", Value, Vulkan, "", none) \
     M(VK_BATCH_RUNS, "NSMBU_VK_BATCH_RUNS", Value, Vulkan, "", none) \
@@ -316,7 +311,7 @@ struct Row {
     M(VK_VERTEX_HISTORY_PROBE, "NSMBU_VK_VERTEX_HISTORY_PROBE", Flag, Vulkan, "Probe vertex history", none) \
     M(VK_VERTEX_HISTORY_REUSE, "NSMBU_VK_VERTEX_HISTORY_REUSE", Flag, Vulkan, "Reuse vertex history", cpu) \
     M(VK_VERTEX_WINDOW_STATS, "NSMBU_VK_VERTEX_WINDOW_STATS", Flag, Vulkan, "Vertex window stats", none) \
-    /* Traces */ \
+    \
     M(DECOMP, "NSMBU_DECOMP", Value, Traces, "", none) \
     M(DECOMP_FUNCS, "NSMBU_DECOMP_FUNCS", Value, Traces, "", none) \
     M(DECOMP_EXCLUDE, "NSMBU_DECOMP_EXCLUDE", Value, Traces, "", none) \
@@ -337,7 +332,7 @@ struct Row {
     M(THREAD_DUMP, "NSMBU_THREAD_DUMP", Value, Traces, "", none) \
     M(TICK_STATS, "NSMBU_TICK_STATS", Flag, Traces, "Tick stats", none) \
     M(SCHED_STATS, "NSMBU_SCHED_STATS", Value, Traces, "", none) \
-    /* Tests */ \
+    \
     M(TEST_ALIGN_SCENE, "NSMBU_TEST_ALIGN_SCENE", Value, Tests, "", none) \
     M(TEST_BATCH_CHUNK, "NSMBU_TEST_BATCH_CHUNK", Value, Tests, "", none) \
     M(TEST_CAPTURE_LOAD_COUNTER, "NSMBU_TEST_CAPTURE_LOAD_COUNTER", Value, Tests, "", none) \

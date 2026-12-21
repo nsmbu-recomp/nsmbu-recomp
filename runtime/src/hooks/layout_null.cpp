@@ -22,7 +22,6 @@ static void note_missing_part() {
         LOG("[layout] missing parts layout; skip pane register");
 }
 
-// Multi2D::getPartsLayoutObj_: lwz r30, 0xAC(r3) after a name lookup.
 // A null result must take the function's own "not found" return.
 extern "C" void site_0267236C(Cpu* c) {
     if (!layout_guest_absent(c->r[3])) return;
@@ -30,7 +29,6 @@ extern "C" void site_0267236C(Cpu* c) {
     c->r[3] = kLayoutZero;
 }
 
-// Multi2D::PaRootPaneRegister: lwz r0, 0xC(r3) on the parts layout.
 extern "C" void site_02672514(Cpu* c) {
     if (!layout_guest_absent(c->r[3])) return;
     note_missing_part();
@@ -76,5 +74,4 @@ static void stand_in_for_flag(Cpu* c, int reg) {
     c->r[reg] = base;
 }
 
-// lbz r0, 0x44(r10) in the file-select part loop.
 extern "C" void site_02631DD4(Cpu* c) { stand_in_for_flag(c, 10); }

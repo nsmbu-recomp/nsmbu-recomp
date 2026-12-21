@@ -1115,7 +1115,6 @@ extern "C" void hook_024F30DC(Cpu* c) {
 extern "C" void site_0269110C(Cpu* c) {
     (void)c;
     if (!interp::enabled() || (!interp::unlocked() && interp::output_fps() <= 60)) return;
-    // r31 at this instruction is the shader uniform. The following store is the course camera.
     interp::capture_course_proj();
 }
 

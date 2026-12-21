@@ -672,8 +672,6 @@ bool apply_save_file(uint32_t file, int32_t world, int32_t course, bool entry, s
             err = "play log is not ready";
             return false;
         }
-        // Create takes the heap in r3. The current heap at directed open can
-        // be too small for the play log, and then alloc returns 0.
         const uint32_t play_log_size =
             guest_has_pro_controller() ? 0xA1780u : 0xA09D0u;
         const uint32_t alloc_fn = GC(0x029F18DC);

@@ -139,7 +139,6 @@ def transform(stmts):
     return prologue, out, all_wb
 
 
-# ---------------------------------------------------------------- functions with calls
 # The same locals in a function that calls others. Before each call the registers the function
 # assigned since the last sync go back to the Cpu struct. Callee-saved registers that will be
 # reloaded after the call are written too, even when not dirty: a callee may leave its own value

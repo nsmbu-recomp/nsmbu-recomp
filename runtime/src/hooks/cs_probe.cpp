@@ -830,8 +830,6 @@ extern "C" void site_024B8324(Cpu* c) {
     seed_map_return_pose(0, false);
 }
 
-// r3 is the tower actor (cobToride setup). It is not the map player.
-// Writing the course node through it parks the doors on the node.
 extern "C" void hook_0226FBC4(Cpu* c) {
     seed_map_return_pose(0, false);
     f_0226FBC4_orig(c);

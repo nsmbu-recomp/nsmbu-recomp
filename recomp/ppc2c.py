@@ -45,7 +45,6 @@ def pass_on(var):
     return os.environ.get(var, "0" if os.environ.get("NSMBU_RECOMP_PLAIN") == "1" else "1") != "0"
 
 
-# ---- single-precision register halves (round25 left out) ----
 # fmuls, fmadds and the ps_mul/ps_madd family round their multiplier operand to 25 mantissa bits
 # (round25, ppc.h), as the Wii U's FPU does: bit operations that move the value to an integer
 # register and back for every multiplication. A value that is already single precision (loaded by
@@ -167,7 +166,6 @@ def translate(addr, w, ctx):
     simm = sext16(w & 0xFFFF)
     uimm = w & 0xFFFF
 
-    # --- immediate-reloc overrides (data imports) ---
     if addr in ctx.imm_override:
         value = ctx.imm_override[addr]
         # instruction forms using a relocated immediate: addi/addis/lwz etc.
@@ -227,7 +225,6 @@ def translate(addr, w, ctx):
             return "__atomic_thread_fence(__ATOMIC_ACQUIRE);"
         raise Unhandled("op19 xo=%d" % xo)
 
-    # --- integer immediate ---
     if op == 14:  # addi / li
         return "%s = %s + 0x%08Xu;" % (R(d), ra0(a), simm & 0xFFFFFFFF)
     if op == 15:  # addis / lis
@@ -258,7 +255,6 @@ def translate(addr, w, ctx):
     if op == 29:  # andis.
         return "%s = %s & 0x%08Xu; cr0_rc(c, %s);" % (R(a), R(d), uimm << 16, R(a))
 
-    # --- rotates ---
     if op in (20, 21, 23):
         sh, mb, me = b, cc, (w >> 1) & 31
         m = mask(mb, me)
@@ -271,7 +267,6 @@ def translate(addr, w, ctx):
             s = "%s = rotl32(%s, %s & 31) & 0x%08Xu;" % (R(a), R(d), R(b), m)
         return s + rc(w, R(a))
 
-    # --- load / store D-form ---
     ld = {32: ("ld32", ""), 34: ("ld8", ""), 40: ("ld16", ""), 42: ("ld16", "(uint32_t)(int32_t)(int16_t)")}
     if op in ld or op in (33, 35, 41, 43):
         upd = op in (33, 35, 41, 43)
@@ -294,7 +289,6 @@ def translate(addr, w, ctx):
         return "{ uint32_t ea = %s + 0x%08Xu; %s }" % (
             ra0(a), simm & 0xFFFFFFFF, " ".join("st32(ea + %d, %s);" % (4 * (r - d), R(r)) for r in range(d, 32)))
 
-    # --- FP load/store D-form ---
     if op in (48, 49, 50, 51):  # lfs lfsu lfd lfdu
         upd = op in (49, 51)
         single = op in (48, 49)
@@ -435,13 +429,11 @@ def translate31(addr, w, ctx, d, a, b):
     if xo == 922:  # extsh
         return "%s = (uint32_t)(int32_t)(int16_t)%s;%s" % (rA, rS, rc(w, rA))
 
-    # compares
     if xo == 0:
         return "cr_set_s(c, %d, (int32_t)%s, (int32_t)%s);" % (d >> 2, rA, rB)
     if xo == 32:
         return "cr_set_u(c, %d, %s, %s);" % (d >> 2, rA, rB)
 
-    # indexed loads/stores
     ea = "%s + %s" % (ra0(a), rB)
     ldx = {23: ("ld32", ""), 87: ("ld8", ""), 279: ("ld16", ""), 343: ("ld16", "(uint32_t)(int32_t)(int16_t)")}
     ldux = {55: 23, 119: 87, 311: 279, 375: 343}
@@ -487,7 +479,6 @@ def translate31(addr, w, ctx, d, a, b):
             stmts.append("st8(ea + %d, (uint8_t)(%s >> %d));" % (i, R(r), 24 - 8 * (i % 4)))
         return "{ uint32_t ea = %s; %s }" % (ra0(a), " ".join(stmts))
 
-    # FP indexed
     fpx = {535: ("s", 0), 567: ("s", 1), 599: ("d", 0), 631: ("d", 1)}
     if xo in fpx:
         kind, upd = fpx[xo]
@@ -512,7 +503,6 @@ def translate31(addr, w, ctx, d, a, b):
     if xo in (86, 54, 278, 246, 470, 982):  # dcbf dcbst dcbt dcbtst dcbi icbi
         return ";"
 
-    # SPR
     spr = ((w >> 16) & 0x1F) | (((w >> 11) & 0x1F) << 5)
     if xo == 339:  # mfspr
         if spr == 8: return "%s = c->lr;" % rD
