@@ -96,10 +96,8 @@ jobs:
           python3 tools/android/test_apk_cli.py
           python3 tools/lib/test_dev_game_icon.py
 
-      - name: Shader preparation and benchmark tooling unit tests
-        run: |
-          python3 tools/test_shaderprep.py
-          python3 -m unittest discover -s tools/bench -p "test_*.py"
+      - name: Shader preparation unit tests
+        run: python3 tools/test_shaderprep.py
 
       - name: Configure synchronization validation coverage
         run: |

@@ -670,7 +670,6 @@ CPU paths not set to `1` and lazy DrawDone / async present when turned off. The 
   vs. units it does not).
 
 `nsmbu bench` runs checked-in performance scenarios and records render traces (see `performance.md`, "How to profile").
-Low-level save-state A/B orchestration remains in `tools/bench/bench_lib.py` for unit tests only.
 
 ## Resource dependencies
 

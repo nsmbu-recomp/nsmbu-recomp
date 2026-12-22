@@ -194,17 +194,6 @@ static uint32_t button_at(uint32_t cursor, int index) {
     return 0;
 }
 
-static void write_rect(uint32_t btn, float cx, float cy, float hw, float hh) {
-    stf32(btn + 0x40, cx - hw);
-    stf32(btn + 0x48, cx + hw);
-    stf32(btn + 0x44, cy - hh);
-    stf32(btn + 0x4C, cy + hh);
-    stf32(btn + 0x5C, cx - hw);
-    stf32(btn + 0x64, cx + hw);
-    stf32(btn + 0x60, cy - hh);
-    stf32(btn + 0x68, cy + hh);
-}
-
 static void arm_settings(uint32_t self) {
     if (!g_enabled.load() || !g_settings || g_translate < 0) return;
     const uint32_t cursor = self + kCursor;

@@ -20,9 +20,6 @@
 #endif
 #include "core/runtime.h"
 #include <SDL3/SDL.h>
-#ifdef __linux__
-#include <dlfcn.h>
-#endif
 #include <algorithm>
 #include <atomic>
 #include <cctype>
@@ -122,44 +119,6 @@ void place_on_primary(SDL_Window* w) {
             name ? " " : "", name ? name : "", x, y);
     }
 }
-
-#ifdef __linux__
-unsigned long g_prior_focus = 0;
-int g_prior_revert = 0;
-
-template <class T>
-T x11_fn(const char* name) {
-    return (T)dlsym(RTLD_DEFAULT, name);
-}
-
-void mark_no_focus(SDL_Window* w) {
-    SDL_PropertiesID props = SDL_GetWindowProperties(w);
-    void* display = SDL_GetPointerProperty(props, SDL_PROP_WINDOW_X11_DISPLAY_POINTER, nullptr);
-    const unsigned long xid = (unsigned long)SDL_GetNumberProperty(props, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0);
-    auto intern = x11_fn<unsigned long (*)(void*, const char*, int)>("XInternAtom");
-    auto change = x11_fn<int (*)(void*, unsigned long, unsigned long, unsigned long, int, int, const unsigned char*, int)>("XChangeProperty");
-    auto flush = x11_fn<int (*)(void*)>("XFlush");
-    if (!display || !xid || !intern || !change || !flush) return;
-    const unsigned long userTime = intern(display, "_NET_WM_USER_TIME", 0);
-    unsigned long zero = 0;
-    change(display, xid, userTime, 6, 32, 0, (const unsigned char*)&zero, 1);
-    flush(display);
-}
-
-void restore_prior_focus(SDL_Window* w) {
-    if (!g_prior_focus || SDL_GetKeyboardFocus() != w) return;
-    auto open = x11_fn<void* (*)(const char*)>("XOpenDisplay");
-    auto setFocus = x11_fn<int (*)(void*, unsigned long, int, unsigned long)>("XSetInputFocus");
-    auto flush = x11_fn<int (*)(void*)>("XFlush");
-    auto close = x11_fn<int (*)(void*)>("XCloseDisplay");
-    if (!open || !setFocus || !flush || !close) return;
-    void* display = open(nullptr);
-    if (!display) return;
-    setFocus(display, g_prior_focus, g_prior_revert, 0);
-    flush(display);
-    close(display);
-}
-#endif
 
 void ensure_windowed_frame(SDL_Window* w) {
     SDL_Rect usable{};
@@ -375,20 +334,6 @@ void graphics_changed() {
         changed = store_locked("gpu", gpu.empty() ? "dedicated" : gpu) || changed;
     }
     if (changed) save_locked();
-}
-
-void remember_keyboard_focus() {
-#ifdef __linux__
-    auto open = x11_fn<void* (*)(const char*)>("XOpenDisplay");
-    auto getFocus = x11_fn<void (*)(void*, unsigned long*, int*)>("XGetInputFocus");
-    auto close = x11_fn<int (*)(void*)>("XCloseDisplay");
-    if (!open || !getFocus || !close) return;
-    void* display = open(nullptr);
-    if (!display) return;
-    getFocus(display, &g_prior_focus, &g_prior_revert);
-    close(display);
-#else
-#endif
 }
 
 void show_tv_on_primary() {

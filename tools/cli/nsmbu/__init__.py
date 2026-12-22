@@ -39,7 +39,6 @@ from .paths import (
     SAVE_FILES,
     SCRIPTS_DIR,
     install_full_save,
-    save_from_launch,
 )
 from .profiles import profile_name, profile_row, profile_symbol
 from .sessions import Session, bind, cli_session, current, session
@@ -349,7 +348,6 @@ __all__ = [
     "reach_map",
     "reload_pack",
     "rstick",
-    "save_from_launch",
     "screenshot",
     "scripted_boot",
     "session",

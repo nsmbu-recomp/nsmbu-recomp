@@ -172,11 +172,6 @@ def supported_titles_text():
     return " or ".join("%s-%s (%s)" % (b.title_id[:8].upper(), b.title_id[8:].upper(), b.name)
                        for b in SUPPORTED_BUILDS.values())
 
-def build_title_version(title_id):
-    """Preferred title version for this base title id, or None if the title is unknown."""
-    build = SUPPORTED_BUILDS.get((title_id or "").lower())
-    return build.title_version if build else None
-
 def accepted_title_versions(title_id):
     return {b.title_version for b in game_builds.builds_for_title(title_id)}
 
@@ -1762,13 +1757,6 @@ def replace_dir(new, dst):
         os.replace(dst, old)
     os.replace(new, dst)
     shutil.rmtree(old, ignore_errors=True)
-
-def installed_build(game_dir):
-    """The build the installed game files are, or None when nothing is installed yet."""
-    try:
-        return game_builds.by_sha256(file_sha256(os.path.join(game_dir, "code", "red-pro2.rpx")))
-    except OSError:
-        return None
 
 def recompile(game_dir, gen_dir):
     shutil.rmtree(gen_dir, ignore_errors=True)

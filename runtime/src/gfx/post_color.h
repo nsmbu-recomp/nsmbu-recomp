@@ -92,22 +92,3 @@ void main() {
  result = vec4(c, m.a);
 }
 )glsl"
-
-#define WWHD_POST_COLOR_MSL R"msl(
-#define F3 float3
-)msl" WWHD_POST_COLOR_CORE R"msl(
-#undef F3
-static float3 post_texel(texture2d<float> t, int2 at, int2 hi) { return t.read(uint2(clamp(at, int2(0), hi))).rgb; }
-fragment float4 post_color_fs(VOut in [[stage_in]], texture2d<float> tex [[texture(0)]], constant float2& k [[buffer(0)]]) {
-    int2 at = int2(in.pos.xy), hi = int2(tex.get_width(), tex.get_height()) - 1;
-    float4 m = tex.read(uint2(clamp(at, int2(0), hi)));
-    float3 c = m.rgb;
-    if (k.x > 0.0)
-        c = post_sharpen(post_texel(tex, at + int2(-1, -1), hi), post_texel(tex, at + int2(0, -1), hi),
-                         post_texel(tex, at + int2(1, -1), hi), post_texel(tex, at + int2(-1, 0), hi), c,
-                         post_texel(tex, at + int2(1, 0), hi), post_texel(tex, at + int2(-1, 1), hi),
-                         post_texel(tex, at + int2(0, 1), hi), post_texel(tex, at + int2(1, 1), hi), k.x);
-    if (k.y != 1.0) c = post_vibrance(c, k.y);
-    return float4(c, m.a);
-}
-)msl"

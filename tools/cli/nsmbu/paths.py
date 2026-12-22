@@ -1,7 +1,6 @@
 """Directories and save files that this package and its scripts read and write."""
 import os
 import shutil
-import sys
 import tempfile
 
 from .errors import GameError
@@ -20,14 +19,6 @@ SAVE_FILES = (
 
 def _temp(*parts):
     return os.path.join(tempfile.gettempdir(), "nsmbu-recomp", *parts)
-
-
-def save_from_launch(launch):
-    sys.path.insert(0, os.path.join(ROOT, "tools", "lib"))
-    import devdata
-
-    save, _ = devdata.pop_save_arg(list(launch))
-    return save
 
 
 def install_full_save(save_dir, source=None):

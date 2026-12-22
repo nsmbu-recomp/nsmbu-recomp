@@ -199,7 +199,6 @@ FXAA-before-HUD and sharpen sit on a Vulkan-only call from GX2.
 Vulkan runs FXAA and `post_color` in `scene_filter.cpp` before the HUD.
 Present skips a second FXAA when `tv_scene_smoothed()` is true.
 Metal FXAA runs in `display.mm` present, after the HUD.
-`post_color_fs` is compiled into the Metal library and never bound.
 `display.mm` never calls `render::sharpen()` or `render::vibrance()`.
 Metal menus still save those prefs, and Settings still says the pass is before the HUD.
 `scene_filter.cpp` comments that it uses the same FXAA as `present.cpp`.

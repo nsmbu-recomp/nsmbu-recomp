@@ -218,7 +218,6 @@ The session name is `shadertour`.
 - `recomp/analyze.py` — branch islands in recomp output
 - `tools/rpx/ppcdis.py` — disassemble guest `.text`
 - `tools/frames/flicker.py` — compare frame dumps
-- `tools/bench/bench_lib.py` — save-state A/B statistics
 - `tools/shader/shaderprep.py` — Metal head start (`template`, `build`) and Vulkan course template (`vtemplate`, `vbuild`)
 
 Host tests are CTest targets.

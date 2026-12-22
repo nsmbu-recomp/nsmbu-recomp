@@ -153,11 +153,6 @@ def same_text(host, content):
         return False
 
 
-def cstr_lit(s):
-    return '"' + "".join("\\x%02X" % ord(c) if ord(c) < 32 or ord(c) > 126 or c in '\\"'
-                         else c for c in s) + '"'
-
-
 # ------------------------------------------------------------------ lexing
 def mask(text):
     out = list(text)
@@ -203,23 +198,6 @@ def match_close(code, i, open_ch, close_ch):
 
 def line_of(text, pos):
     return text.count("\n", 0, pos) + 1
-
-
-def split_top(s, sep=","):
-    parts, depth, cur = [], 0, ""
-    for ch in s:
-        if ch in "([{<":
-            depth += 1
-        elif ch in ")]}>":
-            depth -= 1
-        if ch == sep and depth == 0:
-            parts.append(cur)
-            cur = ""
-        else:
-            cur += ch
-    if cur.strip():
-        parts.append(cur)
-    return parts
 
 
 # ------------------------------------------------------------------ glue block

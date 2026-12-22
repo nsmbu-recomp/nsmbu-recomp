@@ -89,7 +89,6 @@ bool pack_token_ok(const std::string& pack){
     }
     return pack.find('-',dash+1)==std::string::npos;
 }
-std::string lower_copy(std::string s){for(char& c:s)if(c>='A'&&c<='Z')c+='a'-'A';return s;}
 std::string course_guest_path(const std::string& pack){return "common/course_res_pack/"+pack+".szs";}
 std::string course_label(const std::string& pack){
     auto english=course_english_name(pack);

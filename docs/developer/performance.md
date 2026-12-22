@@ -98,7 +98,6 @@ Linux, Intel Arc + ANV, from 2026-10-13 profiles.
 Use `nsmbu run 1-1` and `NSMBU_STATE_LOAD_AT=700:1` (slot 1) in How to profile for the current NSMBU repro.
 
 `nsmbu bench` opens one game and records a render trace for a named scenario (`nsmbu bench --list`).
-For headless save-state A/B comparisons with interleaved variants, the statistics and orchestration helpers live in `tools/bench/bench_lib.py` (unit tests only; not a supported CLI entry point).
 
 ## Metal narrow key report
 
