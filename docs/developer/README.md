@@ -24,7 +24,7 @@ Install steps are in the [Install](../../README.md#install) section of the READM
 | Regional address maps | [builds.md](builds.md) |
 | Function names and hook addresses | [names.md](names.md) |
 | Every listed intercept | [hooks.md](hooks.md) |
-| Shader course list file | [shadercache/README.md](../../tools/shadercache/README.md) |
+| Shader course list file | [shadercache/README.md](../../recomp/shadercache/README.md) |
 | Course runtime | [course.md](course.md) |
 | `rp_personal_savedata.dat` | [personal-savedata.md](personal-savedata.md) |
 | Replay file format | [replay-format.md](replay-format.md) |

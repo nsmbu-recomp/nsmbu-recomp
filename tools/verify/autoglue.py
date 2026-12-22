@@ -66,7 +66,7 @@ def bss_ranges():
     """NOBITS (.bss) ranges from the active RPX; image.bin has file-backed bytes only."""
     global _bss
     if _bss is None:
-        sys.path.insert(0, os.path.join(ROOT, "tools", "rpx"))
+        sys.path.insert(0, os.path.join(ROOT, "recomp"))
         from rpx import Rpx, SHT_NOBITS  # noqa: E402
 
         rpx = os.environ.get("NSMBU_RPX")

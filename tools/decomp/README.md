@@ -45,7 +45,7 @@ python3 tools/decomp/callgraph.py decomp
 ```
 
 `xref.py` and `callgraph.py` need a USA 1.3.0 RPX (see `game/active`).
-They use `recomp/analyze.Program` and `tools/rpx/rpx.py`.
+They use `recomp/analyze.Program` and `recomp/rpx.py`.
 
 ## Lift recomp C to decomp style
 

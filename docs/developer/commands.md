@@ -209,7 +209,7 @@ The harness check is in [Decompile one function](decomp.md#check).
 
 ## Shader course list
 
-Refresh `tools/shadercache/courses.nsht` with [Refresh the shader course list](shader-tour.md).
+Refresh `recomp/shadercache/courses.nsht` with [Refresh the shader course list](shader-tour.md).
 The script is `tools/scripting/checks/shader_tour.py`.
 The session name is `shadertour`.
 
@@ -218,7 +218,7 @@ The session name is `shadertour`.
 - `recomp/analyze.py` — branch islands in recomp output
 - `tools/rpx/ppcdis.py` — disassemble guest `.text`
 - `tools/frames/flicker.py` — compare frame dumps
-- `tools/shader/shaderprep.py` — Metal head start (`template`, `build`) and Vulkan course template (`vtemplate`, `vbuild`)
+- `recomp/shader/shaderprep.py` — Metal head start (`template`, `build`) and Vulkan course template (`vtemplate`, `vbuild`)
 
 Host tests are CTest targets.
 

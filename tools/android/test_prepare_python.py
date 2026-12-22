@@ -16,7 +16,7 @@ class ResourceIdentityTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             (root / 'recomp').mkdir(parents=True)
-            template = root / 'tools/shadercache/template.bin'
+            template = root / 'recomp/shadercache/template.bin'
             template.parent.mkdir(parents=True)
             template.write_bytes(b'synthetic asset selection only')
             self.assertNotIn(template, source_files(root))
@@ -28,7 +28,7 @@ class ResourceIdentityTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[2]
         bundled = {path.relative_to(root).as_posix() for path in source_files(root)}
         for name in ("installer/setup.py", "installer/toolchains.json", "recomp/recomp.py",
-                     "recomp/builds.py", "recomp/hooks/performance.ini", "tools/rpx/rpx.py",
+                     "recomp/builds.py", "recomp/hooks/performance.ini", "recomp/rpx.py",
                      "tools/android/setup_adapter.py", "tools/android/ondevice_setup.py"):
             if (root / name).is_file():
                 self.assertIn(name, bundled)

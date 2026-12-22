@@ -62,7 +62,7 @@ class ExtractorPackageTests(unittest.TestCase):
         self.assertEqual(installed.read_bytes(), elf())
         self.assertTrue(os.access(installed, os.X_OK))
         self.assertEqual(metadata["executable"], "libnsmbu-extract-driver.so")
-        self.assertIn("tools/wudextract/nsmbu_extract.cpp", metadata["source_sha256"])
+        self.assertIn("recomp/extract/nsmbu_extract.cpp", metadata["source_sha256"])
         written = json.loads((self.output / "assets/extractor-apk.json").read_text())
         self.assertEqual(written, metadata)
         self.assertTrue((self.output / "assets/extractor-licenses/zstd.txt").is_file())

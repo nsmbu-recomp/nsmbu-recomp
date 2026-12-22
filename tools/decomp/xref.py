@@ -1,7 +1,7 @@
 """Cross references in red-pro2.rpx: strings and data each function references.
 
 Adapted from ZeldaWWHDRecomp/decomp/tools/decomp/xref.py.
-Uses recomp/analyze.Program for function boundaries and tools/rpx relocations.
+Uses recomp/analyze.Program for function boundaries and recomp/rpx.py relocations.
 """
 import bisect
 import os
@@ -10,7 +10,6 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, os.path.join(ROOT, "recomp"))
-sys.path.insert(0, os.path.join(ROOT, "tools", "rpx"))
 from analyze import Program  # noqa: E402
 from rpx import R_PPC_ADDR16_LO  # noqa: E402
 

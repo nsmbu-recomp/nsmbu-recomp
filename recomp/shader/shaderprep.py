@@ -276,7 +276,7 @@ def read_template(path):
     if not os.path.isfile(path):
         sys.exit("no state template at %s\n"
                  "make one from your own runtime cache after playing for a while:\n"
-                 "  tools/shader/shaderprep.py template ~/Library/Caches/nsmbu/shaders.bin" % path)
+                 "  recomp/shader/shaderprep.py template ~/Library/Caches/nsmbu/shaders.bin" % path)
     d = open(path, "rb").read()
     if d[:4] != b"WWHT":
         sys.exit("not a template: " + path)

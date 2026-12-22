@@ -154,7 +154,7 @@ def save_part(record):
 
 
 def shaderprep():
-    lib = os.path.join(nsmbu.ROOT, "tools", "shader")
+    lib = os.path.join(nsmbu.ROOT, "recomp", "shader")
     if lib not in sys.path:
         sys.path.insert(0, lib)
     import shaderprep as tool

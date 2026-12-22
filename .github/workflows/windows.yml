@@ -76,7 +76,7 @@ jobs:
         run: ctest --test-dir build/windows --output-on-failure --parallel
 
       - name: Shader preparation unit tests
-        run: python tools/test_shaderprep.py
+        run: python recomp/test_shaderprep.py
 
       # Setup unpacks the compiler with \\?\ paths and stops early in a folder too deep for the game.
       # MSYS2's Python joins paths with "/" and keeps ordinary paths (setup.NATIVE_WINDOWS_PATHS); the

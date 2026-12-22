@@ -46,7 +46,7 @@ def package(build, ndk, abi, output):
     installed.chmod(0o755)
     validate_executable(installed, MACHINES[abi])
     root = Path(__file__).resolve().parents[2]
-    sources = sorted((root / "tools/wudextract").glob("*")) + [root / "CMakeLists.txt", root / "cmake/Zstd.cmake"]
+    sources = sorted((root / "recomp/extract").glob("*")) + [root / "CMakeLists.txt", root / "cmake/Zstd.cmake"]
     source_hashes = {str(p.relative_to(root)): digest(p) for p in sources if p.is_file()}
     licenses = assets / "extractor-licenses"
     licenses.mkdir()

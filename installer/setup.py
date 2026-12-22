@@ -2811,7 +2811,7 @@ def course_template_path():
         return None
     if spec and os.path.isfile(spec):
         return spec
-    default = os.path.join(PKG, "tools", "shadercache", "courses.nsht")
+    default = os.path.join(PKG, "recomp", "shadercache", "courses.nsht")
     return default if os.path.isfile(default) else None
 
 def build_course_headstart(game_dir, data_dir):
@@ -2821,7 +2821,7 @@ def build_course_headstart(game_dir, data_dir):
     if not template:
         return None
     out = os.path.join(data_dir, "shadercache", "headstart.bin")
-    script = os.path.join(PKG, "tools", "shader", "shaderprep.py")
+    script = os.path.join(PKG, "recomp", "shader", "shaderprep.py")
     try:
         os.makedirs(os.path.dirname(out), exist_ok=True)
         proc = subprocess.run(

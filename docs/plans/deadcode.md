@@ -19,7 +19,7 @@ These unused items were removed after a caller search:
 - unused string and float helpers in `tools/decomp/decomp_index.py`
 - unused `cstr_lit` and `split_top` in `tools/verify/autoglue.py`
 - `tools/android/test_bake_app_icon.py`
-- `tools/issues/sync_recomp.py` and `tools/issues/test_sync_recomp.py`
+- `tools/issues/` (`sync_recomp.py`, `test_sync_recomp.py`, `cache_issue.py`, and `test_cache_issue.py`)
 
 ## Scan notes
 

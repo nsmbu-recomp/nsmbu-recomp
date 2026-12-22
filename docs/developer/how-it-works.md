@@ -20,23 +20,23 @@ This port translates the game's code into a native macOS program ahead of time a
 
 ## The CPU: static recompilation
 
-`recomp/recomp.py` disassembles the game's executable and turns every PowerPC function into a C
-function.
+`recomp/recomp.py` disassembles the game's executable and turns every PowerPC function into a C function.
 It writes `build/gen/code_*.c`, `table.c` (guest address to host function), and `imports.c`:
 
-- **Function discovery.** Call targets, relocation references (vtables, function pointers) and jump
-  tables are found statically; each function becomes `void f_XXXXXXXX(Cpu* c)`.
-- **Registers.** Guest registers live in a `Cpu` struct passed to every function.
+- **Function discovery.**
+  Call targets, relocation references (vtables, function pointers) and jump tables are found statically; each function becomes `void f_XXXXXXXX(Cpu* c)`.
+- **Registers.**
+  Guest registers live in a `Cpu` struct passed to every function.
   It's marked `__restrict` so the C compiler can keep them in host registers.
-- **Control flow.** Branches become `goto`s, calls become C calls, and tail calls are guaranteed with `musttail`.
+- **Control flow.**
+  Branches become `goto`s, calls become C calls, and tail calls are guaranteed with `musttail`.
   Indirect branches go through a dispatch table indexed by guest address.
-- **Memory.** Guest address `ea` is the host address `PPC_MEM_BASE + ea` (`runtime/include/ppc.h`).
+- **Memory.**
+  Guest address `ea` is the host address `PPC_MEM_BASE + ea` (`runtime/include/ppc.h`).
   That base is `0x200000000000`, or `0x1000000000` on Android and on Linux arm64.
   Loads and stores are plain memory accesses plus a byte swap (the Wii U is big-endian).
-- **One set of hooks for every regional build.** Functions are named by their address in the USA
-  build, which is the canonical id; translating another regional build shifts the hooks' and the
-  runtime's addresses through that build's map, so the generated symbols stay the same
-  ([builds.md](builds.md)).
+- **One set of hooks for every regional build.**
+  Functions are named by their address in the USA build, which is the canonical id; translating another regional build shifts the hooks' and the runtime's addresses through that build's map, so the generated symbols stay the same ([builds.md](builds.md)).
   The listed intercepts are in [hooks.md](hooks.md).
 - **Exact semantics where it matters.**
   - Paired-single math, the GQR quantization registers, and Espresso's `fres`/`frsqrte` tables.
@@ -53,7 +53,8 @@ The game's main thread needs about 4 ms of CPU per frame on an M3 (the console b
 The game imports a few hundred system functions.
 The ones it uses are reimplemented natively (`runtime/src/hle/`, `runtime/src/core/threads.cpp`):
 
-- **Threads.** Every guest thread is a host thread, but guest code runs only while that thread holds its emulated core.
+- **Threads.**
+  Every guest thread is a host thread, but guest code runs only while that thread holds its emulated core.
   That reproduces Cafe OS behaviour:
   - one thread per core at a time;
   - strict priorities, with equal priorities taking turns;
@@ -61,16 +62,25 @@ The ones it uses are reimplemented natively (`runtime/src/hle/`, `runtime/src/co
 
   The game relies on this.
   Letting same-core threads run truly in parallel corrupted shared data.
-- **Synchronization and services.** Mutexes, events, message queues and alarms are host objects keyed by their guest address.
+
+- **Synchronization and services.**
+  Mutexes, events, message queues and alarms are host objects keyed by their guest address.
   Memory heaps run on host-side allocators, and the file system maps to the extracted game files and a local `nsmbu/save/` folder.
-- **Logging.** Game threads format log records and queue them for one writer thread, which writes the file and stderr in queue order.
+
+- **Logging.**
+  Game threads format log records and queue them for one writer thread, which writes the file and stderr in queue order.
   The queue is bounded, so sustained writes can back-pressure logging callers if the writer falls behind.
   Flush waits for the records already queued; crash reporting can take the records the writer has not started without waiting on a lock.
-- **Audio.** AX voices are decoded and mixed natively (ADPCM/PCM, resampling, filters, the game's own
-  final-mix callbacks) and played through CoreAudio.
-- **Controls.** Menu navigation maps south to accept and east to Back while preserving a custom face binding that already assigns the other action.
+
+- **Audio.**
+  AX voices are decoded and mixed natively (ADPCM/PCM, resampling, filters, the game's own final-mix callbacks) and played through CoreAudio.
+
+- **Controls.**
+  Menu navigation maps south to accept and east to Back while preserving a custom face binding that already assigns the other action.
   The left stick remains analog movement instead of also pressing the D-pad; if both keyboard Back keys are cleared, the defaults are restored so a menu still has a keyboard exit.
-- **System applets.** The on-screen keyboard is a macOS text field, and the error viewer logs errors and confirms them automatically.
+
+- **System applets.**
+  The on-screen keyboard is a macOS text field, and the error viewer logs errors and confirms them automatically.
   Online services report "unavailable".
 
 ## Graphics: native GX2 instead of GPU emulation
@@ -85,21 +95,19 @@ Cemu emulates that command processor: it parses the packets, rebuilds GPU regist
 1. GX2 calls update a register file with the same layout as the Latte GPU (so state is bit-compatible with the decompiler) and append compact commands of our own to a queue.
    Display lists recorded by the game use the same encoding.
    Struct arguments are copied into the command, just as GX2 encodes them into packets.
-2. A render thread turns the commands into Metal work, like the GPU running asynchronously to the
-   CPU. Concretely, it:
+2. A render thread turns the commands into Metal work, like the GPU running asynchronously to the CPU.
+   Concretely, it:
    - picks and caches pipeline, depth/stencil and sampler states from the registers;
-   - detiles textures from guest memory with Cemu's AddrLib, and uploads them again when the CPU
-     changes them: the host pages of every uploaded texture (all mip levels) are write-protected, so
-     the first write to one faults once and marks it (`runtime/src/core/write_watch.h`); the next use of
-     the texture hashes all of its bytes and re-uploads it if they differ.
+   - detiles textures from guest memory with Cemu's AddrLib, and uploads them again when the CPU changes them: the host pages of every uploaded texture (all mip levels) are write-protected, so the first write to one faults once and marks it (`runtime/src/core/write_watch.h`); the next use of the texture hashes all of its bytes and re-uploads it if they differ.
      The game does not announce every such write (GX2Invalidate mostly comes in its "everything" form), and a sampled check showed changed textures up to 64 frames late;
    - tracks which memory the GPU has written;
    - renders into Metal textures, including texture-array targets for shadow cascades.
 3. Shaders (Latte microcode) are translated to Metal Shading Language with Cemu's decompiler.
-   Every translated shader and pipeline is recorded in `~/Library/Caches/nsmbu/shaders.bin`. Later launches replay that file at startup, compiling in the background and on first use.
+   Every translated shader and pipeline is recorded in `~/Library/Caches/nsmbu/shaders.bin`.
+   Later launches replay that file at startup, compiling in the background and on first use.
    Vulkan setup compiles the recorded course shaders before play.
    The program bytes stay on the player's computer.
-   The course list and the refresh steps are in [courses.nsht](../../tools/shadercache/README.md).
+   The course list and the refresh steps are in [courses.nsht](../../recomp/shadercache/README.md).
 4. Presentation models the display: 60 Hz vsync (the game's native rate), and an sRGB TV buffer.
    The TV and GamePad screens are separate windows.
 
@@ -132,6 +140,7 @@ scheduler, the GX2 implementation, and the Metal renderer.
     traces);
   - full control over threading and presentation;
   - integrates like a regular Mac app.
+
 - **For Cemu:**
   - runs the whole Wii U library;
   - handles hardware paths this game never uses;
@@ -140,6 +149,8 @@ scheduler, the GX2 implementation, and the Metal renderer.
 
   A static recompilation has to be redone for each game.
   Its OS/GX2 layers only cover what that game uses.
-- **Accuracy model.** Both emulate behaviour, not timing cycles.
+
+- **Accuracy model.**
+  Both emulate behaviour, not timing cycles.
   Cemu approximates timing with instruction quanta.
   This port models timing at the API level (vsync, flips, GPU completion, thread priorities).

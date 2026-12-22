@@ -123,7 +123,7 @@ class Adapter:
         stopped = threading.Event()
         failure = []
         prefix = str(self.package / "recomp") + os.sep
-        rpx = str(self.package / "tools/rpx/rpx.py")
+        rpx = str(self.package / "recomp/rpx.py")
 
         def interrupt(code, line):
             if threading.get_ident() != owner:
@@ -335,7 +335,7 @@ class Adapter:
         inputs = {"adapter": self.hash_file(Path(__file__)),
                   "rpx": self.hash_file(game / "code/red-pro2.rpx"),
                   "installer": self.hash_file(self.package / "installer/setup.py"),
-                  "rpx_reader": self.hash_file(self.package / "tools/rpx/rpx.py"),
+                  "rpx_reader": self.hash_file(self.package / "recomp/rpx.py"),
                   "translator": self.hash_tree(self.package / "recomp"),
                   "switches": {name: value for name, value in os.environ.items() if name.startswith("NSMBU_RECOMP_")}}
         inputs["translator"] = {name: value for name, value in inputs["translator"].items()

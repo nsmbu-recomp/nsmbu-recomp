@@ -37,7 +37,7 @@ OBJ_EXT = (".o", ".obj")
 LIB_EXT = (".a", ".lib", ".tbd", ".dylib", ".so")
 
 TOOL_FILES = [
-    "tools/rpx/rpx.py",
+    "recomp/rpx.py",
     "recomp/recomp.py",
     "recomp/rawstore.py",
     "recomp/analyze.py",

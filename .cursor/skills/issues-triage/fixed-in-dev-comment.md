@@ -40,7 +40,7 @@ Please try the **next release** after this ships, or a build from current `main`
 
 ## After posting
 
-Refresh `issues/<n>/` the way the issues-triage skill does, then confirm the comment URL, the `fixed in dev` label, and that the issue is still open in `issue.md`.
+Run `gh issue view <n> --json state,labels,comments`, then confirm the comment URL, the `fixed in dev` label, and that the issue is still open.
 
 ## Published release
 

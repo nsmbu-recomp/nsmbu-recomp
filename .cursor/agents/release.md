@@ -83,7 +83,7 @@ Done when the release URL works and you have reported workflow and asset gaps.
 For each open issue cited in `## [X.Y.Z]`, draft the published-release comment (fix is in `X.Y.Z`, reinstall, reopen with **Share log** on Android).
 Follow `pr-comments` for the note callout.
 
-When `post_issues` is set, post, close as completed, remove `fixed in dev`, and refresh with `python3 tools/issues/cache_issue.py <n>` (retry once on attachment HTTP 400).
+When `post_issues` is set, post, close as completed, remove `fixed in dev`, and confirm with `gh issue view <n>`.
 
 Done when issues are drafted or updated per the parent flag.
 

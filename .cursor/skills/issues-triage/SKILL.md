@@ -19,29 +19,28 @@ Remove `needs more info` when every gap in `docs/reporting.md` is closed.
 Use the same rules as the checker that workflow runs.
 
 List open issues with `gh issue list --state open`.
-That list is not cached.
-If `issues/<n>/issue.md` shows a closed issue, stop unless the workflow step says to close it.
+When `gh issue view` shows `state` closed, stop unless the workflow step says to close it.
 
-## Cache
+## Read
 
-Read an issue from `issues/<n>/issue.md` and the files beside it. `issues/` is gitignored.
-Refresh one issue with:
+Read one issue with:
 
 ```bash
-python3 tools/issues/cache_issue.py <n>
+gh issue view <n> --json number,title,state,stateReason,labels,body,comments,url,updatedAt
 ```
 
-The script replaces `issue.md` and downloads each attachment from the body, a comment, or a linked gist into that same folder.
-The script writes `issue.md` before it downloads attachments.
-When the command exits with HTTP 400 on an attachment URL, read `issues/<n>/issue.md` and retry once.
-A failed download does not invalidate `issue.md` when the GitHub issue state and comments are already up to date after your `gh` writes.
-When two attachments share a name, the later file name starts with the attachment id.
-Run it when `issue.md` is missing, and again after each `gh` write to that issue.
-Then read `issue.md`.
-The heading is the number and the title. `State` is open or closed. `Labels` is the comma-separated label list.
-`Duplicate of` is the canonical issue number when this issue is a duplicate.
-`## Body` is the description. `## Comments` lists each comment, with its URL on the next line.
-A write step is done when `issue.md` shows the new label or comment.
+`labels` is a list of `{"name": "…"}` objects.
+`comments` lists each comment body and its URL.
+When `stateReason` is `DUPLICATE`, read the canonical issue number from:
+
+```bash
+gh api graphql -f query='query { repository(owner:"nsmbu-recomp", name:"nsmbu-recomp") { issue(number:<n>) { duplicateOf { number } } } }'
+```
+
+When you need to read an attached log or image, download the URL from the body or a comment (`curl -fsSL -o /tmp/name '<url>'`).
+When curl fails on a GitHub user-attachment URL, read the `gh-attach` skill.
+Run `gh issue view` again after each `gh` write to that issue.
+A write step is done when `gh issue view` shows the new label or comment.
 
 ## Replies
 
@@ -64,10 +63,9 @@ Close with the reason that fits the outcome: `completed` for a shipped fix, `dup
 ## One issue
 
 1. Read the issue and the label list.
-   Read `issues/<n>/issue.md`.
-   Run the cache script when that file is missing.
+   `gh issue view <n> --json number,title,state,stateReason,labels,body,comments,url,updatedAt`
    `gh label list`
-   Done when `issue.md` has the body, the comments, and the current labels, and each attachment named there is a file in that directory.
+   Done when the JSON has the body, the comments, and the current labels, and you have fetched any attachment you need to read.
 
 2. If the title or the description is not English, translate both into English and leave a separate comment.
    IrishBruse only speaks English, so the title and the description on the issue are English.
@@ -94,18 +92,17 @@ Close with the reason that fits the outcome: `completed` for a shipped fix, `dup
    <The same sentences in the language the report was written in.>
    ```
 
-   Done when the title and description are English and `issues/<n>/issue.md` shows this comment, or the issue was already English.
+   Done when the title and description are English and `gh issue view` shows this comment, or the issue was already English.
 
 3. If another open issue reports the same defect, keep one issue and close the rest as duplicates.
    List open issues with `gh issue list --state open --limit 1000`.
-   Read each likely match from `issues/<n>/`.
-   Run the cache script when its `issue.md` is missing.
+   Read each likely match with `gh issue view`.
    Two reports are the same defect when they describe the same failure mode in the same place, not merely the same broad topic.
    The canonical issue is the one with the most actionable detail in the body, comments, and attachments.
    When an issue in the cluster has a title or description that is not English, run step 2 on it before you close it or keep it as canonical.
    Close every other issue in the cluster with `gh issue close <n> --duplicate-of <canonical>`.
    When you also post text on the duplicate, show the full comment and wait for approval, as `AGENTS.md` requires.
-   Done when each duplicate's `issues/<n>/issue.md` shows it closed and names the canonical issue on `Duplicate of`.
+   Done when each duplicate shows `state` closed, `stateReason` `DUPLICATE`, and `duplicateOf` names the canonical issue.
    When the issue you are triaging was closed as a duplicate, stop.
    When the user asks to mark duplicates across open issues, run this step for every cluster before you stop.
 
@@ -119,9 +116,9 @@ Close with the reason that fits the outcome: `completed` for a shipped fix, `dup
 5. If the issue number is in a published `## [X.Y.Z]` block, follow the Issues heading in the release skill for that version.
    A published release is `gh release view vX.Y.Z` with `isDraft` false.
    `## [Unreleased]` and a heading with no such release are not this step.
-   When `issue.md` shows `Reason: REOPENED` and the newest comment reports a failure, this step does not close the issue.
+   When `stateReason` is `REOPENED` and the newest comment reports a failure, this step does not close the issue.
    Run step 8 or 9 for what that comment still lacks, remove `fixed in dev` when it names the earlier fix, and stop.
-   Done when `issues/<n>/issue.md` shows the issue closed and `fixed in dev` absent.
+   Done when `gh issue view` shows the issue closed and `fixed in dev` absent.
    Stop.
 
 6. If the report is already fixed on `main` and that fix is not in a published release, leave the issue open, add `fixed in dev` when it is missing, and post the fixed-in-dev comment when the issue does not already have one.
@@ -132,7 +129,7 @@ Close with the reason that fits the outcome: `completed` for a shipped fix, `dup
    Stop.
    When the label is missing, `gh issue edit <n> --add-label "fixed in dev"`.
    When the comment is missing, show the full comment and wait for approval, as `AGENTS.md` requires, then `gh issue comment`.
-   Done when `issues/<n>/issue.md` shows the label and an open issue, and either the comment URL or the skip rule applies.
+   Done when `gh issue view` shows the label and an open issue, and either the comment URL or the skip rule applies.
    Stop.
 
 7. If a defect is more than two releases behind, ask for a retest on the latest release.
@@ -152,7 +149,7 @@ Close with the reason that fits the outcome: `completed` for a shipped fix, `dup
    Ask for those fields instead of a save state (`slotN.bin`).
    Add `needs more info`.
    Show the full comment and wait for approval, as `AGENTS.md` requires, then post with `gh issue comment`.
-   Done when the user has approved, GitHub returns the comment URL, and `issues/<n>/issue.md` shows the label.
+   Done when the user has approved, GitHub returns the comment URL, and `gh issue view` shows the label.
 
 8. If a required field is missing, and step 7 did not post, ask only for those fields and add `needs more info`.
    Name each field.
@@ -160,7 +157,7 @@ Close with the reason that fits the outcome: `completed` for a shipped fix, `dup
    When the problem matches a row in the Extra logs table in `docs/reporting.md`, name that Logs box and ask for it the same way as step 9.
    Ask for those fields instead of a save state (`slotN.bin`).
    Show the full comment and wait for approval, as `AGENTS.md` requires, then post with `gh issue comment`.
-   Done when the user has approved, GitHub returns the comment URL, and `issues/<n>/issue.md` shows the label.
+   Done when the user has approved, GitHub returns the comment URL, and `gh issue view` shows the label.
 
 9. If an attached log does not show the cause, ask for the matching Logs box.
    This step runs when steps 7 and 8 did not post.
@@ -175,7 +172,7 @@ Close with the reason that fits the outcome: `completed` for a shipped fix, `dup
    These logs slow the game and the file grows quickly.
    Add `needs more info`.
    Show the full comment and wait for approval, as `AGENTS.md` requires, then post with `gh issue comment`.
-   Done when the user has approved, GitHub returns the comment URL, and `issues/<n>/issue.md` shows the label.
+   Done when the user has approved, GitHub returns the comment URL, and `gh issue view` shows the label.
    When the box is already on, or no Extra logs row matches, this step is done.
 
 10. If the issue has `needs more info`, and steps 7, 8, and 9 did not post an ask this run, check whether any gap is still open.
@@ -188,24 +185,23 @@ Close with the reason that fits the outcome: `completed` for a shipped fix, `dup
    ```
 
    `<event.json>` is `{"issue": …}`.
-   Take `title` from the heading of `issues/<n>/issue.md`, `body` from its Body section, and `labels` from its Labels line as `{"name": "<label>"}` objects.
+   Take `title`, `body`, and `labels` from `gh issue view <n> --json title,body,labels`.
    The checker matches the exact name `nsmbu.log`.
    When a renamed copy from step 4 closes the last gap, remove the label the same way.
    When the JSON has `"needs_more_info": false`, remove the label.
    `gh issue edit <n> --remove-label "needs more info"`
-   Done when `issues/<n>/issue.md` shows the label gone, or a gap from step 7, 8, or 9 still requires it.
+   Done when `gh issue view` shows the label gone, or a gap from step 7, 8, or 9 still requires it.
 
 11. Add every other label from `gh label list` that the report is missing.
    Use the label names exactly as listed.
    `bug` for a defect, `enhancement` for a request, `documentation` for docs, `performance` for speed, `Mac/IOS` for macOS or iOS.
-   Done when `issues/<n>/issue.md` shows those labels.
+   Done when `gh issue view` shows those labels.
 
 ## No issue named
 
 Run `gh issue list --state open --limit 1000`.
 Triage the first issue that has a title or description that is not English (step 2), is an unclosed duplicate of another open issue (step 3), still has `needs more info` although the report is complete (step 10), has no type label, is missing a required field, has an attached log that does not show the cause (step 9), is a defect more than two releases behind (step 7), is in a published release and still open (step 5), or is fixed on main without `fixed in dev` (step 6).
-Read each candidate from `issues/<n>/` before you decide.
-Run the cache script when its `issue.md` is missing.
+Read each candidate with `gh issue view` before you decide.
 Done when that issue is updated.
 
 ## Afterward

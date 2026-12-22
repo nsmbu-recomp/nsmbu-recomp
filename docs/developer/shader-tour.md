@@ -1,7 +1,7 @@
 # Refresh the shader course list
 
-Setup compiles the draw states in `tools/shadercache/courses.nsht`.
-[The shader course list](../../tools/shadercache/README.md) describes that file.
+Setup compiles the draw states in `recomp/shadercache/courses.nsht`.
+[The shader course list](../../recomp/shadercache/README.md) describes that file.
 Replace that file after a recording of the courses.
 The recording holds program bytes.
 Keep it outside the repo.
@@ -65,9 +65,9 @@ The run is done when the log prints `tour done` and `progress.json` has `"phase"
 ## Replace the shipped list
 
 ```bash
-python3 tools/shader/shaderprep.py vtemplate \
+python3 recomp/shader/shaderprep.py vtemplate \
   /tmp/nsmbu-shader-tour/record.bin \
-  tools/shadercache/courses.nsht
+  recomp/shadercache/courses.nsht
 ```
 
 `vtemplate` prints the state count and the pipeline count.
@@ -76,10 +76,10 @@ It holds hashes, vertex layouts, and pipeline settings.
 It holds no program bytes.
 
 ```bash
-python3 -c "print(open('tools/shadercache/courses.nsht','rb').read(8))"
+python3 -c "print(open('recomp/shadercache/courses.nsht','rb').read(8))"
 ```
 
-Commit `tools/shadercache/courses.nsht`.
+Commit `recomp/shadercache/courses.nsht`.
 Leave `record.bin` untracked.
 
 Setup passes `--max 0`.

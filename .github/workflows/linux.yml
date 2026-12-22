@@ -97,7 +97,7 @@ jobs:
           python3 tools/lib/test_dev_game_icon.py
 
       - name: Shader preparation unit tests
-        run: python3 tools/test_shaderprep.py
+        run: python3 recomp/test_shaderprep.py
 
       - name: Configure synchronization validation coverage
         run: |
