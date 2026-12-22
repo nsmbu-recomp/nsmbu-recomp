@@ -8,6 +8,7 @@
 #include "settings.h"
 #include "gfx/hdr.h"
 #include "scene_filter.h"
+#include "gfx/renderer.h"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -400,7 +401,7 @@ std::vector<ComposeQuad> screen_quads(Screen& screen,VkExtent2D target,int& filt
  return quads;
 }
 
-bool present_fxaa(const Screen& screen) { return fxaa_enabled() && !(&screen == &R.tv && tv_scene_smoothed()); }
+bool present_fxaa(const Screen& screen) { return fxaa_enabled() && !(&screen == &R.tv && render::scene_already_filtered()); }
 
 bool draw_present_screen(Screen& screen,uint32_t imageIndex) {
  auto found=resources.screens.find(&screen);

@@ -58,6 +58,7 @@ const Backend& metal_backend() {
         b.set_aniso = gfx::set_aniso;
         b.fxaa = gfx::fxaa_enabled;
         b.set_fxaa = gfx::set_fxaa;
+        b.scene_already_filtered = [] { return false; };
         b.feature_available = [](int) { return true; };
         b.device = gfx::device_name;
         return b;

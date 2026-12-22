@@ -1,6 +1,7 @@
 
 #include "api.h"
 #include "buffer_cache.h"
+#include "scene_filter.h"
 #include "settings.h"
 #include "gfx/renderer.h"
 
@@ -77,6 +78,8 @@ const Backend& vulkan_backend() {
         b.set_aniso = gfxvk::set_aniso;
         b.fxaa = gfxvk::fxaa_enabled;
         b.set_fxaa = gfxvk::set_fxaa;
+        b.on_layout_root = gfxvk::on_layout_root;
+        b.scene_already_filtered = gfxvk::tv_scene_smoothed;
         b.feature_available = [](int f) {
             switch (f) {
             case kFeatureAniso: return gfxvk::graphics_feature_available(gfxvk::GraphicsFeature::Anisotropy);

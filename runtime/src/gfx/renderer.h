@@ -49,6 +49,8 @@ struct Backend {
     void (*set_aniso)(bool);
     bool (*fxaa)();
     void (*set_fxaa)(bool);
+    void (*on_layout_root)(const uint32_t* regs, uint32_t pane);
+    bool (*scene_already_filtered)();
 
     bool (*feature_available)(int feature);
 
@@ -129,6 +131,12 @@ inline void set_aniso(bool v) { g_backend->set_aniso(v); }
 
 inline bool fxaa() { return g_backend->fxaa(); }
 inline void set_fxaa(bool v) { g_backend->set_fxaa(v); }
+inline void on_layout_root(const uint32_t* regs, uint32_t pane) {
+    if (g_backend && g_backend->on_layout_root) g_backend->on_layout_root(regs, pane);
+}
+inline bool scene_already_filtered() {
+    return g_backend && g_backend->scene_already_filtered && g_backend->scene_already_filtered();
+}
 float sharpen();
 void set_sharpen(float strength);
 float vibrance();
