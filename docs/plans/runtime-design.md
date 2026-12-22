@@ -33,14 +33,19 @@ Deleting any of them pushes complexity back into callers.
 - `overlay.h` is the Settings UI seam.
 - `gfx::host_shader` rewrites a decompiled guest pixel shader and packs `fragCoordScale`.
 - `gfx::surface_policy` answers guest-color8 promotion and render-target mip eligibility.
-- `guest_view` owns the FieldGame and PlayerMgr reads.
+- `guest_view` owns the FieldGame, PlayerMgr, AreaTask, CourseInfo, CourseTask, and timer reads.
+- `settings::apply` persists a settings key and live-applies it.
+- `mods::hot_reloading` pack decode owns Yaz0 and SARC entry reads.
+- `mods::scene` leave-and-enter owns the course leave, wait, and enter phases.
+- `packages::level_files` answers Mods level rows.
+- `host_graphics` answers presentation, GPU, HDR, and Android driver reads for Settings.
 
 Do not split `draw.cpp`, `backend.cpp`, or `overlay.cpp` by size alone.
 Those files are large because the backends and the ImGui page are implementations, not missing interfaces.
 
 ## Landed on 22 Dec 2026
 
-The first three candidates from the 17 Dec review are in the tree.
+The six candidates from the 17 Dec review, and the three Strong cuts found after that review, are in the tree.
 Each one has a unit test that does not start the game.
 
 ### 1. Shared guest-shader rewrite
@@ -96,7 +101,7 @@ Metal still has no vendor default.
 ### 3. Guest scene and player view
 
 Strength: Strong.
-Status: landed for FieldGame and PlayerMgr reads.
+Status: landed.
 
 Files:
 
@@ -110,15 +115,12 @@ Files:
 - `runtime/src/gfx/frame_dump.h`
 - `runtime/test/guest_view_test.cpp`
 
-`guest_view` owns USA 1.3.0 canons `0x101D1604` and `0x101E6994`.
+`guest_view` owns USA 1.3.0 canons `0x101D1604`, `0x101E6994`, `0x101D1598`, `0x101D18EC`, `0x101D15F0`, and `0x101D15F4`.
 `GD()` still remaps those canons for the other supported builds.
-Callers read `field_game()`, `player_mgr()`, `player_actor(i)`, and `player_snapshot`.
+Callers read `field_game()`, `player_mgr()`, `player_actor(i)`, `player_snapshot`, `area_task()`, `course_info()`, `course_task()`, `timer()`, and `course_play_active()`.
 `interp::player_snapshot` and `interp::set_player_mode` now call that view.
-Cheats, the mod SDK, course probe, pad players, savestate, and the frame dump no longer copy those two canons.
+Cheats, the mod SDK, course probe, pad players, savestate, and the frame dump no longer copy those canons.
 `nsmbu.h` still owns scene actions such as goto, leave, and reload.
-Course, timer, CourseInfo, and scene-report reads still live at their old callers.
-`cheats.cpp`, `cs_probe.cpp`, `nsmbu.cpp`, `savestate.cpp`, `frame_dump.h`, `bg_scroll_wide.cpp`, and hot reload still copy `GD(0x101D1598)` or `GD(0x101D18EC)`.
-`inplace.cpp` and `archives.cpp` added those copies after the 17 Dec review.
 `interp::player_snapshot` still wraps the view, so scripting, dump, replay, and hot reload keep calling interpolation for a player read.
 `guest_view_test` maps guest pages and checks slot math, the snapshot, and `set_player_mode`.
 
@@ -126,10 +128,12 @@ Course, timer, CourseInfo, and scene-report reads still live at their old caller
 
 Strength: Strong.
 Dependency: in-process.
-Status: not landed.
+Status: landed.
 
 Files:
 
+- `runtime/src/overlay/settings.h`
+- `runtime/src/overlay/settings.cpp`
 - `runtime/src/overlay/overlay.cpp`
 - `runtime/src/overlay/hostui.h`
 - `runtime/src/scripting/scripting_ctl.cpp`
@@ -137,6 +141,7 @@ Files:
 - `runtime/src/gfx/vulkan/overlay_sdl.cpp`
 - `runtime/src/gfx/metal/menu.mm`
 - `runtime/src/gfx/renderer.h`
+- `runtime/test/settings_apply_test.cpp`
 
 ### Problem
 
@@ -157,19 +162,12 @@ One `settings::apply(key, value)` validates, persists through `hostui`, and live
 Overlay widgets, scripting `setting` and `settings`, and boot load all call that function.
 `hostui` stays the persist and window adapter.
 
-### Before
-
-- Overlay tab: `cheats::set_*` plus `hostui::set`.
-- Overlay `frame()`: `hostui::get` plus `cheats::set_*`.
-- Scripting: `hostui::set` plus cheat keys only.
-- Boot: `overlay_sdl` or Metal plist load graphics keys.
-- Overlay resolution: `hostui::set_res_scale` then a backend-specific setter.
-
-### After
+### Landed
 
 - Overlay, scripting, and boot load call `settings::apply(key, value)`.
-- Apply persists and calls the live setter for cheats, `render::`, or HDR.
-- Tests cover cheat keys, `resScale`, and persist-only keys.
+- Apply persists unless the key is env-locked, then calls the live setter for cheats, `render::`, or HDR.
+- Script `resScale` now changes the live scale through `hostui::set_res_scale`.
+- `settings_apply_test` calls `apply("resScale", "2")` and checks live scale plus persist.
 
 ### Wins
 
@@ -182,16 +180,17 @@ Overlay widgets, scripting `setting` and `settings`, and boot load all call that
 
 Strength: Worth exploring.
 Dependency: ports and adapters.
-Status: not landed.
+Status: landed for the backend seam.
+Metal still filters at present.
 
 Files:
 
 - `runtime/src/gfx/renderer.h`
 - `runtime/src/gx2/gx2_core.cpp`
-- `runtime/src/gfx/vulkan/scene_filter.cpp`
+- `runtime/src/gfx/vulkan/backend_table.cpp`
 - `runtime/src/gfx/vulkan/present.cpp`
-- `runtime/src/gfx/metal/display.mm`
-- `runtime/src/gfx/post_color.h`
+- `runtime/src/gfx/metal/metal_backend.mm`
+- `runtime/test/backend_picture_test.cpp`
 
 ### Problem
 
@@ -213,19 +212,13 @@ GX2 calls the table.
 Each backend implements before-HUD FXAA and `post_color`, or reports that it still filters at present.
 Shared FXAA source can follow `post_color.h`.
 
-### Before
-
-- GX2 `OP_LAYOUT_ROOT` runs `if (render::vulkan()) gfxvk::on_layout_root`.
-- Vulkan filters in `scene_filter.cpp`.
-  Present skips FXAA if the scene is already smoothed.
-- Metal runs present `fxaa()` with the HUD.
-  `post_color_fs` stays unused.
-
-### After
+### Landed
 
 - GX2 `OP_LAYOUT_ROOT` calls `render::on_layout_root(regs, pane)`.
-- The backend table runs Vulkan `scene_filter` or a Metal equivalent.
+- Vulkan wires `gfxvk::on_layout_root` and `gfxvk::tv_scene_smoothed`.
 - Present asks `render::scene_already_filtered()` before a second FXAA.
+- Metal leaves `on_layout_root` empty and reports `scene_already_filtered` false, so Metal still filters at present.
+- `backend_picture_test` installs a fake backend and checks the two table calls.
 
 ### Wins
 
@@ -238,16 +231,19 @@ Shared FXAA source can follow `post_color.h`.
 
 Strength: Worth exploring.
 Dependency: ports and adapters.
-Status: not landed.
+Status: landed.
 
 Files:
 
+- `runtime/src/gfx/host_graphics.h`
+- `runtime/src/gfx/host_graphics.cpp`
 - `runtime/src/overlay/overlay.cpp`
 - `runtime/src/overlay/hostui.h`
 - `runtime/src/gfx/vulkan/settings.h`
 - `runtime/src/gfx/vulkan/device_choice.h`
 - `runtime/src/gfx/hdr.h`
-- `runtime/src/gfx/metal/menu.mm`
+- `runtime/test/host_graphics_test.cpp`
+- `runtime/test/env_test.cpp`
 
 ### Problem
 
@@ -265,18 +261,15 @@ Overlay draws names and values.
 Vulkan and Metal adapters implement or stub those calls.
 HDR stays Vulkan-only behind `feature_available`, the same way aniso already is.
 
-### Before
+### Landed
 
-- `overlay.cpp` calls `render::fxaa` and `render::sharpen`.
-- `overlay.cpp` calls `hostui::res_scale`.
-- `overlay.cpp` calls `gfxvk::present_mode_*`, `gfxvk::device_inventory`, and `hdr::enabled`.
-- Metal menus duplicate graphics toggles.
-
-### After
-
-- `overlay.cpp` calls host graphics `present_modes()`, `set_hdr(...)`, and `gpus()`.
-- Vulkan and Metal adapters fill those calls.
-- `env_test` asserts catalog and placed rows without Vulkan settings headers.
+- `overlay.cpp` calls `host_graphics` for present modes, GPU rows, HDR snapshot, and Android drivers.
+- HDR writes still go through `settings::apply`.
+- Vulkan fills those calls.
+- A build without Vulkan stubs present modes, GPUs, and drivers.
+- `host_graphics_test` compiles the stub port.
+- `env_test` asserts present-mode constants from `host_graphics.h`.
+- Mac menus in `menu.mm` still talk to `gfxvk` for present-mode persist.
 
 ### Wins
 
@@ -294,37 +287,61 @@ These cuts ranked Strong in the 22 Dec pass.
 
 Strength: Strong.
 Dependency: in-process.
-Status: not landed.
+Status: landed.
 
-`runtime/src/mods/hot_reloading/pack.h` publishes Yaz0 and SARC field reads.
-`archives.cpp` walks the same SARC FAT twice.
-`game_font.cpp` has its own Yaz0 and `sarc_find`.
-A deeper `pack` module would load the live pack, decode the outer SARC, and return named entries.
-`archives.cpp` would ask for entries and bytes.
-A host test can feed a tiny Yaz0 and SARC fixture.
+Files:
+
+- `runtime/src/mods/hot_reloading/pack.h`
+- `runtime/src/mods/hot_reloading/pack.cpp`
+- `runtime/src/mods/hot_reloading/pack_live.cpp`
+- `runtime/src/mods/hot_reloading/archives.cpp`
+- `runtime/src/overlay/game_font.cpp`
+- `runtime/test/pack_test.cpp`
+
+`pack` loads bytes, decodes Yaz0, and returns SARC entries.
+`archives.cpp` asks for entries and bytes.
+`game_font.cpp` uses the same Yaz0 and `sarc_find`.
+SARC field helpers stay private in `pack.cpp`.
+`live_pack_path` lives in `pack_live.cpp` so the host test does not need guest stubs.
+`pack_test` feeds a tiny Yaz0 and SARC fixture.
 
 ### One leave-and-enter sequencer
 
 Strength: Strong.
 Dependency: in-process.
-Status: not landed.
+Status: landed.
 
-`service_hard_reload` and `service_level_open` copy the same Idle, Leave, WaitLeft, Enter, and WaitCourse phases.
-Python `reload_pack` repeats that sequence over HTTP.
-GX2 ticks `service_level_open`, `service_hard_reload`, and `service_reload` in order.
-One guest-scene sequencer would own leave, wait, enter, busy retries, and timeout.
-Mods Open, Mods Reload, and scripting `reload_pack` would request that sequencer.
+Files:
+
+- `runtime/src/mods/sdk/leave_enter.h`
+- `runtime/src/mods/sdk/leave_enter.cpp`
+- `runtime/src/mods/sdk/leave_enter_game.cpp`
+- `runtime/src/mods/hot_reloading/service.cpp`
+- `runtime/src/scripting/scripting_ctl.cpp`
+- `tools/cli/nsmbu/commands.py`
+- `runtime/test/leave_enter_test.cpp`
+
+One guest-scene sequencer owns Idle, Leave, WaitLeft, Enter, and WaitCourse.
+Mods Open, Mods hard Reload, and scripting `reload_pack` request that sequencer.
+Python `reload_pack` sends one command and waits for the course.
+`leave_enter_test` drives the phases against a fake host.
 
 ### Mods view answers level rows
 
 Strength: Strong.
 Dependency: in-process.
-Status: not landed.
+Status: landed.
 
-`packages::View` exposes raw guest and host paths.
-Overlay `level_guest_path` then decides what a level mod is, and walks the file list more than once to draw Open, Edit, and Reload.
-`packages.cpp` already has private `course_guest_path` and `pack_token_ok`.
-A `level_files()` query would return pack token, label, host path, and watch flag.
+Files:
+
+- `runtime/src/mods/packages.h`
+- `runtime/src/mods/packages.cpp`
+- `runtime/src/overlay/overlay.cpp`
+- `runtime/test/mod_package_test.cpp`
+
+`level_files()` returns pack token, label, host path, and watch flag.
+Overlay draws Open, Edit, and Reload from that query.
+`mod_package_test` asserts one `1-1` row and the watch flag after `set_level_watch`.
 
 ## Also considered
 
@@ -359,10 +376,6 @@ Dependency: in-process.
 
 ## Next cut
 
-Tackle candidate 4 next.
-A settings key is still persisted in one place and applied in another.
-Script `resScale` still writes `settings.ini` and does not change the live scale.
-The apply call is in-process.
-A test can call `apply(resScale, 2)` without launching Settings.
-After that, fold the remaining Course, CourseInfo, and AreaTask reads into `guest_view`.
-The pack module is the next host-only cut that needs no guest boot.
+The Strong and Worth exploring cuts from this review have landed.
+The next remaining items are speculative: a scripting command table, a boot sequencer, and an env snapshot.
+Metal still filters FXAA at present, and Mac menus still persist present mode through `gfxvk`.
