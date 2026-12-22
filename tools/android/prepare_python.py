@@ -64,7 +64,6 @@ def verified_download(url, archive, expected):
 
 ANDROID_SOURCES = ["tools/android/setup_adapter.py", "tools/android/native_process.py",
                    "tools/android/ondevice_setup.py"]
-FIXTURE_SOURCES = ["tools/android/debug_fixture_build.py", "recomp/android_fixture.py"]
 
 
 def desktop_files(root):
@@ -77,22 +76,13 @@ def desktop_files(root):
     return [root / name for name in package.TOOL_FILES + package.INSTALLER_FILES]
 
 
-def source_files(root, test_fixtures=False):
+def source_files(root):
     root = Path(root)
     source_paths = [path for path in desktop_files(root) + [root / name for name in ANDROID_SOURCES] if path.is_file()]
     recomp = root / "recomp"
     source_paths += sorted(path for path in (recomp / "hooks").glob("*.ini") if path.is_file())
     source_paths += sorted(path for path in (recomp / "builds").glob("*.json") if path.is_file())
-    if test_fixtures:
-        source_paths += [root / name for name in FIXTURE_SOURCES]
     return list(dict.fromkeys(source_paths))
-
-
-def runtime_fixture_source(directory):
-    directory = Path(directory)
-    header = (directory / "funcs.h").read_bytes().replace(b"#pragma once\n", b"")
-    source = (directory / "code_000.c").read_bytes().replace(b'#include "funcs.h"\n', b"")
-    return header + source
 
 
 def main():

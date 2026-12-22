@@ -8,7 +8,7 @@ from unittest.mock import patch
 import unittest
 import zipfile
 
-from prepare_python import write_entry, verified_download, runtime_fixture_source, source_files
+from prepare_python import write_entry, verified_download, source_files
 
 
 class ResourceIdentityTests(unittest.TestCase):
@@ -34,9 +34,8 @@ class ResourceIdentityTests(unittest.TestCase):
                 self.assertIn(name, bundled)
         self.assertFalse([name for name in bundled if Path(name).name.startswith("test_")])
         self.assertNotIn("recomp/android_fixture.py", bundled)
+        self.assertNotIn("tools/android/debug_fixture_build.py", bundled)
         self.assertFalse([name for name in bundled if name.startswith(("tools/guestmod/", "tools/story_mods/"))])
-        fixtures = {path.relative_to(root).as_posix() for path in source_files(root, True)}
-        self.assertIn("recomp/android_fixture.py", fixtures)
 
     def test_bundle_follows_desktop_release_file_list(self):
         root = Path(__file__).resolve().parents[2]
@@ -59,22 +58,6 @@ class ResourceIdentityTests(unittest.TestCase):
             item = archive.getinfo("tools/setup.py")
             self.assertEqual(item.date_time, (1980, 1, 1, 0, 0, 0))
             self.assertEqual(archive.read(item), b"authored source")
-
-    def test_runtime_placeholders_compile_without_real_game_hook_header(self):
-        import shutil
-        import subprocess
-        import sys
-        if not shutil.which("clang"):
-            self.skipTest("host clang required")
-        root = Path(__file__).resolve().parents[2]
-        with tempfile.TemporaryDirectory() as temp:
-            subprocess.run([sys.executable, str(root / "recomp/stubgen.py"), temp],
-                           check=True, stdout=subprocess.DEVNULL)
-            source = Path(temp) / "runtime_fixture.c"
-            source.write_bytes(runtime_fixture_source(temp))
-            (Path(temp) / "funcs.h").unlink()
-            subprocess.run(["clang", "-std=c11", "-fsyntax-only", "-I" + str(root / "runtime/include"),
-                            str(source)], check=True)
 
 
 class DownloadTests(unittest.TestCase):
