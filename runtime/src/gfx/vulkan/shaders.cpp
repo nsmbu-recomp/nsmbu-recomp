@@ -637,24 +637,6 @@ bool decompile(Shader& shader, const uint32_t* regs, bool vertex, LatteFetchShad
     if (!vertex) {
         const auto rewritten = ::gfx::host_shader::rewrite(shader.glsl, ::gfx::host_shader::Dialect::Glsl,
                                                           options.areaSampledTextures, packBase, ::gfxvk::res_scale());
-        if (packBase == 0x9e3673a571c9d4a2ull) {
-            if (FILE* f = std::fopen("/tmp/nsmbu-recomp/cloud69_hatched_ps.glsl", "w")) {
-                std::fwrite(shader.glsl.data(), 1, shader.glsl.size(), f);
-                std::fclose(f);
-            }
-            log_msg("[vulkan] dumped hatched-cloud PS %08X pack %016llX rewrite=%d", address,
-                    (unsigned long long)packBase, rewritten.banding);
-        }
-        if (address == 0x13EAB600u || address == 0x13EB0900u) {
-            char path[128];
-            std::snprintf(path, sizeof path, "/tmp/nsmbu-recomp/cloud69_ps_%08X.glsl", address);
-            if (FILE* f = std::fopen(path, "w")) {
-                std::fwrite(shader.glsl.data(), 1, shader.glsl.size(), f);
-                std::fclose(f);
-            }
-            log_msg("[vulkan] dumped cloud-light PS %08X pack %016llX", address,
-                    (unsigned long long)packBase);
-        }
         if (options.areaSampledTextures && rewritten.area_taps <= 0)
             log_msg("[vulkan] pixel shader %08X: area-sampled taps not applied", address);
         if (rewritten.banding > 0) {
@@ -675,13 +657,6 @@ bool decompile(Shader& shader, const uint32_t* regs, bool vertex, LatteFetchShad
                 log_msg("[vulkan] pixel shader %08X pack %016llX: cloud banding rewrite (#69)%s res=%g", address,
                         (unsigned long long)packBase, kind, double(::gfxvk::res_scale()));
             }
-        }
-    } else {
-        char path[128];
-        std::snprintf(path, sizeof path, "/tmp/nsmbu-recomp/cloud69_vs_%08X.glsl", address);
-        if (FILE* f = std::fopen(path, "w")) {
-            std::fwrite(shader.glsl.data(), 1, shader.glsl.size(), f);
-            std::fclose(f);
         }
     }
     if (vertex) {
@@ -1092,7 +1067,6 @@ Shader* translate(const uint32_t* regs, bool vertex, LatteFetchShader* fetch, ui
     auto owned = std::make_unique<Shader>();
     Shader* shader = owned.get();
     shader->vertex = vertex;
-    shader->address = address;
     const bool background = frame != ~uint64_t{0};
     const auto started = std::chrono::steady_clock::now();
     const bool decompiled = decompile(*shader, regs, vertex, fetch, address, size, base, true, link);

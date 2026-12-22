@@ -35,7 +35,6 @@ struct Shader {
     uint64_t key = 0;
     uint64_t pipelineId = 0;
     uint64_t packBase = 0;
-    uint32_t address = 0;
     bool vertex = false;
     LatteDecompilerShader* dec = nullptr;
     LatteDecompilerShaderResourceMapping mapping;

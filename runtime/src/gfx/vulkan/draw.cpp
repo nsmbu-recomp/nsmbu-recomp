@@ -2229,67 +2229,6 @@ StageResources bind_stage(const uint32_t *r, vk::Shader *sh,
     write.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
     write.pImageInfo = &info;
   }
-  if (!sh->vertex && sh->packBase == 0x0cb14f0a62ebc460ull) {
-    const uint32_t* ps2Words = r + REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS + 2 * 7;
-    cloud69_note_soft_ps2(sampled_texture(ps2Words, false));
-  }
-  if (!sh->vertex && (sh->packBase == 0x0cb14f0a62ebc460ull || sh->packBase == 0x9e3673a571c9d4a2ull)) {
-    static bool loggedCloudSamplers = false;
-    static int loggedHatchSamplers = 0;
-    const bool hatch = sh->packBase == 0x9e3673a571c9d4a2ull;
-    bool logged = hatch ? loggedHatchSamplers >= 12 : loggedCloudSamplers;
-    if (!logged) {
-      if (hatch) loggedHatchSamplers++;
-      else loggedCloudSamplers = true;
-      for (int unit = 0; unit < 4; ++unit) {
-        const TextureBindSlot& slot = stageBinds[unit];
-        const uint32_t texBase = REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS;
-        const uint32_t* texWords = r + texBase + unit * 7;
-        Surface* live = sampled_texture(texWords, false);
-        const Surface* s = live ? live : slot.surface;
-        const uint32_t samplerId = sh->dec->textureUnitSamplerAssignment[unit];
-        const uint32_t* samplerWords = samplerId < 18
-            ? r + REGADDR::SQ_TEX_SAMPLER_WORD0_0 + samplerId * 3
-            : slot.samplerWords;
-        LATTE_SQ_TEX_SAMPLER_WORD0_0 w{};
-        LATTE_SQ_TEX_SAMPLER_WORD1_0 w1{};
-        std::memcpy(&w, samplerWords, 4);
-        std::memcpy(&w1, samplerWords + 1, 4);
-        LATTE_SQ_TEX_RESOURCE_WORD4_N tw4{};
-        LATTE_SQ_TEX_RESOURCE_WORD5_N tw5{};
-        std::memcpy(&tw4, texWords + 4, 4);
-        std::memcpy(&tw5, texWords + 5, 4);
-        const bool aliases = s && texture_aliases(s->image, colors, depth);
-        LOG("[gfx] %s tex%d %ux%u mips=%u sx=%.3f sy=%.3f fmt=%X mag=%u min=%u mip=%u "
-            "bias=%.3f lod=%.3f..%.3f aniso=%u gpu=%d have=%d addr=%08X mipAddr=%08X tile=%u "
-            "base=%u last=%u alias=%d",
-            hatch ? "hatched-cloud" : "soft-cloud", unit, s ? s->width : 0, s ? s->height : 0,
-            s ? s->mips : 0, s ? s->sx : 0.f, s ? s->sy : 0.f, s ? s->format : 0,
-            uint32_t(w.get_XY_MAG_FILTER()), uint32_t(w.get_XY_MIN_FILTER()),
-            uint32_t(w.get_MIP_FILTER()), float(w1.get_LOD_BIAS()) / 64.f, w1.get_MIN_LOD() / 64.f,
-            w1.get_MAX_LOD() / 64.f, uint32_t(w.get_MAX_ANISO_RATIO()), s && s->gpuWritten ? 1 : 0,
-            slot.have ? 1 : 0, s ? s->addr : 0, s ? s->mipAddr : 0, s ? s->tileMode : 0,
-            uint32_t(tw4.get_BASE_LEVEL()), uint32_t(tw5.get_LAST_LEVEL()), aliases ? 1 : 0);
-        if (aliases) {
-          for (int ci = 0; ci < 8; ++ci) {
-            if (colors[ci] && colors[ci]->image == s->image)
-              LOG("[gfx] %s tex%d aliases color%d %ux%u mips=%u addr=%08X fmt=%X",
-                  hatch ? "hatched-cloud" : "soft-cloud", unit, ci, colors[ci]->width, colors[ci]->height,
-                  colors[ci]->mips, colors[ci]->addr, colors[ci]->format);
-          }
-          if (depth && depth->image == s->image)
-            LOG("[gfx] %s tex%d aliases depth %ux%u mips=%u addr=%08X fmt=%X",
-                hatch ? "hatched-cloud" : "soft-cloud", unit, depth->width, depth->height,
-                depth->mips, depth->addr, depth->format);
-        }
-        if (s && (unit == 0 || unit == 1 || unit == 2) && (!hatch || loggedHatchSamplers == 1)) {
-          char tag[64];
-          std::snprintf(tag, sizeof tag, "%s_tex%d", hatch ? "hatch" : "soft", unit);
-          cloud69_dump_surface_mips(const_cast<Surface*>(s), tag);
-        }
-      }
-    }
-  }
   rprof::mark(rprof::kTextures);
   if (batching && batch_draw()->layout && batch_draw()->layout->support &&
       m.uniformVarsBufferBindingPoint >= 0) {
@@ -2752,48 +2691,12 @@ void draw(const uint32_t *r, uint32_t prim, uint32_t count, uint32_t indexType,
     return;
   uint32_t width = target->extent.width, height = target->extent.height;
   float sx = target->sx, sy = target->sy;
-  if (target && target->width == 48 && target->height == 48) {
-    static int loggedLightDraws = 0;
-    if (R.frame >= 400 && loggedLightDraws < 12) {
-      loggedLightDraws++;
-      LOG("[gfx] cloud-light draw n=%d target %ux%u guest %ux%u sx=%.3f fmt=%X addr=%08X vs=%08X ps=%08X pack=%016llX vp=%.1f,%.1f %.1fx%.1f",
-          loggedLightDraws, width, height, target->width, target->height, sx, target->format, target->addr,
-          vs ? vs->address : 0, ps ? ps->address : 0, ps ? (unsigned long long)ps->packBase : 0ull,
-          0.f, 0.f, float(width), float(height));
-      if (ps && ps->dec) {
-        for (int unit = 0; unit < 2; ++unit) {
-          const uint32_t* texWords = r + REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS + unit * 7;
-          Surface* live = sampled_texture(texWords, false);
-          const uint32_t samplerId = ps->dec->textureUnitSamplerAssignment[unit];
-          const uint32_t* samplerWords = samplerId < 18
-              ? r + REGADDR::SQ_TEX_SAMPLER_WORD0_0 + samplerId * 3
-              : nullptr;
-          LATTE_SQ_TEX_SAMPLER_WORD0_0 w{};
-          LATTE_SQ_TEX_SAMPLER_WORD1_0 w1{};
-          if (samplerWords) {
-            std::memcpy(&w, samplerWords, 4);
-            std::memcpy(&w1, samplerWords + 1, 4);
-          }
-          LOG("[gfx] cloud-light tex%d %ux%u mips=%u sx=%.3f fmt=%X mag=%u min=%u mip=%u gpu=%d addr=%08X",
-              unit, live ? live->width : 0, live ? live->height : 0, live ? live->mips : 0,
-              live ? live->sx : 0.f, live ? live->format : 0,
-              uint32_t(w.get_XY_MAG_FILTER()), uint32_t(w.get_XY_MIN_FILTER()),
-              uint32_t(w.get_MIP_FILTER()), live && live->gpuWritten ? 1 : 0,
-              live ? live->addr : 0);
-        }
-      }
-    }
-  }
-  if (ps && (ps->packBase == 0x0cb14f0a62ebc460ull || ps->packBase == 0x9e3673a571c9d4a2ull)) {
+  if (ps && ps->packBase == 0x0cb14f0a62ebc460ull) {
     static bool loggedCloudTarget = false;
-    static bool loggedHatchTarget = false;
-    const bool hatch = ps->packBase == 0x9e3673a571c9d4a2ull;
-    bool& logged = hatch ? loggedHatchTarget : loggedCloudTarget;
-    if (!logged) {
-      logged = true;
-      LOG("[gfx] %s draw target %ux%u guest %ux%u sx=%.3f sy=%.3f scale=%.3f fmt=%X",
-          hatch ? "hatched-cloud" : "soft-cloud", width, height, target->width, target->height, sx,
-          sy, target->scale, target->format);
+    if (!loggedCloudTarget) {
+      loggedCloudTarget = true;
+      LOG("[gfx] soft-cloud draw target %ux%u guest %ux%u sx=%.3f sy=%.3f scale=%.3f fmt=%X",
+          width, height, target->width, target->height, sx, sy, target->scale, target->format);
     }
   }
   resolve_color_target_sizes(colors, width, height);
@@ -3362,98 +3265,6 @@ void draw(const uint32_t *r, uint32_t prim, uint32_t count, uint32_t indexType,
   }
   rprof::g_upload_kind = rprof::kUpIndex;
   rprof::mark(rprof::kVertex);
-  if (ps && ps->packBase == 0x9e3673a571c9d4a2ull) {
-    static int hatchDraws = 0;
-    if (hatchDraws < 8) {
-      hatchDraws++;
-      LOG("[gfx] hatched-cloud draw n=%d vs=%08X ps=%08X prim=%u count=%u indexType=%u baseVertex=%u instances=%u vp=%.1f,%.1f %.1fx%.1f sc=%d,%d %ux%u",
-          hatchDraws, vs ? vs->address : 0, ps->address, prim, count, indexType, baseVertex, instances,
-          vp.x, vp.y, vp.width, vp.height, sc.offset.x, sc.offset.y, sc.extent.width, sc.extent.height);
-      if (vs && hatchDraws <= 4) {
-        auto bitsf = [](uint32_t value) {
-          float result;
-          std::memcpy(&result, &value, 4);
-          return result;
-        };
-        LOG("[gfx] hatched-cloud n=%d vport scale=%.3f,%.3f,%.3f offset=%.3f,%.3f,%.3f",
-            hatchDraws,
-            bitsf(r[REGADDR::PA_CL_VPORT_XSCALE]), bitsf(r[REGADDR::PA_CL_VPORT_YSCALE]),
-            bitsf(r[REGADDR::PA_CL_VPORT_ZSCALE]), bitsf(r[REGADDR::PA_CL_VPORT_XOFFSET]),
-            bitsf(r[REGADDR::PA_CL_VPORT_YOFFSET]), bitsf(r[REGADDR::PA_CL_VPORT_ZOFFSET]));
-        LOG("[gfx] hatched-cloud n=%d vsbind %d %d %d %d", hatchDraws,
-            int(vs->mapping.uniformBuffersBindingPoint[1]),
-            int(vs->mapping.uniformBuffersBindingPoint[2]),
-            int(vs->mapping.uniformBuffersBindingPoint[3]),
-            int(vs->mapping.uniformBuffersBindingPoint[4]));
-        for (int bank = 0; bank < 8; ++bank) {
-          const uint32_t base = mmSQ_VTX_UNIFORM_BLOCK_START + uint32_t(bank) * 7;
-          const uint32_t addr = r[base];
-          const uint32_t size = r[base + 1];
-          LOG("[gfx] hatched-cloud n=%d vsbank %d addr=%08X size=%08X", hatchDraws, bank, addr, size);
-          if (!addr || addr >= 0xF0000000u) continue;
-          const uint32_t bytes = std::min(size + 1, 64u * 16u);
-          const uint32_t vecs = bytes / 16;
-          const float* uf = reinterpret_cast<const float*>(mem::ptr(addr));
-          if (!uf) continue;
-          for (uint32_t i = 0; i < vecs && i < 43; ++i) {
-            LOG("[gfx] hatched-cloud n=%d vsbank %d [%u] %.6f %.6f %.6f %.6f", hatchDraws, bank, i,
-                uf[i * 4], uf[i * 4 + 1], uf[i * 4 + 2], uf[i * 4 + 3]);
-          }
-        }
-        uint32_t maxIndex = 0;
-        if (indexAddr) {
-          char line[512];
-          int used = std::snprintf(line, sizeof line, "[gfx] hatched-cloud n=%d idx", hatchDraws);
-          for (uint32_t i = 0; i < count; ++i) {
-            uint32_t idx = 0;
-            switch (indexType) {
-            case 0:
-              idx = ((uint16_t*)mem::ptr(indexAddr))[i];
-              break;
-            case 1:
-              idx = ((uint32_t*)mem::ptr(indexAddr))[i];
-              break;
-            case 4:
-              idx = ld16(indexAddr + i * 2);
-              break;
-            default:
-              idx = ld32(indexAddr + i * 4);
-              break;
-            }
-            idx += baseVertex;
-            if (idx > maxIndex) maxIndex = idx;
-            if (used > 0 && used < int(sizeof line) - 12)
-              used += std::snprintf(line + used, sizeof line - size_t(used), " %u", idx);
-          }
-          LOG("%s", line);
-        } else {
-          maxIndex = count ? count - 1 : 0;
-        }
-        if (fs) {
-          for (const auto& g : fs->bufferGroups) {
-            const uint32_t addr = r[mmSQ_VTX_ATTRIBUTE_BLOCK_START + g.attributeBufferIndex * 7];
-            const uint32_t stride =
-                (r[mmSQ_VTX_ATTRIBUTE_BLOCK_START + g.attributeBufferIndex * 7 + 2] >> 11) & 0xFFFF;
-            LOG("[gfx] hatched-cloud n=%d vbuf %u addr=%08X stride=%u attribs=%d",
-                hatchDraws, g.attributeBufferIndex, addr, stride, int(g.attribCount));
-            for (int j = 0; j < g.attribCount; ++j) {
-              const auto& a = g.attrib[j];
-              LOG("[gfx] hatched-cloud n=%d attr sem=%u fmt=%u off=%u swap=%u",
-                  hatchDraws, a.semanticId, uint32_t(a.format), a.offset, uint32_t(a.endianSwap));
-            }
-            if (!addr || !stride) continue;
-            const uint32_t verts = std::min(maxIndex + 1, 64u);
-            for (uint32_t v = 0; v < verts; ++v) {
-              const uint32_t ea = addr + v * stride;
-              LOG("[gfx] hatched-cloud n=%d vtx %u raw %08X %08X %08X %08X %08X %08X",
-                  hatchDraws, v, ld32(ea), ld32(ea + 4), ld32(ea + 8), ld32(ea + 12),
-                  stride > 16 ? ld32(ea + 16) : 0, stride > 20 ? ld32(ea + 20) : 0);
-            }
-          }
-        }
-      }
-    }
-  }
   if (nativeIndices) {
     const VkIndexType nativeType = indexType == 0 ? VK_INDEX_TYPE_UINT16 : VK_INDEX_TYPE_UINT32;
     if (!state.index_bind_matches(cmd, R.submissionGeneration, nativeIndexSlice.buffer,

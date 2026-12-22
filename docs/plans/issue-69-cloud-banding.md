@@ -4,7 +4,8 @@ Working notes for [issue #69](https://github.com/nsmbu-recomp/nsmbu-recomp/issue
 This page explains the UV-locked hatch on soft course clouds above native 720p.
 It logs every isolation, filter, and present trial that was actually booted.
 It is not player steps.
-Issue #69 stays open until a TV check says the hatch is gone.
+The host fix keeps the 48x48 cloud lighting map at guest scale.
+GitHub issue #69 stays open until a published release cites that fix.
 
 ## Symptom
 
@@ -35,10 +36,8 @@ The remaining script is `tools/scripting/probes/cloud69/cloud_banding_69.py`.
 It boots 1440p, opens that course, teleports to the pose, writes `.tmp/game-verify/cloud69/cloud69.png`, and leaves the session open.
 
 ```bash
-just cloud69
+nsmbu-agent py -s cloud69 probes/cloud69/cloud_banding_69.py
 ```
-
-Or: `nsmbu-agent py -s cloud69 probes/cloud69/cloud_banding_69.py` (after `just install-agent`).
 
 Quit with `nsmbu-agent -s cloud69 session stop`.
 Do not `pkill` the game binary.
@@ -339,51 +338,61 @@ The later "weird pattern" report is still open because the pattern image itself 
 13. User still asked about a weird pattern at higher resolution.
     The pattern attachment was a duplicate of the reference image.
 
+## Cause and host fix
+
+The hatch pack is `0x9e3673a571c9d4a2`.
+The soft-cloud pack is `0xcb14f0a62ebc460`.
+Soft-cloud PS2 samples a GPU-written 48x48 lighting buffer, format `816`, one mip.
+The lighting pass nearest-samples a 48x48 source.
+Above 720p the host used to scale that lighting render target with Internal resolution.
+The nearest source stayed 48x48, so the scaled buffer was a nearest replicate of the 720p map.
+Cloud bilinear sampling of that plateaued buffer showed the UV-locked 48-grid hatch.
+
+`gfx::surface_policy::cloud_light_map` keeps a 48x48 single-mip R11G11B10 color target at guest scale.
+Vulkan `target_scale` and Metal `target_scale` return `1.0f` when that policy matches.
+`runtime/test/surface_policy_test.cpp` checks formats `0x816`, `0x815`, and `0x16` at 48x48.
+The same test rejects depth, extra mips, compressed formats, `0x81a`, 64x64, and 1280x720.
+
 ## Current code state
 
-This working tree is `main` plus an uncommitted soft-cloud rewrite.
+This checkout is `main`.
+The claimed hatch fix is the 48x48 guest-scale policy.
+Investigation dumps, always-on cloud logs, and hatch-pack rewrites are not in this tree.
+
 `runtime/src/gfx/banding_dither.h` still wants:
 
-- `0cb14f0a62ebc460` for soft-cloud rewrite
+- `0cb14f0a62ebc460` for the older soft-cloud rewrite
 - `50e29e8929cea348` for AA tap scale
 - Probe magenta via env (skips HUD pack `2802` and AA)
 
-Soft-cloud rewrite path on this tree (default `BLUR_MODE=bias`):
-
-- Skip the rewrite at `resScale <= 1`.
-- Bake `nsmbuCloudLodBias = 1.5 * log2(resScale)` (`BIAS_MUL` default `1.5`).
-- Replace PS0 and PS2 samples with a linear mip blend at `textureQueryLod + bias`.
-- The guest atlas sampler uses point mip filtering, so a plain biased `texture()` still leaves the 4K texel grid.
-- Other `BLUR_MODE` values keep the isolation box, grad, and PS1 paths.
-- No default magenta paint.
-
+That older rewrite is not the claimed hatch fix.
+Default `BLUR_MODE` on `main` is still `grad`.
 `shaders.cpp` stores `shader.packBase` and logs `cloud-lod` with `bias=`, `tap=`, and `mode=`.
 `draw.cpp` one-shot logs soft-cloud draw target size when `packBase == 0cb14f0a...`.
-`host_shader::rewrite` applies the same GLSL and MSL helpers.
 
-A headless exit-at-frame A/B on 1-1 area 2, dump frame 2400, measured hatch hp_std:
-
-- 4K stock `1.677`, 4K fix `1.178`, 720p truth `1.174`.
-- 2x stock `1.551`, 2x fix `1.183`.
-
-Those dumps are the directed spawn camera, not the GOAL pose `(472, -608, 3000)`.
-Present-path output dither is still only on `fix/issue-69-cloud-banding`.
-Do not cite #69 as fixed until the user says the hatch is gone on TV.
+Branch `fix/issue-69-cloud-banding` (`99317321`, pushed to origin) carries a later rewrite and present-path output dither.
+That branch is not merged to `main`.
+`host_shader::rewrite` applies the older GLSL and MSL helpers on both backends.
+This machine did not boot Metal.
 
 ## Open questions
 
 1. Whether the dark circular midtone is intentional soft-cloud shading or a separate high-res artifact (`DISABLE=1` still shows it).
-2. Metal parity: `host_shader::rewrite` applies the same MSL helper, but this machine did not boot Metal.
+2. Metal: the guest-scale policy is in `metal_surfaces.mm`, and this machine did not boot Metal.
 3. Whether the older "hatch remains" rows for bias/box trials (Phases D-F) were all stale-cache reads.
    Phase G4/G5 reproduced two of them as fixed.
 4. Whether present output dither is acceptable after the earlier "no dither cosmetics" constraint, given the later user choice in Phase H.
 5. What the later "weird pattern" looks like.
    The pattern image was never received.
-6. Whether merging `fix/issue-69-cloud-banding` is the next ship step after a TV confirm.
+6. GitHub issue #69 stays open until a published release cites the guest-scale fix.
 
 ## Files involved
 
-- `runtime/src/gfx/banding_dither.h`: soft-cloud PS rewrite and env knobs
+- `runtime/src/gfx/surface_policy.h`: `cloud_light_map` guest-scale policy
+- `runtime/src/gfx/vulkan/surfaces.cpp`: Vulkan `target_scale` uses that policy
+- `runtime/src/gfx/metal/metal_surfaces.mm`: Metal `target_scale` uses that policy
+- `runtime/test/surface_policy_test.cpp`: host checks for the 48x48 lighting map
+- `runtime/src/gfx/banding_dither.h`: older soft-cloud PS rewrite and env knobs
 - `runtime/src/gfx/vulkan/shaders.cpp`: rewrite call, `packBase`, log kind
 - `runtime/src/gfx/vulkan/draw.cpp`: optional draw-target log
 - `tools/scripting/probes/cloud69/cloud_banding_69.py`: the remaining repro script
