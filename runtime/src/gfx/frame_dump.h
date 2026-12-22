@@ -3,6 +3,7 @@
 #include "core/env.h"
 #include "core/runtime.h"
 #include "guest_addr.h"
+#include "hooks/guest_view.h"
 #include "ppc.h"
 
 #include <atomic>
@@ -41,9 +42,9 @@ inline bool title_characters() {
     const uint32_t info = ld32(GD(0x101D18EC));
     if (info < 0x10000000u) return false;
     if (ld8(info + 0x11u) != 0x26u) return false;
-    const uint32_t mgr = ld32(GD(0x101E6994));
+    const uint32_t mgr = guest_view::player_mgr();
     if (mgr < 0x10000000u) return false;
-    const uint32_t actor = ld32(mgr + 0x20u);
+    const uint32_t actor = ld32(mgr + guest_view::kPlayerActorBase);
     return actor >= 0x10000000u;
 }
 

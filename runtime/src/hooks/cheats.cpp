@@ -3,6 +3,7 @@
 #include "core/runtime.h"
 #include "core/write_watch.h"
 #include "guest_addr.h"
+#include "hooks/guest_view.h"
 #include "input/input.h"
 
 #include <atomic>
@@ -29,9 +30,7 @@ const uint32_t kCourse = GD(0x101D1598);
 const uint32_t kCourseInfo = GD(0x101D18EC);
 const uint32_t kCourseTask = GD(0x101D15F0);
 const uint32_t kTimer = GD(0x101D15F4);
-const uint32_t kField = GD(0x101D1604);
 const uint32_t kActorStatus = GD(0x101C30D0);
-const uint32_t kPlayerMgr = GD(0x101E6994);
 const uint32_t kActorMgr = GD(0x101C30C8);
 const uint32_t kProfileGet = GC(0x02019774);
 const uint32_t kSetPlayerMode = GC(0x02924E98);
@@ -98,10 +97,7 @@ bool title_course() {
 }
 
 uint32_t player_actor(int player) {
-    const uint32_t mgr = ld32(kPlayerMgr);
-    const uint32_t slot = 0x20u + (uint32_t)player * 4u;
-    if (!mgr || !wwatch::readable(mgr + slot, 4)) return 0;
-    const uint32_t actor = ld32(mgr + slot);
+    const uint32_t actor = guest_view::player_actor(player);
     if (!actor || !wwatch::readable(actor + kStarTimer, 4)) return 0;
     return actor;
 }
@@ -109,7 +105,7 @@ int player_records(uint32_t out[2]) {
     int n = 0;
     const uint32_t task = ld32(kCourseTask);
     if (task && wwatch::readable(task + kCourseData + kPlayerSlots, 4)) out[n++] = task + kCourseData;
-    const uint32_t field = ld32(kField);
+    const uint32_t field = guest_view::field_game();
     if (field && wwatch::readable(field + kFieldData + kPlayerSlots, 4)) out[n++] = field + kFieldData;
     return n;
 }

@@ -2,6 +2,7 @@
 
 #include "save/savestate.h"
 #include "guest_addr.h"
+#include "hooks/guest_view.h"
 #include "save/full_state_header.h"
 #include "input/input.h"
 
@@ -593,7 +594,6 @@ bool do_load(const std::shared_ptr<Snapshot>& s) {
 
 const uint32_t kCourseTask = GD(0x101D15F0);
 const uint32_t kCourseSelect = GD(0x101CC96C);
-const uint32_t kPlayerMgr = GD(0x101E6994);
 const uint32_t kCourseInfo = GD(0x101D18EC);
 const uint32_t kMainGame = GD(0x101E7D7C);
 const uint32_t kSaveMgr = GD(0x101E7DA4);
@@ -603,7 +603,7 @@ const uint32_t kCreatorTitle = GC(0x0202B51C);
 const uint32_t kCreatorFileSelect = GC(0x0298AD3C);
 const uint32_t kCreatorSaveSelect = GC(0x024C11F4);
 const uint32_t kCreatorMenu = GC(0x0202B61C);
-constexpr uint32_t kPlayerActor = 0x20;
+constexpr uint32_t kPlayerActor = guest_view::kPlayerActorBase;
 constexpr uint32_t kPosX = 0x6C, kPosY = 0x70, kPosZ = 0x74;
 constexpr uint32_t kSaveDataOff = 0x24;
 constexpr uint32_t kSceneCreator = 0x58;
@@ -649,7 +649,7 @@ bool describe_place(std::string& why, bool& retry, Live& live) {
     uint32_t course_task = ld32(kCourseTask);
     uint32_t map = ld32(kCourseSelect);
     if (course_task != 0) {
-        uint32_t mgr = ld32(kPlayerMgr);
+        uint32_t mgr = guest_view::player_mgr();
         uint32_t actor = mgr ? ld32(mgr + kPlayerActor) : 0;
         if (!in_mem2(actor)) {
             why = "the player is not in the course";
@@ -1022,7 +1022,7 @@ void watch_arrival(Cpu* c) {
     }
     if (g_arrival.place == "course") {
         uint32_t task = ld32(kCourseTask);
-        uint32_t mgr = ld32(kPlayerMgr);
+        uint32_t mgr = guest_view::player_mgr();
         uint32_t actor = mgr ? ld32(mgr + kPlayerActor) : 0;
         if (task == 0 || !in_mem2(actor)) return;
         stf32(actor + kPosX, g_arrival.pos[0]);

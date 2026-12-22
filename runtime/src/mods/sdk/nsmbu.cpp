@@ -6,6 +6,7 @@
 #include "guest_addr.h"
 #include "hle/guest_pad.h"
 #include "hooks/cheats.h"
+#include "hooks/guest_view.h"
 #include "hooks/interp.h"
 #include "input/input.h"
 #include "core/runtime.h"
@@ -31,8 +32,6 @@ std::atomic<uint64_t> g_story_load_generation{0};
 namespace {
 
 const uint32_t kCourseTimerSingleton = GD(0x101D15F4);
-const uint32_t kFieldGameSingleton = GD(0x101D1604);
-const uint32_t kPlayerMgrSingleton = GD(0x101E6994);
 const uint32_t kActorMgrSingleton = GD(0x101C30C8);
 const uint32_t kProfileList = GD(0x101ED8DC);
 const uint32_t kActorMgrCreateLater = GC(0x02009954);
@@ -194,11 +193,11 @@ bool singleton(uint32_t addr, uint32_t& out, std::string& err) {
 }
 
 bool field_game(uint32_t& out, std::string& err) {
-    return singleton(kFieldGameSingleton, out, err);
+    return singleton(guest_view::field_game_slot(), out, err);
 }
 
 bool player_mgr(uint32_t& out, std::string& err) {
-    return singleton(kPlayerMgrSingleton, out, err);
+    return singleton(guest_view::player_mgr_slot(), out, err);
 }
 
 bool slot_addr(int index, uint32_t& out, std::string& err) {
@@ -612,7 +611,7 @@ bool apply_save_file(uint32_t file, int32_t world, int32_t course, bool entry, s
     }
     if (!guest::write_u8(savedata + kLastFileOff, (uint8_t)file, err)) return false;
     uint32_t field = 0;
-    if (!guest::read_u32(kFieldGameSingleton, field, err)) return false;
+    if (!guest::read_u32(guest_view::field_game_slot(), field, err)) return false;
     if (field == 0) {
         err = "file not ready";
         return false;
@@ -1246,7 +1245,7 @@ void scene_report(SceneReport& out) {
 
     uint32_t field = 0;
     err.clear();
-    if (guest::read_u32(kFieldGameSingleton, field, err) && field != 0) {
+    if (guest::read_u32(guest_view::field_game_slot(), field, err) && field != 0) {
         int32_t cp = 0;
         err.clear();
         if (guest::read_s32(field + 0x10u, cp, err)) {
@@ -1705,8 +1704,8 @@ bool skip_boss_demo_land(std::string& err) {
     if (phase == 12) {
         uint32_t mgr = 0;
         uint32_t player = 0;
-        if (guest::read_u32(kPlayerMgrSingleton, mgr, local) && mgr != 0 &&
-            guest::read_u32(mgr + 0x20u, player, local) && player != 0) {
+        if (guest::read_u32(guest_view::player_mgr_slot(), mgr, local) && mgr != 0 &&
+            guest::read_u32(mgr + guest_view::kPlayerActorBase, player, local) && player != 0) {
             uint32_t bits = 0;
             if (guest::read_u32(player + 0x1accu, bits, local))
                 guest::write_u32(player + 0x1accu, bits | 1u, local);

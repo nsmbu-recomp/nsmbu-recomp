@@ -1,6 +1,8 @@
 
 
 #pragma once
+#include "hooks/guest_view.h"
+
 #include <cstdint>
 
 namespace interp {
@@ -10,16 +12,7 @@ bool course_play_active();
 bool input_enabled();
 bool player_witness(float& x, float& y, float& z);
 
-struct PlayerSnapshot {
-    int player = 0;
-    int32_t lives = 0;
-    int32_t coins = 0;
-    int32_t course_coins = 0;
-    int32_t mode = 0;
-    float x = 0;
-    float y = 0;
-    float z = 0;
-};
+using PlayerSnapshot = guest_view::PlayerSnapshot;
 bool player_snapshot(PlayerSnapshot& out, int player = 0);
 bool set_player_mode(int player, int mode);
 uint64_t logic_steps();

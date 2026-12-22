@@ -1,0 +1,102 @@
+#include "hooks/guest_view.h"
+
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <sys/mman.h>
+#ifndef MAP_ANONYMOUS
+#define MAP_ANONYMOUS MAP_ANON
+#endif
+#endif
+
+namespace {
+
+int g_failed = 0;
+
+#define CHECK(cond)                                                                      \
+    do {                                                                                 \
+        if (!(cond)) {                                                                   \
+            std::fprintf(stderr, "%s:%d: CHECK failed: %s\n", __FILE__, __LINE__, #cond); \
+            g_failed++;                                                                  \
+        }                                                                                \
+    } while (0)
+
+constexpr uint32_t kField = 0x11000000u;
+constexpr uint32_t kMgr = 0x11001000u;
+constexpr uint32_t kActor = 0x11002000u;
+
+bool map_guest(uint32_t ea, uint32_t size) {
+    const uint32_t page = ea & ~0xfffu;
+    const uint32_t end = (ea + size + 0xfffu) & ~0xfffu;
+    void* want = PPC_MEM_BASE + page;
+#ifdef _WIN32
+    return VirtualAlloc(want, end - page, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE) == want;
+#else
+    return mmap(want, end - page, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0) == want;
+#endif
+}
+
+void test_slot_math() {
+    CHECK(guest_view::field_game_slot() == 0x101D1604u);
+    CHECK(guest_view::player_mgr_slot() == 0x101E6994u);
+    CHECK(guest_view::field_player_slot(kField, 0) == kField + 0x24u);
+    CHECK(guest_view::field_player_slot(kField, 1) == kField + 0x24u + 0x48u);
+    CHECK(guest_view::field_player_slot(kField, 3) == kField + 0x24u + 3u * 0x48u);
+}
+
+void seed_player() {
+    st32(guest_view::field_game_slot(), kField);
+    st32(guest_view::player_mgr_slot(), kMgr);
+    st32(kMgr + guest_view::kPlayerActorBase, kActor);
+    const uint32_t slot = guest_view::field_player_slot(kField, 0);
+    st32(slot + guest_view::kLives, 5);
+    st32(slot + guest_view::kCoins, 12);
+    st32(slot + guest_view::kMode, 1);
+    st32(kField + guest_view::kCourseCoins, 3);
+    st32(kActor + guest_view::kActorMode, 2);
+    stf32(kActor + guest_view::kPosX, 100.5);
+    stf32(kActor + guest_view::kPosY, -20.25);
+    stf32(kActor + guest_view::kPosZ, 3000.0);
+}
+
+void test_snapshot_and_mode() {
+    guest_view::PlayerSnapshot snap;
+    CHECK(guest_view::player_snapshot(snap, 0));
+    CHECK(snap.player == 0);
+    CHECK(snap.lives == 5);
+    CHECK(snap.coins == 12);
+    CHECK(snap.course_coins == 3);
+    CHECK(snap.mode == 2);
+    CHECK(snap.x == 100.5f);
+    CHECK(snap.y == -20.25f);
+    CHECK(snap.z == 3000.0f);
+    CHECK(guest_view::player_actor(0) == kActor);
+    CHECK(!guest_view::player_snapshot(snap, 4));
+    CHECK(guest_view::set_player_mode(0, 4));
+    CHECK(ld32(guest_view::field_player_slot(kField, 0) + guest_view::kMode) == 4);
+    CHECK(ld32(kActor + guest_view::kActorMode) == 4);
+    CHECK(!guest_view::set_player_mode(0, 9));
+}
+
+}
+
+int main() {
+    if (!map_guest(guest_view::field_game_slot(), 4) || !map_guest(guest_view::player_mgr_slot(), 4) ||
+        !map_guest(kField, 0x200) || !map_guest(kMgr, 0x40) || !map_guest(kActor, 0x510)) {
+        std::fprintf(stderr, "guest_view_test: mmap guest pages failed\n");
+        return 1;
+    }
+    test_slot_math();
+    seed_player();
+    test_snapshot_and_mode();
+    if (g_failed) {
+        std::fprintf(stderr, "guest_view_test: %d check(s) failed\n", g_failed);
+        return 1;
+    }
+    std::printf("guest_view_test: all checks passed\n");
+    return 0;
+}

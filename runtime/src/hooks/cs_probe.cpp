@@ -1,5 +1,6 @@
 #include "core/runtime.h"
 #include "hooks/cannon_guard.h"
+#include "hooks/guest_view.h"
 #include "hooks/interp.h"
 #include "hooks/mii_draw.h"
 #include "mods/packages.h"
@@ -35,7 +36,6 @@ static const uint32_t kMiiCentral = GD(0x101D2CC4);
 static const uint32_t kCourseInfo = GD(0x101D18EC);
 static const uint32_t kCourseSelectMgr = GD(0x101CBE14);
 static const uint32_t kCourseSelectMap = GD(0x101CBD34);
-static const uint32_t kFieldGame = GD(0x101D1604);
 static const uint32_t kMainGame = GD(0x101E7D7C);
 static const uint32_t kSaveMgr = GD(0x101E7DA4);
 static const uint32_t kAglRenderer = GD(0x101E8A2C);
@@ -98,7 +98,7 @@ static bool in_mem2(uint32_t ea) {
 }
 
 static bool checkpoint_missing() {
-    uint32_t field_game = ld32(kFieldGame);
+    uint32_t field_game = guest_view::field_game();
     if (field_game == 0) return true;
     return (int32_t)ld32(field_game + 0x10) < 0;
 }
@@ -215,7 +215,7 @@ static bool banner_digits_for_course(uint8_t course, uint8_t banner[3]) {
 static void write_field_banner_digits(uint8_t course) {
     uint8_t banner[3];
     if (!banner_digits_for_course(course, banner)) return;
-    uint32_t field_game = ld32(kFieldGame);
+    uint32_t field_game = guest_view::field_game();
     if (field_game == 0 || !in_mem2(field_game)) return;
     const uint32_t base = field_game + 0x10u + 0x13Du;
     if (base + 3u > mem::kMem2End) return;
@@ -341,7 +341,7 @@ static bool seed_map_return_pose(uint32_t player, bool pack_create_pos) {
         if (!course_banner_state(banner, &bw, &bc)) {
             banner[0] = banner[1] = banner[2] = 0xFF;
         }
-        uint32_t field_game = ld32(kFieldGame);
+        uint32_t field_game = guest_view::field_game();
         if (field_game != 0 && (checkpoint_missing() || map_pose_override_active())) {
             uint32_t info = ld32(kCourseInfo);
             uint8_t file = info != 0 ? ld8(info + 0x12) : 0;
@@ -385,7 +385,7 @@ extern "C" void nsmbu_set_story_entrance(uint8_t file, uint8_t goto_no) {
 
 extern "C" void nsmbu_arm_story_checkpoint(uint8_t world, uint8_t course) {
     if (world > 8u) return;
-    uint32_t field_game = ld32(kFieldGame);
+    uint32_t field_game = guest_view::field_game();
     if (field_game == 0 || !in_mem2(field_game) || field_game + 0x24u >= mem::kMem2End) return;
     uint32_t data = field_game + 0x10u;
     uint8_t banner[3] = {0xFF, 0xFF, 0xFF};
@@ -435,7 +435,7 @@ extern "C" bool nsmbu_apply_map_pose(int32_t world, int32_t section, int32_t nod
             }
         }
     }
-    uint32_t field_game = ld32(kFieldGame);
+    uint32_t field_game = guest_view::field_game();
     if (field_game != 0 && in_mem2(field_game)) {
         uint32_t info = ld32(kCourseInfo);
         uint8_t file = info != 0 ? ld8(info + 0x12) : 0;

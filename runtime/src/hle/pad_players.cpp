@@ -4,6 +4,7 @@
 #include "core/runtime.h"
 #include "guest_addr.h"
 #include "hle/guest_pad.h"
+#include "hooks/guest_view.h"
 
 #include <cstdio>
 
@@ -12,9 +13,8 @@ namespace {
 const uint32_t kMainGame = GD(0x101E7D7C);
 const uint32_t kPlayLog = GD(0x101D4D70);
 const uint32_t kPlayLogOwner = GD(0x101D4D74);
-const uint32_t kFieldGame = GD(0x101D1604);
-constexpr uint32_t kPlayerTable = 0x24;
-constexpr uint32_t kPlayerSlot = 0x48;
+constexpr uint32_t kPlayerTable = guest_view::kPlayerTable;
+constexpr uint32_t kPlayerSlot = guest_view::kPlayerSlotSize;
 
 bool guest_ptr(uint32_t ea) {
     if (ea >= mem::kMem2Start && ea < mem::kMem2End) return true;
@@ -61,7 +61,7 @@ void store_play_log_choice(int choice) {
 }
 
 int entered_players() {
-    const uint32_t slot = kFieldGame;
+    const uint32_t slot = guest_view::field_game_slot();
     if (!guest_ptr(slot)) return 0;
     const uint32_t field = ld32(slot);
     if (!guest_ptr(field)) return 0;
