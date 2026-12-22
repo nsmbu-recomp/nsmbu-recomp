@@ -351,7 +351,7 @@ static void start_test_keys() {
         if (presses->empty()) [t invalidate];
     }];
 }
-#endif  // !TARGET_OS_IPHONE
+#endif
 
 static void update_motion_sensors() API_AVAILABLE(macos(11.0)) {
     const bool want = motion::wants_controller_sensors() && !env::NO_HOST_INPUT();
@@ -407,14 +407,13 @@ static void update_motion_sensors() API_AVAILABLE(macos(11.0)) {
     motion::set_gyro_controllers(n);
 }
 
-// controllers (and on iOS the on-screen controls) into the players' pads, 240 times a second
 static void poll_controllers() {
     float values[input::kMaxPlayers][input_map::kPadCount] = {};
     bool present[input::kMaxPlayers] = {};
     std::string names[input::kMaxPlayers];
     const int n = read_controllers(values, present, names);
 #if TARGET_OS_IPHONE
-    gfx::ios_touch_values(values[0]);  // on-screen controls (ios/touch_controls.mm) belong to player 1
+    gfx::ios_touch_values(values[0]);
 #endif
     PadState states[input::kMaxPlayers];
     for (int i = 0; i < input::kMaxPlayers; i++)
@@ -448,7 +447,6 @@ static void poll_controllers() {
 }
 
 #if TARGET_OS_IPHONE
-// GCKeyboard reports HID usages; the key map, the overlay and the hotkeys use the Mac's virtual key codes
 static int hid_to_vk(GCKeyCode c) {
     static const uint8_t letters[26] = {kVK_ANSI_A, kVK_ANSI_B, kVK_ANSI_C, kVK_ANSI_D, kVK_ANSI_E, kVK_ANSI_F, kVK_ANSI_G,
                                         kVK_ANSI_H, kVK_ANSI_I, kVK_ANSI_J, kVK_ANSI_K, kVK_ANSI_L, kVK_ANSI_M, kVK_ANSI_N,

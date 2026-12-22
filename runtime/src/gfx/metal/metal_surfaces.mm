@@ -309,8 +309,8 @@ void resample(id<MTLTexture> src, id<MTLTexture> dst, const FormatInfo& fmt, uin
 // through the plain one (issue #53). Each format gets its own texture here, so before one is
 // used, take over the texels of a more recent compatible one (a raw copy, as the memory is shared).
 static Surface* adopt_newer_alias(Surface* s) {
-    if (!s || !s->formatViews || !s->tex) return s;  // the common case: one view per address, nothing to do
-    if (R.binding) return s;  // a texture looked up again while binding to the open encoder: no blits now
+    if (!s || !s->formatViews || !s->tex) return s;
+    if (R.binding) return s;
     Surface* newest = nullptr;
     auto range = R.surfaces.equal_range(s->addr);
     for (auto it = range.first; it != range.second; ++it) {
@@ -341,18 +341,13 @@ static Surface* adopt_newer_alias(Surface* s) {
     return s;
 }
 
-// the existing surface a lookup resolves to, or nullptr
 static Surface* find_surface(const SurfaceDesc& d, bool forRendering) {
     auto range = R.surfaces.equal_range(d.addr);
     Surface* exact = nullptr;
-    // sampling a GPU-written surface: several can alias one address (mip chains rendered into the same
-    // memory, a render target recreated as a texture array...). Prefer the same size, then the same
-    // array size, then the most recent write.
     Surface* rendered = nullptr;
     auto score = [&](Surface* s) {
         return std::make_tuple(s->width == d.width && s->height == d.height, s->slices == d.slices, s->writeSeq);
     };
-    // only with the same kind of texture: a 2D render target cannot stand in for a sampled volume
     auto volume = [](uint32_t dim) { return (Latte::E_DIM)dim == Latte::E_DIM::DIM_3D; };
     auto consider = [&](Surface* s) {
         if (volume(s->dim) != volume(d.dim)) return;
@@ -360,7 +355,6 @@ static Surface* find_surface(const SurfaceDesc& d, bool forRendering) {
     };
     for (auto it = range.first; it != range.second; ++it) {
         Surface* s = it->second.get();
-        // a rendered depth buffer sampled as a texture (fog, depth of field, shadow maps...)
         if (!forRendering && s->isDepth && !d.isDepth && s->gpuWritten && s->width == d.width && s->height == d.height)
             consider(s);
         if (s->isDepth != d.isDepth) continue;
@@ -372,14 +366,12 @@ static Surface* find_surface(const SurfaceDesc& d, bool forRendering) {
         // #47: the light buffer, black shadows). The target gets its own surface instead, which
         // then wins sampling lookups as the newest write, as when the render came first.
         if (forRendering && s->mips > 1) continue;
-        // a volume and a 2D array of the same size are different textures
         if (s->width == d.width && s->height == d.height && s->format == d.format && s->slices == d.slices &&
             volume(s->dim) == volume(d.dim) && (forRendering || s->mips >= d.mips || s->gpuWritten)) {
             if (forRendering) return adopt_newer_alias(rescale(s));
             if (!exact || s->writeSeq > exact->writeSeq) exact = s;
             continue;
         }
-        // render target being sampled with a compatible format but different view parameters
         if (!forRendering && s->gpuWritten && (s->format & 0x3F) == (d.format & 0x3F)) consider(s);
     }
     if (exact && (exact->gpuWritten || !rendered || exact->writeSeq > rendered->writeSeq)) return exact->gpuWritten ? adopt_newer_alias(exact) : exact;
@@ -420,7 +412,6 @@ Surface* find_or_create_surface(const SurfaceDesc& d, bool forRendering) {
                               raw->fmt.compressed, raw->width, raw->height, (uint32_t)raw->tex.width,
                               (uint32_t)raw->tex.height))
         upload_surface(raw);
-    // format views of one guest surface (adopt_newer_alias): flag them once, so lookups stay cheap
     if (!raw->isDepth && !raw->fmt.compressed && raw->fmt.convert == Convert::NONE) {
         auto views = R.surfaces.equal_range(d.addr);
         for (auto it = views.first; it != views.second; ++it) {
@@ -434,8 +425,6 @@ Surface* find_or_create_surface(const SurfaceDesc& d, bool forRendering) {
     return forRendering ? adopt_newer_alias(raw) : raw;
 }
 
-// ---------------------------------------------------------------- render targets
-// CB_COLORn_BASE holds the full guest address; CB_COLORn_TILE/FRAG hold width/height (our convention).
 constexpr uint32_t kDim2D = 1, kDim3D = 2, kDim2DArray = 5;
 
 Surface* color_target(const uint32_t* regs, int i, uint32_t* slice) {
@@ -444,7 +433,6 @@ Surface* color_target(const uint32_t* regs, int i, uint32_t* slice) {
     uint32_t size = regs[mmCB_COLOR0_SIZE + i], info = regs[mmCB_COLOR0_INFO + i];
     uint32_t pitch = ((size & 0x3FF) + 1) * 8;
     uint32_t height = (((size >> 10) & 0xFFFFF) + 1) * 64 / pitch;
-    // our convention (GX2SetColorBuffer, gx2.h kColorTarget3D): TILE = width | slices << 16 | volume flag, FRAG = height
     uint32_t tile = regs[mmCB_COLOR0_TILE + i];
     uint32_t w = tile & 0xFFFF, h = regs[mmCB_COLOR0_FRAG + i];
     uint32_t slices = gx2::color_target_slices(tile);
@@ -471,7 +459,7 @@ Surface* depth_target(const uint32_t* regs, uint32_t* slice) {
     uint32_t size = regs[mmDB_DEPTH_SIZE], info = regs[mmDB_DEPTH_INFO];
     uint32_t pitch = ((size & 0x3FF) + 1) * 8;
     uint32_t height = (((size >> 10) & 0xFFFFF) + 1) * 64 / pitch;
-    uint32_t wh = regs[mmDB_HTILE_DATA_BASE];  // our convention: width << 16 | height
+    uint32_t wh = regs[mmDB_HTILE_DATA_BASE];
     static const uint32_t fmts[8] = {0, 0x005, 0, 0x011, 0, 0x811, 0x80E, 0x81C};
     SurfaceDesc d;
     d.addr = base;
@@ -522,7 +510,6 @@ Surface* surface_from_depth_buffer(uint32_t addr, uint32_t* firstSlice, uint32_t
     return find_or_create_surface(d, true);
 }
 
-// ---------------------------------------------------------------- sampled textures
 static uint64_t sparse_hash(Surface* s);
 static void check_texture(Surface* s);
 uint64_t g_stat_full_checks, g_stat_uploads, g_stat_invalidates, g_stat_invalidated_surfaces;
@@ -552,7 +539,7 @@ static Surface* with_mip_chain(Surface* s, const SurfaceDesc& d) {
     if (c && (c->mips != mips || c->tex.width != w || c->tex.height != h || c->tex.pixelFormat != s->tex.pixelFormat)) {
         s->mipChain.reset(); c = nullptr;
     }
-    if (R.binding) return c ? c : s; // prepared by draw's texture preflight, before opening its encoder
+    if (R.binding) return c ? c : s;
     if (!c) {
         auto chain = std::make_shared<Surface>();
         c = chain.get();
@@ -583,8 +570,6 @@ static Surface* with_mip_chain(Surface* s, const SurfaceDesc& d) {
         id<MTLTexture> src = levels[l] ? levels[l]->tex :
             [c->tex newTextureViewWithPixelFormat:c->tex.pixelFormat textureType:MTLTextureType2D
                 levels:NSMakeRange(l-1,1) slices:NSMakeRange(0,1)];
-        // Resampling also handles the console's floor rounding at e.g. 120x67, upscaled to 360x201
-        // when the companion mip is 360x202. Sampling keeps one coherent physical mip pyramid.
         resample(src, dst, c->fmt, 1);
         if (levels[l]) fromGame++;
     }
@@ -638,12 +623,6 @@ Surface* sampled_texture(const uint32_t* w, bool isDepthSampler) {
     d.tileMode = (uint32_t)tileMode;
     d.swizzle = swizzle;
     d.isDepth = false;
-    // a depth-compare fetch (shadow maps) reads the depth buffer the game rendered at this address.
-    // Look among depth surfaces first, like the Vulkan renderer: the generic lookup below also
-    // accepts colour surfaces, and a GPU-written colour surface of the same size and format at that
-    // address (memory the game used for something else earlier in the session) would win over it,
-    // which makes the result depend on what was rendered before. No depth surface there yet (the
-    // map isn't rendered): the generic lookup as before, no CPU-uploaded depth texture.
     if (isDepthSampler) {
         SurfaceDesc dd = d;
         dd.isDepth = true;
@@ -657,8 +636,6 @@ Surface* sampled_texture(const uint32_t* w, bool isDepthSampler) {
     return s && s->gpuWritten && d.mips > 1 && !isDepthSampler ? with_mip_chain(s, d) : s;
 }
 
-// Guest ranges of every level the upload reads (base first), computed once: a Surface's geometry
-// never changes after creation.
 static const std::vector<std::pair<uint32_t, uint32_t>>& level_ranges(Surface* s) {
     if (!s->levelRanges.empty()) return s->levelRanges;
     for (uint32_t level = 0; level < s->mips; level++) {
@@ -667,7 +644,6 @@ static const std::vector<std::pair<uint32_t, uint32_t>>& level_ranges(Surface* s
         else if (!s->mipAddr) break;
         else if (level == 1) base = s->mipAddr;
         else {
-            // mip offsets relative to the mip chain start
             uint32_t sliceOffset = 0, sliceSize = 0;
             sint32 sub = 0;
             LatteAddrLib::CalculateMipAndSliceAddr(s->addr, s->mipAddr, (Latte::E_GX2SURFFMT)s->format, s->width, s->height,
@@ -678,7 +654,6 @@ static const std::vector<std::pair<uint32_t, uint32_t>>& level_ranges(Surface* s
         LatteAddrLib::AddrSurfaceInfo_OUT info{};
         LatteAddrLib::GX2CalculateSurfaceInfo((Latte::E_GX2SURFFMT)s->format, s->width, s->height, s->slices, (Latte::E_DIM)s->dim,
                                               Latte::MakeGX2TileMode((Latte::E_HWTILEMODE)s->tileMode), 0, level, &info);
-        // clamp to the 4 GiB guest space (a bogus descriptor must not make the hash read past it)
         uint32_t size = (uint32_t)std::min<uint64_t>(info.surfSize, 0x100000000ull - base);
         s->levelRanges.push_back({base, size});
     }
@@ -686,12 +661,6 @@ static const std::vector<std::pair<uint32_t, uint32_t>>& level_ranges(Surface* s
     return s->levelRanges;
 }
 
-// Has the CPU changed this texture since its last check? Exact with write tracking (write_watch.h):
-// its pages were write-protected at that check, so any write since has stamped them. Changes the
-// game announces (GX2Invalidate on the range, GX2CopySurface into it, a loaded save state) set dirty.
-// Then every byte of every level is hashed and the texture re-uploaded if the hash differs.
-// Without write tracking (page protection unavailable on the host): the old sampled check, 256 words
-// per level every frame plus a full check every 64 frames, which can show a changed texture late.
 static void check_texture(Surface* s) {
     const auto& ranges = level_ranges(s);
     bool full = s->dirty || !s->watched;
@@ -700,14 +669,12 @@ static void check_texture(Surface* s) {
             for (auto& [a, n] : ranges)
                 if (wwatch::written_since(a, n, s->watchStamp)) {
                     full = true;
-                    // debug: NSMBU_LOG_TEXCHECK=1 logs textures re-checked because their pages were written
                     if (log_detail::on(log_detail::kGraphics))
                         LOG("[texcheck] frame %llu %08X %ux%u fmt %X mips %u: write at %08X+%X", (unsigned long long)R.frame, s->addr,
                             s->width, s->height, s->format, s->mips, a, n);
                     break;
                 }
         if (!full) return;
-        // arm before reading: a write from now on faults and stamps the pages after this stamp
         uint64_t stamp = ~0ull;
         for (auto& [a, n] : ranges) stamp = std::min(stamp, wwatch::arm(a, n));
         s->watchStamp = stamp;
@@ -724,7 +691,6 @@ static void check_texture(Surface* s) {
     s->dirty = false;
 }
 
-// ---------------------------------------------------------------- upload (detile + convert)
 static void decode_level(Surface* s, uint32_t level, uint32_t base, std::vector<uint8_t>& out, uint32_t& outW,
                          uint32_t& outH, uint32_t& outSlices) {
     const FormatInfo& f = s->fmt;
@@ -735,7 +701,6 @@ static void decode_level(Surface* s, uint32_t level, uint32_t base, std::vector<
     outH = h;
     outSlices = slices;
 
-    // level geometry from the address library
     LatteAddrLib::AddrSurfaceInfo_OUT info{};
     LatteAddrLib::GX2CalculateSurfaceInfo((Latte::E_GX2SURFFMT)s->format, s->width, s->height, s->slices,
                                           (Latte::E_DIM)s->dim, Latte::MakeGX2TileMode((Latte::E_HWTILEMODE)s->tileMode),
@@ -744,7 +709,6 @@ static void decode_level(Surface* s, uint32_t level, uint32_t base, std::vector<
     auto tm = (Latte::E_HWTILEMODE)info.hwTileMode;
     uint32_t bpp = f.bytesPerBlock * 8;
     uint32_t pipeSwizzle = (s->swizzle >> 8) & 1, bankSwizzle = (s->swizzle >> 9) & 3;
-    // small mips of macro-tiled surfaces drop the swizzle
     out.assign((size_t)bw * bh * slices * f.hostBytesPerBlock, 0);
     std::vector<uint8_t> row(bw * f.bytesPerBlock);
     const uint8_t* src = mem::ptr(base);
@@ -771,7 +735,6 @@ static void decode_level(Surface* s, uint32_t level, uint32_t base, std::vector<
     }
 }
 
-// fallback without write tracking: 256 words spread over each level
 static uint64_t sparse_hash(Surface* s) {
     uint64_t h = 0xcbf29ce484222325ull;
     for (auto& [a, n] : level_ranges(s)) {
@@ -785,7 +748,6 @@ static uint64_t sparse_hash(Surface* s) {
     return h;
 }
 
-// every byte of every level the upload reads
 uint64_t g_stat_hashed_bytes;
 static uint64_t content_hash(Surface* s) {
     uint64_t h = 0;
@@ -803,7 +765,7 @@ void upload_surface(Surface* s) {
     uint64_t hash = content_hash(s);
     if (hash == s->contentHash && s->writeSeq) return;
     s->contentHash = hash;
-    s->writeSeq = next_write_seq();  // fresh CPU data is now the newest version of this memory
+    s->writeSeq = next_write_seq();
     g_stat_uploads++;
 
     std::vector<uint8_t> data;
@@ -853,7 +815,6 @@ void upload_surface(Surface* s) {
     if (guestTex) resample(guestTex, s->tex, f, 1, 1, 1, 0, 0);
 }
 
-// ---------------------------------------------------------------- GX2CopySurface
 static uint32_t level_address(GX2Surface* s, uint32_t level) {
     if (level == 0) return s->imagePtr;
     if (level == 1) return s->mipPtr;
@@ -895,12 +856,10 @@ static bool can_write_back(const Surface* img) {
     }
     return ok;
 }
-// the texels of img at the guest size w x h (its top-left), read from the GPU (waits for it)
 static std::vector<uint8_t> read_guest_texels(Surface* img, uint32_t w, uint32_t h) {
     const uint32_t bytes = img->fmt.hostBytesPerBlock ? img->fmt.hostBytesPerBlock : img->fmt.bytesPerBlock;
     id<MTLTexture> src = img->tex;
     if (src.width != img->width || src.height != img->height) {
-        // a render target at the internal resolution: filter it down to the guest size first
         MTLTextureDescriptor* td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:src.pixelFormat width:img->width
                                                                                      height:img->height mipmapped:NO];
         td.usage = MTLTextureUsageShaderRead | MTLTextureUsageRenderTarget;
@@ -920,7 +879,6 @@ static std::vector<uint8_t> read_guest_texels(Surface* img, uint32_t w, uint32_t
     const uint8_t* raw = (const uint8_t*)buf.contents;
     return guest_from_host(img->fmt, raw, w * h);
 }
-// GX2CopySurface done on the GPU into a linear destination: the game reads it once the call returns
 static void write_back_linear_copy(Surface* img, GX2Surface* d, uint32_t dbase, uint32_t dstMip, uint32_t dstSlice, uint32_t w, uint32_t h) {
     LatteAddrLib::AddrSurfaceInfo_OUT di{};
     LatteAddrLib::GX2CalculateSurfaceInfo(d->format, d->width, d->height, d->depth, d->dim, d->tileMode, d->aa, dstMip, &di);
@@ -939,12 +897,10 @@ static void write_back_linear_copy(Surface* img, GX2Surface* d, uint32_t dbase, 
     img->writtenBackSeq = img->writeSeq;
     rprof::add_write_back(0, 1, texels.size(), rprof::now_ns() - r0);
 }
-// GX2DrawDone: linear render targets drawn since their last write-back
 void write_back_linear_targets() {
     const uint64_t t0 = rprof::now_ns();
     uint64_t readNs = 0, bytesDone = 0;
     uint32_t count = 0;
-    // linear aligned only: a tile mode of 0 can also be GX2's "default" (a tiled copy destination)
     for (Surface* s : R.linearTargets) {
         if (!s->gpuWritten || s->writtenBackSeq == s->writeSeq || !s->tex) continue;
         s->writtenBackSeq = s->writeSeq;
@@ -970,8 +926,6 @@ void copy_surface_impl(uint32_t srcAddr, uint32_t srcMip, uint32_t srcSlice, uin
     uint32_t w = std::max<uint32_t>(s->width >> srcMip, 1), h = std::max<uint32_t>(s->height >> srcMip, 1);
     FormatInfo f = format_info((uint32_t)s->format.value(), false);
 
-    // GPU-produced source: copy texture to texture. Of the source's GPU images (format views), the
-    // one in the source's format, else the most recent; a newer view is copied into it first.
     Surface* gpuSrc = nullptr;
     auto range = R.surfaces.equal_range(sbase);
     for (auto it = range.first; it != range.second; ++it) {
@@ -993,7 +947,6 @@ void copy_surface_impl(uint32_t srcAddr, uint32_t srcMip, uint32_t srcSlice, uin
         Surface* dst = find_or_create_surface(dd, true);
         if (!dst || dst->fmt.pixel != src->fmt.pixel) return;
         end_encoder();
-        // region in guest pixels, then in each texture's pixels (both may be scaled for the internal resolution)
         uint32_t cw = std::min(w, dst->width), ch = std::min(h, dst->height);
         uint32_t spw = std::min<uint32_t>((uint32_t)std::lround(cw * src->sx), (uint32_t)src->tex.width);
         uint32_t sph = std::min<uint32_t>((uint32_t)std::lround(ch * src->sy), (uint32_t)src->tex.height);
@@ -1013,7 +966,6 @@ void copy_surface_impl(uint32_t srcAddr, uint32_t srcMip, uint32_t srcSlice, uin
         return;
     }
 
-    // CPU-produced source: re-tile in guest memory; texture uploads pick up the change
     LatteAddrLib::AddrSurfaceInfo_OUT si{}, di{};
     LatteAddrLib::GX2CalculateSurfaceInfo(s->format, s->width, s->height, s->depth, s->dim, s->tileMode, s->aa, srcMip, &si);
     LatteAddrLib::GX2CalculateSurfaceInfo(d->format, d->width, d->height, d->depth, d->dim, d->tileMode, d->aa, dstMip, &di);
@@ -1026,7 +978,6 @@ void copy_surface_impl(uint32_t srcAddr, uint32_t srcMip, uint32_t srcSlice, uin
         LatteAddrLib::SetupCachedSurfaceAddrInfo(&sci, srcSlice, 0, bpp, si.pitch, si.height, si.depth, 1, stm, false, (sswz >> 8) & 1, (sswz >> 9) & 3);
     if (Latte::TM_IsMacroTiled(dtm))
         LatteAddrLib::SetupCachedSurfaceAddrInfo(&dci, dstSlice, 0, bpp, di.pitch, di.height, di.depth, 1, dtm, false, (dswz >> 8) & 1, (dswz >> 9) & 3);
-    // debug: NSMBU_COPYDBG=1 logs each CPU-path copy (destination range, time); see GX2CopySurface
     static const bool dbg = env::COPYDBG() != nullptr;
     if (dbg)
         LOG("[copydbg] exec cpu copy t=%.3f src %08X dst %08X..%08X (%ux%u fmt %X tm %u->%u)", timebase::now() / (double)timebase::kTicksPerSec,
@@ -1037,7 +988,6 @@ void copy_surface_impl(uint32_t srcAddr, uint32_t srcMip, uint32_t srcSlice, uin
             uint32_t dofs = element_offset(di, dtm, x, y, dstSlice, bpp, dswz, &dci);
             memcpy(mem::ptr(dbase + dofs), mem::ptr(sbase + so), f.bytesPerBlock);
         }
-    // force re-upload of any texture made from the destination
     auto dr = R.surfaces.equal_range(dbase);
     for (auto it = dr.first; it != dr.second; ++it) {
         it->second->lastCheckedFrame = ~0ull;
@@ -1045,11 +995,9 @@ void copy_surface_impl(uint32_t srcAddr, uint32_t srcMip, uint32_t srcSlice, uin
     }
 }
 
-}  // namespace gfx
+}
 
 namespace gfx {
-// a save state replaced guest memory: every CPU-side texture gets a full check on next use (render
-// targets keep their GPU contents; the next frame redraws them)
 void ss_reset_surfaces() {
     bgshaders::tracker().forget();
     R.mainDepthAddr = 0;
@@ -1058,4 +1006,4 @@ void ss_reset_surfaces() {
         s->lastCheckedFrame = ~0ull;
     }
 }
-}  // namespace gfx
+}

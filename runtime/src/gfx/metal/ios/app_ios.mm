@@ -1,6 +1,3 @@
-// The iOS app around the game: UIApplicationMain on the main thread (from the renderer's main loop),
-// one scene with the game view (the TV picture's CAMetalLayer and the on-screen controls), and the
-// messages the runtime shows (fatal errors, notices, text prompts).
 #include "core/env.h"
 #import <AVFAudio/AVFAudio.h>
 #import <GameController/GameController.h>
@@ -25,13 +22,11 @@ void ios_load_prefs();
 
 namespace {
 std::atomic<bool> g_launched{false};
-// a fatal error before UIKit ran (no game folder yet): the scene shows it instead of the game
 NSString* g_early_title;
 NSString* g_early_message;
 UIWindow* g_window;
 }
 
-// ---------------------------------------------------------------- game view
 @interface NsmbuGameViewController : UIViewController
 @property(nonatomic, strong) NsmbuControlsView* controls;
 @end
@@ -58,7 +53,6 @@ UIWindow* g_window;
 - (UIInterfaceOrientationMask)supportedInterfaceOrientations { return UIInterfaceOrientationMaskLandscape; }
 @end
 
-// ---------------------------------------------------------------- start-up error (no game files yet)
 @interface NsmbuErrorViewController : UIViewController
 @end
 
@@ -94,7 +88,6 @@ UIWindow* g_window;
 }
 @end
 
-// ---------------------------------------------------------------- app and scene
 @interface NsmbuAppDelegate : UIResponder <UIApplicationDelegate>
 @end
 
@@ -140,10 +133,8 @@ UIWindow* g_window;
 }
 @end
 
-// ---------------------------------------------------------------- runtime entry points
 namespace gfx {
 
-// the renderer's main loop (display_ios.inc): UIKit's, for good
 void ios_run_app() {
     @autoreleasepool {
         UIApplicationMain(*_NSGetArgc(), *_NSGetArgv(), nil, NSStringFromClass([NsmbuAppDelegate class]));
@@ -170,14 +161,12 @@ void ios_show_notice(const char* title, const char* text) {
     });
 }
 
-}  // namespace gfx
+}
 
-// a fatal error's message (core/user_error.cpp), returns once it was dismissed; the caller then exits
 void ios_show_error(const char* title, const char* message) {
     NSString* t = @(title), *m = @(message);
     if (!g_launched) {
         if ([NSThread isMainThread]) {
-            // before UIKit started (game folder check, guest memory): the scene shows the message, the app ends with Quit
             g_early_title = t;
             g_early_message = m;
             gfx::ios_run_app();

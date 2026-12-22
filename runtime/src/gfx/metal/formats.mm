@@ -79,7 +79,6 @@ FormatInfo format_info(uint32_t fmt, bool isDepth) {
     default: f = make(MTLPixelFormatRGBA8Unorm, 4); break;
     }
     if (f.compressed && !g_bc_native) {
-        // BC4/5 decode to (r, 0, 0, 1) / (r, g, 0, 1), as the one- and two-channel formats sample
         const unsigned type = hw - 0x30;
         const bool sign = isSigned && type >= 4;
         f.bcDecode = (uint16_t)(type | (sign ? 256 : 0));

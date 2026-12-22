@@ -455,10 +455,6 @@ static void retry_failed_compile(Shader* s, bool now = false) {
     compile_msl(s, s->dec->strBuf_shaderSource->c_str(), s->key);
 }
 
-// Two-level key. Shader::key stays the wide stage_state_hash so shaders.bin and headstart.bin
-// keep their names. Lookup uses the linkage key plus a variant key of the words the MSL reads.
-// NSMBU_MTL_WIDE_SHADER_KEYS=1 translates once per wide key.
-// NSMBU_MTL_SHADER_KEY_VERIFY=1 translates a reused wide key again and compares the MSL.
 struct ProgramUse {
     bool known = false;
     uint8_t unitCount = 0;

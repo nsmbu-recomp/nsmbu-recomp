@@ -1,5 +1,4 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* -std=c11 hides mmap's MAP_ANONYMOUS on glibc unless a POSIX/default source level is asked for. */
 #if !defined(_WIN32) && !defined(_DEFAULT_SOURCE)
 #define _DEFAULT_SOURCE 1
 #endif
@@ -37,11 +36,10 @@ static uint64_t ref_lfs(uint32_t w) {
     if (e == 0 && f != 0) { /* denormalized: normalize */
         uint64_t sign = w >> 31;
         int exp = -126;
-        uint64_t frac = (uint64_t)f << 29; /* frac0:52 = 0b0 || WORD9:31 || 29 zeros, bit 52 = frac0 */
+        uint64_t frac = (uint64_t)f << 29;
         while (!(frac & (1ull << 52))) { frac <<= 1; exp--; }
         return (sign << 63) | ((uint64_t)(exp + 1023) << 52) | (frac & 0x000FFFFFFFFFFFFFull);
     }
-    /* zero / infinity / NaN: FRT2:4 = WORD1 */
     return ((uint64_t)(w & 0xC0000000u) << 32) | (b1 << 61) | (b1 << 60) | (b1 << 59) |
            ((uint64_t)(w & 0x3FFFFFFFu) << 29);
 }
@@ -54,7 +52,7 @@ static uint32_t ref_stfs(uint64_t b) {
     int exp = (int)e - 1023;
     uint64_t frac = (1ull << 52) | (b & 0x000FFFFFFFFFFFFFull); /* 0b1 || FRS12:63 */
     while (exp < -126) { frac >>= 1; exp++; }
-    return sign | (uint32_t)((frac >> 29) & 0x7FFFFF); /* WORD9:31 = frac1:23 */
+    return sign | (uint32_t)((frac >> 29) & 0x7FFFFF);
 }
 
 static uint64_t bits_of(double d) { uint64_t u; memcpy(&u, &d, 8); return u; }
@@ -131,7 +129,6 @@ int main(int argc, char** argv) {
     }
 
     static const struct { uint64_t d; uint32_t w; const char* what; } st[] = {
-        /* 1 + 0.75 * 2^-23: the host rounds up to 3F800001, stfs drops the low 29 bits */
         {0x3FF0000018000000ull, 0x3F800000u, "1+0.75ulp truncated"},
         {0xBFF0000018000000ull, 0xBF800000u, "-(1+0.75ulp) truncated"},
         {0x3FF000001FFFFFFFull, 0x3F800000u, "just below 1+ulp"},
@@ -139,7 +136,6 @@ int main(int argc, char** argv) {
         /* too large for single: the bit selection, not infinity (Book I: well-defined, not equal) */
         {0x4810000000000000ull, 0x40800000u, "2^130"},
         {0x7FEFFFFFFFFFFFFFull, 0x7F7FFFFFu, "DBL_MAX (FLT_MAX bits)"},
-        /* a NaN whose payload is only in the low 29 bits: the bit selection gives infinity */
         {0x7FF0000000000001ull, 0x7F800000u, "SNaN low payload"},
         {0x7FF8000000000001ull, 0x7FC00000u, "QNaN low payload"},
         /* denormalization: exponents 874..896, truncated */
@@ -148,7 +144,6 @@ int main(int argc, char** argv) {
         {0x36A0000000000000ull, 0x00000001u, "2^-149"},
         {0x36AFFFFFFFFFFFFFull, 0x00000001u, "just below 2^-148"},
         {0xB6A8000000000000ull, 0x80000001u, "-1.5 * 2^-149"},
-        /* below the smallest single denormal (exponent < 874) and double denormals: signed zero */
         {0x3690000000000000ull, 0x00000000u, "2^-150"},
         {0xB690000000000000ull, 0x80000000u, "-2^-150"},
         {0x0000000000000001ull, 0x00000000u, "double denormal"},
@@ -166,11 +161,11 @@ int main(int argc, char** argv) {
 
     for (int i = 0; i < 4000000; i++) {
         uint64_t r = next();
-        uint64_t e = (i & 3) == 0 ? (r >> 52) & 0x7FF                 /* any exponent */
-                   : (i & 3) == 1 ? 860 + (next() % 50)               /* around the denormal range */
-                   : (i & 3) == 2 ? 1000 + (next() % 60)              /* ordinary values */
-                   : 1140 + (next() % 30);                            /* around the single maximum */
-        uint64_t f = (i & 4) ? (r & 0x000FFFFFFFFFFFFFull) : (r & 0x000FFFFFE0000000ull); /* half are singles */
+        uint64_t e = (i & 3) == 0 ? (r >> 52) & 0x7FF
+                   : (i & 3) == 1 ? 860 + (next() % 50)
+                   : (i & 3) == 2 ? 1000 + (next() % 60)
+                   : 1140 + (next() % 30);
+        uint64_t f = (i & 4) ? (r & 0x000FFFFFFFFFFFFFull) : (r & 0x000FFFFFE0000000ull);
         uint64_t b = (r & 0x8000000000000000ull) | e << 52 | f;
         uint32_t got = ppc_stfs_bits(dbl_of(b)), want = ref_stfs(b);
         CHECK(got == want, "stfs random %016" PRIX64 ": %08" PRIX32 " want %08" PRIX32, b, got, want);
@@ -183,8 +178,6 @@ int main(int argc, char** argv) {
         CHECK(got == ref_lfs(x), "lfs %08" PRIX32 ": %016" PRIX64 " want %016" PRIX64, x, got, ref_lfs(x));
         uint32_t back = ppc_stfs_bits(dbl_of(got));
         CHECK(back == x, "lfs->stfs %08" PRIX32 " -> %08" PRIX32, x, back);
-        /* a single-precision result (never a signalling NaN) stores like the host conversion: what
-           tools/recomp/rawstore.py emits for an stfs of such a register */
         if (!((x & 0x7FC00000u) == 0x7F800000u && (x & 0x003FFFFFu)))
             CHECK(f32_as_u32((float)dbl_of(got)) == back, "single-result store %08" PRIX32, x);
         if (!exhaustive || (x & 0xFFF) == 0) round_trip(c, x);

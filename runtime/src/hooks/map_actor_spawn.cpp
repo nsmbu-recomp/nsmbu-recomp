@@ -4,7 +4,6 @@
 #include <cstdint>
 #include <vector>
 
-
 extern "C" void f_02004C84_orig(Cpu* c);
 
 namespace {
@@ -49,7 +48,7 @@ void run_deferred(Cpu* c, void (*orig)(Cpu*)) {
     if (g_defer_depth == 0) flush_pending(c);
 }
 
-}  // namespace
+}
 
 extern "C" void hook_02004C84(Cpu* c) {
     if (g_defer_depth > 0 && !is_map_obj(c->r[6])) {

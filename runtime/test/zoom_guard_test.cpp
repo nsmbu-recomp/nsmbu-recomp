@@ -15,12 +15,12 @@ static int g_failed = 0;
 
 int main() {
     constexpr uint32_t kZero = 0x6FFFF000u;
-    CHECK(zoom_guest_absent(0));
-    CHECK(zoom_guest_absent(0x11D));
-    CHECK(zoom_guest_absent(0x11E));
-    CHECK(zoom_guest_absent(0xFFFF));
-    CHECK(!zoom_guest_absent(0x10000));
-    CHECK(!zoom_guest_absent(0x1022C1B8));
+    CHECK(guest_low_page_unmapped(0));
+    CHECK(guest_low_page_unmapped(0x11D));
+    CHECK(guest_low_page_unmapped(0x11E));
+    CHECK(guest_low_page_unmapped(0xFFFF));
+    CHECK(!guest_low_page_unmapped(0x10000));
+    CHECK(!guest_low_page_unmapped(0x1022C1B8));
     CHECK(zoom_flag_ptr(0x11D, kZero) == kZero);
     CHECK(zoom_flag_ptr(0, kZero) == kZero);
     CHECK(zoom_flag_ptr(0x1022C1B8, kZero) == 0x1022C1B8u);

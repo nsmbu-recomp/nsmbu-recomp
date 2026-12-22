@@ -39,7 +39,6 @@ inline std::atomic<int> g_headroom_mb{-1};
 inline void set_headroom(int headroomMb) {
     g_headroom_mb.store(headroomMb < 0 ? -1 : headroomMb, std::memory_order_relaxed);
 }
-// -1: unknown (every desktop run, or no figure yet). An unknown headroom never refuses a save.
 inline int headroom_mb() { return g_headroom_mb.load(std::memory_order_relaxed); }
 
 constexpr int kSaveMinHeadroomMb = 96;
@@ -87,4 +86,4 @@ inline void note_memory(bool systemLow, long long availBytes, long long threshol
         request(kFull, kSourceCheck);
 }
 
-}  // namespace memory_trim
+}

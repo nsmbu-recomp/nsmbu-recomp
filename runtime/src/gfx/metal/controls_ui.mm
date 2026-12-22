@@ -1377,7 +1377,6 @@ static bool modifier_down(uint16_t code, NSEventModifierFlags f, bool* known) {
     [self commit];
 }
 
-
 - (void)faceLayoutChanged:(NSSegmentedControl*)c {
 
     apply_face_layout(_st.m, c.selectedSegment == 1 ? FaceLayout::kLabels : FaceLayout::kPosition);

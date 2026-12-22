@@ -316,7 +316,7 @@ bool post_active() {
     return post_color::sharpen_on(render::sharpen()) || post_color::vibrance_on(render::vibrance());
 }
 
-}  // namespace
+}
 
 bool tv_scene_smoothed() { return R.tvSmoothedFrame == R.frame; }
 
@@ -383,4 +383,4 @@ void on_layout_root(const uint32_t* regs, uint32_t pane) {
     }
 }
 
-}  // namespace gfxvk
+}

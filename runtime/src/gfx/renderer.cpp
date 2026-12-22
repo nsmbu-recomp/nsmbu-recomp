@@ -243,8 +243,6 @@ void init() {
 #endif
 }
 
-// Android setup reads "<stop file>.progress" while the warm activity is up.
-// The line is "done total detail". total is 0 until the scene's shader count is fixed.
 static void write_warm_progress(const char* spec, unsigned long long done, unsigned long long total,
                                 const char* detail) {
     if (!spec || !*spec || !std::strcmp(spec, "1")) return;
@@ -365,7 +363,7 @@ void shutdown() {
 
 bool restart() {
 #if defined(_WIN32) || TARGET_OS_IPHONE
-    return false;  // iOS: an app cannot exec itself
+    return false;
 #else
     std::string exe;
 #ifdef __APPLE__

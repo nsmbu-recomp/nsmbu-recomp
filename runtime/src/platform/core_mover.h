@@ -13,21 +13,21 @@ template <class System>
 struct Mover {
     System sys;
     Layout layout;
-    Mask pinned = 0;              // the frame threads' cores without the option (perf_hint.cpp)
+    Mask pinned = 0;
     std::set<int> frame_threads;
-    std::map<int, Mask> before;   // the cores of the threads moved so far, for the way back
+    std::map<int, Mask> before;
 
     struct Result {
         int frame_moved = 0, others_moved = 0;
-        int refused = 0, error = 0;  // frame threads the system didn't move, and why
-        Mask frame_now = 0;          // the cores the frame threads have now, as the system says
+        int refused = 0, error = 0;
+        Mask frame_now = 0;
     };
 
     bool ours(Mask m) const { return m == layout.frame || m == layout.rest; }
 
     void move(int t, bool frame, Result& r) {
         const Mask now = sys.cores_of(t);
-        if (!now) return;  // ended
+        if (!now) return;
         const Mask want = wanted(layout, frame, now, pinned);
         if (want != now) {
             if (const int e = sys.give_cores(t, want); e == 0) {
@@ -61,7 +61,7 @@ struct Mover {
         return refused;
     }
 };
-}  // namespace core_choice
+}
 
 #ifdef __linux__
 #include <dirent.h>
@@ -89,7 +89,7 @@ inline std::vector<Core> read_cores(const std::string& root, int cores) {
 }
 
 struct LinuxSystem {
-    Mask cores_of(int tid) const {  // 0: the thread ended
+    Mask cores_of(int tid) const {
         cpu_set_t set;
         CPU_ZERO(&set);
         if (sched_getaffinity(tid, sizeof set, &set) != 0) return 0;
@@ -98,7 +98,7 @@ struct LinuxSystem {
             if (CPU_ISSET(i, &set)) m |= Mask(1) << i;
         return m;
     }
-    int give_cores(int tid, Mask m) const {  // 0 or errno
+    int give_cores(int tid, Mask m) const {
         cpu_set_t set;
         CPU_ZERO(&set);
         for (int i = 0; i < 64; i++)
@@ -115,5 +115,5 @@ struct LinuxSystem {
         return r;
     }
 };
-}  // namespace core_choice
+}
 #endif

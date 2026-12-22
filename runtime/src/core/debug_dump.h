@@ -4,14 +4,11 @@
 
 namespace debug_dump {
 
-// Queue a dump from the input thread. Guest memory is read on the next game tick.
-void request();
 
-// Write logs/debug.txt now. Call only on the game thread after mods::scene::set_cpu.
-// Returns the path written, or empty on failure.
-std::string write_now();
+void queue_from_input_thread();
 
-// Write a pending dump on the game thread (after mods::scene::set_cpu).
-void service();
+std::string write_snapshot_on_game_thread();
+
+void flush_queued_on_game_tick();
 
 }

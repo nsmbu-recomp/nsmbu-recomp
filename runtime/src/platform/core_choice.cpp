@@ -108,7 +108,7 @@ void apply_locked(Shared& s, bool on) {
     }
     s.wake.notify_all();
 }
-}  // namespace
+}
 
 bool env_override() { return env::AVOID_FASTEST_CORES.present(); }
 bool chosen() {
@@ -142,7 +142,7 @@ void frame_thread(bool add) {
     if (!s.mover.pinned) s.mover.pinned = s.mover.sys.cores_of(tid);
     if (chosen()) apply_locked(s, true);
 }
-}  // namespace core_choice
+}
 #else
 namespace core_choice {
 bool env_override() { return env::AVOID_FASTEST_CORES.present(); }
@@ -153,5 +153,5 @@ std::string device_status(bool& available) {
     return "Not available here: this build does not move cores.";
 }
 void frame_thread(bool) {}
-}  // namespace core_choice
+}
 #endif

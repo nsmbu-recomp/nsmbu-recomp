@@ -464,7 +464,7 @@ void menu_options_changed() { update_title(); }
 
 bool menu_hotkey(uint16_t code) {
     switch (code) {
-    case kVK_ANSI_L: debug_dump::request(); break;
+    case kVK_ANSI_L: debug_dump::queue_from_input_thread(); break;
     case kVK_ANSI_M: audio::toggle_muted(); break;
     case kVK_ANSI_N: if (render::feature_available(render::kFeatureAniso)) render::set_aniso(!render::aniso()); break;
     case kVK_ANSI_6: interp::toggle_fps(60); break;

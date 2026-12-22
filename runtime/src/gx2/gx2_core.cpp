@@ -1410,11 +1410,11 @@ HLE(gx2, GX2SwapScanBuffers) {
         mods::hot_reloading::service_reload();
         mods::scene::native_intro_skip_tick(steps);
         scripting_ctl::guest_service();
-        debug_dump::service();
+        debug_dump::flush_queued_on_game_tick();
         collision_wireframe::capture(c);
     } else {
         scripting_ctl::guest_observe();
-        debug_dump::service();
+        debug_dump::flush_queued_on_game_tick();
     }
 
     static const char* captureCounter = env::TEST_CAPTURE_LOAD_COUNTER();

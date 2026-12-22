@@ -92,7 +92,7 @@ static __attribute__((noinline, cold)) uint32_t ppc_stfs_bits_slow(uint64_t b) {
     uint32_t sign = (uint32_t)(b >> 32) & 0x80000000u;
     if (e < 874) return sign;
     uint64_t frac = 0x0010000000000000ull | (b & 0x000FFFFFFFFFFFFFull); /* 1.FRS12:63, 53 bits */
-    return sign | (uint32_t)(frac >> (897 - e + 29));                   /* shift 897-e: exp -> -126 */
+    return sign | (uint32_t)(frac >> (897 - e + 29));
 }
 static inline uint32_t ppc_stfs_bits(double d) {
     float f = (float)d;
@@ -149,7 +149,6 @@ static inline uint32_t ppc_divw(uint32_t a, uint32_t b) {
 }
 static inline uint32_t ppc_divwu(uint32_t a, uint32_t b) { return b ? a / b : 0; }
 
-/* eight CR bytes (0/1, little-endian host) to eight bits, the first byte in the top bit */
 static inline uint32_t ppc_cr_pack8(const uint8_t* p) {
     uint64_t x;
     memcpy(&x, p, 8);
@@ -189,29 +188,22 @@ static inline void ppc_stwcx(Cpu* c, uint32_t ea, uint32_t v) {
 
 static inline void ppc_dcbz(uint32_t ea) { memset(ppc_ptr(ea & ~31u), 0, 32); }
 
-/* ---- floating point ---- */
 static inline double round25(double d) {
     uint64_t v = f64_as_u64(d);
     v = (v & 0xFFFFFFFFF8000000ull) + (v & 0x8000000ull);
     return u64_as_f64(v);
 }
 static inline double to_single(double d) { return (double)(float)d; }
-/* check builds (NSMBU_RECOMP_SINGLE_CHECK=1): a multiplier operand the recompiler found to be single
- * precision, so round25 was left out (recomp/ppc2c.py M), must come back unchanged from it */
 void ppc_single_failed(uint32_t at, double v);
 static inline double ppc_single_check(double v, uint32_t at) {
     if (f64_as_u64(round25(v)) != f64_as_u64(v)) ppc_single_failed(at, v);
     return v;
 }
 
-/* fcmpu / fcmpo. IEEE comparisons with a NaN are false, so lt/gt/eq need no NaN test; un is the
- * fourth outcome. FPSCR's FPCC field (which fcmp also sets) is not kept: only mffs and mcrfs read
- * it, and this game has neither (ppc2c warns when it translates one). */
 static inline void cr_set_f(Cpu* c, int f, double a, double b) {
     c->cr[4 * f + 0] = a < b; c->cr[4 * f + 1] = a > b;
     c->cr[4 * f + 2] = a == b; c->cr[4 * f + 3] = (uint8_t)__builtin_isunordered(a, b);
 }
-/* cr_set_f storing only the bits in m (see cr_set_s_m) */
 static inline __attribute__((always_inline)) void cr_set_f_m(Cpu* c, int f, double a, double b, int m) {
     if (m & 1) c->cr[4 * f + 0] = a < b; else PPC_CR_DEAD(c, 4 * f + 0);
     if (m & 2) c->cr[4 * f + 1] = a > b; else PPC_CR_DEAD(c, 4 * f + 1);
@@ -269,7 +261,7 @@ static inline uint64_t ppc_fctiwz(double d) {
 }
 static inline uint64_t ppc_fctiw(Cpu* c, double d) {
     switch (c->fpscr & 3) {
-    case 0: d = nearbyint(d); break; /* default host mode is round-to-nearest-even */
+    case 0: d = nearbyint(d); break;
     case 1: d = trunc(d); break;
     case 2: d = ceil(d); break;
     case 3: d = floor(d); break;
@@ -278,11 +270,9 @@ static inline uint64_t ppc_fctiw(Cpu* c, double d) {
 }
 static inline double ppc_fsel(double a, double b, double cc) { return a >= 0.0 ? cc : b; }
 
-/* ---- paired single quantization ---- */
-/* 2^e for the 6-bit signed GQR scale, built from float bits (no libm call) */
 static inline float psq_pow2(int e) { return u32_as_f32((uint32_t)(127 + e) << 23); }
 static inline float psq_dequant(uint32_t data, uint32_t type, uint32_t scale) {
-    if (type < 4) return u32_as_f32(data);  /* float: no scaling */
+    if (type < 4) return u32_as_f32(data);
     float s = psq_pow2(-(int)((int32_t)(scale << 26) >> 26));
     switch (type) {
     case 4: return (float)(uint8_t)data * s;
@@ -303,8 +293,6 @@ static inline uint32_t psq_quant(float v, uint32_t type, uint32_t scale) {
     default: return f32_as_u32(v);
     }
 }
-/* quantized formats (GQR type 4-7): out of line, so the float case below stays small and inline.
- * The _l forms take the two halves of the FPR separately (for code that keeps registers in C locals). */
 static __attribute__((noinline)) void psq_load_slow_l(Cpu* c, double* p0, double* p1, uint32_t ea, int w, int i) {
     uint32_t g = c->gqr[i], type = (g >> 16) & 7, scale = (g >> 24) & 0x3F;
     int sz = (type == 4 || type == 6) ? 1 : (type == 5 || type == 7) ? 2 : 4;
@@ -326,10 +314,6 @@ static __attribute__((noinline)) void psq_store_slow_l(Cpu* c, double v0, double
         if (sz == 1) st8(ea + 1, d1); else if (sz == 2) st16(ea + 2, d1); else st32(ea + 4, d1);
     }
 }
-/* paired-single loads and stores: plain floats (GQR type 0-3) are nearly all of them. The generated
- * code (funcs.h) sets bit n of PPC_GQR_STATIC_FLOAT when the game never writes GQRn, which then stays
- * 0 (plain floats): with the constant GQR index of every call the check disappears (2,082 of the
- * game's 2,106 paired loads and stores use GQR0 or GQR1). */
 #ifndef PPC_GQR_STATIC_FLOAT
 #define PPC_GQR_STATIC_FLOAT 0
 #endif

@@ -1,7 +1,3 @@
-// iOS part of display.mm (included there in place of the AppKit windows).
-// One window (ios/app_ios.mm) whose game view hosts the TV layer. The GamePad picture never gets a
-// window of its own: it is shown over the TV picture (picture-in-picture, automatic, or GamePad only)
-// and touches on it are GamePad touches.
 
 namespace gfx {
 
@@ -24,7 +20,6 @@ void set_drc_mode(int m) {
     LOG("[display] GamePad screen mode: %s", kModeNames[m]);
 }
 
-// settings only: the window comes with the scene (app_ios.mm), after UIApplicationMain started
 static void create_windows() {
     static bool done = false;
     if (done) return;
@@ -62,7 +57,6 @@ static void attach_metal_layers() {
     }
 }
 
-// the game view's size (points), its screen's scale and refresh rate (main thread, app_ios.mm)
 void display_view_changed(CGRect bounds, CGFloat scale, int hz) {
     CAMetalLayer* layer = g_layers[0];
     if (!layer) return;
@@ -76,7 +70,6 @@ void display_view_changed(CGRect bounds, CGFloat scale, int hz) {
     overlay::set_density((float)scale);
 }
 
-// scene in the foreground and active: present; otherwise the game waits at its next vsync (gx2_core.cpp)
 void display_set_active(bool active) {
     hostui::set_app_focused(active);
     R.tv.visible = active && !hidden_windows();

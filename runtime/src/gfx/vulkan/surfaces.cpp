@@ -688,8 +688,6 @@ static void decode_level(Surface* s, uint32_t level, uint32_t base, std::vector<
     }
 }
 
-
-
 static uint32_t mip_base(Surface* s, uint32_t level);
 
 static SparseHashStats sparseStats;

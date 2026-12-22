@@ -142,7 +142,7 @@ static void save_options() {
     if (changed) save_settings();
 }
 #if TARGET_OS_IPHONE
-static constexpr int kDefaultCorner = 1;  // top right, clear of the on-screen buttons (ios/touch_controls.mm)
+static constexpr int kDefaultCorner = 1;
 #else
 static constexpr int kDefaultCorner = 3;
 #endif
@@ -512,7 +512,7 @@ static void create_windows() {
         }];
     }
 }
-#endif  // !TARGET_OS_IPHONE
+#endif
 
 static const char* kPresentShader = R"(
 #include <metal_stdlib>
@@ -580,7 +580,6 @@ fragment float4 solid_fs(VOut in [[stage_in]], constant float4& color [[buffer(0
 )" WWHD_POST_COLOR_MSL;
 
 static id<MTLLibrary> g_lib;
-// pipelines by (target format, solid colour, blended)
 static id<MTLRenderPipelineState> pipeline(MTLPixelFormat fmt, bool solid, bool blend) {
     static std::mutex mu;
     static std::map<std::tuple<int, bool, bool>, id<MTLRenderPipelineState>> cache;
@@ -593,7 +592,6 @@ static id<MTLRenderPipelineState> pipeline(MTLPixelFormat fmt, bool solid, bool 
     d.fragmentFunction = [g_lib newFunctionWithName:solid ? @"solid_fs" : @"present_fs"];
     d.colorAttachments[0].pixelFormat = fmt;
     if (blend) {
-        // overlay opacity: the encoder's blend colour alpha (solid: the colour's alpha)
         auto* a = d.colorAttachments[0];
         a.blendingEnabled = YES;
         a.sourceRGBBlendFactor = a.sourceAlphaBlendFactor = solid ? MTLBlendFactorSourceAlpha : MTLBlendFactorBlendAlpha;
@@ -619,7 +617,6 @@ static void create_present_pipeline() {
     R.linearClamp = [R.device newSamplerStateWithDescriptor:sd];
 }
 
-// keyboard events and controller polling, after AppKit/window setup (once)
 void display_start_input() {
     static bool done = false;
     if (done) return;
@@ -627,7 +624,6 @@ void display_start_input() {
     input::init();
 }
 
-// Metal renderer start-up (metal_main.mm)
 void display_init() {
     create_windows();
     attach_metal_layers();
@@ -635,14 +631,11 @@ void display_init() {
     create_present_pipeline();
 }
 
-// Vulkan renderer start-up (gfx/vulkan/backend_table.cpp): windows, then a layer per view for its
-// VK_EXT_metal_surface; display_detach() takes them away again if Vulkan cannot start
 void display_create_windows() { create_windows(); }
 void display_attach_vulkan(void** tv, void** drc) {
     *tv = (__bridge void*)attach_layer(0);
     *drc = (__bridge void*)attach_layer(1);
 }
-// after the Vulkan renderer started: windows that are never shown get no presentation
 void display_vulkan_started() {
 #ifdef NSMBU_HAS_VULKAN
     if (hidden_windows())
@@ -662,19 +655,14 @@ void display_detach() {
 CAMetalLayer* display_layer(int i) { return g_layers[i]; }
 
 #if !TARGET_OS_IPHONE
-// the main thread's event loop, for either renderer
 void run_appkit_loop() {
-    // orderly exit (Quit, Cmd+Q): the renderer writes its caches (Vulkan pipeline / SPIR-V caches)
     [[NSNotificationCenter defaultCenter] addObserverForName:NSApplicationWillTerminateNotification object:nil queue:nil
                                                   usingBlock:^(NSNotification*) {
         render::shutdown();
-        // leave without running static destructors: the GX2 render thread and the game threads may
-        // still be using them (exit() here crashed in the renderer's caches, Metal and Vulkan alike)
         fflush(stdout);
         fflush(stderr);
         std::_Exit(0);
     }];
-    // test runs: NSMBU_EXIT_AT_FRAME=n quits (orderly) once the renderer reached frame n
     if (env::SHADER_WARM() && *env::SHADER_WARM() && strcmp(env::SHADER_WARM(), "0"))
         [NSTimer scheduledTimerWithTimeInterval:0.1 repeats:YES block:^(NSTimer* t) {
             if (!render::shader_warm_tick(gfx::shader_warm_activity())) return;
@@ -692,7 +680,6 @@ void run_appkit_loop() {
                 [NSApp terminate:nil];
             }];
     }
-    // test runs: NSMBU_TEST_RENDERER_SWITCH=frame:metal|vulkan does what Graphics > Renderer > Restart Now does
     if (const char* e = env::TEST_RENDERER_SWITCH()) {
         uint64_t at = strtoull(e, nullptr, 10);
         const char* c = strchr(e, ':');
@@ -709,7 +696,6 @@ void run_appkit_loop() {
     [NSApp run];
 }
 
-// a message on the TV window that does not stop the game (renderer fallback); test runs only log it
 void show_startup_notice(const std::string& title, const std::string& text) {
     LOG("[display] %s: %s", title.c_str(), text.c_str());
     if (env::NO_HOST_INPUT()) return;
@@ -724,12 +710,10 @@ void show_startup_notice(const std::string& title, const std::string& text) {
         else [a runModal];
     });
 }
-#endif  // !TARGET_OS_IPHONE
+#endif
 
-// ---------------------------------------------------------------- composition
 static bool is_srgb(MTLPixelFormat f) { return f == MTLPixelFormatBGRA8Unorm_sRGB || f == MTLPixelFormatRGBA8Unorm_sRGB; }
 
-// draw `tex` into the target rectangle (pixels); src_linear: the image holds linear values (sRGB scan buffer)
 static void draw_image(id<MTLRenderCommandEncoder> e, MTLPixelFormat fmt, float dw, float dh, id<MTLTexture> tex,
                        bool src_linear, Box b, float alpha) {
     if (!tex || b.w <= 0 || b.h <= 0) return;
@@ -741,7 +725,7 @@ static void draw_image(id<MTLRenderCommandEncoder> e, MTLPixelFormat fmt, float 
     p.aa = fxaa_enabled() ? 1 : 0;
     bool dst_linear = is_srgb(fmt);
     p.conv = src_linear == dst_linear ? 0 : dst_linear ? 1 : 2;
-    float scale = std::min(b.w / tex.width, b.h / tex.height);  // target pixels per source texel
+    float scale = std::min(b.w / tex.width, b.h / tex.height);
     int filter = g_filter;
     p.sharp = filter == kSmooth || scale <= 1.0f ? 1.0f : filter == kSharp ? scale : 1e4f;
     p.foot = scale < 1.0f ? 1.0f / scale : 1.0f;
@@ -760,11 +744,9 @@ static void draw_solid(id<MTLRenderCommandEncoder> e, MTLPixelFormat fmt, float 
     [e drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4];
 }
 
-// this frame's settings overlay (null: nothing shown)
 static ImDrawData* g_overlay_draw = nullptr;
 static void overlay_metal_init() { ImGui_ImplMetal_Init(R.device); }
 
-// the TV window's picture: TV image scaled to fit, GamePad overlay on top
 static void compose_tv(id<MTLTexture> target, const Layout& L) {
     MTLRenderPassDescriptor* rp = [MTLRenderPassDescriptor renderPassDescriptor];
     rp.colorAttachments[0].texture = target;
@@ -781,7 +763,6 @@ static void compose_tv(id<MTLTexture> target, const Layout& L) {
         draw_solid(e, fmt, dw, dh, {L.pip.x - bw, L.pip.y - bw, L.pip.w + 2 * bw, L.pip.h + 2 * bw}, frame);
         draw_image(e, fmt, dw, dh, R.drc.tex, R.drc.srgb, L.pip, op);
     }
-    // settings overlay (overlay/overlay.h) on top: Dear ImGui's Metal backend in the same pass
     if (g_overlay_draw) {
         if (is_srgb(fmt)) overlay::linearize_colors(g_overlay_draw);
         ImGui_ImplMetal_NewFrame(rp);
@@ -802,15 +783,11 @@ static void compose_drc(id<MTLTexture> target) {
     [e endEncoding];
 }
 
-// ---------------------------------------------------------------- automatic overlay
-// Every 4th frame both pictures are reduced to 32x18 (mipmapped copy, then a trilinear draw, display-
-// encoded RGBA8) and read back; display_auto_signature (display_modes.cpp) decides.
 namespace {
 const uint32_t kSigW = 32, kSigH = 18, kSigN = kSigW * kSigH;
 struct Sig {
     id<MTLTexture> mip, small;
     id<MTLBuffer> buf;
-    // encode the reduction of `src` (on the current command buffer)
     void encode(id<MTLTexture> src, bool src_linear) {
         if (!mip || mip.width != src.width || mip.height != src.height || mip.pixelFormat != src.pixelFormat) {
             MTLTextureDescriptor* d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:src.pixelFormat width:src.width
@@ -866,14 +843,13 @@ struct Sig {
         return v;
     }
 };
-}  // namespace
+}
 
-// Metal: reduce on the GPU, decide when the command buffer completed
 static void sample_screens() {
     static std::atomic<bool> busy{false};
     static Sig drc, tv;
     if (g_mode != kDrcAuto || !R.drc.tex || R.frame % 4 || busy) {
-        if (g_mode != kDrcAuto) display_auto_signature({}, nullptr, R.frame);  // forgets the last signature
+        if (g_mode != kDrcAuto) display_auto_signature({}, nullptr, R.frame);
         return;
     }
     drc.encode(R.drc.tex, R.drc.srgb);
@@ -889,7 +865,6 @@ static void sample_screens() {
     }];
 }
 
-// ---------------------------------------------------------------- present
 static id<MTLTexture> offscreen(NSUInteger w, NSUInteger h, bool srgb) {
     MTLTextureDescriptor* d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:srgb ? MTLPixelFormatRGBA8Unorm_sRGB : MTLPixelFormatRGBA8Unorm
                                                                                  width:w height:h mipmapped:NO];
@@ -902,8 +877,7 @@ static void present_to_layer(Screen& scr, void (^draw)(id<MTLTexture>)) {
     if (!scr.layer || !scr.tex) return;
     MTLPixelFormat want = scr.srgb ? MTLPixelFormatBGRA8Unorm_sRGB : MTLPixelFormatBGRA8Unorm;
     if (scr.layer.pixelFormat != want) scr.layer.pixelFormat = want;
-    // uncapped (gx2::uncapped, debug): presentation does not wait for the display
-#if !TARGET_OS_IPHONE  // iOS always presents in sync with the display
+#if !TARGET_OS_IPHONE
     const bool sync = !gx2::uncapped() && !interp::unlocked();
     if (scr.layer.displaySyncEnabled != sync) {
         scr.layer.displaySyncEnabled = sync;
@@ -917,14 +891,8 @@ static void present_to_layer(Screen& scr, void (^draw)(id<MTLTexture>)) {
     [command_buffer() presentDrawable:drawable];
 }
 
-// Screenshot (screenshot.h): the picture at its own size, drawn as compose_tv draws it (FXAA, sRGB
-// encoding) into an 8-bit image of the window's pixel format (its pipelines exist already) without the
-// settings overlay, copied to a shared buffer in this frame's command buffer; the completion handler
-// hands the buffer to the encoding thread (no wait here)
 static void screenshot_screen(Screen& scr, const std::string& path, bool tv) {
     const NSUInteger w = scr.tex.width, h = scr.tex.height;
-    // the TV window's pixel format for both pictures: its pipelines exist (the GamePad window's do not
-    // while the GamePad picture is only shown as the overlay)
     const MTLPixelFormat pf = R.tv.layer ? R.tv.layer.pixelFormat : MTLPixelFormatRGBA8Unorm;
     const bool bgra = pf == MTLPixelFormatBGRA8Unorm || pf == MTLPixelFormatBGRA8Unorm_sRGB;
     MTLTextureDescriptor* d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:
@@ -950,7 +918,7 @@ static void screenshot_screen(Screen& scr, const std::string& path, bool tv) {
     const std::string file = path;
     [command_buffer() addCompletedHandler:^(id<MTLCommandBuffer> cb) {
         const bool ok = cb.status == MTLCommandBufferStatusCompleted;
-        std::shared_ptr<const void> owner(nullptr, [buf](const void*) {});  // keeps the buffer until written
+        std::shared_ptr<const void> owner(nullptr, [buf](const void*) {});
         screenshot::write_async(file, (uint32_t)w, (uint32_t)h, w * 4, ok ? (const uint8_t*)buf.contents : nullptr, owner, frame, tv,
                                 bgra);
     }];
@@ -960,7 +928,6 @@ static void take_screenshot(const PresentPlan& P) {
     if (!R.tv.tex || !screenshot::take(R.frame, tvPath, drcPath)) return;
     const CFAbsoluteTime t0 = CFAbsoluteTimeGetCurrent();
     screenshot_screen(R.tv, tvPath, true);
-    // the GamePad picture while it is shown (GamePad window, picture-in-picture, GamePad only)
     if (!drcPath.empty() && R.drc.tex && (P.drc_window || P.pip_on || P.drc_only)) {
         screenshot_screen(R.drc, drcPath, false);
     } else if (!drcPath.empty()) {
@@ -970,7 +937,6 @@ static void take_screenshot(const PresentPlan& P) {
     LOG("[screenshot] frame %llu: recorded in %.2f ms (render thread)", (unsigned long long)R.frame, (CFAbsoluteTimeGetCurrent() - t0) * 1000.0);
 }
 
-// Metal, called from swap(): compose and present the TV window (with the GamePad overlay) and the GamePad window
 void present_screens() {
     sample_screens();
     CGSize ls = R.tv.layer ? R.tv.layer.drawableSize : CGSizeMake(0, 0);
@@ -984,7 +950,7 @@ void present_screens() {
     L.scale = P.scale;
     float dw = P.dw, dh = P.dh;
     bool pip = P.pip_wanted, drc_only = P.drc_only;
-    g_overlay_draw = overlay::frame(dw, dh, overlay_metal_init);  // settings overlay, drawn by compose_tv
+    g_overlay_draw = overlay::frame(dw, dh, overlay_metal_init);
     take_screenshot(P);
     if (P.sim) {
         present_to_layer(R.tv, ^(id<MTLTexture> t) {
@@ -1016,14 +982,12 @@ void present_screens() {
     }
 }
 
-// settings overlay (overlay_appkit.mm): the Display menu's options
 int display_filter() { return g_filter; }
 void display_set_filter(int f) {
     g_filter = std::clamp(f, 0, 2);
     save_options();
 }
 int display_drc_mode() { return g_mode; }
-// settings overlay: the Display menu's picture-in-picture choices
 void display_set_pip(int corner, float size, float opacity) {
     g_corner = std::clamp(corner, 0, 3);
     g_pip_size = std::clamp(size, 0.1f, 0.5f);
@@ -1036,7 +1000,6 @@ void display_set_tv_fullscreen(bool on) {
 }
 void* display_tv_window() { return (__bridge void*)g_tv_window; }
 
-// mouse camera (mods/mouse.mm): a click on the GamePad overlay is a touch, not a capture
 bool drc_overlay_hit(void* window, double wx, double wy) {
     NSWindow* w = (__bridge NSWindow*)window;
     if (!w || w != g_tv_window) return false;
@@ -1046,12 +1009,11 @@ bool drc_overlay_hit(void* window, double wx, double wy) {
     float tx, ty;
     return sz.width > 0 && sz.height > 0 && overlay_hit(p.x / sz.width, 1.0f - p.y / sz.height, &tx, &ty);
 }
-#endif  // !TARGET_OS_IPHONE
+#endif
 
-// ---------------------------------------------------------------- Display menu
 #if !TARGET_OS_IPHONE
 void menu_options_changed();
-}  // namespace gfx
+}
 
 @interface NsmbuDisplayMenu : NSObject <NSMenuItemValidation, NSMenuDelegate>
 @end
@@ -1123,7 +1085,6 @@ namespace gfx {
 
 static NsmbuDisplayMenu* g_display_menu;
 
-// the Display menu, added to the menu bar by install_menu (menu.mm)
 void install_display_menu(NSMenu* bar) {
     g_display_menu = [NsmbuDisplayMenu new];
     NSMenuItem* top = [bar addItemWithTitle:@"Display" action:nil keyEquivalent:@""];
@@ -1139,7 +1100,7 @@ void install_display_menu(NSMenu* bar) {
     auto header = [&](NSMenu* menu, NSString* title) { [menu addItemWithTitle:title action:nil keyEquivalent:@""].enabled = NO; };
     add(m, @"Enter Full Screen", @selector(fullScreen:), 0, @"f");
     NSMenuItem* alt = add(m, @"Enter Full Screen", @selector(fullScreen:), 0, @"f", NSEventModifierFlagCommand | NSEventModifierFlagControl);
-    alt.alternate = YES;  // Ctrl+Cmd+F, the system's full-screen shortcut, does the same
+    alt.alternate = YES;
     [m addItem:[NSMenuItem separatorItem]];
     header(m, @"Aspect ratio (experimental)");
     add(m, @"    16:9 (original)", @selector(setAspect:), aspect::kOriginal);
@@ -1183,6 +1144,6 @@ void install_display_menu(NSMenu* bar) {
     add(m, @"GamePad window full screen", @selector(drcFullScreen:));
     top.submenu = m;
 }
-#endif  // !TARGET_OS_IPHONE
+#endif
 
-}  // namespace gfx
+}

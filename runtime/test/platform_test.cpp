@@ -11,8 +11,6 @@ int main(){
  std::filesystem::create_directories(root/"sub");
  auto path=(root/"sub"/"sparse.bin").string();FILE* f=fopen(path.c_str(),"w+b");assert(f);
 #ifdef _WIN32
- // Without this, the write below allocates a real 4 GiB file. Windows ctest then spends
- // tens of seconds creating it and deleting it. The logical size stays offset+1.
  { HANDLE h=(HANDLE)_get_osfhandle(_fileno(f)); DWORD n=0;
    assert(DeviceIoControl(h,FSCTL_SET_SPARSE,nullptr,0,nullptr,0,&n,nullptr)); }
 #endif

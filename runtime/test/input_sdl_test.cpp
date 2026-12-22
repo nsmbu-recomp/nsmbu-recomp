@@ -57,7 +57,7 @@ namespace audio { static bool g_muted=false; static int g_mute_toggles=0; bool t
 static int shots=0;
 namespace screenshot { bool key_down(int code){for(int k:input_map::current().keys[input_map::kScreenshot])if(k==code){++shots;return true;}return false;} void poll_controller(const float*){} }
 static int debugDumps=0;
-namespace debug_dump { void request(){++debugDumps;} void service(){} }
+namespace debug_dump { void queue_from_input_thread(){++debugDumps;} void flush_queued_on_game_tick(){} }
 
 static void set_env(const env::Var& name, const char* value) {
     if (!value) {

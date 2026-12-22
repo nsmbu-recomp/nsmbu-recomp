@@ -1,40 +1,11 @@
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 #pragma once
 #include <cstdint>
 #include <string>
 #include <unordered_map>
 
 namespace gfx {
-
 
 struct TargetDrawHistory {
     bool valid = false;
@@ -73,8 +44,6 @@ void start(Level saved);
 void ensure_started();
 double wait_budget_ms();
 
-
-
 enum Verdict : uint8_t {
     kSkippable,
     kOff,
@@ -89,9 +58,7 @@ const char* verdict_name(Verdict v);
 constexpr uint64_t kQuietFrames = 120;
 constexpr uint64_t kRegularFrames = 3;
 
-
 constexpr uint64_t kFastWaitNs = 1000000;
-
 
 struct TargetFacts {
     bool redrawn = false;
@@ -101,10 +68,7 @@ struct TargetFacts {
     bool copiedOccasionally = false;
 };
 
-
-
 Verdict classify(Level level, const TargetFacts* colors, int colorCount, const TargetFacts* depth);
-
 
 class Tracker {
 public:
@@ -120,7 +84,6 @@ public:
     void peeked(uint32_t addr, uint64_t frame) { use_[addr].peeked = frame; }
     TargetFacts facts(uint32_t addr, uint64_t frame) const;
 
-
     void forget();
     size_t size() const { return use_.size(); }
 private:
@@ -135,7 +98,6 @@ private:
     std::unordered_map<uint32_t, Use> use_;
 };
 Tracker& tracker();
-
 
 uint64_t budget_left_ns(uint64_t frame);
 void spent(uint64_t frame, uint64_t ns, bool ranOut);

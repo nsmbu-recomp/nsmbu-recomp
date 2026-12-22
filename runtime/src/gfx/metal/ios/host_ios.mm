@@ -1,5 +1,5 @@
-// iOS host hooks: what overlay_appkit.mm, menu.mm, text_input_appkit.mm and mods/mouse.mm provide on the
-// Mac. The settings overlay (overlay/overlay.cpp) is the only settings UI on iOS.
+
+
 #include "core/debug_dump.h"
 #include "core/env.h"
 #import <GameController/GameController.h>
@@ -42,7 +42,6 @@ void show_drc_window(bool on);
 void ios_present_alert(UIAlertController* a);
 }
 
-// ---------------------------------------------------------------- graphics preferences (menu.mm on the Mac)
 namespace {
 float g_res_shown = 0;
 bool g_prefs_loaded = false;
@@ -138,21 +137,19 @@ void save_prefs() {
         set_pref(@"fpsHighPaced", @(interp::paced_interpolation_at(120)));
     }
 }
-}  // namespace
+}
 
 namespace gfx {
 
-// the scene connected (app_ios.mm): saved graphics settings apply from here on
 void ios_load_prefs() { load_prefs(); }
 
 float menu_res_scale() { return current_res_scale(); }
 void menu_set_res_scale(float f) { set_res(f); }
 void menu_options_changed() { save_prefs(); }
 
-// hardware keyboard shortcuts (input.mm), as the Mac's Graphics and Save States menus have them
 bool menu_hotkey(uint16_t code) {
     switch (code) {
-    case kVK_ANSI_L: debug_dump::request(); break;
+    case kVK_ANSI_L: debug_dump::queue_from_input_thread(); break;
     case kVK_ANSI_M: audio::toggle_muted(); break;
     case kVK_ANSI_N: if (render::feature_available(render::kFeatureAniso)) render::set_aniso(!render::aniso()); break;
     case kVK_ANSI_6: interp::toggle_fps(60); break;
@@ -182,12 +179,11 @@ bool menu_hotkey(uint16_t code) {
 }
 
 bool controls_window_is_key() { return false; }
-// the game's text entry (overlay/text_entry.h) takes characters from the hardware keyboard through the overlay
+
 bool text_input_key(void*) { return false; }
 
-}  // namespace gfx
+}
 
-// ---------------------------------------------------------------- settings overlay host (overlay_appkit.mm on the Mac)
 namespace hostui {
 namespace {
 std::atomic<bool> g_app_focused{true};
@@ -216,7 +212,7 @@ void set_scale_filter(int f) { gfx::display_set_filter(f); }
 bool scale_filter_available() { return true; }
 bool fullscreen() { return true; }
 void set_fullscreen(bool) {}
-// iOS suspends apps in the background, and the GPU may not be used there: the game always pauses
+
 bool run_in_background() { return false; }
 void set_run_in_background(bool) {}
 bool app_focused() { return g_app_focused.load(std::memory_order_relaxed); }
@@ -242,7 +238,7 @@ void set_pro_controller(bool on) {
 }
 const char* name() { return "UIKit"; }
 void set_clipboard(const std::string& text) { UIPasteboard.generalPasteboard.string = @(text.c_str()); }
-// the folders are under the app's Documents, which the Files app shows
+
 bool can_open_folder() { return false; }
 void open_folder(const std::string&) {}
 bool can_launch_editor() { return false; }
@@ -255,9 +251,8 @@ bool window_size(int&, int&) { return false; }
 void window_resized() {}
 void keep_tv_startup() {}
 
-}  // namespace hostui
+}
 
-// ---------------------------------------------------------------- mouse camera (mods/mouse.mm on the Mac): no mouse
 namespace mods {
 bool mouse_captured() { return false; }
 void update_gyro_mouse() {}

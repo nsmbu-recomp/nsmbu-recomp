@@ -13,7 +13,6 @@
 // Auto prefers scRGB; a saved preference can select either supported encoding. The guest scan is SDR; this is a controlled highlight
 // expansion, not recovery of the game's pre-tonemap lighting.
 namespace hdr {
-// Saved integer values are stable; invalid settings use the defaults.
 enum class SdrCurve { Gamma22, Gamma24, Srgb };
 enum class Format { Auto, Scrgb, Pq };
 enum class Output { Sdr, Scrgb, Pq };
@@ -71,8 +70,6 @@ inline DisplayState dxgi_display_state(bool outputFound, unsigned colorSpace) {
     return colorSpace==kDxgiColorSpaceG2084P2020 ? DisplayState::On : DisplayState::Off;
 }
 struct WindowsDisplay { bool enabled; float headroom; };
-// headroom (Automatic peak brightness only) is SDL's formula, MaxLuminance / SDR white, but for the
-// monitor the window is on now; SDL's window value otherwise (also when Windows reports no SDR white).
 inline WindowsDisplay windows_display(DisplayState state, bool sdlEnabled, float sdlHeadroom,
                                       float maxLuminance, float sdrWhiteNits) {
     const bool on = state==DisplayState::On || (state==DisplayState::Unknown && sdlEnabled);
@@ -81,9 +78,6 @@ inline WindowsDisplay windows_display(DisplayState state, bool sdlEnabled, float
         ratio = maxLuminance / (std::isfinite(sdrWhiteNits) && sdrWhiteNits>0 ? sdrWhiteNits : 80.0f);
     return {on, ratio};
 }
-// Whether HDR output can be chosen and used. Windows: whenever the Vulkan surface offers an HDR
-// format; with the display in SDR mode the overlay warns instead (Windows then shows HDR content
-// as SDR). Linux: the display flag already includes format support (backend.cpp display_hdr_enabled).
 inline bool selectable(bool windows, bool display, bool format) {
     return format && (windows || display);
 }

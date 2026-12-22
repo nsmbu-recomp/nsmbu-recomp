@@ -337,7 +337,7 @@ inline StepPlan slot_step_start(int64_t now, int64_t slot, int64_t frame, int64_
     return {now, StepStart::kLate};
 }
 
-inline int64_t keep_window(int64_t step, int64_t /*frame*/, bool one_frame) { return one_frame ? 2 * step : step; }
+inline int64_t keep_window(int64_t step, int64_t , bool one_frame) { return one_frame ? 2 * step : step; }
 
 inline bool even_pacing_enabled(bool android, const char* env_value) {
     if (env_value) return std::atoi(env_value) != 0;

@@ -10,7 +10,7 @@ static void clear_zoom_zero() {
 }
 
 static void use_zero_flag(uint32_t& reg) {
-    if (!zoom_guest_absent(reg)) return;
+    if (!guest_low_page_unmapped(reg)) return;
     clear_zoom_zero();
     reg = kZoomZero;
 }

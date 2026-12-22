@@ -11,10 +11,10 @@ struct Display {
     bool found = false;       // a DXGI output (IDXGIOutput6) matched the window's monitor
     unsigned colorSpace = 0;  // DXGI_COLOR_SPACE_TYPE; 12 (G2084 P2020) while Windows HDR is on
     unsigned bitsPerColor = 0;
-    float maxLuminance = 0, maxFullFrameLuminance = 0, minLuminance = 0;  // nits, as reported
-    float sdrWhite = 0;       // the Windows SDR content brightness in nits; 0 when unavailable
-    std::string device;       // GDI name, e.g. \\.\DISPLAY1
-    std::string monitor;      // the monitor's friendly name, when Windows knows it
+    float maxLuminance = 0, maxFullFrameLuminance = 0, minLuminance = 0;
+    float sdrWhite = 0;
+    std::string device;
+    std::string monitor;
     std::string adapter;
 };
 // Main thread. Re-reads DXGI when forced, when the window is on another monitor than at the

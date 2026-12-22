@@ -58,8 +58,6 @@ struct Shader {
     bool compiling() const { return compile != nullptr; }
 };
 void collect_shader(Shader& shader, uint64_t frame);
-// budgetNs ~0 waits until the compile finishes. A finite budget returns false while it is still
-// compiling. present repeats the last picture during an unlimited wait (Shader compile Off).
 bool wait_shader(Shader& shader, uint64_t frame, uint64_t budgetNs = ~uint64_t{0}, bool present = true);
 void publish_finished_shaders(uint64_t frame);
 bool shaders_compiling();
@@ -82,11 +80,8 @@ struct ShaderStats {
 };
 ShaderStats shader_stats();
 uint64_t disk_shader_count();
-// Unique shaders this warm run has asked for, how many of those are ready, and whether one is still compiling.
 void warm_shader_counts(uint64_t& seen, uint64_t& done, bool& compiling);
-// Count one pipeline create in the warm total. The shader tally does not include it.
 void note_warm_extra();
-// Start compiles that were recorded while the scene count was still open. Later shaders compile at once.
 void release_warm_compiles(uint64_t frame);
 
 void start_shader_cache_load();

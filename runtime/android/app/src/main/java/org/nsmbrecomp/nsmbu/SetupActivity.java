@@ -609,11 +609,11 @@ public class SetupActivity extends Activity {
         try {
             android.os.PowerManager power = getSystemService(android.os.PowerManager.class);
             if (power != null) thermal = power.getCurrentThermalStatus();
-        } catch (RuntimeException ignored) { /* shown as n/a */ }
+        } catch (RuntimeException ignored) { }
         try {
             Intent battery = registerReceiver(null, new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED));
             if (battery != null) temperature = battery.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, -1);
-        } catch (RuntimeException ignored) { /* shown as n/a */ }
+        } catch (RuntimeException ignored) { }
         return new int[] {thermal, temperature};
     }
 
@@ -754,7 +754,7 @@ public class SetupActivity extends Activity {
                         try { SetupService.start(this, null); }
                         catch (Exception failure) { status.setText("Tap Resume to continue setup: " + failure.getMessage()); }
                     });
-            } catch (Exception ignored) { /* refresh shows a readable record error */ }
+            } catch (Exception ignored) { }
         }, "nsmbu-setup-check").start();
     }
     @Override protected void onPause() { handler.removeCallbacks(refresh); super.onPause(); }

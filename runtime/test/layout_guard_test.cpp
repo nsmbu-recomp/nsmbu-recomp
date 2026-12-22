@@ -16,11 +16,11 @@ static int g_failed = 0;
 int main() {
     constexpr uint32_t kZeroCount = 0x6FFFF300u;
     constexpr uint32_t kCount = 0x10228ED4u;
-    CHECK(layout_guest_absent(0));
-    CHECK(layout_guest_absent(0xAC));
-    CHECK(layout_guest_absent(0xFFFF));
-    CHECK(!layout_guest_absent(0x10000));
-    CHECK(!layout_guest_absent(kCount));
+    CHECK(guest_low_page_unmapped(0));
+    CHECK(guest_low_page_unmapped(0xAC));
+    CHECK(guest_low_page_unmapped(0xFFFF));
+    CHECK(!guest_low_page_unmapped(0x10000));
+    CHECK(!guest_low_page_unmapped(kCount));
     CHECK(layout_count_ptr(0, kCount, kZeroCount) == kZeroCount);
     CHECK(layout_count_ptr(0x10228E2C, kCount, kZeroCount) == kCount);
     constexpr uint32_t kStandIn = 0x6FFFF400u;

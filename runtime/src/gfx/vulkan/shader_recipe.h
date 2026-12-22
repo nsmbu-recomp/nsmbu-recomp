@@ -1,10 +1,5 @@
 #pragma once
 
-// Code-free course records and the local head start that carries program bytes.
-// tools/shader/shaderprep.py reads and writes this layout. Change both together.
-// A shipped template (NSHT0001) has hashes, fetch attributes, and register pairs.
-// It has no program bytes. The head start (record types 11 and 12) stays on this computer.
-
 #include <cstdint>
 #include <utility>
 #include <vector>
@@ -51,7 +46,6 @@ struct Stored {
     uint32_t type = 0;
     std::vector<uint8_t> raw;
 };
-// Keeps every complete record. A short tail is left out.
 bool read_records(const uint8_t* data, size_t size, std::vector<Stored>& out);
 
 }

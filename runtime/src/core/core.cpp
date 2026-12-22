@@ -218,7 +218,6 @@ void init() {
     kern_return_t kr = vm_allocate(mach_task_self(), &addr, 0x100000000ull, VM_FLAGS_FIXED);
 #endif
     if (kr != KERN_SUCCESS) {
-        // shown on screen (fatal() only logs): the likely cause is the signing, which the player can fix
         char why[256];
         snprintf(why, sizeof why, "Cannot reserve the game's 4 GiB of memory (kr=%d).\n\nThe app needs the extended virtual "
                  "addressing entitlement. Sign it with a profile that grants it.", kr);
@@ -500,7 +499,6 @@ extern "C" void ppc_single_failed(uint32_t at, double v) {
         LOG("[single check] %08X: multiplier %.17g (%016llX) is not single precision", at, v,
             (unsigned long long)f64_as_u64(v));
 }
-
 
 uint32_t guest_call(Cpu* c, uint32_t fn, std::initializer_list<uint32_t> args) {
     uint32_t save_lr = c->lr, save_ctr = c->ctr, save_sp = c->r[1];

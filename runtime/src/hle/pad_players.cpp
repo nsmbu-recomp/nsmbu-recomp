@@ -409,7 +409,7 @@ void log_role(int flag, int choice, int entered, bool gamepad_player, bool resto
     last_player = gamepad_player ? 1 : 0;
 }
 
-} // namespace
+}
 
 bool change_controller_busy() {
     const uint32_t style = guest_load(GD(0x101D4264));

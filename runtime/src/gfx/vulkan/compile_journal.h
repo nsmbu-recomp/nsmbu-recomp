@@ -9,7 +9,6 @@ namespace gfxvk::compile_journal {
 
 enum Type : uint32_t { kModule = 1, kPipeline = 2, kGlslang = 3 };
 
-// Opens the journal and returns the number of items left out from the last run.
 size_t open(const std::string& dir, const std::string& key);
 void close();
 using Logger = void (*)(const char* line);

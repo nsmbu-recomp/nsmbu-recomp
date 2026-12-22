@@ -938,7 +938,6 @@ PendingPortable g_pload;
 bool g_pload_waiting = false;
 std::string g_last_portable;
 
-
 void do_portable_save(Cpu* c, int slot) {
     pstate::State s;
     std::string why;

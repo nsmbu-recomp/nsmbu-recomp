@@ -458,7 +458,6 @@ void validate_conflicts(const std::set<std::string>& enabled){
 template<class Fn> bool operation(std::string& error,Fn fn){try{std::lock_guard guard(mutex);require(ready,"Mod manager storage is unavailable");fn();error.clear();return true;}catch(const std::exception& e){error=e.what();return false;}}
 }
 
-
 void set_open_pack(std::string pack){std::lock_guard guard(mutex);open_pack=std::move(pack);}
 void set_open_file(uint32_t file){std::lock_guard guard(mutex);open_file=file;}
 std::string open_pack_value(){std::lock_guard guard(mutex);return open_pack;}

@@ -6,32 +6,32 @@
 #include <vector>
 
 namespace core_choice {
-using Mask = uint64_t;  // a bit per core; phones have at most 10
+using Mask = uint64_t;
 
 struct Core {
-    long capacity = 0;  // cpu_capacity, 0: not readable
-    long max_khz = 0;   // cpuinfo_max_freq, 0: not readable (also while the core is offline)
+    long capacity = 0;
+    long max_khz = 0;
 };
 
 enum class State {
     kUsable,
-    kUnreadable,  // some core's figures can't be read: none is guessed, as it could be the fastest
-    kOneKind,     // all cores are equally fast
-    kOnlySmall,   // fewer than two performance cores besides the fastest ones
+    kUnreadable,
+    kOneKind,
+    kOnlySmall,
 };
 
 struct Layout {
     State state = State::kUnreadable;
-    Mask fastest = 0;  // left free
-    Mask frame = 0;    // game, render and record threads
-    Mask rest = 0;     // every other thread: all cores but the fastest
+    Mask fastest = 0;
+    Mask frame = 0;
+    Mask rest = 0;
     Mask all = 0;
     bool usable() const { return state == State::kUsable; }
 };
 
 constexpr double kPerformanceShare = 0.6;
 constexpr long kPerformanceKHz = 2'500'000;
-constexpr int kFrameCores = 2;  // at least, as perf_hint.cpp's fastest_cores: one core for all three threads is too few
+constexpr int kFrameCores = 2;
 
 inline int count(Mask m) {
     int n = 0;
@@ -96,9 +96,9 @@ inline std::string status(const Layout& l, bool on) {
     }
 }
 
-bool env_override();       // NSMBU_AVOID_FASTEST_CORES=0/1 wins over the saved setting
+bool env_override();
 bool chosen();
-void choose(bool on);      // applies at once, from any thread; on a device where it can't, it is only remembered
-std::string device_status(bool& available);  // the line under the setting; available: whether it can do anything here
-void frame_thread(bool add);  // the calling thread starts (after perf_hint.cpp placed it) or stops making frames
-}  // namespace core_choice
+void choose(bool on);
+std::string device_status(bool& available);
+void frame_thread(bool add);
+}

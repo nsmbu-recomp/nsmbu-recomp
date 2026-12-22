@@ -14,11 +14,11 @@ static int g_failed = 0;
     } while (0)
 
 int main() {
-    CHECK(cannon_guest_absent(0));
-    CHECK(cannon_guest_absent(0x11E));
-    CHECK(cannon_guest_absent(0xFFFF));
-    CHECK(!cannon_guest_absent(0x10000));
-    CHECK(!cannon_guest_absent(0x024E25F4));
+    CHECK(guest_low_page_unmapped(0));
+    CHECK(guest_low_page_unmapped(0x11E));
+    CHECK(guest_low_page_unmapped(0xFFFF));
+    CHECK(!guest_low_page_unmapped(0x10000));
+    CHECK(!guest_low_page_unmapped(0x024E25F4));
     if (g_failed) {
         std::fprintf(stderr, "cannon_guard_test: %d check(s) failed\n", g_failed);
         return 1;

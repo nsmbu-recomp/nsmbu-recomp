@@ -232,7 +232,7 @@ bool write_file(const std::string& path, const std::string& text) {
 
 }
 
-std::string write_now() {
+std::string write_snapshot_on_game_thread() {
     const std::string text = build_text();
     host::ensure_log_dir();
     const std::string path = host::log_dir() + "/debug.txt";
@@ -245,14 +245,14 @@ std::string write_now() {
     return path;
 }
 
-void request() {
+void queue_from_input_thread() {
     g_pending.store(true, std::memory_order_release);
     LOG("[debug] L pressed: dumping status to the logs folder on the next game tick");
 }
 
-void service() {
+void flush_queued_on_game_tick() {
     if (!g_pending.exchange(false, std::memory_order_acq_rel)) return;
-    write_now();
+    write_snapshot_on_game_thread();
 }
 
 }

@@ -19,11 +19,8 @@ namespace gfx::msl_depth {
 constexpr std::string_view kMember = "float passDepth [[depth(any)]];";
 constexpr std::string_view kWrite = "out.passDepth = ";
 
-// whether the MSL declares a depth output
 inline bool has_depth_output(std::string_view msl) { return msl.find(kMember) != std::string_view::npos; }
 
-// Removes the depth output: the FragmentOut member and every write to it. False (msl unchanged)
-// when the text has no depth output or doesn't have the expected shape.
 inline bool strip_depth_output(std::string& msl) {
     const size_t member = msl.find(kMember);
     if (member == std::string::npos || msl.find(kMember, member + 1) != std::string::npos) return false;

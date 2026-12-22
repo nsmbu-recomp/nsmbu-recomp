@@ -1,6 +1,3 @@
-// On-screen controls over the game view, and the routing of every touch on it: the settings overlay
-// while it is open, the on-screen buttons and stick, and the GamePad picture (GamePad touch screen).
-// The buttons act as player 1's controller (input.mm merges ios_touch_values into it).
 #include "core/env.h"
 #import <GameController/GameController.h>
 #import <UIKit/UIKit.h>
@@ -22,13 +19,11 @@ using namespace input_map;
 std::mutex g_mu;
 float g_values[kPadCount];
 
-// Wii U face buttons by position, as the default controller layout maps a host pad's buttons
-// (README: the bottom face button is Wii U B, the right one Wii U A)
 enum Kind { kButton, kPill, kStick };
 struct Control {
     const char* label;
-    int pad;   // input_map pad index, kPadNone for host actions
-    int action; // host action when pad == kPadNone
+    int pad;
+    int action;
     Kind kind;
 };
 enum Action { kNoAction, kSettings, kView };
@@ -43,7 +38,7 @@ constexpr int kCount = sizeof kControls / sizeof *kControls;
 constexpr int kStickIndex = kCount - 1;
 
 enum Owner { kNone = -100, kOverlay = -1, kGamePadTouch = -2 };
-}  // namespace
+}
 
 namespace gfx {
 void ios_touch_values(float* v) {
@@ -93,7 +88,6 @@ void ios_touch_values(float* v) {
     return self;
 }
 
-// a connected controller hides the buttons and the stick; the settings and view buttons stay
 - (void)controllersChanged {
     bool pad = false;
     for (GCController* c in GCController.controllers)
@@ -112,23 +106,21 @@ static bool host_only(int i) { return kControls[i].kind != kStick && kControls[i
     const CGFloat r = u * 0.62, small = u * 0.36;
     const CGPoint face = CGPointMake(CGRectGetMaxX(b) - 2.2 * u, CGRectGetMaxY(b) - 2.2 * u);
     auto circle = [](CGPoint c, CGFloat rad) { return CGRectMake(c.x - rad, c.y - rad, 2 * rad, 2 * rad); };
-    _frames[0] = circle(CGPointMake(face.x + 1.25 * u, face.y), r);         // A, right
-    _frames[1] = circle(CGPointMake(face.x, face.y + 1.25 * u), r);         // B, bottom
-    _frames[2] = circle(CGPointMake(face.x, face.y - 1.25 * u), r);         // X, top
-    _frames[3] = circle(CGPointMake(face.x - 1.25 * u, face.y), r);         // Y, left
-    // shoulder buttons side by side: across the top on the left, below the GamePad picture (top right
-    // by default, display.mm) on the right
+    _frames[0] = circle(CGPointMake(face.x + 1.25 * u, face.y), r);
+    _frames[1] = circle(CGPointMake(face.x, face.y + 1.25 * u), r);
+    _frames[2] = circle(CGPointMake(face.x, face.y - 1.25 * u), r);
+    _frames[3] = circle(CGPointMake(face.x - 1.25 * u, face.y), r);
     const CGFloat pw = 1.5 * u, ph = 0.7 * u, gap = 0.2 * u, left = CGRectGetMinX(b) + 0.3 * u, right = CGRectGetMaxX(b) - 0.3 * u;
     const CGFloat top = CGRectGetMinY(b) + 0.3 * u, below = CGRectGetMinY(b) + 2.9 * u;
-    _frames[6] = CGRectMake(left, top, pw, ph);                       // ZL
-    _frames[4] = CGRectMake(left + pw + gap, top, pw, ph);            // L
-    _frames[7] = CGRectMake(right - pw, below, pw, ph);               // ZR
-    _frames[5] = CGRectMake(right - 2 * pw - gap, below, pw, ph);     // R
+    _frames[6] = CGRectMake(left, top, pw, ph);
+    _frames[4] = CGRectMake(left + pw + gap, top, pw, ph);
+    _frames[7] = CGRectMake(right - pw, below, pw, ph);
+    _frames[5] = CGRectMake(right - 2 * pw - gap, below, pw, ph);
     const CGFloat mid = CGRectGetMidX(b), low = CGRectGetMaxY(b) - 0.6 * u;
-    _frames[8] = circle(CGPointMake(mid + 0.9 * u, low), small);   // +
-    _frames[9] = circle(CGPointMake(mid - 0.9 * u, low), small);   // -
-    _frames[10] = circle(CGPointMake(mid + 0.5 * u, CGRectGetMinY(b) + 0.6 * u), small);  // settings overlay
-    _frames[11] = circle(CGPointMake(mid - 0.5 * u, CGRectGetMinY(b) + 0.6 * u), small);  // GamePad picture
+    _frames[8] = circle(CGPointMake(mid + 0.9 * u, low), small);
+    _frames[9] = circle(CGPointMake(mid - 0.9 * u, low), small);
+    _frames[10] = circle(CGPointMake(mid + 0.5 * u, CGRectGetMinY(b) + 0.6 * u), small);
+    _frames[11] = circle(CGPointMake(mid - 0.5 * u, CGRectGetMinY(b) + 0.6 * u), small);
     _frames[kStickIndex] = circle(CGPointMake(CGRectGetMinX(b) + 2.4 * u, CGRectGetMaxY(b) - 2.2 * u), 1.3 * u);
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
@@ -163,7 +155,6 @@ static bool host_only(int i) { return kControls[i].kind != kStick && kControls[i
 - (int)controlAt:(CGPoint)p {
     for (int i = 0; i < kStickIndex; i++) {
         if (_shapes[i].hidden) continue;
-        // a little larger than drawn: thumbs land off-centre
         if (CGRectContainsPoint(CGRectInset(_frames[i], -_frames[i].size.height * 0.15, -_frames[i].size.height * 0.15), p)) return i;
     }
     return -1;
@@ -228,7 +219,6 @@ static bool host_only(int i) { return kControls[i].kind != kStick && kControls[i
             continue;
         }
         if (overlay::captures()) {
-            // the settings overlay: one finger is its mouse
             bool busy = false;
             for (UITouch* o in _owners) busy |= [_owners objectForKey:o].intValue == kOverlay;
             if (busy) continue;
@@ -241,8 +231,6 @@ static bool host_only(int i) { return kControls[i].kind != kStick && kControls[i
             [_owners setObject:@(c) forKey:t];
             continue;
         }
-        // the drawn stick wins over the GamePad picture: with the GamePad screen full size (the world
-        // map in Auto, GamePad only) every point is on the picture and the stick never got a finger
         const CGRect stick = _frames[kStickIndex];
         const bool onStick = CGRectContainsPoint(CGRectInset(stick, -stick.size.height * 0.15, -stick.size.height * 0.15), p);
         float tx, ty;
@@ -274,7 +262,6 @@ static bool host_only(int i) { return kControls[i].kind != kStick && kControls[i
             float tx, ty;
             if ([self gamePadPoint:p tx:&tx ty:&ty clamp:true]) input::set_touch(true, tx, ty);
         } else if (owner >= 0 && owner < kStickIndex) {
-            // sliding between buttons (B to Y and back) keeps one finger on both actions it touches
             const int c = [self controlAt:p];
             if (c >= 0 && !host_only(c)) [_owners setObject:@(c) forKey:t];
         }
@@ -306,7 +293,6 @@ static bool host_only(int i) { return kControls[i].kind != kStick && kControls[i
 - (void)touchesEnded:(NSSet<UITouch*>*)touches withEvent:(UIEvent*)event { [self endTouches:touches]; }
 - (void)touchesCancelled:(NSSet<UITouch*>*)touches withEvent:(UIEvent*)event { [self endTouches:touches]; }
 
-// the scene went inactive: every finger is lifted
 - (void)releaseAll {
     [self endTouches:[NSSet setWithArray:_owners.keyEnumerator.allObjects]];
 }

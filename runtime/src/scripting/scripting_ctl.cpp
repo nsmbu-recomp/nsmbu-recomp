@@ -1085,7 +1085,7 @@ void guest_service() {
         else if (job.op == GuestOp::Actors)
             queue_line(handle_actors(job.id, job.limit, job.radius));
         else if (job.op == GuestOp::DebugDump) {
-            const std::string path = debug_dump::write_now();
+            const std::string path = debug_dump::write_snapshot_on_game_thread();
             if (path.empty())
                 queue_line(response_err(job.id, "debug dump failed"));
             else {
@@ -1122,7 +1122,7 @@ void guest_observe() {
         else if (job.op == GuestOp::Actors)
             queue_line(handle_actors(job.id, job.limit, job.radius));
         else if (job.op == GuestOp::DebugDump) {
-            const std::string path = debug_dump::write_now();
+            const std::string path = debug_dump::write_snapshot_on_game_thread();
             if (path.empty())
                 queue_line(response_err(job.id, "debug dump failed"));
             else {

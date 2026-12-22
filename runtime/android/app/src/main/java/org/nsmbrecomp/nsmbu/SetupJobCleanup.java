@@ -73,7 +73,7 @@ public final class SetupJobCleanup {
         try {
             FileLock lock = channel.tryLock();
             if (lock != null) return new Hold(job, channel, lock);
-        } catch (OverlappingFileLockException held) { /* held in this process */ }
+        } catch (OverlappingFileLockException held) { }
         catch (IOException | RuntimeException failure) { channel.close(); throw failure; }
         channel.close();
         return null;

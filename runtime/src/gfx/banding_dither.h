@@ -11,16 +11,6 @@
 
 namespace gfx::banding_dither {
 
-
-
-
-
-
-
-
-
-
-
 inline bool probe_all_ps() {
     const char* e = env::CLOUD69_PROBE_PS();
     return e && e[0] == '1';
@@ -99,7 +89,6 @@ inline int rewrite_aa_scale(std::string& src) {
     src.insert(brace + 1, kGlsl);
     return count;
 }
-
 
 inline float g_last_cloud_bias = 0.f;
 inline float g_last_cloud_tap = 0.f;
@@ -254,7 +243,6 @@ inline int rewrite_cloud_lod(std::string& src, float resScale) {
         src.insert(mainAt, ps1Helper);
     }
     src.insert(mainAt, helper);
-
 
     if (!flatRgb && std::strcmp(blurMode, "grad") == 0) {
         const std::string loadR2 = "R2i = floatBitsToInt(passParameterSem3);";

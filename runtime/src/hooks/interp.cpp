@@ -1117,7 +1117,6 @@ extern "C" void site_0269110C(Cpu* c) {
     interp::capture_course_proj();
 }
 
-
 namespace interp {
 namespace {
 const uint32_t kCalcView = GC(0x02AAAD18);
@@ -1297,7 +1296,6 @@ void upload_pose(Cpu* c, ModelPose& p) {
     if (!block || size == 0 || !wwatch::readable(block, size)) return;
     picture::snapshot(p.submitted, mem::ptr(block), size);
 }
-
 
 uint32_t player_model(int player, uint32_t anim_off);
 bool player_head(uint32_t model);

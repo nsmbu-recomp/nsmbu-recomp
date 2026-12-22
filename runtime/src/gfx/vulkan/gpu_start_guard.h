@@ -14,18 +14,18 @@ inline constexpr const char* kNoticeUnfinished =
     "Your chosen GPU didn't show a picture at the last start, so the game is using the automatic choice again.";
 
 struct StartInput {
-    std::string saved;           // a named GPU ("": automatic)
-    std::string starting;        // gpuStarting
-    std::string failed;          // gpuFailed
-    std::string relaunchFailed;  // NSMBU_VK_GPU_FAILED
+    std::string saved;
+    std::string starting;
+    std::string failed;
+    std::string relaunchFailed;
 };
 struct StartPlan {
-    std::string use;             // the GPU for this start ("": automatic)
-    bool resetSetting = false;   // save the player GPU setting as automatic
-    bool clearFailed = false;    // gpuFailed -> ""
-    bool clearStarting = false;  // gpuStarting -> "" (unless this start writes it again)
-    std::string notice;          // once, for the player ("": none)
-    std::string reason;          // for the log
+    std::string use;
+    bool resetSetting = false;
+    bool clearFailed = false;
+    bool clearStarting = false;
+    std::string notice;
+    std::string reason;
 };
 
 inline StartPlan plan_start(const StartInput& in) {

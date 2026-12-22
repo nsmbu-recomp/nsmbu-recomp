@@ -136,10 +136,10 @@ void adapt_60(int64_t now) {
         }
     }
 }
-}  // namespace
+}
 
 bool fps60_chosen() {
-    sync_choice();  // a mode the settings overlay just set is the new choice
+    sync_choice();
     return g_chosen;
 }
 void set_fps60_chosen(bool on) {
@@ -147,7 +147,6 @@ void set_fps60_chosen(bool on) {
     set_mode_auto(on ? 1 : 0);
     LOG("[perf] 60 fps %s", on ? "chosen" : "off");
 }
-
 
 static cpu_set_t fastest_cores(int& count) {
     cpu_set_t set;
@@ -230,7 +229,7 @@ void frame_done() {
     if (g_session && interval > 0 && interval < 1'000'000'000)
         APerformanceHint_reportActualWorkDuration(g_session, interval);
 }
-}  // namespace perf_hint
+}
 
 extern "C" JNIEXPORT void JNICALL Java_org_nsmbrecomp_nsmbu_HeatGuardDevice_nativeSetDeviceClass(JNIEnv*, jclass, jint device) {
     heat_guard::device = heat_guard::to_device(device);
@@ -242,5 +241,5 @@ void add_current_thread() {}
 void frame_done() {}
 bool fps60_chosen() { return false; }
 void set_fps60_chosen(bool) {}
-}  // namespace perf_hint
+}
 #endif

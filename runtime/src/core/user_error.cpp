@@ -39,7 +39,6 @@
 #include <sys/system_properties.h>
 #endif
 #if TARGET_OS_IPHONE
-// runtime/src/gfx/metal/ios/app_ios.mm
 void ios_show_error(const char* title, const char* message);
 void ios_open_url(const char* url);
 #endif
@@ -476,7 +475,7 @@ void open_logs_folder() {
     }
     if (!SDL_OpenURL(url.c_str())) LOG("[user_error] cannot open logs folder: %s", SDL_GetError());
 #elif TARGET_OS_IPHONE
-    (void)dir; // the logs are in the app's Documents folder, visible in Files
+    (void)dir;
 #elif defined(__APPLE__)
     const std::string cmd = "open '" + dir + "'";
     if (system(cmd.c_str()) != 0) LOG("[user_error] cannot open logs folder");
@@ -488,7 +487,7 @@ void open_logs_folder() {
 void show_fatal(const std::string& message, IssueKind kind) {
     if (hidden()) return;
 #if TARGET_OS_IPHONE
-    const std::string& body = message;  // UIKit wraps to the screen's width
+    const std::string& body = message;
 #else
     const std::string body = wrap_message(message);
 #endif

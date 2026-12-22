@@ -1509,7 +1509,6 @@ static void present(Screen &s) {
 #ifdef NSMBU_SDL_HOST
   {
     const Uint64 flags = SDL_GetWindowFlags(s.window);
-    // Unfocused TV windows are often marked occluded on Linux; still present to them.
     if (flags & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_HIDDEN))
       return;
   }
@@ -3505,7 +3504,6 @@ void run_main_loop() {
       screenshot::finish();
       gx2::checkpoint_vulkan_caches();
 #ifdef __ANDROID__
-      // The activity opens the game in this process after the warm loop returns.
       break;
 #else
       log_flush();

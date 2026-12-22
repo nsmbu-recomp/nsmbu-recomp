@@ -735,13 +735,13 @@ extern "C" void hook_0252D9C0(Cpu* c) {
 extern "C" void hook_024E25F4(Cpu* c) {
     if (!std::getenv("CANNON_RAW")) {
         for (int i = 4; i <= 10; i++) {
-            if (cannon_guest_absent(c->r[i])) c->r[i] = 0;
+            if (guest_low_page_unmapped(c->r[i])) c->r[i] = 0;
         }
     }
     f_024E25F4_orig(c);
 }
 extern "C" void hook_024E29B8(Cpu* c) {
-    if (!std::getenv("CANNON_RAW") && cannon_guest_absent(c->r[3])) return;
+    if (!std::getenv("CANNON_RAW") && guest_low_page_unmapped(c->r[3])) return;
     f_024E29B8_orig(c);
 }
 

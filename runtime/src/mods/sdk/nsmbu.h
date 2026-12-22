@@ -49,9 +49,9 @@ struct SceneReport {
     bool banner_known = false;
     uint8_t banner[3] = {};
     bool course_file_known = false;
-    int course_file = 0;  // 1..4 = course1.bin .. course4.bin
+    int course_file = 0;
     bool entrance_known = false;
-    int entrance = 0;  // NextGoto id
+    int entrance = 0;
     bool area_no_known = false;
     int area_no = 0;
 };

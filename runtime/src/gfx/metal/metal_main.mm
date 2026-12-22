@@ -89,10 +89,6 @@ bool fxaa_enabled() { return g_fxaa.load(std::memory_order_relaxed); }
 void set_fxaa(bool v) { g_fxaa = v; LOG("[gfx] edge smoothing (FXAA) %s", v ? "on" : "off"); }
 
 static void map_guest_range(uint32_t base, uint32_t size) {
-    // A GPU buffer has a size limit (iPhone and iPad GPUs: possibly less than the 1 GiB MEM2 range). A larger
-    // range becomes overlapping buffers of the largest size, each starting half a buffer after the previous
-    // one: guest_buffer picks the one an address falls in the first half of, so at least half a buffer of
-    // guest memory follows every address
     const uint64_t page = (uint64_t)getpagesize();
     const uint64_t most = std::min<uint64_t>(R.device.maxBufferLength, size) & ~(page - 1);
     const uint64_t step = most >= size ? size : (most / 2) & ~(page - 1);

@@ -84,9 +84,9 @@ void display_config(HMONITOR monitor, Display& d) {
         if (DisplayConfigGetDeviceInfo(&target.header) == ERROR_SUCCESS) d.monitor = utf8(target.monitorFriendlyDeviceName);
         struct SdrWhiteLevel {  // DISPLAYCONFIG_SDR_WHITE_LEVEL, missing from older SDK headers
             DISPLAYCONFIG_DEVICE_INFO_HEADER header;
-            ULONG SDRWhiteLevel;  // 1000 = 80 nits
+            ULONG SDRWhiteLevel;
         } white{};
-        white.header.type = static_cast<DISPLAYCONFIG_DEVICE_INFO_TYPE>(11);  // ..._GET_SDR_WHITE_LEVEL
+        white.header.type = static_cast<DISPLAYCONFIG_DEVICE_INFO_TYPE>(11);
         white.header.size = sizeof(white);
         white.header.adapterId = path.targetInfo.adapterId;
         white.header.id = path.targetInfo.id;
@@ -133,9 +133,9 @@ bool same(const Display& a, const Display& b) {
            a.monitor == b.monitor && a.adapter == b.adapter;
 }
 
-IDXGIFactory1* factory = nullptr;  // kept for the process (not released during static destruction)
+IDXGIFactory1* factory = nullptr;
 HMONITOR lastMonitor = nullptr;
-}  // namespace
+}
 
 bool refresh(void* hwnd, bool force, Display& out) {
     HMONITOR monitor = MonitorFromWindow(static_cast<HWND>(hwnd), MONITOR_DEFAULTTONEAREST);
@@ -165,4 +165,4 @@ const char* color_space_name(unsigned c) {
     default: return "other";
     }
 }
-}  // namespace windows_hdr
+}

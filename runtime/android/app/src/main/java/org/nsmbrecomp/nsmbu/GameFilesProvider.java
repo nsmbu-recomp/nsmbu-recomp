@@ -166,7 +166,7 @@ public final class GameFilesProvider extends DocumentsProvider {
         if (list != null) for (File f : list) {
             if (hidden(f.getName())) continue;
             try { row(result, f); }
-            catch (FileNotFoundException outside) { /* a symlink out of the folder: not shown */ }
+            catch (FileNotFoundException outside) { }
         }
         result.setNotificationUri(getContext().getContentResolver(), children(parentDocumentId));
         return result;

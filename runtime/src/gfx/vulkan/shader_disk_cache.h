@@ -29,7 +29,7 @@ struct Entry {
     SpirvWords words;
     bool vertex = false;
     bool fromDisk = false;
-    uint32_t usage = 0; // reserved for per-entry session bookkeeping
+    uint32_t usage = 0;
 };
 using Map = std::unordered_map<uint64_t, Entry>;
 using Snapshot = std::vector<std::pair<uint64_t, Entry>>;
@@ -79,8 +79,8 @@ public:
 };
 struct DecodeResult {
     bool ok = false;
-    bool legacy = false; // loaded from WWVKSC02/03; rewrite to shrink the file
-    size_t bytes = 0;    // accounted size of the decoded records: header, records, distinct words
+    bool legacy = false;
+    size_t bytes = 0;
 };
 inline bool unpack(const uint8_t* packed, size_t size, std::vector<uint32_t>& words) {
     uLongf length = uLongf(words.size()) * 4;
@@ -93,7 +93,6 @@ inline DecodeResult decode(const std::vector<uint8_t>& file, uint64_t fingerprin
     const bool legacy = !memcmp(file.data(), kLegacyMagic, 8), records = !memcmp(file.data(), kRecordsMagic, 8);
     const bool indexed = !memcmp(file.data(), kMagic, 8);
     if (!legacy && !records && !indexed) return out;
-    // Little-endian on disk; every supported host is little-endian too.
     static_assert(std::endian::native == std::endian::little);
     size_t pos = 8; uint64_t stored, length, sum, count;
     if (!take(file, pos, stored, 8) || stored != fingerprint ||
