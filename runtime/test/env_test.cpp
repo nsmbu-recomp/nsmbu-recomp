@@ -1,8 +1,8 @@
 #include "core/env.h"
-#include "gfx/vulkan/settings.h"
+#include "gfx/host_graphics.h"
 
-static_assert(gfxvk::kPresentFifo == 0);
-static_assert(gfxvk::kPresentImmediate != gfxvk::kPresentFifo);
+static_assert(host_graphics::kPresentFifo == 0);
+static_assert(host_graphics::kPresentImmediate != host_graphics::kPresentFifo);
 
 #include <cstdio>
 #include <cstdlib>

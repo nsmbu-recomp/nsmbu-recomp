@@ -35,7 +35,7 @@
 #include "controller_shortcuts.h"
 #include "text_entry.h"
 #include "gfx/aspect.h"
-#include "gfx/hdr.h"
+#include "gfx/host_graphics.h"
 #include "gfx/display_modes.h"
 #include "gfx/res_presets.h"
 #include "crash/crashrec.h"
@@ -43,18 +43,12 @@
 #include "../gfx/renderer.h"
 #include "../gfx/post_color.h"
 #ifdef __ANDROID__
-#include "../gfx/vulkan/android_driver.h"
 #include <SDL3/SDL_system.h>
 #include <jni.h>
 #include "../platform/heat_guard.h"
 #include "../platform/core_choice.h"
 #include "../platform/phone_rumble.h"
 #include "../platform/touch_buttons.h"
-#endif
-#ifdef NSMBU_HAS_VULKAN
-#include "../gfx/vulkan/settings.h"
-#include "../gfx/vulkan/device_choice.h"
-namespace gfxvk { bool buffer_cache_enabled(); }
 #endif
 #include "input/input.h"
 #include "input/input_map.h"
@@ -858,21 +852,21 @@ void tab_saves() {
 void tab_graphics() {
 #ifdef __ANDROID__
     heading("GPU driver (Snapdragon / Adreno)");
-    note("Active: %s", gfxvk::drivers::active_name().c_str());
+    note("Active: %s", host_graphics::driver_active_name().c_str());
     auto driver_action = [](auto fn) { hostui::post([fn] { try { fn(); } catch (const std::exception& e) { LOG("[vulkan driver] %s", e.what()); } }); };
-    if (ov_button("Install driver ZIP...")) driver_action([] { gfxvk::drivers::request_install(); });
-    auto selected = gfxvk::drivers::selection();
-    if (radio("System driver", selected.empty())) driver_action([] { gfxvk::drivers::select(""); });
-    for (const auto& driver : gfxvk::drivers::installed()) {
+    if (ov_button("Install driver ZIP...")) driver_action([] { host_graphics::driver_request_install(); });
+    auto selected = host_graphics::driver_selection();
+    if (radio("System driver", selected.empty())) driver_action([] { host_graphics::driver_select(""); });
+    for (const auto& driver : host_graphics::drivers()) {
         ImGui::PushID(driver.id.c_str());
         auto id = driver.id;
         if (radio((driver.name + " " + driver.version).c_str(), selected == id))
-            driver_action([id] { gfxvk::drivers::select(id); });
+            driver_action([id] { host_graphics::driver_select(id); });
         ImGui::SameLine();
-        if (ov_button("Remove")) driver_action([id] { gfxvk::drivers::remove(id); });
+        if (ov_button("Remove")) driver_action([id] { host_graphics::driver_remove(id); });
         ImGui::PopID();
     }
-    note("%s", gfxvk::drivers::message().c_str());
+    note("%s", host_graphics::driver_message().c_str());
     help("Driver changes take effect on restart. An unfinished first 120-frame probe selects the system driver on the next start.");
 #endif
     if (render::can_choose()) {
@@ -1056,110 +1050,105 @@ void tab_graphics() {
         if (ImGui::Button("Vivid")) post_changed([] { settings::apply("vibrance", std::to_string(post_color::kVivid)); });
         help("100% is the original colour. Vivid is 130%. 0% is grey. The HUD stays as drawn.");
     }
-#if defined(NSMBU_HAS_VULKAN) && defined(NSMBU_HDR_OUTPUT)
-    if (render::vulkan()) {
-        heading("HDR output");
-        note("HDR expands the game's SDR picture; it cannot recover clipped lighting. Highlight expansion controls the HDR effect. For an SDR comparison, use Gamma 2.2, exposure 0 and highlight expansion 0. SDR screenshots remain SDR.");
-        const bool restart = hdr::waylandAfterRestart.load();
-        const bool chosen = hdr::enabled.load() || (restart && hdr::fellBackToSdr.load());
-        if (radio("SDR", !chosen))
-            post_changed([] { settings::apply("hdrEnabled", "0"); });
-        ImGui::SameLine();
-        const bool display = hdr::displayEnabled.load(), formatOk = hdr::formatSupported.load();
-        if (radio("HDR", chosen, restart || hdr::selectable(hdr::kWindowsHost, display, formatOk)))
-            post_changed([] { settings::apply("hdrEnabled", "1"); });
-        if (restart)
-            note("The game is running through XWayland, which has no HDR. Choose HDR and restart the game to use Wayland.");
-        else {
-            if (hdr::fellBackToSdr.load()) note("HDR is unavailable on this display. Using SDR output.");
-#ifdef _WIN32
-            switch (hdr::availability_note(display, formatOk)) {
-            case hdr::Note::NoFormat:
-                note("Your GPU driver offers neither scRGB nor HDR10 output for this window, so HDR can't be chosen.");
-                break;
-            case hdr::Note::DisplayOff:
-                warn("Windows reports HDR off for the display this window is on. You can still choose HDR, but it "
-                     "will look like SDR until \"Use HDR\" is turned on for this display in Settings > System > Display.");
-                break;
-            case hdr::Note::None: break;
-            }
-#else
-            if (!display) note("Enable HDR in your compositor for the display containing this window.");
-            else if (!formatOk) note("This Vulkan surface supports neither scRGB nor HDR10 PQ output.");
-#endif
-        }
-        if (hdr::enabled.load() && hdr::format.load() != 0 &&
-            ((hdr::format.load() == 1 && hdr::pqOutput.load()) || (hdr::format.load() == 2 && !hdr::pqOutput.load())))
-            note(hdr::pqOutput.load() ? "scRGB is unavailable on this surface. Using HDR10 (PQ)."
-                                      : "HDR10 (PQ) is unavailable on this surface. Using scRGB.");
-        ImGui::BeginDisabled(!hdr::enabled.load());
-        ImGui::TextUnformatted("SDR curve");
-        int curve = hdr::sdrCurve.load();
-        static const char* const curves[] = {"Gamma 2.2", "Gamma 2.4", "sRGB"};
-        for (int i = 0; i < 3; i++) {
-            if (i) ImGui::SameLine();
-            if (radio(curves[i], curve == i))
-                post_changed([i] { settings::apply("hdrSdrCurve", std::to_string(i)); });
-        }
-        help("How the game's picture is turned into HDR. Gamma 2.2 matches most monitors in SDR; try 2.4 for a darker, TV-like look; sRGB is the old setting.");
-        ImGui::TextUnformatted("HDR format");
-        int format = hdr::format.load();
-        static const char* const formats[] = {"Auto", "scRGB", "HDR10"};
-        for (int i = 0; i < 3; i++) {
-            if (i) ImGui::SameLine();
-            if (radio(formats[i], format == i))
-                post_changed([i] { settings::apply("hdrFormat", std::to_string(i)); });
-        }
-        help("Which HDR signal is sent to the display. Auto uses scRGB when the surface offers it, and HDR10 otherwise.");
-        auto slider = [](const char* label, const char* key, std::atomic<float>& setting, float lo, float hi, const char* fmt) {
-            float value = setting.load();
-            ImGui::SetNextItemWidth(260);
-            if (ImGui::SliderFloat(label, &value, lo, hi, fmt, ImGuiSliderFlags_AlwaysClamp)) {
-                post_changed([value, key] { settings::apply(key, std::to_string(value)); });
-            }
-        };
-        slider("Paper white", "hdrPaperWhite", hdr::paperWhite, 80, 500, "%.0f nits");
-        help("Brightness of normal whites, including the HUD. 80 nits is the scRGB reference white. See docs/features/hdr.md.");
-        bool autoPeak = hdr::peakAuto.load();
-        if (check("Automatic peak brightness", autoPeak, &v))
-            post_changed([v] { settings::apply("hdrPeakAuto", v ? "1" : "0"); });
-        help("Uses the peak reported by your display. Turn it off to set Peak brightness yourself. Your manual value is kept.");
-        if (autoPeak) {
-            ImGui::Text("Peak brightness: %.0f nits", hdr::parameters().peak);
-            if (!hdr::valid_automatic_peak(hdr::paperWhite.load(), hdr::headroom.load()))
-#ifdef _WIN32
-                note("The display reports no peak brightness above the Windows SDR content brightness. Auto uses "
-                     "1025 nits; disable Auto to set Peak manually.");
-#else
-                note("HDR headroom is unavailable. Auto uses 1025 nits; disable Auto to set Peak manually.");
-#endif
-        } else {
-            slider("Peak brightness", "hdrPeak", hdr::peak, 200, 4000, "%.0f nits");
-            help("The brightest the game can go. Only used with Automatic peak brightness off.");
-        }
-        slider("Exposure", "hdrExposure", hdr::exposure, -3, 3, "%+.2f EV");
-        help("Makes the whole picture brighter or darker. Keep it at 0 to match SDR.");
-        slider("Highlight expansion", "hdrHighlights", hdr::highlights, 0, 1, "%.2f");
-        help("This controls the HDR effect. At 0, HDR aims to match SDR. Higher values brighten highlights beyond normal white.");
-        slider("Settings menu brightness", "hdrMenuWhite", hdr::menuWhite, 80, 500, "%.0f nits");
-        help("Brightness of this settings menu only. It does not change the game's picture.");
-        ImGui::EndDisabled();
-    }
-#endif
-    heading("Presentation (Vulkan)");
-#ifdef NSMBU_HAS_VULKAN
     {
-        const bool vk = render::vulkan(), env = gfxvk::present_mode_from_env();
+        const host_graphics::HdrView hdr = host_graphics::hdr();
+        if (hdr.feature && render::vulkan()) {
+            heading("HDR output");
+            note("HDR expands the game's SDR picture; it cannot recover clipped lighting. Highlight expansion controls the HDR effect. For an SDR comparison, use Gamma 2.2, exposure 0 and highlight expansion 0. SDR screenshots remain SDR.");
+            if (radio("SDR", !hdr.chosen))
+                post_changed([] { settings::apply("hdrEnabled", "0"); });
+            ImGui::SameLine();
+            if (radio("HDR", hdr.chosen, hdr.selectable))
+                post_changed([] { settings::apply("hdrEnabled", "1"); });
+            if (hdr.wayland_restart)
+                note("The game is running through XWayland, which has no HDR. Choose HDR and restart the game to use Wayland.");
+            else {
+                if (hdr.fell_back) note("HDR is unavailable on this display. Using SDR output.");
+#ifdef _WIN32
+                switch (hdr.note) {
+                case host_graphics::HdrNote::NoFormat:
+                    note("Your GPU driver offers neither scRGB nor HDR10 output for this window, so HDR can't be chosen.");
+                    break;
+                case host_graphics::HdrNote::DisplayOff:
+                    warn("Windows reports HDR off for the display this window is on. You can still choose HDR, but it "
+                         "will look like SDR until \"Use HDR\" is turned on for this display in Settings > System > Display.");
+                    break;
+                case host_graphics::HdrNote::None: break;
+                }
+#else
+                if (!hdr.display_enabled) note("Enable HDR in your compositor for the display containing this window.");
+                else if (!hdr.format_supported) note("This Vulkan surface supports neither scRGB nor HDR10 PQ output.");
+#endif
+            }
+            if (hdr.enabled && hdr.format != 0 &&
+                ((hdr.format == 1 && hdr.pq_output) || (hdr.format == 2 && !hdr.pq_output)))
+                note(hdr.pq_output ? "scRGB is unavailable on this surface. Using HDR10 (PQ)."
+                                   : "HDR10 (PQ) is unavailable on this surface. Using scRGB.");
+            ImGui::BeginDisabled(!hdr.enabled);
+            ImGui::TextUnformatted("SDR curve");
+            static const char* const curves[] = {"Gamma 2.2", "Gamma 2.4", "sRGB"};
+            for (int i = 0; i < 3; i++) {
+                if (i) ImGui::SameLine();
+                if (radio(curves[i], hdr.sdr_curve == i))
+                    post_changed([i] { settings::apply("hdrSdrCurve", std::to_string(i)); });
+            }
+            help("How the game's picture is turned into HDR. Gamma 2.2 matches most monitors in SDR; try 2.4 for a darker, TV-like look; sRGB is the old setting.");
+            ImGui::TextUnformatted("HDR format");
+            static const char* const formats[] = {"Auto", "scRGB", "HDR10"};
+            for (int i = 0; i < 3; i++) {
+                if (i) ImGui::SameLine();
+                if (radio(formats[i], hdr.format == i))
+                    post_changed([i] { settings::apply("hdrFormat", std::to_string(i)); });
+            }
+            help("Which HDR signal is sent to the display. Auto uses scRGB when the surface offers it, and HDR10 otherwise.");
+            auto slider = [](const char* label, const char* key, float value, float lo, float hi, const char* fmt) {
+                ImGui::SetNextItemWidth(260);
+                if (ImGui::SliderFloat(label, &value, lo, hi, fmt, ImGuiSliderFlags_AlwaysClamp)) {
+                    post_changed([value, key] { settings::apply(key, std::to_string(value)); });
+                }
+            };
+            slider("Paper white", "hdrPaperWhite", hdr.paper_white, 80, 500, "%.0f nits");
+            help("Brightness of normal whites, including the HUD. 80 nits is the scRGB reference white. See docs/features/hdr.md.");
+            if (check("Automatic peak brightness", hdr.peak_auto, &v))
+                post_changed([v] { settings::apply("hdrPeakAuto", v ? "1" : "0"); });
+            help("Uses the peak reported by your display. Turn it off to set Peak brightness yourself. Your manual value is kept.");
+            if (hdr.peak_auto) {
+                ImGui::Text("Peak brightness: %.0f nits", hdr.automatic_peak);
+                if (!hdr.automatic_peak_valid)
+#ifdef _WIN32
+                    note("The display reports no peak brightness above the Windows SDR content brightness. Auto uses "
+                         "1025 nits; disable Auto to set Peak manually.");
+#else
+                    note("HDR headroom is unavailable. Auto uses 1025 nits; disable Auto to set Peak manually.");
+#endif
+            } else {
+                slider("Peak brightness", "hdrPeak", hdr.peak, 200, 4000, "%.0f nits");
+                help("The brightest the game can go. Only used with Automatic peak brightness off.");
+            }
+            slider("Exposure", "hdrExposure", hdr.exposure, -3, 3, "%+.2f EV");
+            help("Makes the whole picture brighter or darker. Keep it at 0 to match SDR.");
+            slider("Highlight expansion", "hdrHighlights", hdr.highlights, 0, 1, "%.2f");
+            help("This controls the HDR effect. At 0, HDR aims to match SDR. Higher values brighten highlights beyond normal white.");
+            slider("Settings menu brightness", "hdrMenuWhite", hdr.menu_white, 80, 500, "%.0f nits");
+            help("Brightness of this settings menu only. It does not change the game's picture.");
+            ImGui::EndDisabled();
+        }
+    }
+    heading("Presentation (Vulkan)");
+    if (host_graphics::present_compiled()) {
+        const bool vk = render::vulkan(), env = host_graphics::present_mode_from_env();
         static const char* const names[] = {"Vsync (smooth)", "Low latency", "Off (may tear)"};
         static const char* const tips[] = {"FIFO: every frame waits for the display's refresh; no tearing",
                                            "MAILBOX: the newest finished frame is shown at the next refresh; no tearing, less delay",
                                            "IMMEDIATE: frames are shown at once; lowest delay, may tear"};
 
-        const int in_use = gfxvk::present_mode_offered(gfxvk::present_mode()) ? gfxvk::present_mode() : gfxvk::kPresentFifo;
-        for (int i = 0; i < gfxvk::kPresentModes; i++) {
+        const int in_use = host_graphics::present_mode_offered(host_graphics::present_mode()) ? host_graphics::present_mode()
+                                                                                             : host_graphics::kPresentFifo;
+        for (int i = 0; i < host_graphics::kPresentModes; i++) {
             if (i) ImGui::SameLine();
-            const bool offered = gfxvk::present_mode_offered(i);
-            if (radio(names[i], in_use == i, vk && !env && offered)) post_changed([i] { gfxvk::set_present_mode(i); });
+            const bool offered = host_graphics::present_mode_offered(i);
+            if (radio(names[i], in_use == i, vk && !env && offered))
+                post_changed([i] { host_graphics::set_present_mode(i); });
             if (vk && !offered) help("not offered by this driver");
             else help(tips[i]);
         }
@@ -1167,62 +1156,57 @@ void tab_graphics() {
         else if (env) note("NSMBU_VK_PRESENT_MODE=%s is set for this start and takes precedence.", env::VK_PRESENT_MODE());
         else {
             std::string missing;
-            for (int i = 1; i < gfxvk::kPresentModes; i++)
-                if (!gfxvk::present_mode_offered(i)) missing += std::string(missing.empty() ? "" : ", ") + names[i];
+            for (int i = 1; i < host_graphics::kPresentModes; i++)
+                if (!host_graphics::present_mode_offered(i)) missing += std::string(missing.empty() ? "" : ", ") + names[i];
             if (!missing.empty()) note("Not offered by this driver: %s.", missing.c_str());
         }
+    } else {
+        ImGui::BeginDisabled();
+        radio("Vsync (smooth)", true);
+        ImGui::EndDisabled();
+        note("This build has no Vulkan renderer.");
     }
-#else
-    ImGui::BeginDisabled();
-    radio("Vsync (smooth)", true);
-    ImGui::EndDisabled();
-    note("This build has no Vulkan renderer.");
-#endif
-#ifdef NSMBU_HAS_VULKAN
-    if (render::vulkan() && !gfxvk::device_inventory.empty()) {
-        heading("Graphics card (next start)");
-        const bool env = env::VK_GPU() != nullptr;
-        const std::string saved = gfxvk::device_setting();
-        const bool dedicated = saved.empty() || saved == "dedicated" || saved == "discrete";
-        bool haveDiscrete = false, haveIntegrated = false;
-        for (const auto& gpu : gfxvk::device_inventory) {
-            if (!gpu.usable()) continue;
-            if (gpu.kind == gfxvk::kGpuDiscrete) haveDiscrete = true;
-            if (gpu.kind == gfxvk::kGpuIntegrated) haveIntegrated = true;
-        }
-        auto choose = [](const std::string& value) {
-            gfxvk::set_device_setting(value);
-            hostui::set("gpu", value.empty() ? "dedicated" : value);
-        };
-        if (radio("Prefer dedicated", dedicated, !env)) post_changed([choose] { choose(""); });
-        ImGui::SameLine();
-        if (radio("Prefer integrated", saved == "integrated", !env)) post_changed([choose] { choose("integrated"); });
-        for (size_t i = 0; i < gfxvk::device_inventory.size(); i++) {
-            const auto& gpu = gfxvk::device_inventory[i];
-            ImGui::PushID(int(i));
-            const std::string label = gpu.name + " (" + gfxvk::gpu_kind_name(gpu.kind) + ")";
-            if (radio(label.c_str(), saved == gpu.identity, !env && gpu.usable())) {
-                const std::string identity = gpu.identity;
-                post_changed([choose, identity] { choose(identity); });
+    {
+        const auto inventory = host_graphics::gpus();
+        if (render::vulkan() && !inventory.empty()) {
+            heading("Graphics card (next start)");
+            const bool env = env::VK_GPU() != nullptr;
+            const std::string saved = host_graphics::gpu_setting();
+            const bool dedicated = saved.empty() || saved == "dedicated" || saved == "discrete";
+            auto choose = [](const std::string& value) {
+                host_graphics::set_gpu_setting(value);
+                hostui::set("gpu", value.empty() ? "dedicated" : value);
+            };
+            if (radio("Prefer dedicated", dedicated, !env)) post_changed([choose] { choose(""); });
+            ImGui::SameLine();
+            if (radio("Prefer integrated", saved == "integrated", !env)) post_changed([choose] { choose("integrated"); });
+            for (size_t i = 0; i < inventory.size(); i++) {
+                const auto& gpu = inventory[i];
+                ImGui::PushID(int(i));
+                const std::string label = gpu.name + " (" + host_graphics::gpu_kind_name(gpu.kind) + ")";
+                if (radio(label.c_str(), saved == gpu.identity, !env && gpu.usable())) {
+                    const std::string identity = gpu.identity;
+                    post_changed([choose, identity] { choose(identity); });
+                }
+                if (!gpu.usable()) note("%s", gpu.unavailable.c_str());
+                ImGui::PopID();
             }
-            if (!gpu.usable()) note("%s", gpu.unavailable.c_str());
-            ImGui::PopID();
-        }
-        note("This start uses %s. A different choice applies the next time the game starts.",
-             gfxvk::active_gpu_name.c_str());
-        if (env) note("NSMBU_VK_GPU=%s is set for this start and takes precedence.", env::VK_GPU());
+            note("This start uses %s. A different choice applies the next time the game starts.",
+                 host_graphics::active_gpu_name().c_str());
+            if (env) note("NSMBU_VK_GPU=%s is set for this start and takes precedence.", env::VK_GPU());
 #ifndef _WIN32
-        else if (gfxvk::gpu_restart_pending(saved, gfxvk::active_gpu_identity, gfxvk::active_gpu_kind, haveDiscrete, haveIntegrated)) {
-            note("Progress since your last save is lost if you restart now.");
-            if (ov_button("Restart now##gpu")) hostui::post([] { render::restart(); });
+            else if (host_graphics::gpu_restart_pending()) {
+                note("Progress since your last save is lost if you restart now.");
+                if (ov_button("Restart now##gpu")) hostui::post([] { render::restart(); });
+            }
+#endif
+            const std::string fallback = host_graphics::gpu_fallback();
+            if (!fallback.empty()) note("%s", fallback.c_str());
+            help("Prefer dedicated uses a separate graphics card when one can draw the game windows.\n"
+                 "Prefer integrated keeps the GPU built into the processor.\n"
+                 "A listed card is used on the next start when it is still available.");
         }
-#endif
-        if (!gfxvk::gpu_fallback.empty()) note("%s", gfxvk::gpu_fallback.c_str());
-        help("Prefer dedicated uses a separate graphics card when one can draw the game windows.\n"
-             "Prefer integrated keeps the GPU built into the processor.\n"
-             "A listed card is used on the next start when it is still available.");
     }
-#endif
 }
 
 void tab_audio() {
@@ -3491,20 +3475,19 @@ ImDrawData* frame(float pw, float ph, void (*renderer_init)()) {
             }
         }
     }
-#ifdef NSMBU_HAS_VULKAN
-
-    static const char* tpm = env::TEST_PRESENT_MODE();
-    if (tpm) {
-        const char* at = strchr(tpm, '@');
-        if (render::frame_count() + 1 >= (at ? strtoull(at + 1, nullptr, 10) : 1)) {
-            std::string m(tpm, at ? at - tpm : strlen(tpm));
-            int mode = m == "mailbox" ? gfxvk::kPresentMailbox : m == "immediate" ? gfxvk::kPresentImmediate : gfxvk::kPresentFifo;
-            LOG("[overlay] test: presentation %s", m.c_str());
-            post_changed([mode] { gfxvk::set_present_mode(mode); });
-            tpm = nullptr;
+    if (host_graphics::present_compiled()) {
+        static const char* tpm = env::TEST_PRESENT_MODE();
+        if (tpm) {
+            const char* at = strchr(tpm, '@');
+            if (render::frame_count() + 1 >= (at ? strtoull(at + 1, nullptr, 10) : 1)) {
+                std::string m(tpm, at ? at - tpm : strlen(tpm));
+                int mode = host_graphics::present_mode_from_name(m);
+                LOG("[overlay] test: presentation %s", m.c_str());
+                post_changed([mode] { host_graphics::set_present_mode(mode); });
+                tpm = nullptr;
+            }
         }
     }
-#endif
     const double t = now_s();
     static uint64_t prev_logic_steps = 0;
     const uint64_t logic_steps = interp::logic_steps();
