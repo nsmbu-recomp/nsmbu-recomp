@@ -21,6 +21,7 @@ A moved enemy stays on the platform you placed it on.
 A hot reload of a level saved from Pyamoto no longer crashes.
 On a desktop with display scaling, the window draws at the screen pixel size, so the picture and Settings stay sharp.
 The TV window starts at the same size each time, including when Internal resolution changes.
+A script can change Internal resolution while the game is running.
 
 ### New
 
@@ -53,6 +54,10 @@ The TV window starts at the same size each time, including when Internal resolut
   **Reload** leaves the live course, plays the world-map transition, and enters that pack again.
 
 ### Changed
+
+- **Script internal resolution.**
+  A script `setting` write of `resScale` used to save the value and leave the live picture at the old scale.
+  That write now changes Internal resolution while the game is running.
 
 - **Mods tab.**
   The Mods tab lists **Level files**, **Game files**, or **Graphics pack**.

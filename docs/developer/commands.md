@@ -88,8 +88,9 @@ nsmbu.setting("noclip", True)
 
 Keys match the `settings.ini` names (`cheatsEnabled`, `noclip`, `superStar`, `infiniteTime`, and the rest).
 Bools become `"1"` or `"0"`.
+`nsmbu.setting("resScale", 2)` changes the live internal resolution.
 `nsmbu.boot_settings(**keys)` merges keys into that file before `nsmbu.open`.
-Use it for boot-only keys such as `resScale`.
+Use it when a key must be in the file before launch, such as `drcMode`.
 `nsmbu.clear_boot_cheats()` writes `noclip=0` and `superStar=0` before the next launch.
 `nsmbu.fly_cheats()` turns on cheats, Noclip, and Infinite time after Mario is standing.
 

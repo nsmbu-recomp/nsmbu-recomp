@@ -16,6 +16,7 @@
 #include "input/input_map.h"
 #include "../../overlay/hostui.h"
 #include "../../overlay/overlay.h"
+#include "../../overlay/settings.h"
 #include "crash/crashrec.h"
 #include "gfx/aspect.h"
 #include "gfx/renderer.h"
@@ -117,11 +118,11 @@ static void load_prefs() {
     g_prefs_loaded = true;
     if (!g_prefs) return;
     auto saved = [&](NSString* key, std::initializer_list<env::Var> vars) { return !env_set(vars) && pref(key) != nil; };
-    if (saved(@"resScale", {env::RES_SCALE})) set_res([pref(@"resScale") floatValue]);
-    if (saved(@"aniso", {env::ANISO})) render::set_aniso([pref(@"aniso") boolValue]);
-    if (saved(@"fxaa", {env::FXAA})) render::set_fxaa([pref(@"fxaa") boolValue]);
-    if (saved(@"sharpen", {env::SHARPEN})) render::set_sharpen([pref(@"sharpen") floatValue]);
-    if (saved(@"vibrance", {env::VIBRANCE})) render::set_vibrance([pref(@"vibrance") floatValue]);
+    if (saved(@"resScale", {env::RES_SCALE})) settings::apply_saved("resScale");
+    if (saved(@"aniso", {env::ANISO})) settings::apply_saved("aniso");
+    if (saved(@"fxaa", {env::FXAA})) settings::apply_saved("fxaa");
+    if (saved(@"sharpen", {env::SHARPEN})) settings::apply_saved("sharpen");
+    if (saved(@"vibrance", {env::VIBRANCE})) settings::apply_saved("vibrance");
 
     if (saved(@"interpFps", {env::INTERP_FPS})) interp::set_fps([pref(@"interpFps") intValue]);
     if (saved(@"fps60", {env::INTERP, env::INTERP_FPS})) interp::set_mode([pref(@"fps60") intValue]);

@@ -40,6 +40,7 @@
 #include "mods/sdk/nsmbu.h"
 #include "overlay/hostui.h"
 #include "overlay/overlay.h"
+#include "overlay/settings.h"
 #include "core/runtime.h"
 
 namespace scripting_ctl {
@@ -197,25 +198,7 @@ std::string setting_value_text(const mods::json::Value& v, std::string& err) {
 }
 
 void apply_script_setting(const std::string& key, const std::string& text) {
-    hostui::set(key.c_str(), text);
-    if (key == "cheatsEnabled") {
-        cheats::set_enabled(text != "0");
-    } else if (key == "infiniteLives") {
-        cheats::set_infinite_lives(text == "1");
-    } else if (key == "infiniteTime") {
-        cheats::set_infinite_time(text == "1");
-    } else if (key == "rapidFire") {
-        cheats::set_rapid_fire(text == "1");
-    } else if (key == "superStar") {
-        cheats::set_super_star(text == "1");
-    } else if (key == "invincibility") {
-        cheats::set_invincibility(text == "1");
-    } else if (key == "invincible") {
-        hostui::set("superStar", text);
-        cheats::set_super_star(text == "1");
-    } else if (key == "noclip") {
-        cheats::set_noclip(text == "1");
-    }
+    settings::apply(key.c_str(), text);
 }
 
 int request_frames(const mods::json::Value& req, int fallback) {

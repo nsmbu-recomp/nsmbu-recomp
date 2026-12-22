@@ -241,8 +241,9 @@ nsmbu.close()
 
 `nsmbu.settings` / `nsmbu.setting` write `settings.ini` keys and apply live cheats without opening Settings.
 Use the overlay only for one-shot controls such as **Yoshi by player 1**.
+`nsmbu.setting("resScale", 2)` changes the live internal resolution.
 `nsmbu.boot_settings(**keys)` merges keys into that session `settings.ini` before `nsmbu.open`.
-Boot-only keys such as `resScale` and `drcMode` must be in the file before launch.
+Boot-only keys such as `drcMode` must be in the file before launch.
 `nsmbu.clear_boot_cheats()` writes `noclip=0` and `superStar=0` so the next launch can spawn Mario.
 `nsmbu.fly_cheats()` turns on cheats, Noclip, and Infinite time, and leaves Super Star off.
 `nsmbu.reach_map()` opens or attaches, then presses A through the menus until the world map has a node name.

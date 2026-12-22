@@ -10,6 +10,7 @@
 #include "input/input.h"
 #include "hooks/interp.h"
 #include "overlay/hostui.h"
+#include "overlay/settings.h"
 #include "gfx/hdr.h"
 #include "platform/host.h"
 #include "platform/perf_hint.h"
@@ -489,25 +490,25 @@ void load_saved_options() {
     }
     auto saved = [&](const char* key, std::initializer_list<env::Var> vars) { return !env_set(vars) && v.count(key); };
     auto num = [&](const char* key) { return atof(v[key].c_str()); };
-    if (saved("resScale", {env::RES_SCALE})) gfxvk::set_res_scale((float)num("resScale"));
-    if (saved("aniso", {env::ANISO})) gfxvk::set_aniso(num("aniso") != 0);
-    if (saved("fxaa", {env::FXAA})) gfxvk::set_fxaa(num("fxaa") != 0);
-    if (saved("sharpen", {env::SHARPEN})) render::set_sharpen((float)num("sharpen"));
-    if (saved("vibrance", {env::VIBRANCE})) render::set_vibrance((float)num("vibrance"));
+    if (saved("resScale", {env::RES_SCALE})) settings::apply_live("resScale", v["resScale"]);
+    if (saved("aniso", {env::ANISO})) settings::apply_live("aniso", v["aniso"]);
+    if (saved("fxaa", {env::FXAA})) settings::apply_live("fxaa", v["fxaa"]);
+    if (saved("sharpen", {env::SHARPEN})) settings::apply_live("sharpen", v["sharpen"]);
+    if (saved("vibrance", {env::VIBRANCE})) settings::apply_live("vibrance", v["vibrance"]);
 #ifdef NSMBU_HDR_OUTPUT
-    if (v.count("hdrEnabled")) hdr::enabled = v["hdrEnabled"] == "1";
+    if (v.count("hdrEnabled")) settings::apply_live("hdrEnabled", v["hdrEnabled"]);
     hdr::sdrCurve = 0;
     hdr::format = 0;
-    if (v.count("hdrSdrCurve")) hdr::sdrCurve = hdr::setting(v["hdrSdrCurve"]);
-    if (v.count("hdrFormat")) hdr::format = hdr::setting(v["hdrFormat"]);
-    if (v.count("hdrPaperWhite")) hdr::set(hdr::paperWhite, (float)num("hdrPaperWhite"), 80, 500);
+    if (v.count("hdrSdrCurve")) settings::apply_live("hdrSdrCurve", v["hdrSdrCurve"]);
+    if (v.count("hdrFormat")) settings::apply_live("hdrFormat", v["hdrFormat"]);
+    if (v.count("hdrPaperWhite")) settings::apply_live("hdrPaperWhite", v["hdrPaperWhite"]);
     const bool hasPeak = v.count("hdrPeak");
-    if (hasPeak) hdr::set(hdr::peak, (float)num("hdrPeak"), 200, 4000);
+    if (hasPeak) settings::apply_live("hdrPeak", v["hdrPeak"]);
     const bool hasPeakMode = v.count("hdrPeakAuto");
     hdr::peakAuto = hdr::automatic_peak_setting(hasPeakMode, hasPeakMode ? v["hdrPeakAuto"] : "", hasPeak);
-    if (v.count("hdrExposure")) hdr::set(hdr::exposure, (float)num("hdrExposure"), -3, 3);
-    if (v.count("hdrHighlights")) hdr::set(hdr::highlights, (float)num("hdrHighlights"), 0, 1);
-    if (v.count("hdrMenuWhite")) hdr::set(hdr::menuWhite, (float)num("hdrMenuWhite"), 80, 500);
+    if (v.count("hdrExposure")) settings::apply_live("hdrExposure", v["hdrExposure"]);
+    if (v.count("hdrHighlights")) settings::apply_live("hdrHighlights", v["hdrHighlights"]);
+    if (v.count("hdrMenuWhite")) settings::apply_live("hdrMenuWhite", v["hdrMenuWhite"]);
 #endif
     if (saved("fpsCustom", {env::INTERP_FPS}) && num("fpsCustom") != 0 && v.count("interpFps"))
         interp::set_custom_fps((int)num("interpFps"));

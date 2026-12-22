@@ -30,6 +30,7 @@
 #include "imgui_internal.h"
 #endif
 #include "hostui.h"
+#include "settings.h"
 #include "flow_layout.h"
 #include "controller_shortcuts.h"
 #include "text_entry.h"
@@ -1030,29 +1031,30 @@ void tab_graphics() {
     for (size_t i = 0; i < gfx::res_preset_count(); i++) {
         if (i) ImGui::SameLine();
         const float s = gfx::kResPresets[i].scale;
-        if (radio(gfx::kResPresets[i].label, std::fabs(cur - s) < 0.01f)) post_changed([s] { hostui::set_res_scale(s); });
+        if (radio(gfx::kResPresets[i].label, std::fabs(cur - s) < 0.01f))
+            post_changed([s] { settings::apply("resScale", std::to_string(s)); });
     }
     note("720p is the Wii U picture. Lower options draw fewer pixels and are scaled up to the window.");
 
     heading("Effects");
     bool v;
     if (check("16x anisotropic filtering", render::aniso(), &v, render::feature_available(render::kFeatureAniso)))
-        post_changed([v] { render::set_aniso(v); });
+        post_changed([v] { settings::apply("aniso", v ? "1" : "0"); });
     ImGui::SameLine(0, 30);
     if (check("Edge smoothing (FXAA)", render::fxaa(), &v, render::feature_available(render::kFeatureFXAA)))
-        post_changed([v] { render::set_fxaa(v); });
+        post_changed([v] { settings::apply("fxaa", v ? "1" : "0"); });
     {
         float sharp = render::sharpen() * 100.0f;
         ImGui::SetNextItemWidth(260);
         if (ImGui::SliderFloat("Sharpening", &sharp, 0.0f, 100.0f, "%.0f%%", ImGuiSliderFlags_AlwaysClamp))
-            post_changed([sharp] { render::set_sharpen(sharp / 100.0f); });
+            post_changed([sharp] { settings::apply("sharpen", std::to_string(sharp / 100.0f)); });
         help("Sharpens the 3D picture before the HUD. 0% leaves that picture as it is.");
         float colour = render::vibrance() * 100.0f;
         ImGui::SetNextItemWidth(260);
         if (ImGui::SliderFloat("Colour", &colour, 0.0f, 200.0f, "%.0f%%", ImGuiSliderFlags_AlwaysClamp))
-            post_changed([colour] { render::set_vibrance(colour / 100.0f); });
+            post_changed([colour] { settings::apply("vibrance", std::to_string(colour / 100.0f)); });
         ImGui::SameLine();
-        if (ImGui::Button("Vivid")) post_changed([] { render::set_vibrance(post_color::kVivid); });
+        if (ImGui::Button("Vivid")) post_changed([] { settings::apply("vibrance", std::to_string(post_color::kVivid)); });
         help("100% is the original colour. Vivid is 130%. 0% is grey. The HUD stays as drawn.");
     }
 #if defined(NSMBU_HAS_VULKAN) && defined(NSMBU_HDR_OUTPUT)
@@ -1062,11 +1064,11 @@ void tab_graphics() {
         const bool restart = hdr::waylandAfterRestart.load();
         const bool chosen = hdr::enabled.load() || (restart && hdr::fellBackToSdr.load());
         if (radio("SDR", !chosen))
-            post_changed([] { hdr::enabled = false; hdr::fellBackToSdr = false; hostui::set("hdrEnabled", "0"); });
+            post_changed([] { settings::apply("hdrEnabled", "0"); });
         ImGui::SameLine();
         const bool display = hdr::displayEnabled.load(), formatOk = hdr::formatSupported.load();
         if (radio("HDR", chosen, restart || hdr::selectable(hdr::kWindowsHost, display, formatOk)))
-            post_changed([] { hdr::enabled = true; hdr::fellBackToSdr = false; hostui::set("hdrEnabled", "1"); });
+            post_changed([] { settings::apply("hdrEnabled", "1"); });
         if (restart)
             note("The game is running through XWayland, which has no HDR. Choose HDR and restart the game to use Wayland.");
         else {
@@ -1098,7 +1100,7 @@ void tab_graphics() {
         for (int i = 0; i < 3; i++) {
             if (i) ImGui::SameLine();
             if (radio(curves[i], curve == i))
-                post_changed([i] { hdr::sdrCurve = i; hostui::set("hdrSdrCurve", std::to_string(i)); });
+                post_changed([i] { settings::apply("hdrSdrCurve", std::to_string(i)); });
         }
         help("How the game's picture is turned into HDR. Gamma 2.2 matches most monitors in SDR; try 2.4 for a darker, TV-like look; sRGB is the old setting.");
         ImGui::TextUnformatted("HDR format");
@@ -1107,22 +1109,21 @@ void tab_graphics() {
         for (int i = 0; i < 3; i++) {
             if (i) ImGui::SameLine();
             if (radio(formats[i], format == i))
-                post_changed([i] { hdr::format = i; hostui::set("hdrFormat", std::to_string(i)); });
+                post_changed([i] { settings::apply("hdrFormat", std::to_string(i)); });
         }
         help("Which HDR signal is sent to the display. Auto uses scRGB when the surface offers it, and HDR10 otherwise.");
         auto slider = [](const char* label, const char* key, std::atomic<float>& setting, float lo, float hi, const char* fmt) {
             float value = setting.load();
             ImGui::SetNextItemWidth(260);
             if (ImGui::SliderFloat(label, &value, lo, hi, fmt, ImGuiSliderFlags_AlwaysClamp)) {
-                auto* dst = &setting;
-                post_changed([dst, value, lo, hi, key] { hdr::set(*dst, value, lo, hi); hostui::set(key, std::to_string(value)); });
+                post_changed([value, key] { settings::apply(key, std::to_string(value)); });
             }
         };
         slider("Paper white", "hdrPaperWhite", hdr::paperWhite, 80, 500, "%.0f nits");
         help("Brightness of normal whites, including the HUD. 80 nits is the scRGB reference white. See docs/features/hdr.md.");
         bool autoPeak = hdr::peakAuto.load();
         if (check("Automatic peak brightness", autoPeak, &v))
-            post_changed([v] { hdr::peakAuto = v; hostui::set("hdrPeakAuto", v ? "1" : "0"); });
+            post_changed([v] { settings::apply("hdrPeakAuto", v ? "1" : "0"); });
         help("Uses the peak reported by your display. Turn it off to set Peak brightness yourself. Your manual value is kept.");
         if (autoPeak) {
             ImGui::Text("Peak brightness: %.0f nits", hdr::parameters().peak);
@@ -1648,14 +1649,12 @@ void tab_cheats() {
     bool v = false;
     heading("Cheats");
     if (check("Enable cheats", cheats::enabled(), &v)) {
-        cheats::set_enabled(v);
-        hostui::post([v] { hostui::set("cheatsEnabled", v ? "1" : "0"); });
+        settings::apply("cheatsEnabled", v ? "1" : "0");
     }
     help("Turn off to stop every cheat and gray out the controls below.");
     const bool on = cheats::enabled();
     if (check("Infinite lives", cheats::infinite_lives(), &v, on)) {
-        cheats::set_infinite_lives(v);
-        hostui::post([v] { hostui::set("infiniteLives", v ? "1" : "0"); });
+        settings::apply("infiniteLives", v ? "1" : "0");
     }
     help("Keeps Mario at 99 lives.");
     ImGui::SameLine();
@@ -1673,8 +1672,7 @@ void tab_cheats() {
     if (ov_button("-10")) cheats::add_lives(-10);
     ImGui::EndDisabled();
     if (check("Infinite time", cheats::infinite_time(), &v, on)) {
-        cheats::set_infinite_time(v);
-        hostui::post([v] { hostui::set("infiniteTime", v ? "1" : "0"); });
+        settings::apply("infiniteTime", v ? "1" : "0");
     }
     help("Stops the course timer at the current value.");
     ImGui::SameLine();
@@ -1702,23 +1700,19 @@ void tab_cheats() {
     if (ov_button("-10##coins")) cheats::add_coins(-10);
     ImGui::EndDisabled();
     if (check("Rapid fireballs", cheats::rapid_fire(), &v, on)) {
-        cheats::set_rapid_fire(v);
-        hostui::post([v] { hostui::set("rapidFire", v ? "1" : "0"); });
+        settings::apply("rapidFire", v ? "1" : "0");
     }
     help("Removes the cooldown and on-screen fireball cap.");
     if (check("Super Star", cheats::super_star(), &v, on)) {
-        cheats::set_super_star(v);
-        hostui::post([v] { hostui::set("superStar", v ? "1" : "0"); });
+        settings::apply("superStar", v ? "1" : "0");
     }
     help("Gives Mario invincibility, star music, and the rainbow effect. Turn off to end it.");
     if (check("Invincible", cheats::invincibility(), &v, on)) {
-        cheats::set_invincibility(v);
-        hostui::post([v] { hostui::set("invincibility", v ? "1" : "0"); });
+        settings::apply("invincibility", v ? "1" : "0");
     }
     help("No damage and pits do not kill. Normal movement and collision. No star music and no rainbow.");
     if (check("Noclip", cheats::noclip(), &v, on)) {
-        cheats::set_noclip(v);
-        hostui::post([v] { hostui::set("noclip", v ? "1" : "0"); });
+        settings::apply("noclip", v ? "1" : "0");
     }
     help("Turns off gravity and collision. Hits and pits do not kill. Up and down float. Left and right move.");
 
@@ -3466,14 +3460,14 @@ ImDrawData* frame(float pw, float ph, void (*renderer_init)()) {
         if (!env::COLLISION_VIEWER.present() && hostui::get("collisionViewer", v))
             collision_wireframe::set_enabled(v == "1");
         if (hostui::get("mapMenuSettings", v)) map_menu::set_enabled(v == "1");
-        if (hostui::get("cheatsEnabled", v)) cheats::set_enabled(v != "0");
-        if (hostui::get("infiniteLives", v)) cheats::set_infinite_lives(v == "1");
-        if (hostui::get("infiniteTime", v)) cheats::set_infinite_time(v == "1");
-        if (hostui::get("rapidFire", v)) cheats::set_rapid_fire(v == "1");
+        settings::apply_saved("cheatsEnabled");
+        settings::apply_saved("infiniteLives");
+        settings::apply_saved("infiniteTime");
+        settings::apply_saved("rapidFire");
         if (!hostui::get("superStar", v) && hostui::get("invincible", v)) hostui::set("superStar", v);
-        if (hostui::get("superStar", v)) cheats::set_super_star(v == "1");
-        if (hostui::get("invincibility", v)) cheats::set_invincibility(v == "1");
-        if (hostui::get("noclip", v)) cheats::set_noclip(v == "1");
+        settings::apply_saved("superStar");
+        settings::apply_saved("invincibility");
+        settings::apply_saved("noclip");
 
         if (!rumble::env_override() && hostui::get("rumble", v)) rumble::set_enabled(v != "0");
 #ifdef __ANDROID__
