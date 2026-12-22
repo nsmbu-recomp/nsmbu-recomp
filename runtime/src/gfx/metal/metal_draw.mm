@@ -9,7 +9,8 @@
 extern "C" uint64_t g_shader_state_gen;
 
 #include "Cafe/HW/Latte/Core/FetchShader.h"
-#include "gfx/area_sample.h"
+#include "gfx/host_shader.h"
+#include "graphic_pack_hash.h"
 #include "Cafe/HW/Latte/Core/LatteCachedFBO.h"
 #include "Cafe/HW/Latte/Core/LatteShader.h"
 #include "Cafe/HW/Latte/ISA/LatteReg.h"
@@ -624,13 +625,16 @@ static LatteDecompilerShader* translate_msl(const uint32_t* regs, bool vertex, L
         LatteDecompiler_DecompilePixelShader(base, (uint32*)regs, mem::ptr(addr), size, opt, &out);
     if (!out.shader || out.shader->hasError || !out.shader->strBuf_shaderSource) return nullptr;
     LatteDecompilerShader* dec = FinishDecompiledShader(out);
-    if (opt.areaSampledTextures) {
+    if (!vertex) {
         std::string src = dec->strBuf_shaderSource->c_str();
-        if (gfx::area_sample::rewrite(src, opt.areaSampledTextures, true) > 0) {
+        const uint64_t packBase = cemu_pack_hash::base(mem::ptr(addr), size, regs, vertex, fs);
+        const auto rewritten = gfx::host_shader::rewrite(src, gfx::host_shader::Dialect::Msl, opt.areaSampledTextures,
+                                                        packBase, render::res_scale());
+        if (opt.areaSampledTextures && rewritten.area_taps <= 0)
+            LOG("[gfx] pixel shader %08X: area-sampled taps not applied", addr);
+        if (rewritten.area_taps > 0 || rewritten.banding > 0) {
             dec->strBuf_shaderSource->reset();
             dec->strBuf_shaderSource->add(std::string_view(src));
-        } else {
-            LOG("[gfx] pixel shader %08X: area-sampled taps not applied", addr);
         }
     }
     return dec;
@@ -1266,10 +1270,12 @@ static void bind_stage(id<MTLRenderCommandEncoder> enc, const uint32_t* regs, Sh
             float hx = 1.0f, hy = 1.0f;
             if (aspect::edge_hud())
                 target_aspect_factors(regs[mmCB_COLOR0_TILE] & 0xFFFF, regs[mmCB_COLOR0_FRAG], hx, hy);
-            at(dec->uniform.loc_fragCoordScale)[0] = hx != 0.0f ? 1.0f / hx : 1.0f;
-            at(dec->uniform.loc_fragCoordScale)[1] = hy != 0.0f ? 1.0f / hy : 1.0f;
-            at(dec->uniform.loc_fragCoordScale)[2] = g_target_kx;
-            at(dec->uniform.loc_fragCoordScale)[3] = g_target_ky;
+            float packed[4];
+            gfx::host_shader::pack_frag_coord(packed, hx, hy, g_target_kx, g_target_ky);
+            at(dec->uniform.loc_fragCoordScale)[0] = packed[0];
+            at(dec->uniform.loc_fragCoordScale)[1] = packed[1];
+            at(dec->uniform.loc_fragCoordScale)[2] = packed[2];
+            at(dec->uniform.loc_fragCoordScale)[3] = packed[3];
         }
         if (aspect::edge_hud()) {
             float hkx = 1.0f, hky = 1.0f;

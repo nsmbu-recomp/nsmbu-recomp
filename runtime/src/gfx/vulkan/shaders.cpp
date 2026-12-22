@@ -9,8 +9,7 @@
 #include "mods/cemu_pack.h"
 #include "mods/shader_interface.h"
 #include "graphic_pack_hash.h"
-#include "gfx/area_sample.h"
-#include "gfx/banding_dither.h"
+#include "gfx/host_shader.h"
 #include "exact_state_memo.h"
 #include "gfx/render_prof.h"
 #include "Cafe/HW/Latte/Core/FetchShader.h"
@@ -635,10 +634,12 @@ bool decompile(Shader& shader, const uint32_t* regs, bool vertex, LatteFetchShad
     shader.descriptorRanks = make_descriptor_rank_plan(shader.mapping, *shader.dec);
     shader.uniforms = output.uniformOffsetsVK;
     shader.glsl = shader.dec->strBuf_shaderSource->c_str();
-    if (options.areaSampledTextures && ::gfx::area_sample::rewrite(shader.glsl, options.areaSampledTextures, false) <= 0)
-        log_msg("[vulkan] pixel shader %08X: area-sampled taps not applied", address);
-    if (!vertex && ::gfx::banding_dither::wants(packBase)) {
-        if (::gfx::banding_dither::rewrite(shader.glsl, false, ::gfxvk::res_scale(), packBase) > 0) {
+    if (!vertex) {
+        const auto rewritten = ::gfx::host_shader::rewrite(shader.glsl, ::gfx::host_shader::Dialect::Glsl,
+                                                          options.areaSampledTextures, packBase, ::gfxvk::res_scale());
+        if (options.areaSampledTextures && rewritten.area_taps <= 0)
+            log_msg("[vulkan] pixel shader %08X: area-sampled taps not applied", address);
+        if (rewritten.banding > 0) {
             const char* kind = ::gfx::banding_dither::probing(packBase)
                                    ? " probe-magenta"
                                    : (::gfx::banding_dither::wants_aa_scale(packBase)
@@ -1345,7 +1346,8 @@ void pack_uniforms_into(const uint32_t* regs, const Shader& shader,
         float hx = orthoKx != 0.f ? orthoKx : 1.f;
         float hy = orthoKy != 0.f ? orthoKy : 1.f;
         float gs = ::gfxvk::res_scale();
-        float scale[] = {1.f / hx, 1.f / hy, gs, gs};
+        float scale[4];
+        ::gfx::host_shader::pack_frag_coord(scale, hx, hy, gs, gs);
         copy(offsets.offset_fragCoordScale, scale, sizeof scale);
     }
     for (int unit = 0; unit < LATTE_NUM_MAX_TEX_UNITS; ++unit) {
