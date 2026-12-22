@@ -59,26 +59,21 @@ constexpr int kSlots = 5;
 struct SlotInfo {
     bool used = false;
     bool compatible = true;
-    bool portable = false;
     std::string when;
     std::string controller;
     std::string area;
     std::string path;
-    bool older_other = false;
-    uint64_t older_bytes = 0;
+    bool legacy_full_state = false;
+    uint64_t legacy_full_state_bytes = 0;
 };
 SlotInfo slot_info(int slot);
 void request_save(int slot);
 
 void request_save(int slot, std::function<void(bool ok, const std::string& why)> done);
 void request_save_portable(int slot);
-void request_save_full(int slot);
 bool in_gameplay();
 void request_load(int slot);
 void request_load_portable_file(const std::string& path);
-bool full_states();
-void set_full_states(bool on);
-bool full_states_forced();
 std::string bug_report_text();
 std::string states_dir();
 std::string last_message();
@@ -86,8 +81,6 @@ std::string last_message();
 void notice(const std::string& text);
 
 void service(Cpu* c);
-
-uint32_t snap_ld32(uint32_t ea);
 
 uint64_t last_load_frame();
 uint64_t last_load_step();

@@ -6,7 +6,6 @@
 #include <string>
 
 #include "save/portable_state.h"
-#include "save/full_state_header.h"
 
 using namespace pstate;
 
@@ -85,13 +84,13 @@ int main() {
     CHECK(r.title_id == s.title_id && r.runtime == s.runtime && r.created == s.created);
     CHECK(r.controller == 2);
     bool pro = false;
-    pro = ss::restored_pro_controller(r.controller, pro);
+    pro = restored_pro_controller(r.controller, pro);
     CHECK(pro);
     State legacy;
     CHECK(read(reseal(replace(text, "controller = 2\n", "")), legacy, why));
     CHECK(legacy.controller == 0);
-    CHECK(!ss::restored_pro_controller(legacy.controller, false));
-    CHECK(ss::restored_pro_controller(legacy.controller, true));
+    CHECK(!restored_pro_controller(legacy.controller, false));
+    CHECK(restored_pro_controller(legacy.controller, true));
     for (const char* invalid : {"-1", "4", "Pro", "999999999999999999999"}) {
         State x;
         CHECK(!read(reseal(replace(text, "controller = 2", std::string("controller = ") + invalid)), x, why));
@@ -103,7 +102,7 @@ int main() {
     State remote_read;
     CHECK(read(remote_text, remote_read, why));
     CHECK(remote_read.controller == 3);
-    CHECK(!ss::restored_pro_controller(remote_read.controller, false));
+    CHECK(!restored_pro_controller(remote_read.controller, false));
     State bad_mode = s;
     bad_mode.controller = 4;
     CHECK(write(bad_mode, why).empty());

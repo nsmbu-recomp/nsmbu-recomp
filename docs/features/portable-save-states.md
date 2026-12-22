@@ -30,9 +30,8 @@ Crash Recovery always writes a full state.
 - That save works in a course and on the Story Mode world map.
 - The setting *Full save states (large, contain game data, don't share) – for debugging* switches Save to a full state.
 - The choice stays in `states/full_save_states.cfg`.
-- `NSMBU_FULL_SAVE_STATES=1` or `=0` decides for one start.
-- `NSMBU_STATE_SAVE_AT`, `NSMBU_STATE_LOAD_AT`, `NSMBU_TEST_SAVE`, and `NSMBU_TEST_LOAD` keep full states.
-- Those variables use a portable state only when `NSMBU_FULL_SAVE_STATES=0`.
+- `NSMBU_STATE_LOAD_AT` loads a portable state at a TV frame (same `frame:slot` syntax as before).
+- `NSMBU_PORTABLE_SAVE_AT` and `NSMBU_PORTABLE_LOAD_AT` do the same for portable saves explicitly.
 
 A slot can hold both kinds.
 A save of one kind does not delete the other kind.

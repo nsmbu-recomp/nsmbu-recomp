@@ -1,6 +1,5 @@
 
 #include "core/runtime.h"
-#include "save/savestate.h"
 #include "mods/content.h"
 #include <cassert>
 #include <chrono>
@@ -26,7 +25,6 @@ void write_cstr(uint32_t ea,const std::string& s,uint32_t max){if(max){auto n=st
 }
 namespace threads {void block_begin(){}void block_end(){}}
 namespace wwatch {void host_write_begin(uint32_t,uint32_t){}void host_write_end(uint32_t,uint32_t){}}
-void fs_ss_save(ss::Writer&);void fs_ss_load(ss::Reader&);
 int32_t call(const char* name,std::initializer_list<uint32_t> args){Cpu c{};size_t i=3;for(auto a:args)c.r[i++]=a;functions().at(name)(&c);return int32_t(c.r[3]);}
 uint32_t open(const std::string& path,const std::string& mode="rb"){
  mem::write_cstr(base,path,1024);mem::write_cstr(base+1024,mode,32);
@@ -60,10 +58,9 @@ int main(int argc,char** argv){
 
  mem::write_cstr(base,"/vol/content/Common/model.bin",1024);assert(call("coreinit:FSGetStat",{0,0,base,base+2048,0})==0);assert(ld32(base+2048+0x10)==strlen(expected));
  h=open("/vol/content/Common/model.bin");assert(call("coreinit:FSGetStatFile",{0,0,h,base+2048,0})==0);assert(ld32(base+2048+0x10)==strlen(expected));
- assert(read(h,3)==std::string(expected).substr(0,3));ss::Writer snapshot;fs_ss_save(snapshot);
- assert(read(h,64)==std::string(expected).substr(3));ss::Reader reader(snapshot.b.data(),snapshot.b.size());fs_ss_load(reader);assert(reader.ok&&reader.at_end());assert(read(h,64)==std::string(expected).substr(3));close(h);
+ assert(read(h,3)==std::string(expected).substr(0,3));close(h);
 
- h=open("/vol/content/Common/model.bin","r+b");assert(read(h,3)=="ori");ss::Writer update;fs_ss_save(update);ss::Reader resume(update.b.data(),update.b.size());fs_ss_load(resume);assert(read(h,64)=="ginal");close(h);
+ h=open("/vol/content/Common/model.bin","r+b");assert(read(h,3)=="ori");assert(read(h,64)=="ginal");close(h);
  h=open("/vol/save/user/model.bin","wb");memcpy(mem::ptr(base+8192),"safe",4);assert(call("coreinit:FSWriteFile",{0,0,base+8192,1,4,h,0})==4);close(h);assert(text(root/"save"/"user"/"model.bin")=="safe");
 
  mem::write_cstr(base,"/vol/content/Common",1024);assert(call("coreinit:FSOpenDir",{0,0,base,base+1100,0})==0);auto dir=ld32(base+1100);bool found=false;
@@ -75,5 +72,5 @@ int main(int argc,char** argv){
 #else
  munmap(memory,memory_size);
 #endif
- std::cout<<"Guest FS "<<(on?"enabled":"disabled")<<": open/read/stat/enumerate/write/savestate passed\n";
+ std::cout<<"Guest FS "<<(on?"enabled":"disabled")<<": open/read/stat/enumerate/write passed\n";
 }

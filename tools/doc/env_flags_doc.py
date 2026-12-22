@@ -45,7 +45,6 @@ DESCRIPTIONS: dict[str, str] = {
     "NSMBU_INTERP_NO_REPEAT": "Does not emit duplicate in-between frames when the blend weight is unchanged.",
     "NSMBU_INTERP_PASS_STATS": "Logs interpolation pass counts while in-between frames are active.",
     "NSMBU_STATE_DEBUG": "Logs extra detail during save-state load, save, and resize.",
-    "NSMBU_STATE_RESIDENT_OFF": "Keeps save-state files on disk instead of mapping them resident in RAM.",
     "NSMBU_SCREENSHOT_GAMEPAD": "Includes the GamePad window in framed screenshots.",
     "NSMBU_DUMP_PRESENT": "Writes each presented TV picture to disk for visual compare runs.",
     "NSMBU_SYNC_GPU": "Waits for the GPU after graphics work (Metal; slows the game, helps catch races).",

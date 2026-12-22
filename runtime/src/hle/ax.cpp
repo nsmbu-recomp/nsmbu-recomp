@@ -567,56 +567,6 @@ Voice* voice(uint32_t vpb) {
 
 }
 
-#include "save/savestate.h"
-void ax_ss_save(ss::Writer& w) {
-    std::lock_guard<std::mutex> lk(g_ax_mutex);
-    w.u8(g_running);
-    w.u32(g_vpb_base);
-    w.u32(kMaxVoices);
-    for (auto& v : g_voices) w.pod(v);
-    w.pod(g_app_frame_cb);
-    w.pod(g_final_mix_cb);
-    w.pod(g_aux_cb);
-    w.pod(g_aux_user);
-    w.pod(g_aux_return);
-    w.pod(g_upsample_stage);
-    w.pod(G);
-    w.u32((uint32_t)g_aux_frame);
-    w.pod(g_drc);
-}
-bool ax_ss_check(ss::Reader r, std::string& why) {
-    bool running = r.u8();
-    uint32_t base = r.u32();
-    if (running && !g_running) { why = "audio is not initialized yet"; return false; }
-    if (running && base != g_vpb_base) { why = "audio voices live elsewhere in this session"; return false; }
-    return r.ok;
-}
-void ax_ss_load(ss::Reader& r) {
-    std::lock_guard<std::mutex> lk(g_ax_mutex);
-    r.u8();
-    r.u32();
-    uint32_t n = r.u32();
-    for (uint32_t i = 0; i < n && i < (uint32_t)kMaxVoices; i++) g_voices[i] = r.pod<Voice>();
-    g_app_frame_cb[0] = 0;
-    r.bytes(g_app_frame_cb, sizeof g_app_frame_cb);
-    r.bytes(g_final_mix_cb, sizeof g_final_mix_cb);
-    r.bytes(g_aux_cb, sizeof g_aux_cb);
-    r.bytes(g_aux_user, sizeof g_aux_user);
-    r.bytes(g_aux_return, sizeof g_aux_return);
-    r.bytes(g_upsample_stage, sizeof g_upsample_stage);
-    GuestBuffers g = r.pod<GuestBuffers>();
-    if (G.tv48 && g.tv48 != G.tv48) LOG("[savestate] AX buffers moved (%08X -> %08X)", g.tv48, G.tv48);
-    g_aux_frame = (int)r.u32() & 1;
-    g_drc = DrcState{{}, {}, {}, {0x8000, 0x8000, 0x8000}};
-    if (!r.at_end()) g_drc = r.pod<DrcState>();
-    memset(g_up_hist, 0, sizeof g_up_hist);
-    memset(g_drc_up_hist, 0, sizeof g_drc_up_hist);
-    memset(g_post_hist, 0, sizeof g_post_hist);
-    memset(g_src_old, 0, sizeof g_src_old);
-    memset(g_drc_aux_idle, 0, sizeof g_drc_aux_idle);
-    audio::flush();
-}
-
 HLE(snd_core, AXInit) {
     {
         std::lock_guard<std::mutex> lk(g_ax_mutex);

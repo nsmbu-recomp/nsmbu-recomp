@@ -131,14 +131,7 @@ inline bool memory_touched(void* p,size_t bytes) {
  return false;
 #endif
 }
-inline bool memory_resident_supported() {
-#ifdef _WIN32
- return false;
-#else
- static const bool on=env::STATE_RESIDENT_OFF()==nullptr;
- return on;
-#endif
-}
+inline bool memory_resident_supported() { return false; }
 inline int memory_resident(void* p,size_t bytes,unsigned char* out) {
 #ifdef _WIN32
  (void)p;(void)bytes;(void)out;return -1;

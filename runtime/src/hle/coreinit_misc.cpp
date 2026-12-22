@@ -1,7 +1,6 @@
 #include "crash/crash_context.h"
 
 #include "../overlay/hostui.h"
-#include "crash/crashrec.h"
 #include "text/game_languages.h"
 #include "../platform/host.h"
 #include <cstdlib>
@@ -204,7 +203,6 @@ static void write_crash_log(Cpu* c, const std::string& file, uint32_t line, cons
     out_file = f;
     auto out = [](int, const char* t, size_t n) { crash_context::redact(0, {t,n}, [](int, const char* p, size_t k) { fwrite(p, 1, k, out_file); }); };
     crash_context::note(0, out);
-    crashrec::crash_note(0, out);
     fputs("\n--- last log lines ---\n", f);
     log_ring_write(0, out);
     fflush(f);

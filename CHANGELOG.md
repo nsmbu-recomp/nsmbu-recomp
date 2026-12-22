@@ -25,8 +25,16 @@ A script can change Internal resolution while the game is running.
 Entering a course no longer freezes the picture for about a third of a second.
 The first picture of a course at 2x Internal resolution hitches for less time.
 Saving a state no longer freezes the picture while the slot thumbnail is written.
+Full save states and crash recovery are gone; F1–F5 and **Settings → Saves** use portable states only.
 Setup and **Recompile shaders** now compile more course shaders, including draws from later rooms.
 Above 720p, soft course clouds no longer show a diamond hatch (#69).
+
+### Removed
+
+- **Full save states and crash recovery.**
+  Settings no longer offers full-memory snapshots or automatic crash-recovery slots.
+  Save/load shortcuts and the saves tab keep portable states only (progress and position, no game data).
+  Older `slot#.bin` files in the states folder are ignored; you can delete them to free space.
 
 ### New
 

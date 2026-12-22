@@ -1,6 +1,5 @@
 #include "mods/mods.h"
 
-#include "crash/crashrec.h"
 #include "core/runtime.h"
 #include "guest_addr.h"
 #include "hle/pad_players.h"
@@ -157,7 +156,7 @@ HLE(vpad, VPADRead) {
 
     static input::PadState last_p;
     const bool repeat = interp::repeat_input();
-    input::PadState p = repeat ? last_p : crashrec::read(0);
+    input::PadState p = repeat ? last_p : input::read(0);
     last_p = p;
     if (!repeat) motion::right_stick(p.rx, p.ry);
     if (!repeat && motion::stick_drives_tilt()) p.rx = p.ry = 0;

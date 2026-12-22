@@ -91,8 +91,6 @@ int main() {
         "NSMBU_AUDIO_VOLUME",
         "NSMBU_INTERP",
         "NSMBU_INTERP_FPS",
-        "NSMBU_FULL_SAVE_STATES",
-        "NSMBU_CRASH_RECOVERY",
         "NSMBU_SCREENSHOT_GAMEPAD",
         "NSMBU_VK_GPU",
         "NSMBU_VK_PRESENT_MODE",
@@ -103,7 +101,6 @@ int main() {
         "NSMBU_SHOW_CONTROLS",
         "NSMBU_ANDROID_KEYBOARD",
         "NSMBU_STATE_DEBUG",
-        "NSMBU_STATE_RESIDENT_OFF",
         "NSMBU_DUMP_PRESENT",
         "NSMBU_VK_VALIDATION",
     };

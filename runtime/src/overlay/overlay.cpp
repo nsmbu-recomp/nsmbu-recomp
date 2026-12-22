@@ -38,7 +38,6 @@
 #include "gfx/host_graphics.h"
 #include "gfx/display_modes.h"
 #include "gfx/res_presets.h"
-#include "crash/crashrec.h"
 #include "text/game_languages.h"
 #include "../gfx/renderer.h"
 #include "../gfx/post_color.h"
@@ -191,7 +190,6 @@ struct Ui {
     double dz_step = -1;
 
     ss::SlotInfo slots[ss::kSlots + 1];
-    crashrec::AutoInfo autos[crashrec::kAutoSlots + 1];
     save_preview::Info game_save;
     double slots_time = -1;
 
@@ -706,7 +704,6 @@ void refresh_slots(bool force) {
     if (!force && U.slots_time >= 0 && t - U.slots_time < 0.5) return;
     U.slots_time = t;
     for (int i = 1; i <= ss::kSlots; i++) U.slots[i] = ss::slot_info(i);
-    for (int i = 1; i <= crashrec::kAutoSlots; i++) U.autos[i] = crashrec::auto_info(i);
     U.game_save = save_preview::inspect_dir(config::save_dir);
 }
 
@@ -728,13 +725,8 @@ void tab_saves() {
     std::string msg = ss::last_message();
     if (!msg.empty()) note("%s", msg.c_str());
     heading("Save states");
-    const bool full = ss::full_states();
-    if (full)
-        note("Full save states: the whole running game (large, contain game data: never share them). Shift+F1..F5 save in "
-             "game, F1..F5 load (` or F12 opens this menu).");
-    else
-        note("A save state keeps your progress and where the player stands (a few KB, no game data). Loading enters that place "
-             "with that progress; enemies and cutscenes start fresh. Shift+F1..F5 save in game, F1..F5 load (` or F12 opens this menu).");
+    note("A save state keeps your progress and where the player stands (a few KB, no game data). Loading enters that place "
+         "with that progress; enemies and cutscenes start fresh. Shift+F1..F5 save in game, F1..F5 load (` or F12 opens this menu).");
     if (ImGui::BeginTable("slots", 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_SizingStretchProp)) {
         ImGui::TableSetupColumn("Slot", ImGuiTableColumnFlags_WidthFixed);
         ImGui::TableSetupColumn("Saved");
@@ -751,17 +743,14 @@ void tab_saves() {
             else {
                 std::string d = s.when + (s.area.empty() ? "" : "  -  " + s.area);
                 if (!s.controller.empty()) d += "  -  " + s.controller;
-                if (!s.portable) d += "  (full)";
                 if (!s.compatible) d += "  (incompatible)";
                 ImGui::TextUnformatted(d.c_str());
-                if (s.older_other && s.portable) {
-
-                    ImGui::TextDisabled("also holds an older full state (slot%d.bin, %.0f MB)", i, s.older_bytes / 1048576.0);
+                if (s.legacy_full_state) {
+                    ImGui::TextDisabled("legacy full state on disk (slot%d.bin, %.0f MB) — safe to delete", i,
+                                          s.legacy_full_state_bytes / 1048576.0);
                     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort | ImGuiHoveredFlags_ForTooltip))
-                        wrapped_tooltip("Kept on disk, not loaded: the newer portable state is. It contains game data: "
-                                        "don't share it. Delete it in the states folder if you no longer need it.");
-                } else if (s.older_other) {
-                    ImGui::TextDisabled("also holds an older portable state (slot%d.nsstate)", i);
+                        wrapped_tooltip("Older full-memory snapshots are no longer loaded. Delete slot#.bin in the states folder "
+                                        "if you do not need it.");
                 }
             }
             ImGui::TableNextColumn();
@@ -794,12 +783,6 @@ void tab_saves() {
     help("Copies the paths of your newest save state and of your save files (rp_personal_savedata.dat and rp_savedata.dat): "
          "attach them to the bug report. Save a state at the place of the problem first.");
     note("States folder: %s", ss::states_dir().c_str());
-    bool fs;
-    if (check("Full save states (large, contain game data, don't share) - for debugging", full, &fs, !ss::full_states_forced()))
-        ss::set_full_states(fs);
-    help(ss::full_states_forced() ? "Set by NSMBU_FULL_SAVE_STATES or a test variable for this start."
-                                  : "Saves the whole running game instead (about 300 MB per slot), exactly as it is. "
-                                    "These files contain game code and data: never attach them to a bug report.");
     heading("Screenshots");
     {
 
@@ -825,28 +808,6 @@ void tab_saves() {
     }
     ImGui::AlignTextToFramePadding();
     ImGui::TextDisabled("%s", screenshot::dir().c_str());
-    heading("Crash Recovery");
-    bool on;
-    if (check("Crash Recovery (automatic state every few minutes)", crashrec::enabled(), &on)) crashrec::set_enabled(on);
-    help("Saves the game into automatic states in the background and records the controller input since the latest "
-         "one. This stays off until you turn it on here. A crash does not turn it on. "
-         "After a crash, the crash log says how to load the latest automatic state when this was already on. "
-         "Saving freezes the game for a moment.");
-    for (int i = 1; i <= crashrec::kAutoSlots; i++) {
-        const crashrec::AutoInfo& a = U.autos[i];
-        ImGui::PushID(100 + i);
-        ImGui::BeginDisabled(!a.used);
-        if (ov_button("Load")) {
-            crashrec::request_load(i);
-            set_open(false);
-        }
-        ImGui::EndDisabled();
-        ImGui::SameLine();
-        ImGui::AlignTextToFramePadding();
-        if (a.used) ImGui::Text("Automatic state %d:  %s%s%s", i, a.when.c_str(), a.area.empty() ? "" : "  -  ", a.area.c_str());
-        else ImGui::TextDisabled("Automatic state %d:  empty", i);
-        ImGui::PopID();
-    }
 }
 
 void tab_graphics() {

@@ -84,4 +84,10 @@ bool read(const std::string& text, State& out, std::string& why);
 
 bool blob_check(const std::string& text, std::string& why);
 
+inline const char* controller_label(int mode) {
+    return mode == 3 ? "Wii Remote" : mode == 2 ? "Pro Controller" : mode == 1 ? "GamePad" : "";
+}
+
+inline bool restored_pro_controller(int mode, bool current) { return mode == 0 ? current : mode == 2; }
+
 }

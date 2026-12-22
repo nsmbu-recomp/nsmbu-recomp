@@ -208,6 +208,8 @@ Even present stays off on Linux unless `NSMBU_INTERP_EVEN_PACING=1`.
 
 ## Crash-recovery saves stop the picture (2026-11-07)
 
+**Removed:** crash recovery and full save states are no longer in the runtime; only portable save states remain.
+
 Release `6dc312c` on Linux (i5-12600KF, Arc B580, Mesa 26.2.6), 2x, FXAA, 165 fps interpolation.
 Steady play held about 165 swaps/s and 60 logic steps/s, near 6.06 ms/frame, with under 1 ms of render-thread CPU.
 
@@ -371,8 +373,7 @@ The Vulkan decode now has two fast paths in `decode_level_fast` (surfaces.cpp), 
 `NSMBU_DECODE_CHECK=1` runs both decoders and aborts on any difference; it stayed silent over a full 21 s in-stage run, and `--renderer-smoke` plus the 49 ctest suites pass.
 
 Slot 3 in stage (Linux, 16 cores, RelWithDebInfo): lock 60.0 logic steps/s (was 46-52), frame 16.68 ms (was 20.4-21.7), render-thread CPU 6.6 ms/frame (was 9.9-10.0), draw op 6.0 ms/frame (was 9.4), texture phase 5.2 ms/frame (was 8.6), game-thread `DrawDone` wait 5.7 ms/frame (was 12.9).
-Save states now win from the parallel capture/restore/memory walk and Linux `mincore` page tracking in `state_memory.h`/`platform/host.h`: restore 262 to 70-85 ms, capture inside the 440-790 ms range with the game frozen.
-`NSMBU_STATE_RESIDENT_OFF=1` keeps the old per-call `memory_touched` behavior for comparison.
+Full-memory save states (and the parallel capture/restore path described here) are removed; the numbers below are historical.
 
 ## Per-mip xxHash reuse on full checks (2026-10-13)
 

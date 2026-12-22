@@ -177,19 +177,11 @@ struct Row {
     \
     M(STATE_DEBUG, "NSMBU_STATE_DEBUG", Flag, Saves, "Save state debug", debug) \
     M(STATE_DIR, "NSMBU_STATE_DIR", Value, Saves, "", none) \
-    M(STATE_DUMP, "NSMBU_STATE_DUMP", Value, Saves, "", none) \
     M(STATE_LOAD_AT, "NSMBU_STATE_LOAD_AT", Value, Saves, "", none) \
-    M(STATE_RESIDENT_OFF, "NSMBU_STATE_RESIDENT_OFF", Flag, Saves, "Keep save states out of RAM", debug) \
-    M(STATE_SAVE_AT, "NSMBU_STATE_SAVE_AT", Value, Saves, "", none) \
     M(STATE_STAGE_ADDR, "NSMBU_STATE_STAGE_ADDR", Value, Saves, "", none) \
-    M(FULL_SAVE_STATES, "NSMBU_FULL_SAVE_STATES", Value, Saves, "", placed) \
     M(PORTABLE_LOAD, "NSMBU_PORTABLE_LOAD", Value, Saves, "", none) \
     M(PORTABLE_LOAD_AT, "NSMBU_PORTABLE_LOAD_AT", Value, Saves, "", none) \
     M(PORTABLE_SAVE_AT, "NSMBU_PORTABLE_SAVE_AT", Value, Saves, "", none) \
-    M(CRASH_RECOVERY, "NSMBU_CRASH_RECOVERY", Value, Saves, "", placed) \
-    M(CRASH_RECOVERY_INTERVAL, "NSMBU_CRASH_RECOVERY_INTERVAL", Value, Saves, "", none) \
-    M(REPLAY, "NSMBU_REPLAY", Value, Saves, "", none) \
-    M(REPLAY_AT, "NSMBU_REPLAY_AT", Value, Saves, "", none) \
     \
     M(SCREENSHOT_DIR, "NSMBU_SCREENSHOT_DIR", Value, Capture, "", none) \
     M(SCREENSHOT_GAMEPAD, "NSMBU_SCREENSHOT_GAMEPAD", Flag, Capture, "Screenshot the GamePad", placed) \

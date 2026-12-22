@@ -1,6 +1,5 @@
 #include "mods/mods.h"
 
-#include "crash/crashrec.h"
 #include "core/env.h"
 #include "core/runtime.h"
 #include "hle/guest_pad.h"
@@ -119,7 +118,7 @@ HLE(padscore, KPADReadEx) {
     static uint32_t last[input::kMaxPlayers] = {};
     static input::PadState last_p[input::kMaxPlayers];
     const bool repeat = interp::repeat_input();
-    input::PadState p = repeat ? last_p[chan] : crashrec::read(1 + (int)chan, player);
+    input::PadState p = repeat ? last_p[chan] : input::read(player);
     if (!repeat) p.buttons |= mods::pad_inject::active(interp::logic_steps());
     last_p[chan] = p;
     if (!repeat && player == 0) motion::right_stick(p.rx, p.ry);

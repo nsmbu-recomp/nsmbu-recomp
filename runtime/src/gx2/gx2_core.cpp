@@ -34,7 +34,6 @@
 #include "core/runtime.h"
 #include "core/debug_dump.h"
 #include "scripting/scripting_ctl.h"
-#include "save/savestate.h"
 #include "mods/hot_reloading/hot_reloading.h"
 #include "mods/sdk/nsmbu.h"
 #include "guest_addr.h"
@@ -44,6 +43,7 @@
 #include "overlay/hostui.h"
 #include "platform/perf_hint.h"
 #include "gfx/render_prof.h"
+#include "save/savestate.h"
 #include "mods/packages.h"
 #include "hooks/collision_wireframe.h"
 #include "hooks/interp.h"
@@ -476,7 +476,7 @@ static void enqueue(Op op, const uint32* payload, uint32 n) {
     if (g_q_waiting) g_q_cv.notify_one();
 }
 
-enum SyncSite { kSyncShutdown, kSyncFlip, kSyncDrawDone, kSyncVsyncUncapped, kSyncVsyncFlip, kSyncSaveState, kSyncCopySurface, kSyncInterp, kSyncSites };
+enum SyncSite { kSyncShutdown, kSyncFlip, kSyncDrawDone, kSyncVsyncUncapped, kSyncVsyncFlip, kSyncCopySurface, kSyncInterp, kSyncSites };
 static void sync_stat(int site, std::chrono::steady_clock::duration waited) {
     static const bool on = env::SYNC_STATS() != nullptr;
     if (!on) return;
@@ -489,7 +489,7 @@ static void sync_stat(int site, std::chrono::steady_clock::duration waited) {
     const auto now = std::chrono::steady_clock::now();
     if (now - t0 < std::chrono::seconds(5)) return;
     const double secs = std::chrono::duration<double>(now - t0).count();
-    static const char* names[kSyncSites] = {"shutdown", "flip", "DrawDone", "vsync-uncapped", "vsync-flip", "savestate", "CopySurface", "interp"};
+    static const char* names[kSyncSites] = {"shutdown", "flip", "DrawDone", "vsync-uncapped", "vsync-flip", "CopySurface", "interp"};
     char buf[400];
     int k = snprintf(buf, sizeof buf, "[gx2] render_sync per second:");
     for (int i = 0; i < kSyncSites; i++)
@@ -1641,20 +1641,6 @@ HLE(gx2, GX2GPUTimeToCPUTime) { ret64(c, arg64(c, 3)); }
 HLE(gx2, GX2SampleTopGPUCycle) { if (arg(c, 0)) st64(arg(c, 0), timebase::guest_now()); }
 HLE(gx2, GX2SampleBottomGPUCycle) { if (arg(c, 0)) st64(arg(c, 0), timebase::guest_now()); }
 
-void gx2_ss_drain() {
-    emit_host(OP_DRAW_DONE, {1});
-    render_sync(kSyncSaveState);
-    for (int i = 0; i < 300; i++) {
-        {
-            std::lock_guard<std::mutex> lk(g_flip_mutex);
-            update_flips();
-            if (g_pending_flips.empty()) return;
-        }
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
-    }
-    LOG("[savestate] flips still pending after 300 ms");
-}
-
 void gx2_reset_for_reboot() {
     std::lock_guard<std::recursive_mutex> lk(g_exec_mutex);
     memset(g_regs, 0, sizeof g_regs);
@@ -1676,61 +1662,3 @@ void gx2_reset_for_reboot() {
     render::ss_reset();
 }
 
-void gx2_ss_save(ss::Writer& w) {
-    std::lock_guard<std::recursive_mutex> lk(g_exec_mutex);
-    w.u32(kNumRegs);
-    w.bytes(g_regs, sizeof g_regs);
-    uint32 active = 0;
-    std::vector<uint32> keys;
-    for (auto& [k, v] : g_contexts) {
-        keys.push_back(k);
-        if (g_shadow == v.data()) active = k;
-    }
-    std::sort(keys.begin(), keys.end());
-    w.u32((uint32)keys.size());
-    for (uint32 k : keys) {
-        w.u32(k);
-        w.u32((uint32)g_contexts[k].size());
-        w.bytes(g_contexts[k].data(), g_contexts[k].size() * 4);
-    }
-    w.u32(active);
-    w.u32(g_swap_interval);
-    std::lock_guard<std::mutex> fl(g_flip_mutex);
-    w.u64(g_swap_count + g_count_offset);
-}
-
-bool gx2_ss_check(ss::Reader r, std::string& why) {
-    if (r.u32() != kNumRegs) { why = "GX2 register file size differs"; return false; }
-    return r.ok;
-}
-
-void gx2_ss_load(ss::Reader& r) {
-    std::lock_guard<std::recursive_mutex> lk(g_exec_mutex);
-    r.u32();
-    r.bytes(g_regs, sizeof g_regs);
-    g_uniform_pack_gen++;
-    g_register_blocks = {};
-    g_register_blocks.include(g_regs);
-    g_contexts.clear();
-    uint32 n = r.u32();
-    for (uint32 i = 0; i < n && r.ok; i++) {
-        uint32 k = r.u32(), words = r.u32();
-        auto& v = g_contexts[k];
-        v.resize(words);
-        r.bytes(v.data(), (size_t)words * 4);
-        if (words == kNumRegs) g_register_blocks.include(v.data());
-    }
-    uint32 active = r.u32();
-    auto it = g_contexts.find(active);
-    g_shadow = active && it != g_contexts.end() ? it->second.data() : nullptr;
-    g_shader_state_gen++;
-    g_swap_interval = std::max<uint32>(r.u32(), 1);
-    uint64_t guest_swaps = r.u64();
-    {
-        std::lock_guard<std::mutex> fl(g_flip_mutex);
-        g_count_offset = (int64_t)guest_swaps - (int64_t)g_swap_count;
-    }
-    reset_uncapped_guest_pace();
-    capped_vsync_reset_pace();
-    render::ss_reset();
-}

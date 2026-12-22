@@ -95,7 +95,6 @@ Save states, crash recovery, and portable loads.
 | Variable | Debug label | Effect |
 | --- | --- | --- |
 | `NSMBU_STATE_DEBUG` | Save state debug | Logs extra detail during save-state load, save, and resize. |
-| `NSMBU_STATE_RESIDENT_OFF` | Keep save states out of RAM | Keeps save-state files on disk instead of mapping them resident in RAM. |
 
 ## Capture
 

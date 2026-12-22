@@ -17,7 +17,6 @@
 #include "../../overlay/hostui.h"
 #include "../../overlay/overlay.h"
 #include "../../overlay/settings.h"
-#include "crash/crashrec.h"
 #include "gfx/aspect.h"
 #include "gfx/renderer.h"
 #include "gfx/res_presets.h"
@@ -220,9 +219,6 @@ static void choose_renderer(render::Api a) {
 @implementation NsmbuStateMenu
 - (void)save:(NSMenuItem*)item { ss::request_save((int)item.tag); }
 - (void)load:(NSMenuItem*)item { ss::request_load((int)item.tag); }
-- (void)toggleCrashRecovery:(NSMenuItem*)item { crashrec::set_enabled(!crashrec::enabled()); }
-- (void)toggleFullStates:(NSMenuItem*)item { ss::set_full_states(!ss::full_states()); }
-- (void)loadAuto:(NSMenuItem*)item { crashrec::request_load((int)item.tag); }
 - (void)menuNeedsUpdate:(NSMenu*)m {
     [m removeAllItems];
     ss::SlotInfo info[ss::kSlots + 1];
@@ -230,8 +226,7 @@ static void choose_renderer(render::Api a) {
     auto label = [&](int i) -> NSString* {
         const ss::SlotInfo& s = info[i];
         if (!s.used) return @"empty";
-        NSString* d = [NSString stringWithFormat:@"%s%s%s%s", s.when.c_str(), s.area.empty() ? "" : " · ", s.area.c_str(),
-                                                    s.portable ? "" : " · full"];
+        NSString* d = [NSString stringWithFormat:@"%s%s%s", s.when.c_str(), s.area.empty() ? "" : " · ", s.area.c_str()];
         if (!s.controller.empty()) d = [d stringByAppendingFormat:@" · %s", s.controller.c_str()];
         return s.compatible ? d : [d stringByAppendingString:@" (incompatible)"];
     };
@@ -250,32 +245,6 @@ static void choose_renderer(render::Api a) {
         it.toolTip = [NSString stringWithFormat:@"Shortcut in game: F%d", i];
     }
 
-    [m addItem:[NSMenuItem separatorItem]];
-    NSMenuItem* fs = [m addItemWithTitle:@"Full Save States (large, contain game data, don't share)" action:@selector(toggleFullStates:)
-                           keyEquivalent:@""];
-    fs.target = self;
-    fs.state = ss::full_states() ? NSControlStateValueOn : NSControlStateValueOff;
-    fs.enabled = !ss::full_states_forced();
-    fs.toolTip = @"For debugging: Save makes a snapshot of the whole running game (about 300 MB). Off: Save makes a small "
-                 @"portable state (progress and position, no game data) that can be attached to bug reports.";
-
-    [m addItem:[NSMenuItem separatorItem]];
-    NSMenuItem* cr = [m addItemWithTitle:[NSString stringWithFormat:@"Crash Recovery (automatic state every %d min)",
-                                                                    (crashrec::interval_seconds() + 30) / 60]
-                                  action:@selector(toggleCrashRecovery:) keyEquivalent:@""];
-    cr.target = self;
-    cr.state = crashrec::enabled() ? NSControlStateValueOn : NSControlStateValueOff;
-    cr.toolTip = @"Saves the game into automatic states in the background and records the controller input since the "
-                 @"latest one. After a crash, the crash log in nsmbu/logs/ says how to load it and replay the input. "
-                 @"Saving freezes the game for a moment.";
-    for (int i = 1; i <= crashrec::kAutoSlots; i++) {
-        crashrec::AutoInfo a = crashrec::auto_info(i);
-        NSString* d = a.used ? [NSString stringWithFormat:@"%s%s%s", a.when.c_str(), a.area.empty() ? "" : " · ", a.area.c_str()] : @"empty";
-        NSMenuItem* it = [m addItemWithTitle:[NSString stringWithFormat:@"Load automatic state %d  (%@)", i, d] action:@selector(loadAuto:) keyEquivalent:@""];
-        it.target = self;
-        it.tag = i;
-        it.enabled = a.used;
-    }
 }
 @end
 static NsmbuStateMenu* g_state_menu;
