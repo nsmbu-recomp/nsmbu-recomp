@@ -1,4 +1,5 @@
 #include "gfx/aspect.h"
+#include "gfx/surface_policy.h"
 #include "gfx/tv_color_depth.h"
 #include "gfx/aspect_view.h"
 #include "gfx/color_seed.h"
@@ -142,9 +143,10 @@ static id<MTLTexture> make_texture(Surface* s, MTLTextureType type, bool forRend
         ax = ay = 1.0f;
     }
     FormatInfo savedFmt = s->fmt;
-    if (forRendering && s->addr && !s->isDepth && type == MTLTextureType2D && (s->format == 0x001 || s->format == 0x01a)) {
+    if (type == MTLTextureType2D &&
+        gfx::surface_policy::guest_color8(s->format, forRendering, s->addr != 0, s->isDepth, false)) {
         s->fmt = format_info(s->format, false);
-        const auto depth = tv_color_depth(s->format, s->width, s->height, s->tileMode, scale);
+        const auto depth = gfx::surface_policy::promote(s->format, s->width, s->height, s->tileMode, scale);
         if (depth == TvColorDepth::R8ToR16) {
             s->fmt.pixel = MTLPixelFormatR16Unorm;
             s->fmt.bytesPerBlock = 1;
@@ -518,13 +520,14 @@ uint64_t g_stat_full_checks, g_stat_uploads, g_stat_invalidates, g_stat_invalida
 // Based on GreenNaugahyde/ZeldaWWHDRecompAndroid commit 73b54e1, adapted to Metal.
 // NSMBU_NO_RT_MIPS presence turns them off; NSMBU_NO_RT_MIPS=0 forces them on (same as Vulkan).
 static bool rt_mips_off() {
-    if (const char* e = env::NO_RT_MIPS()) return std::strcmp(e, "0") != 0;
-    return false;
+    return gfx::surface_policy::rt_mips_off_now(0, false);
 }
 
 static Surface* with_mip_chain(Surface* s, const SurfaceDesc& d) {
-    if (rt_mips_off() || !s || !s->tex || s->mips != 1 || d.mips <= 1 || s->fmt.depth || s->fmt.compressed ||
-        s->fmt.kind != FormatInfo::FLOAT || s->tex.textureType != MTLTextureType2D || s->slices != 1) return s;
+    if (!s || !s->tex || !gfx::surface_policy::mip_chain_shape(rt_mips_off(), d.mips, s->fmt.depth, s->fmt.compressed,
+                                                             s->fmt.kind == FormatInfo::FLOAT,
+                                                             s->tex.textureType == MTLTextureType2D, s->slices, s->mips))
+        return s;
     uint32_t w = (uint32_t)s->tex.width, h = (uint32_t)s->tex.height, full = 1;
     while ((std::max(w, h) >> full) > 0) full++;
     uint32_t mips = std::min(d.mips, full);

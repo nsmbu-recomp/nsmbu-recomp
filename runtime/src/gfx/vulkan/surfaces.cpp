@@ -1,4 +1,5 @@
 #include "gfx/aspect.h"
+#include "gfx/surface_policy.h"
 #include "gfx/tv_color_depth.h"
 #include "gfx/aspect_view.h"
 #include "gfx/res_presets.h"
@@ -267,20 +268,22 @@ uint64_t g_stat_full_checks, g_stat_uploads, g_stat_invalidates, g_stat_invalida
 
 // Mid-draw RT mip assembly still corrupts on Mali (#137). Default off there; NSMBU_NO_RT_MIPS=0 forces on.
 static bool rt_mips_off() {
-    if (const char* e = env::NO_RT_MIPS()) return std::strcmp(e, "0") != 0;
-    if (R.properties.vendorID != 0x13B5u) return false;
-    static bool logged = false;
-    if (!logged) {
-        logged = true;
-        LOG("[gfx] render-target mip chains off on Mali (NSMBU_NO_RT_MIPS=0 forces them on)");
+    const bool off = gfx::surface_policy::rt_mips_off_now(R.properties.vendorID, true);
+    if (off && !env::NO_RT_MIPS() && R.properties.vendorID == gfx::surface_policy::kMaliVendor) {
+        static bool logged = false;
+        if (!logged) {
+            logged = true;
+            LOG("[gfx] render-target mip chains off on Mali (NSMBU_NO_RT_MIPS=0 forces them on)");
+        }
     }
-    return true;
+    return off;
 }
 
 static Surface* with_mip_chain(Surface* s, const SurfaceDesc& d) {
     uint32_t mips = d.mips;
-    if (rt_mips_off() || mips <= 1 || s->fmt.depth || s->fmt.compressed || s->fmt.kind != FormatInfo::FLOAT ||
-        s->imageType != VK_IMAGE_TYPE_2D || s->arrayLayers != 1 || s->mips != 1 || !s->image)
+    if (!s->image || !gfx::surface_policy::mip_chain_shape(rt_mips_off(), mips, s->fmt.depth, s->fmt.compressed,
+                                                          s->fmt.kind == FormatInfo::FLOAT,
+                                                          s->imageType == VK_IMAGE_TYPE_2D, s->arrayLayers, s->mips))
         return s;
     const uint32_t w = s->extent.width, h = s->extent.height;
     uint32_t full = 1;
@@ -847,13 +850,13 @@ void create_surface_image(Surface* s, bool forRendering, VkExtent3D explicitExte
         const bool sign = (s->format & 0x200) && (s->format & 0x3f) >= 0x34;
         s->fmt.pixel = sign ? VK_FORMAT_R8G8B8A8_SNORM : (s->format & 0x400) ? VK_FORMAT_R8G8B8A8_SRGB : VK_FORMAT_R8G8B8A8_UNORM;
     }
-    const uint32_t colorHw = s->format & 0x3f;
-    const bool guestColor8 = forRendering && s->addr && !s->isDepth && !explicitExtent.width && !explicitExtent.height &&
-                             !explicitExtent.depth && (colorHw == 0x01 || colorHw == 0x1a);
+    const bool guestColor8 = gfx::surface_policy::guest_color8(
+        s->format, forRendering, s->addr != 0, s->isDepth,
+        explicitExtent.width || explicitExtent.height || explicitExtent.depth);
     if (guestColor8) {
         FormatInfo native = format_info(s->format, false);
         s->fmt = native;
-        const auto depth = gfx::tv_color_depth(s->format, s->width, s->height, s->tileMode, s->scale);
+        const auto depth = gfx::surface_policy::promote(s->format, s->width, s->height, s->tileMode, s->scale);
         if (depth == gfx::TvColorDepth::R8ToR16) {
             s->fmt.pixel = VK_FORMAT_R16_UNORM;
             s->fmt.bytesPerBlock = 1;
