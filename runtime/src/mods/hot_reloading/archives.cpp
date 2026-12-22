@@ -3,6 +3,7 @@
 
 #include "core/runtime.h"
 #include "guest_addr.h"
+#include "hooks/guest_view.h"
 #include "mods/guest_mem.h"
 #include "mods/sdk/nsmbu.h"
 
@@ -24,8 +25,6 @@ struct PackArchiveSnap {
 PackArchiveSnap g_pack_snap;
 bool g_tileset_reloaded = false;
 
-const uint32_t kAreaTaskInstance = GD(0x101D1598);
-const uint32_t kCourseInfo = GD(0x101D18EC);
 const uint32_t kResMgrInstance = GD(0x101E7D94);
 const uint32_t kResMgrGetArchiveRes = GC(0x029D3CA0);
 const uint32_t kSafeStringVtbl = GD(0x100B703C);
@@ -206,12 +205,12 @@ bool read_pack_archive_hashes(const std::string& pack, const std::string& path,
 void snapshot_live_pack_archives() {
     std::string err;
     uint32_t course_info = 0;
-    if (!guest::read_u32(kCourseInfo, course_info, err) || course_info == 0) {
+    if (!guest::read_u32(guest_view::course_info_slot(), course_info, err) || course_info == 0) {
         g_pack_snap = {};
         return;
     }
     uint32_t area = 0;
-    if (!guest::read_u32(kAreaTaskInstance, area, err) || area == 0) {
+    if (!guest::read_u32(guest_view::area_task_slot(), area, err) || area == 0) {
         g_pack_snap = {};
         return;
     }

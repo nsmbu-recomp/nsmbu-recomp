@@ -592,9 +592,7 @@ bool do_load(const std::shared_ptr<Snapshot>& s) {
     return true;
 }
 
-const uint32_t kCourseTask = GD(0x101D15F0);
 const uint32_t kCourseSelect = GD(0x101CC96C);
-const uint32_t kCourseInfo = GD(0x101D18EC);
 const uint32_t kMainGame = GD(0x101E7D7C);
 const uint32_t kSaveMgr = GD(0x101E7DA4);
 const uint32_t kScene = GD(0x101E7B28);
@@ -646,7 +644,7 @@ bool fader_idle(Cpu* c, std::string& why) {
 bool describe_place(std::string& why, bool& retry, Live& live) {
     retry = false;
     live = Live{};
-    uint32_t course_task = ld32(kCourseTask);
+    uint32_t course_task = guest_view::course_task();
     uint32_t map = ld32(kCourseSelect);
     if (course_task != 0) {
         uint32_t mgr = guest_view::player_mgr();
@@ -656,7 +654,7 @@ bool describe_place(std::string& why, bool& retry, Live& live) {
             retry = true;
             return false;
         }
-        uint32_t info = ld32(kCourseInfo);
+        uint32_t info = guest_view::course_info();
         if (!in_mem2(info)) {
             why = "the course is not ready";
             retry = true;
@@ -1021,7 +1019,7 @@ void watch_arrival(Cpu* c) {
         return;
     }
     if (g_arrival.place == "course") {
-        uint32_t task = ld32(kCourseTask);
+        uint32_t task = guest_view::course_task();
         uint32_t mgr = guest_view::player_mgr();
         uint32_t actor = mgr ? ld32(mgr + kPlayerActor) : 0;
         if (task == 0 || !in_mem2(actor)) return;

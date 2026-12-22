@@ -31,7 +31,6 @@ std::atomic<bool> g_story_leave_queued{false};
 std::atomic<uint64_t> g_story_load_generation{0};
 namespace {
 
-const uint32_t kCourseTimerSingleton = GD(0x101D15F4);
 const uint32_t kActorMgrSingleton = GD(0x101C30C8);
 const uint32_t kProfileList = GD(0x101ED8DC);
 const uint32_t kActorMgrCreateLater = GC(0x02009954);
@@ -39,7 +38,6 @@ const uint32_t kBossStartBattleEdDemo = GC(0x0202BFBC);
 const uint32_t kActorStatus = GD(0x101C30D0);
 const uint32_t kTypeInfoActor = GD(0x101E9CC0);
 const uint32_t kCourseSelectInstance = GD(0x101CC96C);
-const uint32_t kCourseTaskInstance = GD(0x101D15F0);
 const uint32_t kSceneSingleton = GD(0x101E7B28);
 const uint32_t kSetNextScene = GC(0x02994164);
 const uint32_t kSetCourseStory = GC(0x029941D0);
@@ -63,13 +61,11 @@ constexpr uint32_t kPlayerCharOff = 0x0Cu;
 constexpr uint32_t kPlayerCharNumCore = 4u;
 const uint32_t kSaveMgr = GD(0x101E7DA4);
 const uint32_t kSaveApplyFlag = GD(0x101E7D9C);
-const uint32_t kCourseInfo = GD(0x101D18EC);
 constexpr uint32_t kSaveFileCount = 3u;
 constexpr uint32_t kSaveApplyFlagOff = 0x11u;
 const uint32_t kFaderBusy = GC(0x02983B28);
 const uint32_t kSubjectMgr = GD(0x101D1874);
 
-const uint32_t kAreaTaskInstance = GD(0x101D1598);
 const uint32_t kCourseSelectMgr = GD(0x101CBE14);
 const uint32_t kRequestCourseOut = GC(0x024B77DC);
 const uint32_t kHeapFree = GC(0x029F1748);
@@ -466,7 +462,7 @@ bool scene_app_object(uint32_t& out, std::string& err) {
         if (!err.empty()) return false;
     }
     uint32_t area = 0;
-    if (!guest::read_u32(kAreaTaskInstance, area, err)) return false;
+    if (!guest::read_u32(guest_view::area_task_slot(), area, err)) return false;
     if (find_flow_in_tree(area, out, err)) return true;
     if (!err.empty()) return false;
     if (saw_prefer && g_scene_request_src != 0) {
@@ -497,7 +493,7 @@ bool scene_menu_object(uint32_t& out, std::string& err) {
         if (!err.empty()) return false;
     }
     uint32_t area = 0;
-    if (!guest::read_u32(kAreaTaskInstance, area, err)) return false;
+    if (!guest::read_u32(guest_view::area_task_slot(), area, err)) return false;
     if (find_menu_in_tree(area, out, err)) return true;
     if (!err.empty()) return false;
     err = "menu missing";
@@ -579,7 +575,7 @@ bool scene_transition(uint32_t creator, uint32_t fader, std::string& err) {
 
 bool continue_source(uint32_t& out, std::string& err) {
     uint32_t course = 0;
-    if (!guest::read_u32(kCourseTaskInstance, course, err)) return false;
+    if (!guest::read_u32(guest_view::course_task_slot(), course, err)) return false;
     if (course != 0) {
         uint32_t head = 0;
         if (!guest::read_u32(course, head, err)) return false;
@@ -618,7 +614,7 @@ bool apply_save_file(uint32_t file, int32_t world, int32_t course, bool entry, s
     }
     if (entry) {
         uint32_t info = 0;
-        if (!guest::read_u32(kCourseInfo, info, err)) return false;
+        if (!guest::read_u32(guest_view::course_info_slot(), info, err)) return false;
         if (info == 0) {
             err = "file not ready";
             return false;
@@ -724,7 +720,7 @@ bool leave_course_impl(std::string& err) {
         return false;
     }
     uint32_t area = 0;
-    if (!guest::read_u32(kAreaTaskInstance, area, err)) return false;
+    if (!guest::read_u32(guest_view::area_task_slot(), area, err)) return false;
     if (area == 0) {
         err = "no course";
         return false;
@@ -786,7 +782,7 @@ bool scene_story_source(uint32_t& out, std::string& err) {
     if (!guest::read_u32(scene + kSceneNowCreatorOff, creator, err)) return false;
     if (creator == kCreatorCourseSelect && singleton_task(kCourseSelectInstance, out, err)) return true;
     if (!err.empty()) return false;
-    if (creator == kCreatorCourseTask && singleton_task(kCourseTaskInstance, out, err)) return true;
+    if (creator == kCreatorCourseTask && singleton_task(guest_view::course_task_slot(), out, err)) return true;
     if (!err.empty()) return false;
     if (creator != 0) {
         g_match_factory = creator;
@@ -807,13 +803,13 @@ bool scene_story_source(uint32_t& out, std::string& err) {
             if (!err.empty()) return false;
         }
         uint32_t area = 0;
-        if (!guest::read_u32(kAreaTaskInstance, area, err)) return false;
+        if (!guest::read_u32(guest_view::area_task_slot(), area, err)) return false;
         if (find_task_in_tree(area, task_factory_match, out, err)) return true;
         if (!err.empty()) return false;
     }
     if (singleton_task(kCourseSelectInstance, out, err)) return true;
     if (!err.empty()) return false;
-    if (singleton_task(kCourseTaskInstance, out, err)) return true;
+    if (singleton_task(guest_view::course_task_slot(), out, err)) return true;
     if (!err.empty()) return false;
     err = "flow task missing";
     return false;
@@ -828,7 +824,7 @@ bool scene_load_story_transition(int32_t world, int32_t course, std::string& err
     std::string live_err;
     uint32_t creator_now = 0;
     const bool in_course_scene = scene_now_creator(creator_now, live_err) && creator_now == kCreatorCourseTask;
-    guest::read_u32(kCourseTaskInstance, live_course, live_err);
+    guest::read_u32(guest_view::course_task_slot(), live_course, live_err);
     if (in_course_scene && live_course != 0) {
         if (!g_story_leave_queued.load(std::memory_order_acquire)) {
             if (!scene_change_open(err)) return false;
@@ -863,7 +859,7 @@ bool scene_load_story_transition(int32_t world, int32_t course, std::string& err
     }
     g_story_leave_queued.store(false, std::memory_order_release);
     if (scene_story_bounds(world, course)) nsmbu_arm_story_checkpoint((uint8_t)world, (uint8_t)course);
-    uint32_t info = ld32(GD(0x101D18EC));
+    uint32_t info = guest_view::course_info();
     if (info != 0) {
         st8(info + 0x1C, ld8(info + 0x10));
         st8(info + 0x1D, ld8(info + 0x11));
@@ -906,7 +902,7 @@ void native_note(uint64_t step, const std::string& message) {
 bool course_area_live() {
     uint32_t area = 0;
     std::string err;
-    if (!guest::read_u32(kAreaTaskInstance, area, err)) return false;
+    if (!guest::read_u32(guest_view::area_task_slot(), area, err)) return false;
     return area != 0;
 }
 
@@ -1064,7 +1060,7 @@ bool read_ident(uint32_t ea, std::string& out) {
 void fill_map_place(SceneReport& out) {
     std::string err;
     uint32_t area = 0;
-    if (guest::read_u32(kAreaTaskInstance, area, err)) {
+    if (guest::read_u32(guest_view::area_task_slot(), area, err)) {
         out.area_known = true;
         out.area = area != 0;
     }
@@ -1180,7 +1176,7 @@ void scene_report(SceneReport& out) {
     }
     uint32_t course = 0;
     err.clear();
-    if (guest::read_u32(kCourseTaskInstance, course, err)) {
+    if (guest::read_u32(guest_view::course_task_slot(), course, err)) {
         out.course_known = true;
         out.course = course != 0;
         if (course != 0) {
@@ -1198,7 +1194,7 @@ void scene_report(SceneReport& out) {
 
     uint32_t info = 0;
     err.clear();
-    if (guest::read_u32(kCourseInfo, info, err) && info != 0) {
+    if (guest::read_u32(guest_view::course_info_slot(), info, err) && info != 0) {
         uint8_t now_w = 0, now_c = 0, next_w = 0, next_c = 0;
         err.clear();
         const bool now_ok = guest::read_u8(info + 0x10u, now_w, err) && guest::read_u8(info + 0x11u, now_c, err);

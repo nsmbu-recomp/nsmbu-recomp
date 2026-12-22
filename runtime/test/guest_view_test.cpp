@@ -43,6 +43,10 @@ bool map_guest(uint32_t ea, uint32_t size) {
 void test_slot_math() {
     CHECK(guest_view::field_game_slot() == 0x101D1604u);
     CHECK(guest_view::player_mgr_slot() == 0x101E6994u);
+    CHECK(guest_view::area_task_slot() == 0x101D1598u);
+    CHECK(guest_view::course_info_slot() == 0x101D18ECu);
+    CHECK(guest_view::course_task_slot() == 0x101D15F0u);
+    CHECK(guest_view::timer_slot() == 0x101D15F4u);
     CHECK(guest_view::field_player_slot(kField, 0) == kField + 0x24u);
     CHECK(guest_view::field_player_slot(kField, 1) == kField + 0x24u + 0x48u);
     CHECK(guest_view::field_player_slot(kField, 3) == kField + 0x24u + 3u * 0x48u);
@@ -61,6 +65,20 @@ void seed_player() {
     stf32(kActor + guest_view::kPosX, 100.5);
     stf32(kActor + guest_view::kPosY, -20.25);
     stf32(kActor + guest_view::kPosZ, 3000.0);
+}
+
+void test_course_slots() {
+    st32(guest_view::area_task_slot(), 0x11003000u);
+    st32(guest_view::course_info_slot(), 0x11004000u);
+    st32(guest_view::course_task_slot(), 0x11005000u);
+    st32(guest_view::timer_slot(), 0x11006000u);
+    CHECK(guest_view::area_task() == 0x11003000u);
+    CHECK(guest_view::course_info() == 0x11004000u);
+    CHECK(guest_view::course_task() == 0x11005000u);
+    CHECK(guest_view::timer() == 0x11006000u);
+    CHECK(guest_view::course_play_active());
+    st32(guest_view::area_task_slot(), 0);
+    CHECK(!guest_view::course_play_active());
 }
 
 void test_snapshot_and_mode() {
@@ -86,12 +104,15 @@ void test_snapshot_and_mode() {
 
 int main() {
     if (!map_guest(guest_view::field_game_slot(), 4) || !map_guest(guest_view::player_mgr_slot(), 4) ||
+        !map_guest(guest_view::area_task_slot(), 4) || !map_guest(guest_view::course_info_slot(), 4) ||
+        !map_guest(guest_view::course_task_slot(), 4) || !map_guest(guest_view::timer_slot(), 4) ||
         !map_guest(kField, 0x200) || !map_guest(kMgr, 0x40) || !map_guest(kActor, 0x510)) {
         std::fprintf(stderr, "guest_view_test: mmap guest pages failed\n");
         return 1;
     }
     test_slot_math();
     seed_player();
+    test_course_slots();
     test_snapshot_and_mode();
     if (g_failed) {
         std::fprintf(stderr, "guest_view_test: %d check(s) failed\n", g_failed);

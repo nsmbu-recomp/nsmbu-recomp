@@ -871,7 +871,7 @@ static void trace_grass_screen() {
 }
 
 void remember_area() {
-    const uint32_t area = ld32(GD(0x101D1598));
+    const uint32_t area = guest_view::area_task();
     if (area == g_view_area) return;
     g_view_n = 0;
     g_cam_cur_valid = false;
@@ -1955,7 +1955,7 @@ uint64_t executed_steps() {
 }
 
 bool course_play_active() {
-    return ld32(GD(0x101D1598)) != 0;
+    return guest_view::course_play_active();
 }
 
 bool input_enabled() {

@@ -31,9 +31,7 @@ extern "C" void f_024E29B8_orig(Cpu* c);
 extern "C" void f_024EFE58_orig(Cpu* c);
 extern "C" void f_024F009C_orig(Cpu* c);
 
-static const uint32_t kAreaTask = GD(0x101D1598);
 static const uint32_t kMiiCentral = GD(0x101D2CC4);
-static const uint32_t kCourseInfo = GD(0x101D18EC);
 static const uint32_t kCourseSelectMgr = GD(0x101CBE14);
 static const uint32_t kCourseSelectMap = GD(0x101CBD34);
 static const uint32_t kMainGame = GD(0x101E7D7C);
@@ -53,7 +51,7 @@ static bool course_pair_ok(uint8_t world, uint8_t course) {
 }
 
 static bool read_course_info(uint8_t* world_out, uint8_t* course_out) {
-    uint32_t info = ld32(kCourseInfo);
+    uint32_t info = guest_view::course_info();
     if (info == 0) return false;
     uint8_t world = ld8(info + 0x10);
     uint8_t course = ld8(info + 0x11);
@@ -343,7 +341,7 @@ static bool seed_map_return_pose(uint32_t player, bool pack_create_pos) {
         }
         uint32_t field_game = guest_view::field_game();
         if (field_game != 0 && (checkpoint_missing() || map_pose_override_active())) {
-            uint32_t info = ld32(kCourseInfo);
+            uint32_t info = guest_view::course_info();
             uint8_t file = info != 0 ? ld8(info + 0x12) : 0;
             uint32_t data = field_game + 0x10u;
             int32_t cur = (int32_t)ld32(data);
@@ -437,7 +435,7 @@ extern "C" bool nsmbu_apply_map_pose(int32_t world, int32_t section, int32_t nod
     }
     uint32_t field_game = guest_view::field_game();
     if (field_game != 0 && in_mem2(field_game)) {
-        uint32_t info = ld32(kCourseInfo);
+        uint32_t info = guest_view::course_info();
         uint8_t file = info != 0 ? ld8(info + 0x12) : 0;
         uint8_t course_b = course < 0 ? 0 : (uint8_t)course;
         write_checkpoint(field_game + 0x10, node, (uint8_t)world, course_b, file, 0xFF, banner);
@@ -487,7 +485,7 @@ extern "C" void nsmbu_directed_open(uint8_t world, uint8_t course) {
 
 extern "C" void nsmbu_map_pose_tick(void) {
     if (!g_directed_pose) return;
-    if (ld32(kAreaTask) != 0) return;
+    if (guest_view::area_task() != 0) return;
     static int logged = 0;
     if (logged >= 1) return;
     uint32_t course_node = 0;
@@ -538,7 +536,7 @@ extern "C" void nsmbu_map_pose_tick(void) {
 }
 static void hold_open_player_on_course_node() {
     if (!g_have_pack) return;
-    if (ld32(kAreaTask) != 0) return;
+    if (guest_view::area_task() != 0) return;
     uint32_t task = ld32(kCourseSelectTask);
     if (!in_mem2(task) || task + 0xE8u >= mem::kMem2End) return;
     g_left_course = true;
@@ -716,7 +714,7 @@ extern "C" void hook_024BFA50(Cpu* c) {
 }
 
 extern "C" void hook_025CF020(Cpu* c) {
-    if (ld32(kAreaTask) == 0) {
+    if (guest_view::area_task() == 0) {
         c->r[3] = 0;
         return;
     }
@@ -724,12 +722,12 @@ extern "C" void hook_025CF020(Cpu* c) {
 }
 
 extern "C" void hook_0252F900(Cpu* c) {
-    if (ld32(kAreaTask) == 0) return;
+    if (guest_view::area_task() == 0) return;
     f_0252F900_orig(c);
 }
 
 extern "C" void hook_0252D9C0(Cpu* c) {
-    if (ld32(kAreaTask) == 0) return;
+    if (guest_view::area_task() == 0) return;
     f_0252D9C0_orig(c);
 }
 extern "C" void hook_024E25F4(Cpu* c) {

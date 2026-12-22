@@ -21,8 +21,17 @@ constexpr uint32_t kPosZ = 0x74;
 
 inline uint32_t field_game_slot() { return GD(0x101D1604); }
 inline uint32_t player_mgr_slot() { return GD(0x101E6994); }
+inline uint32_t area_task_slot() { return GD(0x101D1598); }
+inline uint32_t course_info_slot() { return GD(0x101D18EC); }
+inline uint32_t course_task_slot() { return GD(0x101D15F0); }
+inline uint32_t timer_slot() { return GD(0x101D15F4); }
 inline uint32_t field_game() { return ld32(field_game_slot()); }
 inline uint32_t player_mgr() { return ld32(player_mgr_slot()); }
+inline uint32_t area_task() { return ld32(area_task_slot()); }
+inline uint32_t course_info() { return ld32(course_info_slot()); }
+inline uint32_t course_task() { return ld32(course_task_slot()); }
+inline uint32_t timer() { return ld32(timer_slot()); }
+inline bool course_play_active() { return area_task() != 0; }
 
 inline uint32_t field_player_slot(uint32_t field, int player) {
     return field + kPlayerTable + (uint32_t)player * kPlayerSlotSize;

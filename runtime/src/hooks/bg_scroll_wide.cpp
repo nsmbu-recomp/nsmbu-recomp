@@ -2,6 +2,7 @@
 #include "gfx/aspect_view.h"
 #include "gfx/bg_scroll_wide.h"
 #include "guest_addr.h"
+#include "hooks/guest_view.h"
 #include "ppc.h"
 
 extern "C" void f_029A6170_orig(Cpu* c);
@@ -38,13 +39,12 @@ constexpr uint32_t kBgPrevMinX = 0x98u;
 constexpr uint32_t kBgPrevMinY = 0x9Cu;
 constexpr uint32_t kBgPrevMaxX = 0xA0u;
 constexpr uint32_t kBgPrevMaxY = 0xA4u;
-const uint32_t kCourseInfo = GD(0x101D18EC);
 constexpr uint32_t kCourseKind = 0x11u;
 constexpr uint32_t kTitleCourse = 0x26u;
 constexpr float kKxEpsilon = 1.0001f;
 
 bool title_course() {
-    uint32_t info = ld32(kCourseInfo);
+    uint32_t info = guest_view::course_info();
     if (info < kMgrMin)
         return false;
     return ld8(info + kCourseKind) == kTitleCourse;

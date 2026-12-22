@@ -26,10 +26,6 @@ std::atomic<int> g_power{-1};
 std::atomic<bool> g_yoshi_req{false};
 bool g_super_star_active = false;
 
-const uint32_t kCourse = GD(0x101D1598);
-const uint32_t kCourseInfo = GD(0x101D18EC);
-const uint32_t kCourseTask = GD(0x101D15F0);
-const uint32_t kTimer = GD(0x101D15F4);
 const uint32_t kActorStatus = GD(0x101C30D0);
 const uint32_t kActorMgr = GD(0x101C30C8);
 const uint32_t kProfileGet = GC(0x02019774);
@@ -86,12 +82,12 @@ constexpr float kFlySpeed = 6.f;
 constexpr float kDefaultGravity = -0.1875f;
 
 uint32_t course_timer() {
-    const uint32_t inst = ld32(kTimer);
+    const uint32_t inst = guest_view::timer();
     if (!inst || !wwatch::readable(inst + kTimerTime, 4)) return 0;
     return inst;
 }
 bool title_course() {
-    const uint32_t info = ld32(kCourseInfo);
+    const uint32_t info = guest_view::course_info();
     if (!info || !wwatch::readable(info + kCourseNo, 1)) return false;
     return ld8(info + kCourseNo) == kTitleCourse;
 }
@@ -103,7 +99,7 @@ uint32_t player_actor(int player) {
 }
 int player_records(uint32_t out[2]) {
     int n = 0;
-    const uint32_t task = ld32(kCourseTask);
+    const uint32_t task = guest_view::course_task();
     if (task && wwatch::readable(task + kCourseData + kPlayerSlots, 4)) out[n++] = task + kCourseData;
     const uint32_t field = guest_view::field_game();
     if (field && wwatch::readable(field + kFieldData + kPlayerSlots, 4)) out[n++] = field + kFieldData;
@@ -535,7 +531,7 @@ void before_logic(Cpu* cpu) {
     if (!cpu) return;
     uint32_t gpr[13];
     for (int i = 0; i < 13; i++) gpr[i] = cpu->r[i];
-    const bool course = ld32(kCourse) != 0;
+    const bool course = guest_view::area_task() != 0;
     const bool cheats_on = g_enabled.load(std::memory_order_relaxed);
     const bool star_on = cheats_on && g_super_star.load(std::memory_order_relaxed);
     const bool fly = cheats_on && g_noclip.load(std::memory_order_relaxed) && course && !title_course();
@@ -557,7 +553,7 @@ void after_logic(Cpu* cpu) {
     if (!cpu) return;
     uint32_t gpr[13];
     for (int i = 0; i < 13; i++) gpr[i] = cpu->r[i];
-    const bool course = ld32(kCourse) != 0 && !title_course();
+    const bool course = guest_view::area_task() != 0 && !title_course();
     const bool fly = g_enabled.load(std::memory_order_relaxed) && g_noclip.load(std::memory_order_relaxed);
     noclip_after(cpu, fly, course);
     for (int i = 0; i < 13; i++) cpu->r[i] = gpr[i];
@@ -567,7 +563,7 @@ bool noclip_fly_guards(uint32_t actor) {
     if (!actor) return false;
     if (!g_enabled.load(std::memory_order_relaxed)) return false;
     if (!g_noclip.load(std::memory_order_relaxed)) return false;
-    if (!ld32(kCourse) || title_course()) return false;
+    if (!guest_view::area_task() || title_course()) return false;
     for (int player = 0; player < 4; player++) {
         if (!g_fly[player].on) continue;
         if (player_actor(player) == actor) return true;
@@ -579,7 +575,7 @@ bool invincibility_guards(uint32_t actor) {
     if (!actor) return false;
     if (!g_enabled.load(std::memory_order_relaxed)) return false;
     if (!g_invincibility.load(std::memory_order_relaxed)) return false;
-    if (!ld32(kCourse) || title_course()) return false;
+    if (!guest_view::area_task() || title_course()) return false;
     for (int player = 0; player < 4; player++) {
         if (player_actor(player) == actor) return true;
     }

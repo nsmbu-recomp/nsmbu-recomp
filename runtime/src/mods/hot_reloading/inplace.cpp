@@ -3,6 +3,7 @@
 
 #include "core/runtime.h"
 #include "guest_addr.h"
+#include "hooks/guest_view.h"
 #include "mods/guest_mem.h"
 #include "mods/sdk/nsmbu.h"
 
@@ -11,9 +12,6 @@
 
 namespace mods::hot_reloading {
 
-const uint32_t kAreaTaskInstance = GD(0x101D1598);
-const uint32_t kCourseTaskInstance = GD(0x101D15F0);
-const uint32_t kCourseInfo = GD(0x101D18EC);
 const uint32_t kCourseDataInstance = GD(0x101DB048);
 const uint32_t kBgUnitTableMgrInstance = GD(0x101DAFC0);
 const uint32_t kCourseDataLoadRecordCourseFiles = GC(0x0269A244);
@@ -81,13 +79,13 @@ bool soft_reload_inplace(std::string& err) {
         return false;
     }
     uint32_t area = 0;
-    if (!guest::read_u32(kAreaTaskInstance, area, err)) return false;
+    if (!guest::read_u32(guest_view::area_task_slot(), area, err)) return false;
     if (area == 0) {
         err = "no course";
         return false;
     }
     uint32_t course = 0;
-    if (!guest::read_u32(kCourseTaskInstance, course, err)) return false;
+    if (!guest::read_u32(guest_view::course_task_slot(), course, err)) return false;
     if (course == 0) {
         err = "no course task";
         return false;
@@ -117,7 +115,7 @@ bool soft_reload_inplace(std::string& err) {
         return false;
     }
     uint32_t course_info = 0;
-    if (!guest::read_u32(kCourseInfo, course_info, err) || course_info == 0) {
+    if (!guest::read_u32(guest_view::course_info_slot(), course_info, err) || course_info == 0) {
         err = "no course info";
         return false;
     }
