@@ -48,3 +48,5 @@ debug.txt
 # iOS build output
 runtime/ios/build/
 runtime/ios/build-sim/
+
+.agent-board/

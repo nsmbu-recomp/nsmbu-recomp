@@ -217,6 +217,9 @@ Surface* surface_from_depth_buffer(uint32_t,uint32_t* firstSlice=nullptr,uint32_
 Surface* sampled_texture(const uint32_t*,bool);
 void finish_deferred_pipelines();
 void upload_surface(Surface*);
+void cloud69_dump_surface_mips(Surface*, const char*);
+void cloud69_note_soft_ps2(Surface*);
+void cloud69_dump_noted_soft_ps2();
 void trim_textures(unsigned idleFrames, uint64_t& bytes, uint64_t& released);
 void resample(Surface*,Surface*,uint32_t slices,float uMax=1,float vMax=1,uint32_t dstW=0,uint32_t dstH=0);
 

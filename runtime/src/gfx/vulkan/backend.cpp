@@ -1750,6 +1750,7 @@ static void frame_dumps(uint64_t frame) {
   if (std::find(frames.begin(), frames.end(), dumpFrame) != frames.end()) {
     dump_scan(R.tv, "frame_" + std::to_string(dumpFrame) + ".png");
     dump_scan(R.drc, "frame_" + std::to_string(dumpFrame) + "_drc.png");
+    cloud69_dump_noted_soft_ps2();
     if (env::DUMP_PRESENT())
       request_present_dump("frame_" + std::to_string(dumpFrame) + "_present.png");
   }

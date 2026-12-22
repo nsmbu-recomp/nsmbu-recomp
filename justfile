@@ -74,3 +74,8 @@ decomp *args:
 install-agent *args:
     python3 tools/cli/install_agent.py {{ args }}
 
+[group('dev')]
+[doc('Issue #69 cloud banding repro at 1440p; leaves session cloud69 open')]
+cloud69:
+    python3 tools/cli/nsmbu_agent.py py -s cloud69 probes/cloud69/cloud_banding_69.py
+

@@ -18,6 +18,7 @@ int g_failed = 0;
     } while (0)
 
 constexpr uint64_t kCloudPack = 0x0cb14f0a62ebc460ull;
+constexpr uint64_t kHatchPack = 0x9e3673a571c9d4a2ull;
 constexpr uint64_t kAaPack = 0x50e29e8929cea348ull;
 
 std::string glsl_cloud() {
@@ -73,15 +74,63 @@ void test_cloud_rewrite_both_dialects() {
     const auto gl = gfx::host_shader::rewrite(glsl, gfx::host_shader::Dialect::Glsl, 0, kCloudPack, 3.f);
     CHECK(gl.banding > 0);
     CHECK(glsl.find("nsmbuCloudAtlasSample") != std::string::npos);
-    CHECK(glsl.find("nsmbuCloudGradUv") != std::string::npos);
-    CHECK(glsl.find("textureGrad") != std::string::npos);
+    CHECK(glsl.find("textureQueryLevels") != std::string::npos);
+    CHECK(glsl.find("textureQueryLod") != std::string::npos);
+    CHECK(glsl.find("textureLod") != std::string::npos);
+    CHECK(glsl.find("nsmbuCloudUv = vec2(intBitsToFloat(R4i.x),intBitsToFloat(R4i.y));") != std::string::npos);
+    CHECK(glsl.find("dFdx(nsmbuCloudUv)") != std::string::npos);
+    CHECK(glsl.find("nsmbuCloudAtlasSample(textureUnitPS0, nsmbuCloudUv, nsmbuCloudDx, nsmbuCloudDy)") !=
+          std::string::npos);
+    CHECK(glsl.find("nsmbuCloudResScale") != std::string::npos);
+    CHECK(glsl.find("for (int y = 0; y < 4; ++y)") != std::string::npos);
+    CHECK(glsl.find("sum * (1.0 / 16.0)") != std::string::npos);
+    CHECK(glsl.find("vec4(1.0, 0.0, 1.0, 1.0)") == std::string::npos);
+    CHECK(glsl.find("nsmbuCloudAtlasSample(textureUnitPS1") != std::string::npos);
+    CHECK(glsl.find("texture(textureUnitPS1") == std::string::npos);
 
     std::string msl = msl_cloud();
     const auto ms = gfx::host_shader::rewrite(msl, gfx::host_shader::Dialect::Msl, 0, kCloudPack, 3.f);
     CHECK(ms.banding > 0);
     CHECK(msl.find("nsmbuCloudAtlasSample") != std::string::npos);
-    CHECK(msl.find("nsmbuCloudGradUv") != std::string::npos);
-    CHECK(msl.find("gradient2d") != std::string::npos);
+    CHECK(msl.find("get_num_mip_levels") != std::string::npos);
+    CHECK(msl.find("calculate_unclamped_lod") != std::string::npos);
+    CHECK(msl.find("level(") != std::string::npos);
+    CHECK(msl.find("nsmbuCloudUv = float2(as_type<float>(R4i.x),as_type<float>(R4i.y));") != std::string::npos);
+    CHECK(msl.find("dfdx(nsmbuCloudUv)") != std::string::npos);
+    CHECK(msl.find("nsmbuCloudResScale") != std::string::npos);
+    CHECK(msl.find("for (int y = 0; y < 4; ++y)") != std::string::npos);
+    CHECK(msl.find("sum * (1.0 / 16.0)") != std::string::npos);
+}
+
+void test_hatch_pack_rewrites_rebuilt_uv() {
+    std::string glsl =
+        "void main() {\n"
+        "vec4 w1 = texture(textureUnitPS1, vec2(intBitsToFloat(R3i.x),intBitsToFloat(R3i.y)));\n"
+        "vec4 w3 = texture(textureUnitPS3, vec2(intBitsToFloat(R5i.x),intBitsToFloat(R5i.y)));\n"
+        "vec4 a = texture(textureUnitPS0, vec2(intBitsToFloat(R6i.x),intBitsToFloat(R6i.y)));\n"
+        "vec4 b = texture(textureUnitPS2, vec2(intBitsToFloat(R2i.x),intBitsToFloat(R2i.y)));\n"
+        "passPixelColor0 = a + b + w1 + w3;\n"
+        "}\n";
+    const auto gl = gfx::host_shader::rewrite(glsl, gfx::host_shader::Dialect::Glsl, 0, kHatchPack, 3.f);
+    CHECK(gl.banding > 0);
+    CHECK(glsl.find("nsmbuCloudUv = vec2(intBitsToFloat(R6i.x),intBitsToFloat(R6i.y));") != std::string::npos);
+    CHECK(glsl.find("nsmbuCloudUv = vec2(intBitsToFloat(R2i.x),intBitsToFloat(R2i.y));") != std::string::npos);
+    CHECK(glsl.find("nsmbuCloudUv = vec2(intBitsToFloat(R3i.x),intBitsToFloat(R3i.y));") != std::string::npos);
+    CHECK(glsl.find("nsmbuCloudUv = vec2(intBitsToFloat(R5i.x),intBitsToFloat(R5i.y));") != std::string::npos);
+    CHECK(glsl.find("nsmbuCloudAtlasSample(textureUnitPS0, nsmbuCloudUv, nsmbuCloudDx, nsmbuCloudDy)") !=
+          std::string::npos);
+    CHECK(glsl.find("nsmbuCloudAtlasSample(textureUnitPS2, nsmbuCloudUv, nsmbuCloudDx, nsmbuCloudDy)") !=
+          std::string::npos);
+    CHECK(glsl.find("nsmbuCloudAtlasSample(textureUnitPS1, nsmbuCloudUv, nsmbuCloudDx, nsmbuCloudDy)") !=
+          std::string::npos);
+    CHECK(glsl.find("nsmbuCloudAtlasSample(textureUnitPS3, nsmbuCloudUv, nsmbuCloudDx, nsmbuCloudDy)") !=
+          std::string::npos);
+    CHECK(glsl.find("texture(textureUnitPS1") == std::string::npos);
+    CHECK(glsl.find("texture(textureUnitPS3") == std::string::npos);
+
+    std::string skip = glsl_cloud();
+    const auto one = gfx::host_shader::rewrite(skip, gfx::host_shader::Dialect::Glsl, 0, kHatchPack, 1.f);
+    CHECK(one.banding == 0);
 }
 
 void test_aa_scale_both_dialects() {
@@ -110,6 +159,7 @@ int main() {
     test_pack_frag_coord();
     test_unrelated_pack_is_noop();
     test_cloud_rewrite_both_dialects();
+    test_hatch_pack_rewrites_rebuilt_uv();
     test_aa_scale_both_dialects();
     if (g_failed) {
         std::fprintf(stderr, "host_shader_test: %d check(s) failed\n", g_failed);

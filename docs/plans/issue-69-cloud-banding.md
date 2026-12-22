@@ -35,8 +35,10 @@ The remaining script is `tools/scripting/probes/cloud69/cloud_banding_69.py`.
 It boots 1440p, opens that course, teleports to the pose, writes `.tmp/game-verify/cloud69/cloud69.png`, and leaves the session open.
 
 ```bash
-nsmbu-agent py -s cloud69 probes/cloud69/cloud_banding_69.py
+just cloud69
 ```
+
+Or: `nsmbu-agent py -s cloud69 probes/cloud69/cloud_banding_69.py` (after `just install-agent`).
 
 Quit with `nsmbu-agent -s cloud69 session stop`.
 Do not `pkill` the game binary.
@@ -339,42 +341,39 @@ The later "weird pattern" report is still open because the pattern image itself 
 
 ## Current code state
 
-This checkout is `main`.
+This working tree is `main` plus an uncommitted soft-cloud rewrite.
 `runtime/src/gfx/banding_dither.h` still wants:
 
 - `0cb14f0a62ebc460` for soft-cloud rewrite
 - `50e29e8929cea348` for AA tap scale
 - Probe magenta via env (skips HUD pack `2802` and AA)
 
-Soft-cloud rewrite path on `main` (default `BLUR_MODE=grad`):
+Soft-cloud rewrite path on this tree (default `BLUR_MODE=bias`):
 
-- Bake `nsmbuCloudLodBias = 2 * log2(resScale)`.
-- Pin `nsmbuCloudGradUv = passParameterSem3.xy`.
-- Replace PS0/PS2 samples with `textureGrad(..., dFdx(gradUv)*exp2(bias), dFdy(gradUv)*exp2(bias))`.
-- Other `BLUR_MODE` values keep the isolation box / PS1 paths.
+- Skip the rewrite at `resScale <= 1`.
+- Bake `nsmbuCloudLodBias = 1.5 * log2(resScale)` (`BIAS_MUL` default `1.5`).
+- Replace PS0 and PS2 samples with a linear mip blend at `textureQueryLod + bias`.
+- The guest atlas sampler uses point mip filtering, so a plain biased `texture()` still leaves the 4K texel grid.
+- Other `BLUR_MODE` values keep the isolation box, grad, and PS1 paths.
 - No default magenta paint.
 
 `shaders.cpp` stores `shader.packBase` and logs `cloud-lod` with `bias=`, `tap=`, and `mode=`.
 `draw.cpp` one-shot logs soft-cloud draw target size when `packBase == 0cb14f0a...`.
+`host_shader::rewrite` applies the same GLSL and MSL helpers.
 
-Branch `fix/issue-69-cloud-banding` (`99317321`, pushed to origin) carries the later rewrite:
+A headless exit-at-frame A/B on 1-1 area 2, dump frame 2400, measured hatch hp_std:
 
-- Default `BLUR_MODE=bias`.
-- No rewrite at `resScale <= 1`.
-- Bake `nsmbuCloudLodBias = log2(resScale)` (`BIAS_MUL` default `1`).
-- Replace PS0 and PS2 samples with `texture(t, uv, nsmbuCloudLodBias)`.
-- `NSMBU_CLOUD69_SHOW` stage probes.
-- Present-path output dither, disabled by `NSMBU_OUTPUT_DITHER=0`.
+- 4K stock `1.677`, 4K fix `1.178`, 720p truth `1.174`.
+- 2x stock `1.551`, 2x fix `1.183`.
 
-That branch is not merged to `main`.
-Metal `banding_dither::rewrite(msl)` still no-ops, so the soft-cloud LOD rewrite does not apply on Metal.
-The experimental rewrite on `main` is not a claimed fix.
+Those dumps are the directed spawn camera, not the GOAL pose `(472, -608, 3000)`.
+Present-path output dither is still only on `fix/issue-69-cloud-banding`.
 Do not cite #69 as fixed until the user says the hatch is gone on TV.
 
 ## Open questions
 
 1. Whether the dark circular midtone is intentional soft-cloud shading or a separate high-res artifact (`DISABLE=1` still shows it).
-2. Metal parity: the soft-cloud LOD rewrite is Vulkan-only.
+2. Metal parity: `host_shader::rewrite` applies the same MSL helper, but this machine did not boot Metal.
 3. Whether the older "hatch remains" rows for bias/box trials (Phases D-F) were all stale-cache reads.
    Phase G4/G5 reproduced two of them as fixed.
 4. Whether present output dither is acceptable after the earlier "no dither cosmetics" constraint, given the later user choice in Phase H.

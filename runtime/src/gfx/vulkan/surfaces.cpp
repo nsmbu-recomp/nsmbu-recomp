@@ -8,6 +8,7 @@
 #include "mods/cemu_pack.h"
 
 #include "backend.h"
+#include "present.h"
 #include "attachment_view_usage.h"
 #include "pass.h"
 #include "buffer_cache.h"
@@ -19,6 +20,8 @@
 #include "core/write_watch.h"
 #include "core/env.h"
 #include "core/log_detail.h"
+#include "gfx/screenshot.h"
+#include <filesystem>
 #define XXH_INLINE_ALL
 #include "xxhash.h"
 #include <unordered_set>
@@ -2364,5 +2367,129 @@ void ss_reset_surfaces() {
     R.mainDepthAddr = 0;
     for(auto& [addr,s]:R.surfaces){s->guestLayout.reset();s->dirty=true;s->dirtyOob=true;s->lastCheckedFrame=~0ull;}
     ++g_spanStamp;
+}
+
+static void cloud69_decode_bc3(const uint8_t* blocks, uint32_t w, uint32_t h, std::vector<uint8_t>& rgba) {
+    const uint32_t bw = (w + 3) / 4, bh = (h + 3) / 4;
+    rgba.assign(size_t(w) * h * 4, 0);
+    auto rgb565 = [](uint16_t c, uint8_t o[3]) {
+        o[0] = uint8_t(((c >> 11) & 31) * 255 / 31);
+        o[1] = uint8_t(((c >> 5) & 63) * 255 / 63);
+        o[2] = uint8_t((c & 31) * 255 / 31);
+    };
+    for (uint32_t by = 0; by < bh; ++by) {
+        for (uint32_t bx = 0; bx < bw; ++bx) {
+            const uint8_t* b = blocks + (size_t(by) * bw + bx) * 16;
+            const uint8_t a0 = b[0], a1 = b[1];
+            uint64_t abits = 0;
+            for (int i = 0; i < 6; ++i) abits |= uint64_t(b[2 + i]) << (8 * i);
+            uint8_t apal[8] = {a0, a1};
+            if (a0 > a1) {
+                for (int i = 1; i <= 6; ++i) apal[i + 1] = uint8_t(((7 - i) * a0 + i * a1) / 7);
+            } else {
+                for (int i = 1; i <= 4; ++i) apal[i + 1] = uint8_t(((5 - i) * a0 + i * a1) / 5);
+                apal[6] = 0;
+                apal[7] = 255;
+            }
+            const uint16_t c0 = uint16_t(b[8] | (b[9] << 8)), c1 = uint16_t(b[10] | (b[11] << 8));
+            const uint32_t cbits = uint32_t(b[12] | (b[13] << 8) | (b[14] << 16) | (b[15] << 24));
+            uint8_t pal[4][3]{};
+            rgb565(c0, pal[0]);
+            rgb565(c1, pal[1]);
+            for (int k = 0; k < 3; ++k) {
+                pal[2][k] = uint8_t((2 * pal[0][k] + pal[1][k]) / 3);
+                pal[3][k] = uint8_t((pal[0][k] + 2 * pal[1][k]) / 3);
+            }
+            for (int py = 0; py < 4; ++py) {
+                for (int px = 0; px < 4; ++px) {
+                    const uint32_t x = bx * 4 + uint32_t(px), y = by * 4 + uint32_t(py);
+                    if (x >= w || y >= h) continue;
+                    const int idx = py * 4 + px;
+                    uint8_t* d = &rgba[(size_t(y) * w + x) * 4];
+                    const int ci = int((cbits >> (2 * idx)) & 3);
+                    d[0] = pal[ci][0];
+                    d[1] = pal[ci][1];
+                    d[2] = pal[ci][2];
+                    d[3] = apal[(abits >> (3 * idx)) & 7];
+                }
+            }
+        }
+    }
+}
+
+static Surface* g_cloud69SoftPs2 = nullptr;
+
+void cloud69_note_soft_ps2(Surface* s) { g_cloud69SoftPs2 = s; }
+
+void cloud69_dump_noted_soft_ps2() {
+    Surface* s = g_cloud69SoftPs2;
+    if (!s || !s->image) {
+        LOG("[gfx] cloud69 soft PS2 GPU dump skipped: no bound surface");
+        return;
+    }
+    try {
+        end_encoder();
+        const std::vector<uint8_t> rgba = read_surface_rgba(*s, false);
+        std::filesystem::create_directories("/tmp/nsmbu-recomp/cloud69/mips");
+        char path[256];
+        std::snprintf(path, sizeof path, "/tmp/nsmbu-recomp/cloud69/mips/soft_ps2_gpu_%ux%u.png",
+                      s->extent.width, s->extent.height);
+        write_rgba_png(path, s->extent.width, s->extent.height, rgba);
+        LOG("[gfx] cloud69 soft PS2 GPU dump addr=%08X guest %ux%u host %ux%u sx=%.3f fmt=%X -> %s",
+            s->addr, s->width, s->height, s->extent.width, s->extent.height, s->sx, s->format, path);
+    } catch (const std::exception& e) {
+        LOG("[gfx] cloud69 soft PS2 GPU dump failed: %s", e.what());
+    }
+}
+
+void cloud69_dump_surface_mips(Surface* s, const char* tag) {
+    if (!s || !tag) return;
+    std::filesystem::create_directories("/tmp/nsmbu-recomp/cloud69/mips");
+    LOG("[gfx] cloud69 dump %s addr=%08X mipAddr=%08X %ux%u mips=%u fmt=%X tile=%u swizzle=%X pitch=%u bcDecoded=%d",
+        tag, s->addr, s->mipAddr, s->width, s->height, s->mips, s->format, s->tileMode, s->swizzle, s->pitch,
+        s->bcDecoded ? 1 : 0);
+    const uint32_t levels = std::min(s->mips, 4u);
+    for (uint32_t level = 0; level < levels; ++level) {
+        const uint32_t w = std::max(s->width >> level, 1u), h = std::max(s->height >> level, 1u);
+        const uint32_t bw = s->fmt.compressed ? (w + 3) / 4 : w, bh = s->fmt.compressed ? (h + 3) / 4 : h;
+        const auto& info = guest_info(s, level);
+        const uint32_t pitch = level == 0 && s->pitch ? s->pitch : info.pitch, height = info.height;
+        const auto tm = static_cast<Latte::E_HWTILEMODE>(info.hwTileMode);
+        const uint32_t bpp = s->fmt.bytesPerBlock * 8;
+        const uint32_t pipeSwizzle = (s->swizzle >> 8) & 1, bankSwizzle = (s->swizzle >> 9) & 3;
+        const uint8_t* src = mem::ptr(mip_base(s, level));
+        std::vector<uint8_t> linear(size_t(bw) * bh * s->fmt.bytesPerBlock);
+        std::vector<uint8_t> row(bw * s->fmt.bytesPerBlock);
+        const bool macro = Latte::TM_IsMacroTiled(tm);
+        LatteAddrLib::CachedSurfaceAddrInfo ci;
+        if (macro)
+            LatteAddrLib::SetupCachedSurfaceAddrInfo(&ci, 0, 0, bpp, pitch, height, 1, 1, tm, false, pipeSwizzle,
+                                                    bankSwizzle);
+        for (uint32_t y = 0; y < bh; ++y) {
+            for (uint32_t x = 0; x < bw; ++x) {
+                uint32_t off;
+                if (tm == Latte::E_HWTILEMODE::TM_LINEAR_GENERAL || tm == Latte::E_HWTILEMODE::TM_LINEAR_ALIGNED)
+                    off = LatteAddrLib::ComputeSurfaceAddrFromCoordLinear(x, y, 0, 0, bpp, pitch, height, 1);
+                else if (!macro)
+                    off = LatteAddrLib::ComputeSurfaceAddrFromCoordMicroTiled(x, y, 0, bpp, pitch, height, tm, false);
+                else
+                    off = LatteAddrLib::ComputeSurfaceAddrFromCoordMacroTiledCached(x, y, &ci);
+                std::memcpy(&row[x * s->fmt.bytesPerBlock], src + off, s->fmt.bytesPerBlock);
+            }
+            std::memcpy(linear.data() + size_t(y) * bw * s->fmt.bytesPerBlock, row.data(), row.size());
+        }
+        std::vector<uint8_t> rgba;
+        if ((s->format & 0x3f) == 0x33) cloud69_decode_bc3(linear.data(), w, h, rgba);
+        else if (!s->fmt.compressed && s->fmt.hostBytesPerBlock == 4) {
+            rgba = std::move(linear);
+        } else {
+            LOG("[gfx] cloud69 dump %s mip%u skipped fmt=%X", tag, level, s->format);
+            continue;
+        }
+        char path[256];
+        std::snprintf(path, sizeof path, "/tmp/nsmbu-recomp/cloud69/mips/%s_mip%u.png", tag, level);
+        screenshot::write_png(path, w, h, size_t(w) * 4, rgba.data());
+        LOG("[gfx] cloud69 dump %s mip%u %ux%u base=%08X -> %s", tag, level, w, h, mip_base(s, level), path);
+    }
 }
 }
