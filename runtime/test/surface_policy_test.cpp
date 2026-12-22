@@ -44,6 +44,18 @@ void test_rt_mips_off() {
     CHECK(gfx::surface_policy::rt_mips_off("", 0, false));
 }
 
+void test_cloud_light_map_stays_guest_scale() {
+    CHECK(gfx::surface_policy::cloud_light_map(0x816, 48, 48, 1, false, false));
+    CHECK(gfx::surface_policy::cloud_light_map(0x815, 48, 48, 1, false, false));
+    CHECK(gfx::surface_policy::cloud_light_map(0x16, 48, 48, 1, false, false));
+    CHECK(!gfx::surface_policy::cloud_light_map(0x816, 48, 48, 1, false, true));
+    CHECK(!gfx::surface_policy::cloud_light_map(0x816, 48, 48, 2, false, false));
+    CHECK(!gfx::surface_policy::cloud_light_map(0x816, 48, 48, 1, true, false));
+    CHECK(!gfx::surface_policy::cloud_light_map(0x81a, 48, 48, 1, false, false));
+    CHECK(!gfx::surface_policy::cloud_light_map(0x816, 64, 64, 1, false, false));
+    CHECK(!gfx::surface_policy::cloud_light_map(0x816, 1280, 720, 1, false, false));
+}
+
 void test_mip_chain_shape() {
     CHECK(gfx::surface_policy::mip_chain_shape(false, 4, false, false, true, true, 1, 1));
     CHECK(!gfx::surface_policy::mip_chain_shape(true, 4, false, false, true, true, 1, 1));
@@ -62,6 +74,7 @@ int main() {
     test_guest_color8_masks_format();
     test_promote_matches_tv_color_depth();
     test_rt_mips_off();
+    test_cloud_light_map_stays_guest_scale();
     test_mip_chain_shape();
     if (g_failed) {
         std::fprintf(stderr, "surface_policy_test: %d check(s) failed\n", g_failed);

@@ -17,6 +17,13 @@ inline bool guest_color8(uint32_t format, bool for_rendering, bool has_addr, boo
     return hw == 0x01 || hw == 0x1a;
 }
 
+inline bool cloud_light_map(uint32_t format, uint32_t width, uint32_t height, uint32_t mips,
+                            bool compressed, bool is_depth) {
+    if (compressed || is_depth || mips != 1 || width != 48 || height != 48) return false;
+    const uint32_t hw = format & 0x3f;
+    return hw == 0x15 || hw == 0x16;
+}
+
 inline TvColorDepth promote(uint32_t format, uint32_t width, uint32_t height, uint32_t tile_mode,
                             float scale) {
     return tv_color_depth(format, width, height, tile_mode, scale);

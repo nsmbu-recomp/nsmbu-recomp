@@ -105,6 +105,9 @@ static float target_scale(const Surface* s) {
     uint32_t width,height;
     if(!s->fmt.compressed&&s->mips==1&&mods::cemu::texture_extent(s->width,s->height,s->format,s->slices,s->tileMode,width,height))return 1.0f;
     if (s->fmt.compressed || s->mips > 1) return 1.0f;
+    if (gfx::surface_policy::cloud_light_map(s->format, s->width, s->height, s->mips, s->fmt.compressed,
+                                            s->isDepth))
+        return 1.0f;
     static const float shadow = env::SHADOW_SCALE() ? parse_scale(env::SHADOW_SCALE()) : 0.0f;
     if (shadow && s->isDepth && s->slices > 1) return shadow;
     return res_scale();

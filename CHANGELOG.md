@@ -26,6 +26,7 @@ Entering a course no longer freezes the picture for about a third of a second.
 The first picture of a course at 2x Internal resolution hitches for less time.
 Saving a state no longer freezes the picture while the slot thumbnail is written.
 Setup and **Recompile shaders** now compile more course shaders, including draws from later rooms.
+Above 720p, soft course clouds no longer show a diamond hatch (#69).
 
 ### New
 
@@ -75,6 +76,11 @@ Setup and **Recompile shaders** now compile more course shaders, including draws
   An existing install keeps its old cache until **Update** or **Recompile shaders**.
 
 ### Fixed
+
+- **Soft cloud hatch above 720p (#69).**
+  At 1440p and 4K, soft course clouds showed a diamond hatch that was absent at 720p.
+  The hatch followed the cloud when the camera moved.
+  Those clouds stay smooth above 720p.
 
 - **Course enter freeze.**
   Entering a course, or entering the same course again from Course Select, froze the picture for about a third of a second.
