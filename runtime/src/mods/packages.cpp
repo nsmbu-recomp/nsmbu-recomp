@@ -638,6 +638,7 @@ bool add_level_mod(const std::string& id,const std::string& pack,std::string& er
     }
 });}
 bool set_level_watch(const std::string& id,bool on,std::string& error){return operation(error,[&]{require(records.contains(id),"Mod not found");require(records.at(id).manifest.kind=="content","This mod cannot watch level files");auto previous=database;database["watch_levels"][id]=on;try{save();}catch(...){database=previous;throw;}dirty=true;});}
+bool any_level_watch(){std::lock_guard guard(mutex);for(const auto& [id,record]:records){if(!record.active||record.manifest.kind!="content")continue;const auto& watch=database.get("watch_levels").get(id);if(watch.type==Value::Bool&&watch.boolean)return true;}return false;}
 void request_level_reload(const std::string& pack){std::lock_guard guard(mutex);if(pack_token_ok(pack))pending_level_reload=pack;}
 bool take_level_reload(std::string& pack){std::lock_guard guard(mutex);if(pending_level_reload.empty())return false;pack=pending_level_reload;pending_level_reload.clear();return true;}
 void request_level_hard_reload(const std::string& pack){std::lock_guard guard(mutex);if(pack_token_ok(pack)){pending_level_hard_reload=pack;pending_level_reload.clear();}}

@@ -54,8 +54,10 @@ The script waits until `pack` equals the course it opened, then sits on the entr
 A `nsmbu.goto` call returns `leaving course` when the scene creator is `CourseTask`.
 The script calls `nsmbu.goto` again after that.
 
-A shader that the entrance does not draw stays off the list.
-A later room, a boss, or an effect you have not seen yet still compiles on first use.
+A shader that the entrance does not draw stays off that tour recording.
+The shipped list also keeps later-room draws from noclip fly-throughs.
+A full entrance tour alone would drop those draws unless the new recording is merged with the current file.
+A later room, a boss, or an effect those visits did not draw still compiles on first use.
 
 `nsmbu.close()` writes the recording.
 The game also rewrites the file about every 2 seconds while the tour runs.

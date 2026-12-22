@@ -36,6 +36,8 @@
 #include <cstring>
 #include <cstdlib>
 #include <limits>
+#include <memory>
+#include <numeric>
 #include <stdexcept>
 #include <string>
 #include <tuple>
@@ -438,12 +440,23 @@ Surface* sampled_texture(const uint32_t* w, bool isDepthSampler) {
 
 static uint32_t mip_base(Surface* s, uint32_t level);
 
-static void decode_level_slow(Surface* s, uint32_t level, uint32_t base, std::vector<uint8_t>& out, uint32_t& outW,
-                              uint32_t& outH, uint32_t& outSlices) {
+static size_t decoded_level_bytes(const Surface* s, uint32_t level, uint32_t& w, uint32_t& h, uint32_t& slices,
+                                 uint32_t& bw, uint32_t& bh) {
     const FormatInfo& f = s->fmt;
-    uint32_t w = std::max(s->width >> level, 1u), h = std::max(s->height >> level, 1u);
-    uint32_t slices = s->dim == (uint32_t)Latte::E_DIM::DIM_3D ? std::max(s->slices >> level, 1u) : s->slices;
-    uint32_t bw = f.compressed ? (w + 3) / 4 : w, bh = f.compressed ? (h + 3) / 4 : h;
+    w = std::max(s->width >> level, 1u);
+    h = std::max(s->height >> level, 1u);
+    slices = s->dim == (uint32_t)Latte::E_DIM::DIM_3D ? std::max(s->slices >> level, 1u) : s->slices;
+    bw = f.compressed ? (w + 3) / 4 : w;
+    bh = f.compressed ? (h + 3) / 4 : h;
+    return (size_t)bw * bh * slices * f.hostBytesPerBlock;
+}
+
+static void decode_level_slow_into(Surface* s, uint32_t level, uint32_t base, uint8_t* out, size_t outBytes,
+                                   uint32_t& outW, uint32_t& outH, uint32_t& outSlices) {
+    const FormatInfo& f = s->fmt;
+    uint32_t w = 0, h = 0, slices = 0, bw = 0, bh = 0;
+    const size_t bytes = decoded_level_bytes(s, level, w, h, slices, bw, bh);
+    if (!out || outBytes < bytes) throw std::runtime_error("texture decode destination is too small");
     outW = w;
     outH = h;
     outSlices = slices;
@@ -455,7 +468,7 @@ static void decode_level_slow(Surface* s, uint32_t level, uint32_t base, std::ve
     bool depthData = s->isDepth || f.convert == Convert::D24_R32F;
     uint32_t pipeSwizzle = (s->swizzle >> 8) & 1, bankSwizzle = (s->swizzle >> 9) & 3;
 
-    out.assign((size_t)bw * bh * slices * f.hostBytesPerBlock, 0);
+    memset(out, 0, bytes);
     std::vector<uint8_t> row(bw * f.bytesPerBlock);
     const uint8_t* src = mem::ptr(base);
     for (uint32_t z = 0; z < slices; z++) {
@@ -474,11 +487,19 @@ static void decode_level_slow(Surface* s, uint32_t level, uint32_t base, std::ve
                     off = LatteAddrLib::ComputeSurfaceAddrFromCoordMacroTiledCached(x, y, &ci);
                 memcpy(&row[x * f.bytesPerBlock], src + off, f.bytesPerBlock);
             }
-            uint8_t* dst = &out[((size_t)z * bh + y) * bw * f.hostBytesPerBlock];
+            uint8_t* dst = out + ((size_t)z * bh + y) * bw * f.hostBytesPerBlock;
             if (f.convert == Convert::NONE) memcpy(dst, row.data(), row.size());
             else convert_row(f.convert, row.data(), dst, bw);
         }
     }
+}
+
+static void decode_level_slow(Surface* s, uint32_t level, uint32_t base, std::vector<uint8_t>& out, uint32_t& outW,
+                              uint32_t& outH, uint32_t& outSlices) {
+    uint32_t w = 0, h = 0, slices = 0, bw = 0, bh = 0;
+    const size_t bytes = decoded_level_bytes(s, level, w, h, slices, bw, bh);
+    out.assign(bytes, 0);
+    decode_level_slow_into(s, level, base, out.data(), out.size(), outW, outH, outSlices);
 }
 
 template<typename T>
@@ -569,6 +590,26 @@ static void copy_thin1_tiles(uint8_t* dst, const uint8_t* src, const uint16_t* s
 }
 static bool decode_level_fast(Surface* s, uint32_t level, uint32_t base, uint8_t* out, uint32_t bw, uint32_t bh, uint32_t slices) {
     const FormatInfo& f = s->fmt;
+    if (f.convert == Convert::R8_R16 || f.convert == Convert::RGBA8_RGBA16) {
+        if (s->isDepth || f.compressed || !f.bytesPerBlock || f.hostBytesPerBlock <= f.bytesPerBlock) return false;
+        const FormatInfo native = format_info(s->format, false);
+        if (native.convert != Convert::NONE || native.bytesPerBlock != f.bytesPerBlock) return false;
+        thread_local std::vector<uint8_t> packed;
+        packed.resize(size_t(bw) * bh * slices * native.bytesPerBlock);
+        const FormatInfo saved = s->fmt;
+        s->fmt = native;
+        const bool decoded = decode_level_fast(s, level, base, packed.data(), bw, bh, slices);
+        s->fmt = saved;
+        if (!decoded) return false;
+        for (uint32_t z = 0; z < slices; ++z) {
+            for (uint32_t y = 0; y < bh; ++y) {
+                const uint8_t* src = packed.data() + ((size_t)z * bh + y) * bw * native.bytesPerBlock;
+                uint8_t* dst = out + ((size_t)z * bh + y) * bw * f.hostBytesPerBlock;
+                convert_row(f.convert, src, dst, bw);
+            }
+        }
+        return true;
+    }
     if (!(f.convert == Convert::NONE && f.hostBytesPerBlock == f.bytesPerBlock && f.bytesPerBlock && f.bytesPerBlock <= 8))
         return false;
     if (s->isDepth) return false;
@@ -1663,7 +1704,18 @@ static void thin1_patch_marked(Thin1Level& lv, const uint8_t* src, const uint16_
                 copy_thin1_tile<B>(lv.linear.data(), src, sliceRows, packedRow, ci, lv.bw, tx * 8, ty * 8);
 }
 
-static size_t thin1_patch(Surface* s, uint32_t level, uint32_t base, const Thin1Choice& choice, Buffer& staging, std::vector<VkBufferImageCopy>& copies) {
+static VkDeviceSize texture_staging_alignment(const Surface* s) {
+    return std::lcm<VkDeviceSize>(16, std::max<VkDeviceSize>(1, s->fmt.hostBytesPerBlock));
+}
+
+static UploadSlice allocate_texture_staging(const Surface* s, VkDeviceSize size) {
+    rprof::UploadKind kind(rprof::kUpTexture);
+    UploadSlice slice = allocate_upload(std::max<VkDeviceSize>(size, 16), texture_staging_alignment(s));
+    if (!slice.mapped) throw std::runtime_error("Vulkan texture staging allocation is not mapped");
+    return slice;
+}
+
+static size_t thin1_patch(Surface* s, uint32_t level, uint32_t base, const Thin1Choice& choice, UploadSlice& staging, std::vector<VkBufferImageCopy>& copies) {
     Thin1Level* found = thin1_find(s, level);
     if (!found || !found->valid) throw std::runtime_error("partial texture upload is missing its tile cache");
     Thin1Level& lv = *found;
@@ -1706,11 +1758,7 @@ static size_t thin1_patch(Surface* s, uint32_t level, uint32_t base, const Thin1
         if (p < lv.pageCount) lv.pageHash[p] = thin1_page_hash(lv, base, lv.surfSize, p);
     }
     if (!nbytes) return 0;
-    staging = create_buffer(nbytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
-    if (!staging.mapped) {
-        defer_buffer(staging);
-        throw std::runtime_error("Vulkan texture staging allocation is not mapped");
-    }
+    staging = allocate_texture_staging(s, nbytes);
     uint8_t* dst = (uint8_t*)staging.mapped;
     size_t offset = 0;
     for (uint32_t ty = 0; ty < tilesY; ty++) {
@@ -1727,7 +1775,7 @@ static size_t thin1_patch(Surface* s, uint32_t level, uint32_t base, const Thin1
                 offset += rowBytes;
             }
             VkBufferImageCopy copy{};
-            copy.bufferOffset = begin;
+            copy.bufferOffset = staging.offset + begin;
             copy.imageSubresource = {s->aspect, level, 0, 1};
             copy.imageOffset = {(int32_t)x, (int32_t)y, 0};
             copy.imageExtent = {w, 8, 1};
@@ -1737,9 +1785,40 @@ static size_t thin1_patch(Surface* s, uint32_t level, uint32_t base, const Thin1
     return nbytes;
 }
 
-static bool stage_fast_level(Surface* s, uint32_t level, uint32_t base, Buffer& staging, uint32_t& w, uint32_t& h, size_t& nbytes) {
+static std::vector<std::unique_ptr<Surface>> g_scaleGuests;
+
+static Surface* scale_guest_scratch(Surface* s) {
+    for (auto& guest : g_scaleGuests) {
+        if (guest && guest->image && guest->width == s->width && guest->height == s->height &&
+            guest->slices == s->slices && guest->dim == s->dim && guest->format == s->format &&
+            guest->isDepth == s->isDepth && guest->fmt.pixel == s->fmt.pixel)
+            return guest.get();
+    }
+    auto guest = std::make_unique<Surface>();
+    guest->width = s->width;
+    guest->height = s->height;
+    guest->slices = s->slices;
+    guest->mips = 1;
+    guest->dim = s->dim;
+    guest->format = s->format;
+    guest->isDepth = s->isDepth;
+    guest->fmt = s->fmt;
+    create_surface_image(guest.get(), false);
+    g_scaleGuests.push_back(std::move(guest));
+    return g_scaleGuests.back().get();
+}
+
+void drop_scale_guest_scratch() {
+    for (auto& guest : g_scaleGuests)
+        if (guest) destroy_surface_image(guest.get());
+    g_scaleGuests.clear();
+}
+
+static bool stage_fast_level(Surface* s, uint32_t level, uint32_t base, UploadSlice& staging, uint32_t& w, uint32_t& h, size_t& nbytes) {
     const FormatInfo& f = s->fmt;
-    if (f.convert != Convert::NONE || s->isDepth || f.compressed || f.stencil || f.hostBytesPerBlock != f.bytesPerBlock || !f.bytesPerBlock || f.bytesPerBlock > 8)
+    const bool promoted = f.convert == Convert::R8_R16 || f.convert == Convert::RGBA8_RGBA16;
+    if ((!promoted && f.convert != Convert::NONE) || s->isDepth || f.compressed || f.stencil ||
+        (!promoted && f.hostBytesPerBlock != f.bytesPerBlock) || !f.bytesPerBlock || f.bytesPerBlock > 8)
         return false;
     const auto& info = guest_info(s, level);
     auto tm = (Latte::E_HWTILEMODE)info.hwTileMode;
@@ -1748,9 +1827,8 @@ static bool stage_fast_level(Surface* s, uint32_t level, uint32_t base, Buffer& 
     h = std::max(s->height >> level, 1u);
     nbytes = (size_t)w * h * f.hostBytesPerBlock;
     if (!nbytes) return false;
-    staging = create_buffer(nbytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
-    if (!staging.mapped || !decode_level_fast(s, level, base, (uint8_t*)staging.mapped, w, h, 1)) {
-        if (staging.buffer) defer_buffer(staging);
+    staging = allocate_texture_staging(s, nbytes);
+    if (!decode_level_fast(s, level, base, (uint8_t*)staging.mapped, w, h, 1)) {
         staging = {};
         return false;
     }
@@ -1794,6 +1872,7 @@ void upload_surface(Surface* s) {
     }
     s->watched = true;
     ++g_stat_full_checks;
+    const bool firstUpload = wwatch::active() && !s->contentHash && !s->levelHashValid;
     uint64_t hashes[16]{};
     uint64_t hash=1469598103934665603ull;
     Thin1Choice choice[16];
@@ -1806,16 +1885,16 @@ void upload_surface(Surface* s) {
         else {
             bool reuse=!s->dirtyOob&&level<16&&(s->levelHashValid&hashBit)&&wwatch::active()&&
                 !wwatch::written_since(ranges[level].first,ranges[level].second,priorStamp);
-            hashes[level]=reuse?s->levelHash[level]:content_hash(mem::ptr(ranges[level].first),size_t(ranges[level].second));
+            hashes[level]=reuse?s->levelHash[level]:(firstUpload?0:content_hash(mem::ptr(ranges[level].first),size_t(ranges[level].second)));
         }
         hash=(hash^hashes[level])*1099511628211ull;
     }
-    if(!anyPartial&&hash==s->contentHash) {
+    if(!firstUpload&&!anyPartial&&hash==s->contentHash) {
         if(wwatch::active()) s->dirty=false;
         s->dirtyOob=false;
         return;
     }
-    struct Thin1Copy { uint32_t level; Buffer staging; std::vector<VkBufferImageCopy> copies; size_t bytes; };
+    struct Thin1Copy { uint32_t level; UploadSlice staging; std::vector<VkBufferImageCopy> copies; size_t bytes; };
     std::vector<Thin1Copy> partials;
     bool needGpu=false;
     try {
@@ -1845,13 +1924,12 @@ void upload_surface(Surface* s) {
         return;
     }
     const bool scaleGuest=s->imageType==VK_IMAGE_TYPE_2D&&s->mips==1&&(s->extent.width!=s->width||s->extent.height!=s->height);
-    Surface guest;
+    const bool convertGuest=scaleGuest&&(s->fmt.convert==Convert::R8_R16||s->fmt.convert==Convert::RGBA8_RGBA16);
+    const FormatInfo savedFmt=s->fmt;
     Surface* dst=s;
     if(scaleGuest) {
-        guest.width=s->width;guest.height=s->height;guest.slices=s->slices;guest.mips=1;
-        guest.dim=s->dim;guest.format=s->format;guest.isDepth=s->isDepth;guest.fmt=s->fmt;
-        create_surface_image(&guest,false);
-        dst=&guest;
+        if(convertGuest) s->fmt=format_info(s->format,s->isDepth);
+        dst=scale_guest_scratch(s);
     }
     size_t uploaded = 0;
     try {
@@ -1859,9 +1937,7 @@ void upload_surface(Surface* s) {
         for(auto& part:partials) {
             uploaded+=part.bytes;
             g_stat_upload_bytes+=part.bytes;
-            rprof::add_upload(rprof::kUpTexture,part.bytes);
             vkCmdCopyBufferToImage(command_buffer(),part.staging.buffer,dst->image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,uint32_t(part.copies.size()),part.copies.data());
-            defer_buffer(part.staging);
             part.staging={};
         }
         for(uint32_t level=0;level<s->mips;++level) {
@@ -1870,60 +1946,81 @@ void upload_surface(Surface* s) {
             bool hashMatched=!s->dirtyOob&&s->mips<=16&&(s->levelHashValid&hashBit)&&s->levelHash[level]==hashes[level];
             if(hashMatched)continue;
             if(!choice[level].store) if(Thin1Level* lv=thin1_find(s,level)) lv->drop();
-            s->levelHash[level]=hashes[level];s->levelHashValid|=hashBit;
+            if(!firstUpload){s->levelHash[level]=hashes[level];s->levelHashValid|=hashBit;}
             uint32_t base=mip_base(s,level);
-            Buffer staged{};
+            UploadSlice staged{};
             uint32_t fastW=0,fastH=0;
             size_t fastBytes=0;
             bool simple=!s->bcDecoded&&!dst->fmt.stencil&&dst->imageType!=VK_IMAGE_TYPE_3D&&s->slices==1;
             if(simple&&stage_fast_level(s,level,base,staged,fastW,fastH,fastBytes)) {
-                if(choice[level].store&&!thin1_build(s,level,ranges[level].first,ranges[level].second,(const uint8_t*)staged.mapped,fastBytes))
+                if(dst==s&&choice[level].store&&!thin1_build(s,level,ranges[level].first,ranges[level].second,(const uint8_t*)staged.mapped,fastBytes))
                     if(Thin1Level* lv=thin1_find(s,level)) lv->drop();
                 uploaded+=fastBytes;
                 g_stat_upload_bytes+=fastBytes;
-                rprof::add_upload(rprof::kUpTexture,fastBytes);
-                VkBufferImageCopy copy{};copy.imageSubresource={dst->aspect,level,0,1};copy.imageExtent={fastW,fastH,1};
+                VkBufferImageCopy copy{};copy.bufferOffset=staged.offset;copy.imageSubresource={dst->aspect,level,0,1};copy.imageExtent={fastW,fastH,1};
                 vkCmdCopyBufferToImage(command_buffer(),staged.buffer,dst->image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,1,&copy);
-                defer_buffer(staged);
                 continue;
             }
-            std::vector<uint8_t> data;uint32_t w,h,slices;decode_level(s,level,base,data,w,h,slices);
-            if(choice[level].store&&!s->bcDecoded&&!dst->fmt.stencil)
-                if(!thin1_build(s,level,ranges[level].first,ranges[level].second,data.data(),data.size()))
+            uint32_t w=0,h=0,slices=0,bw=0,bh=0;
+            const size_t decodedBytes=decoded_level_bytes(s,level,w,h,slices,bw,bh);
+            std::vector<uint8_t> data;
+            UploadSlice staging{};
+            const uint8_t* linear=nullptr;
+            if(!s->bcDecoded&&!dst->fmt.stencil&&!decode_check()) {
+                staging=allocate_texture_staging(dst,decodedBytes);
+                if(!decode_level_fast(s,level,base,(uint8_t*)staging.mapped,bw,bh,slices))
+                    decode_level_slow_into(s,level,base,(uint8_t*)staging.mapped,staging.size,w,h,slices);
+                linear=(const uint8_t*)staging.mapped;
+            } else {
+                decode_level(s,level,base,data,w,h,slices);
+                linear=data.data();
+            }
+            if(dst==s&&choice[level].store&&!s->bcDecoded&&!dst->fmt.stencil)
+                if(!thin1_build(s,level,ranges[level].first,ranges[level].second,linear,decodedBytes))
                     if(Thin1Level* lv=thin1_find(s,level)) lv->drop();
             if (s->bcDecoded) { bc_decode_upload(dst,level,data,w,h,slices); uploaded+=data.size(); continue; }
             std::vector<VkBufferImageCopy> copies;std::vector<uint8_t> packed;
             bool threeD=dst->imageType==VK_IMAGE_TYPE_3D;
             uint32_t layers=threeD?1:slices;
+            size_t packedBytes=decodedBytes;
             if(dst->fmt.stencil) {
                 size_t count=size_t(w)*h*slices;
                 packed.resize(count*5);
                 for(size_t i=0;i<count;++i) {memcpy(packed.data()+i*4,data.data()+i*8,4);packed[count*4+i]=data[i*8+4];}
+                packedBytes=packed.size();
                 VkBufferImageCopy depth{};depth.imageSubresource={VK_IMAGE_ASPECT_DEPTH_BIT,level,0,layers};depth.imageExtent={w,h,threeD?slices:1};
                 copies.push_back(depth);auto stencil=depth;stencil.bufferOffset=count*4;stencil.imageSubresource.aspectMask=VK_IMAGE_ASPECT_STENCIL_BIT;copies.push_back(stencil);
+                staging=allocate_texture_staging(dst,packedBytes);
+                memcpy(staging.mapped,packed.data(),packed.size());
             } else {
-                packed=std::move(data);
-                uploaded+=packed.size();
+                uploaded+=packedBytes;
                 VkBufferImageCopy copy{};copy.imageSubresource={dst->aspect,level,0,layers};copy.imageExtent={w,h,threeD?slices:1};copies.push_back(copy);
+                if(!staging.buffer) {
+                    staging=allocate_texture_staging(dst,packedBytes);
+                    memcpy(staging.mapped,linear,packedBytes);
+                }
             }
-            Buffer staging=create_buffer(packed.size(),VK_BUFFER_USAGE_TRANSFER_SRC_BIT,VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT|VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
-            if(!staging.mapped){defer_buffer(staging);throw std::runtime_error("Vulkan texture staging allocation is not mapped");}
-            memcpy(staging.mapped,packed.data(),packed.size());
-            g_stat_upload_bytes+=packed.size();
-            rprof::add_upload(rprof::kUpTexture,packed.size());
+            for(auto& copy:copies) copy.bufferOffset+=staging.offset;
+            g_stat_upload_bytes+=packedBytes;
             vkCmdCopyBufferToImage(command_buffer(),staging.buffer,dst->image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,uint32_t(copies.size()),copies.data());
-            defer_buffer(staging);
         }
-        if(scaleGuest) resample(&guest,s,std::min(guest.arrayLayers,s->arrayLayers),1,1,0,0);
+        if(scaleGuest) resample(dst,s,std::min(dst->arrayLayers,s->arrayLayers),1,1,0,0);
         else transition_image(s,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
     } catch(...) {
-        for(auto& part:partials) if(part.staging.buffer) defer_buffer(part.staging);
+        if(convertGuest) s->fmt=savedFmt;
         thin1_forget(s);
         s->dirty=true;
-        if(scaleGuest) destroy_surface_image(&guest);
         throw;
     }
-    if(scaleGuest) destroy_surface_image(&guest);
+    if(convertGuest) s->fmt=savedFmt;
+    if(firstUpload) {
+        hash=1469598103934665603ull;
+        for(uint32_t level=0;level<levels;++level) {
+            hashes[level]=content_hash(mem::ptr(ranges[level].first),size_t(ranges[level].second));
+            if(level<16){s->levelHash[level]=hashes[level];s->levelHashValid|=1u<<level;}
+            hash=(hash^hashes[level])*1099511628211ull;
+        }
+    }
     s->contentHash=hash;s->writeSeq=next_write_seq();s->dirty=false;s->dirtyOob=false;++g_stat_uploads;
     if (g_uploadProbe.enabled()) g_uploadProbe.record(s, uploaded);
 }

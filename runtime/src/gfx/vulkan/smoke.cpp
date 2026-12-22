@@ -33,6 +33,7 @@
 
 #include "core/env.h"
 #include "gfx/aspect.h"
+#include "gfx/screenshot.h"
 #include "gfx/tv_color_depth.h"
 namespace gfxvk {
 extern uint64_t g_stat_full_checks, g_stat_uploads, g_stat_upload_bytes;
@@ -828,20 +829,33 @@ int renderer_smoke_test() {
    if(R.tv.scan)destroy_surface_image(R.tv.scan.get());R.tv.scan=std::make_unique<Surface>();auto& scan=*R.tv.scan;scan.width=64;scan.height=64;scan.format=0x1a;scan.fmt=format_info(scan.format,false);create_surface_image(&scan,false);resample(&rendered.s,&scan,1);mark_gpu_written(&scan);
    auto capturePath=std::filesystem::temp_directory_path()/("nsmbu-vulkan-smoke-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count())+".png");
    request_tv_dump(capturePath.string(),0);swap();
+   for(int i=0;i<8&&!std::filesystem::exists(capturePath);++i)swap();
+   screenshot::finish();
    std::ifstream capture(capturePath,std::ios::binary);std::vector<uint8_t> png((std::istreambuf_iterator<char>(capture)),std::istreambuf_iterator<char>());
    const uint8_t signature[8]={137,80,78,71,13,10,26,10};require(png.size()>8&&memcmp(png.data(),signature,8)==0,"PNG capture signature differs");
    auto get32=[&](size_t offset){return (uint32_t(png[offset])<<24)|(uint32_t(png[offset+1])<<16)|(uint32_t(png[offset+2])<<8)|png[offset+3];};
-   std::vector<uint8_t> compressed;bool header=false;
+   std::vector<uint8_t> compressed;bool header=false;uint32_t bpp=0;
    for(size_t offset=8;offset+12<=png.size();) {
     uint32_t size=get32(offset);require(size<=png.size()-offset-12,"PNG capture chunk length differs");
     const uint8_t* type=png.data()+offset+4;const uint8_t* data=type+4;
     require(uint32_t(crc32(0,type,size+4))==get32(offset+8+size),"PNG capture chunk CRC differs");
-    if(memcmp(type,"IHDR",4)==0){require(size==13&&get32(offset+8)==64&&get32(offset+12)==64,"PNG capture dimensions differ");header=true;}
+    if(memcmp(type,"IHDR",4)==0){require(size==13&&get32(offset+8)==64&&get32(offset+12)==64,"PNG capture dimensions differ");require(data[8]==8&&(data[9]==2||data[9]==6),"PNG capture color type differs");bpp=data[9]==6?4:3;header=true;}
     if(memcmp(type,"IDAT",4)==0)compressed.insert(compressed.end(),data,data+size);
     offset+=size+12;
    }
-   std::vector<uint8_t> decoded((64*4+1)*64);uLongf decodedSize=decoded.size();require(header&&uncompress(decoded.data(),&decodedSize,compressed.data(),compressed.size())==Z_OK&&decodedSize==decoded.size(),"PNG capture decompression differs");
-   size_t pngCenter=32*(64*4+1)+1+32*4;require(decoded[pngCenter]==255&&decoded[pngCenter+1]==0&&decoded[pngCenter+2]==0,"PNG capture triangle center differs");
+   std::vector<uint8_t> filtered((64*bpp+1)*64);uLongf decodedSize=filtered.size();require(header&&bpp&&uncompress(filtered.data(),&decodedSize,compressed.data(),compressed.size())==Z_OK&&decodedSize==filtered.size(),"PNG capture decompression differs");
+   std::vector<uint8_t> decoded(64*bpp*64);std::vector<uint8_t> prev(64*bpp),cur(64*bpp);
+   for(uint32_t y=0;y<64;++y){
+    const uint8_t filter=filtered[y*(64*bpp+1)];const uint8_t* src=filtered.data()+y*(64*bpp+1)+1;
+    for(uint32_t i=0;i<64*bpp;++i){
+     const int a=i>=bpp?cur[i-bpp]:0,b=prev[i],c=i>=bpp?prev[i-bpp]:0;int pr=0;
+     if(filter==1)pr=a;else if(filter==2)pr=b;else if(filter==3)pr=(a+b)/2;else if(filter==4){int p=a+b-c,pa=abs(p-a),pb=abs(p-b),pc=abs(p-c);pr=pa<=pb&&pa<=pc?a:pb<=pc?b:c;}
+     else require(filter==0,"PNG capture filter differs");
+     cur[i]=uint8_t(src[i]+pr);
+    }
+    memcpy(decoded.data()+y*64*bpp,cur.data(),64*bpp);prev.swap(cur);
+   }
+   size_t pngCenter=(32*64+32)*bpp;require(decoded[pngCenter]==255&&decoded[pngCenter+1]==0&&decoded[pngCenter+2]==0,"PNG capture triangle center differs");
    fprintf(stderr,"[renderer smoke] queued GPU PNG capture passed: %s\n",capturePath.string().c_str());
    require(R.tv.swapchain!=VK_NULL_HANDLE,"smoke presentation did not create a swapchain");LOG("[renderer smoke] scan-buffer swapchain presentation and PNG readback passed");
    volume_target_check();

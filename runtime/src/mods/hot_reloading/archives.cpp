@@ -4,14 +4,19 @@
 #include "core/runtime.h"
 #include "guest_addr.h"
 #include "hooks/guest_view.h"
+#include "hooks/interp.h"
 #include "mods/guest_mem.h"
 #include "mods/sdk/nsmbu.h"
+#include "platform/host.h"
 
 #include <algorithm>
+#include <condition_variable>
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include <mutex>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -24,6 +29,97 @@ struct PackArchiveSnap {
 
 PackArchiveSnap g_pack_snap;
 bool g_tileset_reloaded = false;
+
+bool read_pack_archive_hashes(const std::string& pack, const std::string& path,
+                               std::map<std::string, uint64_t>& hashes, std::string& err);
+
+struct PackSnapJob {
+    std::mutex mu;
+    std::condition_variable cv;
+    std::string pack;
+    std::string path;
+    uint64_t gen = 0;
+    bool have_req = false;
+    bool done = false;
+    bool ok = false;
+    std::map<std::string, uint64_t> hashes;
+};
+
+PackSnapJob g_snap_job;
+std::once_flag g_snap_worker;
+
+void snap_worker_loop() {
+    for (;;) {
+        std::string pack;
+        std::string path;
+        uint64_t gen = 0;
+        {
+            std::unique_lock lock(g_snap_job.mu);
+            g_snap_job.cv.wait(lock, [] { return g_snap_job.have_req; });
+            pack = g_snap_job.pack;
+            path = g_snap_job.path;
+            gen = g_snap_job.gen;
+            g_snap_job.have_req = false;
+        }
+        std::map<std::string, uint64_t> hashes;
+        std::string err;
+        const bool ok = read_pack_archive_hashes(pack, path, hashes, err);
+        std::lock_guard lock(g_snap_job.mu);
+        if (gen != g_snap_job.gen) continue;
+        g_snap_job.ok = ok;
+        g_snap_job.hashes = std::move(hashes);
+        g_snap_job.done = true;
+        g_snap_job.cv.notify_all();
+    }
+}
+
+void ensure_snap_worker() {
+    std::call_once(g_snap_worker, [] {
+        std::thread([] {
+            host::set_thread_name("pack snapshot");
+            snap_worker_loop();
+        }).detach();
+    });
+}
+
+void drop_pack_snapshot() {
+    g_pack_snap = {};
+    std::lock_guard lock(g_snap_job.mu);
+    if (g_snap_job.pack.empty() && !g_snap_job.have_req && !g_snap_job.done) return;
+    g_snap_job.gen++;
+    g_snap_job.have_req = false;
+    g_snap_job.done = false;
+    g_snap_job.ok = false;
+    g_snap_job.pack.clear();
+    g_snap_job.path.clear();
+    g_snap_job.hashes.clear();
+    g_snap_job.cv.notify_all();
+}
+
+void publish_pack_snapshot() {
+    std::lock_guard lock(g_snap_job.mu);
+    if (!g_snap_job.done) return;
+    if (g_snap_job.ok && !g_snap_job.hashes.empty()) {
+        g_pack_snap.pack = g_snap_job.pack;
+        g_pack_snap.hashes = g_snap_job.hashes;
+    }
+}
+
+void request_pack_snapshot(const std::string& pack, const std::string& path) {
+    ensure_snap_worker();
+    std::lock_guard lock(g_snap_job.mu);
+    if (g_snap_job.pack == pack && g_snap_job.path == path &&
+        (g_snap_job.have_req || (g_snap_job.done && g_snap_job.ok)))
+        return;
+    g_snap_job.gen++;
+    g_snap_job.pack = pack;
+    g_snap_job.path = path;
+    g_snap_job.have_req = true;
+    g_snap_job.done = false;
+    g_snap_job.ok = false;
+    g_snap_job.hashes.clear();
+    g_snap_job.cv.notify_all();
+}
 
 const uint32_t kResMgrInstance = GD(0x101E7D94);
 const uint32_t kResMgrGetArchiveRes = GC(0x029D3CA0);
@@ -187,22 +283,30 @@ void snapshot_live_pack_archives() {
     std::string err;
     uint32_t course_info = 0;
     if (!guest::read_u32(guest_view::course_info_slot(), course_info, err) || course_info == 0) {
-        g_pack_snap = {};
+        drop_pack_snapshot();
         return;
     }
     uint32_t area = 0;
     if (!guest::read_u32(guest_view::area_task_slot(), area, err) || area == 0) {
-        g_pack_snap = {};
+        drop_pack_snapshot();
         return;
     }
     std::string pack;
     std::string path;
     if (!live_pack_path(course_info, pack, path, err)) return;
+    publish_pack_snapshot();
     if (g_pack_snap.pack == pack && !g_pack_snap.hashes.empty()) return;
-    std::map<std::string, uint64_t> hashes;
-    if (!read_pack_archive_hashes(pack, path, hashes, err)) return;
-    g_pack_snap.pack = pack;
-    g_pack_snap.hashes = std::move(hashes);
+    if (interp::course_setup_active()) return;
+    request_pack_snapshot(pack, path);
+}
+
+void wait_pack_snapshot() {
+    snapshot_live_pack_archives();
+    std::unique_lock lock(g_snap_job.mu);
+    if (g_snap_job.pack.empty()) return;
+    g_snap_job.cv.wait(lock, [] { return g_snap_job.done || g_snap_job.pack.empty(); });
+    lock.unlock();
+    publish_pack_snapshot();
 }
 
 bool archive_has_model(const std::vector<uint8_t>& payload, const std::string& name) {

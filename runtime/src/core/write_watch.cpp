@@ -218,11 +218,19 @@ void host_write_begin(uint32_t addr, uint32_t size) {
     if (!page_range(addr, size, first, last)) return;
     std::lock_guard<std::mutex> lk(g_m);
     g_pins.push_back({first, last});
-    for (uint64_t p = first; p <= last; p++)
-        if (g_flags[p].load(std::memory_order_acquire) & kProt) {
-            set_rw(p, 1, true);
-            g_flags[p].fetch_and((uint8_t)~kProt, std::memory_order_acq_rel);
-        }
+    uint64_t run = 0, runStart = 0;
+    auto flush = [&] {
+        if (!run) return;
+        set_rw(runStart, run, true);
+        run = 0;
+    };
+    for (uint64_t p = first; p <= last; p++) {
+        if (!(g_flags[p].load(std::memory_order_acquire) & kProt)) { flush(); continue; }
+        g_flags[p].fetch_and((uint8_t)~kProt, std::memory_order_acq_rel);
+        if (!run) runStart = p;
+        run++;
+    }
+    flush();
     uint64_t v = g_clock.fetch_add(1, std::memory_order_acq_rel) + 1;
     for (uint64_t p = first; p <= last; p++) stamp_page(p, v);
 }

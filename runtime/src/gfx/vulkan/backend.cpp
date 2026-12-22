@@ -1726,7 +1726,8 @@ void copy_to_scan(uint32_t cb, uint32_t target) {
   mark_gpu_written(s.scan.get());
 }
 
-static void queue_tv_png(const std::string &path);
+static bool queue_tv_png(const std::string &path);
+static bool queue_drc_png(const std::string &path);
 
 static void dump_scan(Screen &s, const std::string &path) {
   if (!s.scan || !s.scan->image)
@@ -1832,20 +1833,21 @@ std::vector<PendingShot> pendingShots;
 std::mutex shotBuffersMu;
 std::vector<Buffer> shotBuffersDone;
 }
-static void queue_tv_png(const std::string &path) {
-  if (!R.tv.scan || !R.tv.scan->image) return;
+static bool queue_tv_png(const std::string &path) {
+  if (!R.tv.scan || !R.tv.scan->image) return false;
   PendingShot p;
   p.path = path;
   p.tv = true;
   p.frame = R.frame + 1;
   try {
-    if (!record_screenshot(R.tv, p.buffer, p.width, p.height, p.bgra)) return;
+    if (!record_screenshot(R.tv, p.buffer, p.width, p.height, p.bgra)) return false;
   } catch (const std::exception &e) {
     LOG("[gfx] cannot copy %s: %s", path.c_str(), e.what());
-    return;
+    return false;
   }
   p.slot = R.activeSubmission;
   pendingShots.push_back(std::move(p));
+  return true;
 }
 namespace {
 struct ScheduledPng { uint64_t frame; std::string path; bool drc = false; };
@@ -1854,20 +1856,24 @@ std::vector<ScheduledPng> scheduledPngs;
 void schedule_present_png(const std::string& path, int frames_ahead, bool drc) {
   scheduledPngs.push_back({R.frame + uint64_t(std::max(frames_ahead, 0)), path, drc});
 }
-static void queue_drc_png(const std::string& path) {
-  if (!R.drc.scan || !R.drc.scan->image) return;
+static bool queue_drc_png(const std::string& path) {
+  if (!R.drc.scan || !R.drc.scan->image) return false;
   PendingShot p;
   p.path = path;
   p.tv = false;
   p.frame = R.frame + 1;
   try {
-    if (!record_screenshot(R.drc, p.buffer, p.width, p.height, p.bgra)) return;
+    if (!record_screenshot(R.drc, p.buffer, p.width, p.height, p.bgra)) return false;
   } catch (const std::exception& e) {
     LOG("[gfx] cannot copy %s: %s", path.c_str(), e.what());
-    return;
+    return false;
   }
   p.slot = R.activeSubmission;
   pendingShots.push_back(std::move(p));
+  return true;
+}
+bool queue_scan_png(const std::string& path, bool drc) {
+  return drc ? queue_drc_png(path) : queue_tv_png(path);
 }
 static void service_scheduled_pngs() {
   for (auto it = scheduledPngs.begin(); it != scheduledPngs.end();) {
@@ -3111,6 +3117,7 @@ void save_renderer_caches() {
   vk::publish_finished_shaders(0);
   reset_feedback_images();
   wait_idle();
+  drop_scale_guest_scratch();
   bc_decode_shutdown();
   destroy_gpu_timestamp_queries();
   vk::save_shader_cache();

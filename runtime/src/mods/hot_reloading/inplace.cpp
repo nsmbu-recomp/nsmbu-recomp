@@ -126,6 +126,7 @@ bool soft_reload_inplace(std::string& err) {
     guest_call(mods::scene::cpu(), kAreaTaskSetLoopType, {area});
     if (!free_bg_unit_table_mgr_slots(bg_mgr, kBgUnitTableMgrFlatOff, err)) return false;
     if (!free_bg_unit_table_mgr_slots(bg_mgr, kBgUnitTableMgrGridOff, err)) return false;
+    wait_pack_snapshot();
     if (!refresh_course_pack_archives(bg_heap, course_info, err)) return false;
     guest_call(mods::scene::cpu(), kCourseDataLoadRecordCourseFiles, {course_data});
     std::fprintf(stderr, "[soft_reload] reparsed course files\n");

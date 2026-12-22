@@ -1,8 +1,9 @@
 # Shader course list
 
 `courses.nsht` is the draw list setup compiles before the first course.
-The file in this directory is the entrance recording for worlds 1 through 9, taken on USA 1.3.0.
-It has 1,017 shader states and 834 pipelines.
+The file in this directory is the worlds 1 through 9 course list, taken on USA 1.3.0.
+It includes the entrance recording and later-room draws from noclip fly-throughs.
+It has 2,140 shader states and 1,932 pipelines.
 `vtemplate` prints those two counts.
 
 The file starts with the eight bytes `NSHT0001`.
@@ -20,6 +21,6 @@ The recording that still has the program bytes stays outside the repo.
 
 Setup reads this file with `recomp/shader/shaderprep.py vbuild` and `--max 0`.
 That compiles the recorded states only.
-A room the entrance did not draw, a world from 11 through 18, and a Luigi U pack that exists only under `RDashRes` can still compile on first use.
+A room those visits did not draw, a world from 11 through 18, and a Luigi U pack that exists only under `RDashRes` can still compile on first use.
 
 Replace the file with [Refresh the shader course list](../../docs/developer/shader-tour.md).

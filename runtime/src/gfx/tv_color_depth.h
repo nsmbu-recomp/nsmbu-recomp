@@ -18,8 +18,19 @@ inline TvColorDepth tv_color_depth(uint32_t format, uint32_t width, uint32_t hei
 }
 
 inline void expand_unorm8(const uint8_t* src, uint8_t* dst, uint32_t n) {
-    for (uint32_t i = 0; i < n; i++) {
-        uint16_t e = uint16_t(src[i]) * 257u;
+    uint32_t i = 0;
+    for (; i + 4 <= n; i += 4) {
+        const uint16_t a = uint16_t(src[i]) * 257u;
+        const uint16_t b = uint16_t(src[i + 1]) * 257u;
+        const uint16_t c = uint16_t(src[i + 2]) * 257u;
+        const uint16_t d = uint16_t(src[i + 3]) * 257u;
+        std::memcpy(dst + i * 2, &a, 2);
+        std::memcpy(dst + i * 2 + 2, &b, 2);
+        std::memcpy(dst + i * 2 + 4, &c, 2);
+        std::memcpy(dst + i * 2 + 6, &d, 2);
+    }
+    for (; i < n; i++) {
+        const uint16_t e = uint16_t(src[i]) * 257u;
         std::memcpy(dst + i * 2, &e, 2);
     }
 }

@@ -150,10 +150,8 @@ void service_captures() {
  for(const auto& req:ready) {
   Screen& screen=req.drc?R.drc:R.tv;
   if(!screen.scan||!screen.scan->image)continue;
-  try {
-   auto& source=*screen.scan;auto rgba=read_rgba(source,screen.srgb.load());
-   try {write_png(req.path,source.extent.width,source.extent.height,rgba);fprintf(stderr,"[gfx] wrote %s (%ux%u)\n",req.path.c_str(),source.extent.width,source.extent.height);}catch(const std::exception& e){fprintf(stderr,"[gfx] PNG capture failed: %s\n",e.what());}
-  }catch(const std::exception& e){fprintf(stderr,"[gfx] %s capture failed: %s\n",req.drc?"DRC":"TV",e.what());}
+  if(!queue_scan_png(req.path,req.drc))
+   fprintf(stderr,"[gfx] %s capture failed: %s\n",req.drc?"DRC":"TV",req.path.c_str());
  }
 }
 }

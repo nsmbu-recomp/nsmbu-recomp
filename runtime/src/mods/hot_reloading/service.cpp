@@ -64,7 +64,8 @@ void service_hard_reload() {
 void service_reload() {
     if (mods::scene::level_open_busy()) return;
     if (g_hard_reload_busy) return;
-    if (g_level_reload.phase == LevelReload::Idle) snapshot_live_pack_archives();
+    if (g_level_reload.phase == LevelReload::Idle && mods::packages::any_level_watch())
+        snapshot_live_pack_archives();
     if (g_level_reload.phase == LevelReload::Idle) {
         std::string pack;
         if (!mods::packages::take_level_reload(pack)) return;
@@ -85,6 +86,7 @@ void service_reload() {
     const uint64_t now = interp::logic_steps();
     if (g_level_reload.last_try && now - g_level_reload.last_try < 6) return;
     g_level_reload.last_try = now;
+    wait_pack_snapshot();
     std::string err;
     if (soft_reload_inplace(err)) {
         std::fprintf(stderr, "[mod-manager] reloaded level %s in place\n", g_level_reload.pack.c_str());

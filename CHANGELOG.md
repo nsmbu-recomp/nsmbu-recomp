@@ -22,6 +22,10 @@ A hot reload of a level saved from Pyamoto no longer crashes.
 On a desktop with display scaling, the window draws at the screen pixel size, so the picture and Settings stay sharp.
 The TV window starts at the same size each time, including when Internal resolution changes.
 A script can change Internal resolution while the game is running.
+Entering a course no longer freezes the picture for about a third of a second.
+The first picture of a course at 2x Internal resolution hitches for less time.
+Saving a state no longer freezes the picture while the slot thumbnail is written.
+Setup and **Recompile shaders** now compile more course shaders, including draws from later rooms.
 
 ### New
 
@@ -64,7 +68,26 @@ A script can change Internal resolution while the game is running.
   A content pack turns on without a restart.
   A graphics pack still asks you to restart.
 
+- **Course shaders.**
+  Setup and **Recompile shaders** used to compile only the shaders drawn at each course entrance in worlds 1 through 9.
+  They now also compile shaders drawn while flying through later rooms, towers, ghost houses, and castles.
+  A shader that those visits did not draw can still wait once the first time it appears.
+  An existing install keeps its old cache until **Update** or **Recompile shaders**.
+
 ### Fixed
+
+- **Course enter freeze.**
+  Entering a course, or entering the same course again from Course Select, froze the picture for about a third of a second.
+  The host hashed the live level pack on the game thread as soon as the course came up.
+  That hash now runs in the background, and only while **Hot reload level on change** is on.
+
+- **Course first picture.**
+  At 2x Internal resolution, the first picture of a course hitched while the host unpacked and scaled each color buffer.
+  The host now unpacks the guest picture, the GPU scales it, and the first picture hitch is shorter.
+
+- **Save thumbnail.**
+  Saving a state froze the picture for about a third of a second while the host copied the TV frame and wrote the slot picture.
+  That copy now finishes in the background, and play keeps moving.
 
 - **Level hot reload.**
   A Mods tab reload of the live course left to the world map and entered the course again.
