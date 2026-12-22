@@ -64,7 +64,6 @@ namespace gfxvk { bool buffer_cache_enabled(); }
 #include "../mods/mods.h"
 #include "../mods/sdk/nsmbu.h"
 #include "../mods/packages.h"
-#include "../mods/course_names.h"
 #include "../input/motion/motion.h"
 #include "../platform/keycodes.h"
 #include "audio/audio_out.h"
@@ -1370,19 +1369,6 @@ void ask_restart(const char* why);
 void restart_button(const char* why);
 void restart_confirm();
 
-bool level_guest_path(const std::string& guest, std::string& pack) {
-    const char* prefix = "common/course_res_pack/";
-    if (guest.rfind(prefix, 0) != 0 || guest.size() < 5 || guest.substr(guest.size() - 4) != ".szs") return false;
-    pack = guest.substr(std::char_traits<char>::length(prefix), guest.size() - std::char_traits<char>::length(prefix) - 4);
-    return !pack.empty();
-}
-
-std::string level_row_label(const std::string& pack) {
-    auto english = mods::packages::course_english_name(pack);
-    if (english.empty()) return pack;
-    return pack + "  " + std::string(english);
-}
-
 void package_controls() {
     using namespace mods::packages;
     static std::string error;
@@ -1412,12 +1398,8 @@ void package_controls() {
         if (installed.size() == 1 || g_expand_mod == mod.id) ImGui::SetNextItemOpen(true, ImGuiCond_Once);
         bool expanded = ImGui::TreeNode("details", "%s", mod.name.c_str());
         if (expanded) {
-            bool has_level = false;
-            for (const auto& file : mod.files) {
-                std::string pack;
-                if (level_guest_path(file.guest, pack)) has_level = true;
-            }
-            bool level_mod = has_level || (mod.kind == "content" && mod.files.empty());
+            auto levels = level_files(mod);
+            bool level_mod = !levels.empty() || (mod.kind == "content" && mod.files.empty());
             const char* kind = mod.kind == "cemu" ? "Graphics pack" : level_mod ? "Level files" : "Game files";
             const char* state = mod.pending_restart ? "Restart" : mod.enabled ? "On" : "Off";
             note("%s · %s", kind, state);
@@ -1449,37 +1431,35 @@ void package_controls() {
                     if (ov_checkbox("Hot reload level on change", &watch)) set_level_watch(mod.id, watch, error);
                 }
             }
-            for (const auto& file : mod.files) {
-                std::string pack;
-                if (!level_guest_path(file.guest, pack)) continue;
-                ImGui::PushID(pack.c_str());
-                ImGui::TextUnformatted(level_row_label(pack).c_str());
-                track_item(level_row_label(pack).c_str());
+            for (const auto& level : levels) {
+                ImGui::PushID(level.token.c_str());
+                ImGui::TextUnformatted(level.label.c_str());
+                track_item(level.label.c_str());
                 if (editing) {
                     if (hostui::can_launch_editor()) {
                         ImGui::SameLine();
-                        std::string edit_label = "Edit##" + pack;
+                        std::string edit_label = "Edit##" + level.token;
                         if (ov_button(edit_label.c_str())) {
-                            std::fprintf(stderr, "[overlay] Edit pressed %s\n", pack.c_str());
+                            std::fprintf(stderr, "[overlay] Edit pressed %s\n", level.token.c_str());
                             std::string launch_error;
-                            if (!hostui::launch_editor(file.host, launch_error)) {
+                            if (!hostui::launch_editor(level.host, launch_error)) {
                                 error = launch_error;
-                                copied_path = file.host;
+                                copied_path = level.host;
                             } else {
                                 error.clear();
                             }
                         }
                     }
                     ImGui::SameLine();
-                    std::string open_label = "Open##" + pack;
+                    std::string open_label = "Open##" + level.token;
                     if (ov_button(open_label.c_str())) {
-                        request_level_open(pack);
+                        request_level_open(level.token);
                         set_open(false);
                     }
                     ImGui::SameLine();
-                    std::string reload_label = "Reload##" + pack;
+                    std::string reload_label = "Reload##" + level.token;
                     if (ov_button(reload_label.c_str())) {
-                        request_level_hard_reload(pack);
+                        request_level_hard_reload(level.token);
                         set_open(false);
                     }
                 }
@@ -1498,9 +1478,8 @@ void package_controls() {
                     std::vector<CoursePack> packs;
                     for (const auto& pack : stock) {
                         bool owned = false;
-                        for (const auto& file : mod.files) {
-                            std::string token;
-                            if (level_guest_path(file.guest, token) && token == pack.token) owned = true;
+                        for (const auto& level : levels) {
+                            if (level.token == pack.token) owned = true;
                         }
                         if (!owned) packs.push_back(pack);
                     }
@@ -1526,10 +1505,8 @@ void package_controls() {
                                 auto created = list();
                                 for (const auto& created_mod : created) {
                                     if (created_mod.id != mod.id) continue;
-                                    for (const auto& file : created_mod.files) {
-                                        std::string pack;
-                                        if (level_guest_path(file.guest, pack) && pack == packs[g_level_pick].token)
-                                            host = file.host;
+                                    for (const auto& level : level_files(created_mod)) {
+                                        if (level.token == packs[g_level_pick].token) host = level.host;
                                     }
                                 }
                                 g_add_level_mod.clear();
@@ -1553,7 +1530,7 @@ void package_controls() {
             }
             for (const auto& file : mod.files) {
                 std::string pack;
-                if (level_guest_path(file.guest, pack)) continue;
+                if (level_guest_token(file.guest, pack)) continue;
                 note("%s", file.guest.c_str());
             }
             for (const auto& dependency : mod.dependencies) note("Requires %s", dependency.c_str());

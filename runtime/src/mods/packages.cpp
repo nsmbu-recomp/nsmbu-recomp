@@ -409,7 +409,8 @@ void watch_level_files(){
         const auto& watch=database.get("watch_levels").get(id);
         bool watching=watch.type==Value::Bool&&watch.boolean;
         for(const auto& [guest,host]:record.manifest.files){
-            if(guest.rfind("common/course_res_pack/",0)!=0||!guest.ends_with(".szs"))continue;
+            std::string pack;
+            if(!level_guest_token(guest,pack))continue;
             std::error_code ec;
             auto stamp=fs::last_write_time(host,ec);
             if(ec)continue;
@@ -420,8 +421,7 @@ void watch_level_files(){
             if(watching)watching_hosts.insert(host);
             auto prev=watched_levels.find(host);
             if(watching&&prev!=watched_levels.end()&&(prev->second.stamp!=mark.stamp||prev->second.size!=mark.size)){
-                auto name=fs::path(guest).stem().string();
-                if(pack_token_ok(name))settling_levels[host]={name,mark,now};
+                if(pack_token_ok(pack))settling_levels[host]={pack,mark,now};
             }
         }
     }
@@ -653,4 +653,25 @@ bool refresh(std::string& error){return operation(error,[&]{
 });}
 void frame(uint64_t){std::lock_guard guard(mutex);if(!ready)return;watch_level_files();}
 void scene_change(uint32_t){}
+bool level_guest_token(const std::string& guest,std::string& pack){
+    const char* prefix="common/course_res_pack/";
+    if(guest.rfind(prefix,0)!=0||guest.size()<5||guest.substr(guest.size()-4)!=".szs")return false;
+    pack=guest.substr(std::char_traits<char>::length(prefix),guest.size()-std::char_traits<char>::length(prefix)-4);
+    return !pack.empty();
+}
+std::vector<LevelFile> level_files(const View& mod){
+    std::vector<LevelFile> out;
+    for(const auto& file:mod.files){
+        std::string pack;
+        if(!level_guest_token(file.guest,pack))continue;
+        LevelFile row;
+        row.token=pack;
+        auto english=course_english_name(pack);
+        row.label=english.empty()?pack:pack+"  "+std::string(english);
+        row.host=file.host;
+        row.watch=mod.watch_levels;
+        out.push_back(std::move(row));
+    }
+    return out;
+}
 }

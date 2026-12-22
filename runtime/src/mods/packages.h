@@ -18,6 +18,10 @@ struct ViewFile {
 struct CoursePack {
     std::string token,name;
 };
+struct LevelFile {
+    std::string token,label,host;
+    bool watch=false;
+};
 struct View {
     std::string id,name,version,author,description,kind,reason,status,folder;
     bool enabled=false,active=false,compatible=false,restart_required=false,pending_restart=false,watch_levels=false;
@@ -42,6 +46,8 @@ bool configure(const std::string& id,const std::string& option,const json::Value
 void disable_all();
 
 std::vector<CoursePack> list_course_packs();
+bool level_guest_token(const std::string& guest,std::string& pack);
+std::vector<LevelFile> level_files(const View& mod);
 bool create_level_mod(const std::string& name,std::string& error,std::string* installed_id=nullptr);
 bool create_level_mod(const std::string& name,const std::string& author,const std::string& version,const std::string& description,std::string& error,std::string* installed_id=nullptr);
 bool update_level_mod(const std::string& id,const std::string& name,const std::string& author,const std::string& version,const std::string& description,std::string& error);

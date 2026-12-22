@@ -280,7 +280,13 @@ int main(int argc, char** argv) {
     assert(fs::is_regular_file(root/"storage"/"mods"/"world-1"/"content"/"Common"/"course_res_pack"/"1-1.szs"));
     {auto v=view("world-1");
         bool listed=false;for(const auto& file:v.files)if(file.guest=="common/course_res_pack/1-1.szs")listed=true;
-        assert(listed);assert(!v.watch_levels);}
+        assert(listed);assert(!v.watch_levels);
+        auto levels=level_files(v);
+        assert(levels.size()==1);
+        assert(levels[0].token=="1-1");
+        assert(levels[0].label.find("1-1")==0);
+        assert(levels[0].host.find("1-1.szs")!=std::string::npos);
+        assert(!levels[0].watch);}
     auto mapped=mods::content::replacement("/vol/content/Common/course_res_pack/1-1.szs");
     assert(mapped.find("world-1")!=std::string::npos);
     {
@@ -293,6 +299,7 @@ int main(int argc, char** argv) {
         assert(!take_level_reload(pending));
         assert(set_level_watch("world-1",true,error));
         assert(view("world-1").watch_levels);
+        assert(level_files(view("world-1"))[0].watch);
         std::ofstream(pack_path,std::ios::app)<<"y";
         fs::last_write_time(pack_path,fs::last_write_time(pack_path)+std::chrono::seconds(1));
         frame(0);
