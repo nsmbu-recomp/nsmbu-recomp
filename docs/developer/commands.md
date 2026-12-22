@@ -152,7 +152,7 @@ That prompt starts on Cancel.
 Right selects OK, then A.
 `nsmbu.leave()` is a course-out request.
 It skips that menu, so it is not this quit.
-`nsmbu.reload_pack()` leaves the live course and `goto`s the same pack again (Phase 1 level hot reload).
+`nsmbu.reload_pack()` asks the guest leave-and-enter sequencer to leave the live course and re-enter the same pack (Phase 1 level hot reload).
 `nsmbu.soft_reload()` does the same re-enter, then teleports Mario back to the pre-reload pose (Phase 2a).
 `nsmbu.soft_reload(inplace=True)` keeps `CourseTask`, rebinds the live course archive from `course_res_pack/<pack>.szs`, reloads changed tileset and actor archives, tears down non-player actors, rebuilds Bg tables, and re-enters MapActors (Phase 2b).
 Smoke: `nsmbu-agent py -s reload reload/reload_smoke.py`.

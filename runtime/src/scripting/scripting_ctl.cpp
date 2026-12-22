@@ -37,6 +37,7 @@
 #include "hooks/map_menu_settings.h"
 #include "mods/mod_json.h"
 #include "mods/hot_reloading/hot_reloading.h"
+#include "mods/sdk/leave_enter.h"
 #include "mods/sdk/nsmbu.h"
 #include "overlay/hostui.h"
 #include "overlay/overlay.h"
@@ -101,6 +102,7 @@ enum class GuestOp {
     ForceDamage,
     BossDemo,
     SoftReloadInplace,
+    ReloadPack,
 };
 
 struct GuestJob {
@@ -500,6 +502,16 @@ void handle_request(const mods::json::Value& req) {
     if (cmd == "soft_reload_inplace") {
         std::lock_guard<std::mutex> lk(g_mu);
         g_jobs.push_back(GuestJob{id, GuestOp::SoftReloadInplace, {}});
+        return;
+    }
+    if (cmd == "reload_pack") {
+        GuestJob job{id, GuestOp::ReloadPack, req.get("pack").string()};
+        const auto& area_v = req.get("area");
+        const auto& entrance_v = req.get("entrance");
+        if (area_v.type == mods::json::Value::Number) job.area = int(area_v.number);
+        if (entrance_v.type == mods::json::Value::Number) job.entrance = int(entrance_v.number);
+        std::lock_guard<std::mutex> lk(g_mu);
+        g_jobs.push_back(std::move(job));
         return;
     }
     if (cmd == "press") {
@@ -1006,6 +1018,40 @@ void run_goto(const GuestJob& job) {
     queue_line(response_ok(job.id));
 }
 
+void run_reload_pack(const GuestJob& job) {
+    mods::scene::SceneReport scene;
+    mods::scene::scene_report(scene);
+    if (!scene.course) {
+        queue_line(response_err(job.id, "no course"));
+        return;
+    }
+    if (mods::scene::leave_enter_busy()) {
+        queue_line(response_err(job.id, "scene busy"));
+        return;
+    }
+    mods::scene::LeaveEnterRequest req;
+    req.pack = job.code.empty() ? scene.pack : job.code;
+    if (req.pack.empty()) {
+        queue_line(response_err(job.id, "no pack to reload"));
+        return;
+    }
+    req.area = job.area > 0 ? job.area
+                            : (scene.course_file_known && scene.course_file >= 1 && scene.course_file <= 4
+                                   ? scene.course_file
+                                   : 1);
+    req.entrance = job.entrance >= 0 ? job.entrance : (scene.entrance_known ? scene.entrance : -1);
+    req.done = "reloaded pack";
+    req.timeout = "pack reload timed out";
+    req.leave_fail = "pack reload leave failed";
+    req.enter_fail = "pack reload enter failed";
+    mods::hot_reloading::cancel();
+    if (!mods::scene::request_leave_enter(req)) {
+        queue_line(response_err(job.id, "scene busy"));
+        return;
+    }
+    queue_line(response_ok(job.id));
+}
+
 void run_teleport(const GuestJob& job) {
     if (!cheats::teleport(job.x, job.y, job.z, job.player)) {
         queue_line(response_err(job.id, "no player"));
@@ -1085,6 +1131,8 @@ void guest_service() {
             run_soft_reload_inplace(job);
         else if (job.op == GuestOp::Goto)
             run_goto(job);
+        else if (job.op == GuestOp::ReloadPack)
+            run_reload_pack(job);
         else if (job.op == GuestOp::Teleport)
             run_teleport(job);
         else if (job.op == GuestOp::ForceDamage)

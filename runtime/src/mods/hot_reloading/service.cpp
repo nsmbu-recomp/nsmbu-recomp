@@ -3,6 +3,7 @@
 
 #include "hooks/interp.h"
 #include "mods/packages.h"
+#include "mods/sdk/leave_enter.h"
 #include "mods/sdk/nsmbu.h"
 
 #include <cstdio>
@@ -29,100 +30,40 @@ bool reload_file_not_ready(const std::string& err) {
 }
 
 LevelReload g_level_reload;
-
-struct LevelHardReload {
-    enum Phase { Idle, Leave, WaitLeft, Enter, WaitCourse } phase = Idle;
-    std::string pack;
-    int area = 1;
-    int entrance = -1;
-    uint64_t started = 0;
-};
-
-LevelHardReload g_level_hard_reload;
-
-bool in_live_course(const mods::scene::SceneReport& scene) {
-    return scene.area || scene.scene == "CourseTask" || scene.scene == "Menu";
-}
-
-bool map_ready_for_open(const mods::scene::SceneReport& scene) {
-    return scene.map && !scene.area && !scene.course;
-}
+bool g_hard_reload_busy = false;
 
 void cancel() {
     g_level_reload = {};
-    g_level_hard_reload = {};
+    g_hard_reload_busy = false;
+    mods::scene::cancel_leave_enter();
 }
 
 void service_hard_reload() {
+    if (g_hard_reload_busy && !mods::scene::leave_enter_busy()) g_hard_reload_busy = false;
     if (mods::scene::level_open_busy()) return;
-    if (g_level_hard_reload.phase == LevelHardReload::Idle) {
-        std::string pack;
-        if (!mods::packages::take_level_hard_reload(pack)) return;
-        mods::scene::SceneReport scene;
-        mods::scene::scene_report(scene);
-        if (!scene.course || scene.pack != pack) return;
-        g_level_reload = {};
-        g_level_hard_reload = {};
-        g_level_hard_reload.phase = LevelHardReload::Leave;
-        g_level_hard_reload.pack = pack;
-        g_level_hard_reload.area = scene.course_file_known && scene.course_file >= 1 && scene.course_file <= 4
-                                       ? scene.course_file
-                                       : 1;
-        g_level_hard_reload.entrance = scene.entrance_known ? scene.entrance : -1;
-        g_level_hard_reload.started = interp::logic_steps();
-    }
-    if (interp::logic_steps() - g_level_hard_reload.started > 60ull * 180ull) {
-        std::fprintf(stderr, "[mod-manager] hard reload timed out for %s\n", g_level_hard_reload.pack.c_str());
-        g_level_hard_reload.phase = LevelHardReload::Idle;
-        return;
-    }
-    std::string err;
+    std::string pack;
+    if (!mods::packages::take_level_hard_reload(pack)) return;
     mods::scene::SceneReport scene;
     mods::scene::scene_report(scene);
-    if (g_level_hard_reload.phase == LevelHardReload::Leave) {
-        if (!in_live_course(scene)) {
-            g_level_hard_reload.phase = LevelHardReload::WaitLeft;
-        } else if (!mods::scene::leave_course(err)) {
-            if (err.rfind("scene busy", 0) == 0) return;
-            if (err == "no course") {
-                g_level_hard_reload.phase = LevelHardReload::WaitLeft;
-            } else {
-                std::fprintf(stderr, "[mod-manager] hard reload leave failed: %s\n", err.c_str());
-                g_level_hard_reload.phase = LevelHardReload::Idle;
-                return;
-            }
-        } else {
-            g_level_hard_reload.phase = LevelHardReload::WaitLeft;
-            return;
-        }
-    }
-    if (g_level_hard_reload.phase == LevelHardReload::WaitLeft) {
-        if (in_live_course(scene) || !map_ready_for_open(scene)) return;
-        g_level_hard_reload.phase = LevelHardReload::Enter;
-    }
-    if (g_level_hard_reload.phase == LevelHardReload::Enter) {
-        if (!mods::scene::open_place_at(g_level_hard_reload.pack, g_level_hard_reload.area,
-                                        g_level_hard_reload.entrance, err)) {
-            if (err.rfind("scene busy", 0) == 0 || err == "leaving course" || err == "flow task missing")
-                return;
-            std::fprintf(stderr, "[mod-manager] hard reload enter failed: %s\n", err.c_str());
-            g_level_hard_reload.phase = LevelHardReload::Idle;
-            return;
-        }
-        g_level_hard_reload.phase = LevelHardReload::WaitCourse;
-        return;
-    }
-    if (g_level_hard_reload.phase == LevelHardReload::WaitCourse) {
-        interp::PlayerSnapshot snap;
-        if (!scene.course || scene.pack != g_level_hard_reload.pack || !interp::player_snapshot(snap, 0)) return;
-        std::fprintf(stderr, "[mod-manager] hard reloaded level %s\n", g_level_hard_reload.pack.c_str());
-        g_level_hard_reload.phase = LevelHardReload::Idle;
-    }
+    if (!scene.course || scene.pack != pack) return;
+    g_level_reload = {};
+    mods::scene::LeaveEnterRequest req;
+    req.pack = pack;
+    req.area = scene.course_file_known && scene.course_file >= 1 && scene.course_file <= 4
+                   ? scene.course_file
+                   : 1;
+    req.entrance = scene.entrance_known ? scene.entrance : -1;
+    req.done = "hard reloaded level";
+    req.timeout = "hard reload timed out";
+    req.leave_fail = "hard reload leave failed";
+    req.enter_fail = "hard reload enter failed";
+    if (!mods::scene::request_leave_enter(req)) return;
+    g_hard_reload_busy = true;
 }
 
 void service_reload() {
     if (mods::scene::level_open_busy()) return;
-    if (g_level_hard_reload.phase != LevelHardReload::Idle) return;
+    if (g_hard_reload_busy) return;
     if (g_level_reload.phase == LevelReload::Idle) snapshot_live_pack_archives();
     if (g_level_reload.phase == LevelReload::Idle) {
         std::string pack;

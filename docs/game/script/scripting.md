@@ -107,7 +107,7 @@ nsmbu.reload_pack("1-1")            # explicit pack
 nsmbu.reload_pack(area=2, entrance=5)
 ```
 
-That is Phase 1 hot reload: leave the course, wait until it is gone, then `goto` the pack again.
+That is Phase 1 hot reload: the guest sequencer leaves the course, waits until it is gone, then re-enters the pack.
 Host file opens see the new bytes.
 Course-heap teardown drops archive holders.
 When `area` / `entrance` are omitted, the call keeps `course_file` and `entrance` from status.

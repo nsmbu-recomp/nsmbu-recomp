@@ -249,13 +249,10 @@ def reload_pack(session, pack=None, area=None, entrance=None, wait=True, timeout
     Replaces the need to quit the process after editing `course_res_pack/<pack>.szs`.
     Host file opens see new bytes; course-heap teardown drops archive holders.
     When `area` / `entrance` are omitted, keeps `course_file` and `entrance` from status.
-    Retries `goto` while the scene fader is still busy after leave.
+    The guest leave-and-enter sequencer owns leave, wait, enter, busy retries, and timeout.
     """
-    import time
-
     from .errors import GameError
     from .formatting import Status
-    from .wait import POLL, left_course
 
     snap = Status(exchange(session, {"cmd": "status"}))
     full = exchange(session, {"cmd": "status"})
@@ -269,26 +266,12 @@ def reload_pack(session, pack=None, area=None, entrance=None, wait=True, timeout
     if entrance is None and "entrance" in full:
         entrance = int(full["entrance"])
 
-    leave(session)
-    session.wait(left_course, timeout=timeout)
-
-    deadline = time.monotonic() + float(timeout)
-    last_err = None
-    while True:
-        try:
-            goto(session, pack, area=area, entrance=entrance)
-            last_err = None
-            break
-        except GameError as exc:
-            msg = str(exc)
-            if not msg.startswith("scene busy"):
-                raise
-            last_err = exc
-            if time.monotonic() >= deadline:
-                raise GameError(f"reload_pack: {msg}") from exc
-            time.sleep(POLL)
-    if last_err is not None:
-        raise GameError(f"reload_pack: {last_err}") from last_err
+    payload = {"cmd": "reload_pack", "pack": pack}
+    if area is not None:
+        payload["area"] = int(area)
+    if entrance is not None:
+        payload["entrance"] = int(entrance)
+    exchange(session, payload)
 
     if wait:
         want = pack

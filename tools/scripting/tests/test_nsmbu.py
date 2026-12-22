@@ -172,10 +172,7 @@ class Calls(unittest.TestCase):
                     "entrance": 5,
                     "player": {"x": 1, "y": 2, "z": 3},
                 }
-            if cmd == "leave":
-                phase["name"] = "left"
-                return {"ok": True}
-            if cmd == "goto":
+            if cmd == "reload_pack":
                 phase["name"] = "back"
                 return {"ok": True}
             return {"ok": True}
@@ -183,12 +180,11 @@ class Calls(unittest.TestCase):
         nsmbu.commands.exchange = fake
         after = self.session.reload_pack(timeout=5)
         cmds = [p["cmd"] for p in self.seen]
-        self.assertIn("leave", cmds)
-        self.assertIn("goto", cmds)
-        goto = next(p for p in self.seen if p["cmd"] == "goto")
-        self.assertEqual(goto["place"], "1-1")
-        self.assertEqual(goto["area"], 2)
-        self.assertEqual(goto["entrance"], 5)
+        self.assertIn("reload_pack", cmds)
+        reload = next(p for p in self.seen if p["cmd"] == "reload_pack")
+        self.assertEqual(reload["pack"], "1-1")
+        self.assertEqual(reload["area"], 2)
+        self.assertEqual(reload["entrance"], 5)
         self.assertEqual(after.pack, "1-1")
         self.assertTrue(after.course)
 
@@ -235,10 +231,7 @@ class Calls(unittest.TestCase):
                     "entrance": 0,
                     "player": {"x": 100.0, "y": -200.0, "z": 3000.0},
                 }
-            if cmd == "leave":
-                phase["name"] = "left"
-                return {"ok": True}
-            if cmd == "goto":
+            if cmd == "reload_pack":
                 phase["name"] = "back"
                 return {"ok": True}
             if cmd == "teleport":
