@@ -1513,6 +1513,19 @@ void reset_for_reboot() {
 }
 }
 
+extern "C" uint32_t recomp_fn_containing(uint32_t addr) {
+    const RecompEntry* b = g_recomp_funcs;
+    const RecompEntry* e = g_recomp_funcs + g_recomp_func_count;
+    const RecompEntry* it = std::lower_bound(b, e, addr, [](const RecompEntry& r, uint32_t a) { return r.addr < a; });
+    if (it != e && it->addr == addr) return addr;
+    if (it == b) return 0;
+    --it;
+    const RecompEntry* next = it + 1;
+    if (next != e && addr >= next->addr) return 0;
+    if (next == e && addr - it->addr > 0x20000) return 0;
+    return it->addr;
+}
+
 static void thread_dump_loop(int secs) {
     host::set_thread_name("thread dump");
     static const char* kinds[] = {"-", "mutex", "event", "msg-send", "msg-recv", "sleepq", "join", "rdv", "sleep", "service", "entry"};
