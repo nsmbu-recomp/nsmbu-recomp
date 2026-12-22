@@ -1,9 +1,11 @@
 # Runtime design review
 
-This page records a design review of `runtime/` from 17 Dec 2026.
+This page records a design review of `runtime/` from 22 Dec 2026.
 It is not player steps, and it is not the command reference.
 Current behavior stays in [developer](../developer/README.md) and [features](../features/README.md).
 The OpenGL backend plan is [An OpenGL graphics backend](opengl-backend.md).
+The 17 Dec 2026 review named the same six candidates.
+This page records which of those deepenings landed, and which remain.
 
 The review looks for deepening opportunities.
 A deepening puts a lot of behavior behind a small interface.
@@ -14,7 +16,7 @@ A shallow module has an interface nearly as complex as the behavior it exposes.
 Locality is the gain when a change, a bug, and a test concentrate in one place.
 
 Scope is `runtime/` only.
-Recent churn sits on Vulkan surfaces, shaders, scripting, overlay, and `env.h`.
+Recent churn still sits on Vulkan surfaces, shaders, scripting, overlay, and `env.h`.
 The repo has no `GLOSSARY.md` and no ADRs.
 Domain names below are the names the runtime already uses: GX2, render backend, Settings overlay, scripting, cheats, and guest scene.
 
@@ -29,182 +31,102 @@ Deleting any of them pushes complexity back into callers.
 - `area_sample` rewrites GLSL and MSL taps.
 - The `env` catalog in `runtime/src/core/env.h` names every `NSMBU_*` row.
 - `overlay.h` is the Settings UI seam.
+- `gfx::host_shader` rewrites a decompiled guest pixel shader and packs `fragCoordScale`.
+- `gfx::surface_policy` answers guest-color8 promotion and render-target mip eligibility.
+- `guest_view` owns the FieldGame and PlayerMgr reads.
 
 Do not split `draw.cpp`, `backend.cpp`, or `overlay.cpp` by size alone.
 Those files are large because the backends and the ImGui page are implementations, not missing interfaces.
 
-## Hot files
+## Landed on 22 Dec 2026
 
-Counts below are from the last 80 runtime commits at review time.
+The first three candidates from the 17 Dec review are in the tree.
+Each one has a unit test that does not start the game.
 
-| File | Commits |
-| --- | ---: |
-| `runtime/src/overlay/overlay.cpp` | 16 |
-| `runtime/src/main.cpp` | 13 |
-| `runtime/src/gfx/vulkan/backend.cpp` | 13 |
-| `runtime/src/core/env.h` | 12 |
-| `runtime/src/scripting/scripting_ctl.cpp` | 11 |
-| `runtime/src/mods/sdk/nsmbu.cpp` | 11 |
-
-## 1. Shared guest-shader rewrite
+### 1. Shared guest-shader rewrite
 
 Strength: Strong.
-Dependency: in-process.
+Status: landed.
 
 Files:
 
+- `runtime/src/gfx/host_shader.h`
 - `runtime/src/gfx/area_sample.h`
 - `runtime/src/gfx/banding_dither.h`
 - `runtime/src/gfx/vulkan/shaders.cpp`
 - `runtime/src/gfx/metal/metal_draw.mm`
-- `runtime/src/core/env.h`
+- `runtime/test/host_shader_test.cpp`
 
-### Problem
+Vulkan and Metal both call `gfx::host_shader::rewrite(src, dialect, area_units, pack_base, res_scale)`.
+The rewrite applies area-sample taps, then the #69 banding path for that pack.
+`banding_dither::rewrite` now accepts MSL as well as GLSL.
+Each backend still decompiles and binds.
+`pack_frag_coord` fills `.xy` from the host framebuffer factors.
+Vulkan still writes `res_scale` into `.zw`.
+Metal still writes `g_target_kx` and `g_target_ky` into `.zw`.
+The 17 Dec review said cloud LOD reads `.z`.
+Current `banding_dither` bakes `nsmbuCloudLodBias` from the `res_scale` argument at rewrite time.
+The packing split remains, and the live #69 rewrite no longer consumes `.z`.
+`host_shader_test` feeds GLSL and MSL samples and checks rewrite output plus packed `fragCoordScale`.
 
-#69 rewrite and uniform packing leak across Vulkan and Metal.
-Vulkan `shaders.cpp` calls `area_sample` and then `banding_dither::wants` and `banding_dither::rewrite`.
-Metal `metal_draw.mm` calls `area_sample::rewrite(..., true)` and stops.
-`banding_dither::rewrite` returns 0 when `msl` is true.
-Soft-cloud LOD, AA tap scale, and probe magenta therefore never reach Metal.
-Vulkan writes global `gfxvk::res_scale()` into `fragCoordScale.zw`.
-Metal writes `g_target_kx` and `g_target_ky`.
-Cloud LOD that reads `.z` therefore sees different values per backend.
-
-### Solution
-
-One host rewrite module takes decompiled source, dialect (`glsl` or `msl`), pack base, and a scale snapshot.
-It applies area-sample, cloud LOD, AA scale, and probes.
-A second packer fills `fragCoordScale` and related host uniforms from the same scale snapshot.
-Each backend only decompiles and binds.
-
-### Before
-
-- Latte decompile in `shaders.cpp`, then GLSL `area_sample`, then GLSL `banding_dither`, then SPIR-V.
-- Latte decompile in `metal_draw.mm`, then MSL `area_sample` only.
-- Uniform pack: Vulkan `.zw = res_scale`.
-  Metal `.zw = target kx / ky`.
-
-### After
-
-- Backend decompile, then `gfx::host_shader::rewrite(src, dialect, pack, scale)`, then compile.
-- Backend draw, then `gfx::host_uniforms::pack_frag_coord(scale, aspect)`, then bind.
-- A unit test feeds GLSL and MSL samples and checks rewrite output plus packed `.zw`.
-
-### Wins
-
-- Locality: #69 policy sits in one module.
-- Leverage: Metal and OpenGL call the same rewrite.
-- Tests feed GLSL and MSL without a GPU.
-- `area_sample` already shows the shared rewrite pattern.
-
-## 2. Shared render-target surface policy
+### 2. Shared render-target surface policy
 
 Strength: Strong.
-Dependency: local-substitutable.
+Status: landed.
 
 Files:
 
+- `runtime/src/gfx/surface_policy.h`
 - `runtime/src/gfx/tv_color_depth.h`
 - `runtime/src/gfx/vulkan/surfaces.cpp`
 - `runtime/src/gfx/metal/metal_surfaces.mm`
-- `runtime/src/gfx/vulkan/smoke.cpp`
-- `runtime/src/core/env.h` (`NO_RT_MIPS`)
+- `runtime/test/surface_policy_test.cpp`
 
-### Problem
+`guest_color8` masks the guest format with `0x3f` before the R8 or RGBA8 gate.
+Metal used to require the exact values `0x001` or `0x01a`.
+Metal now uses the same masked gate as Vulkan, so a format such as `0x41a` can promote.
+`promote` still calls `tv_color_depth`.
+Each backend still maps the answer onto `VkImage` or `MTLTexture`, and Vulkan still falls back when the device lacks the needed format features.
+`rt_mips_off` keeps the `NSMBU_NO_RT_MIPS` rule.
+Vulkan still defaults mip chains off on Mali `0x13B5`.
+Metal still has no vendor default.
+`mip_chain_shape` is the shared eligibility test.
+`surface_policy_test` covers the mask, promotion, the Mali default, and the mip shape.
 
-`tv_color_depth` is a deep leaf.
-The apply path is copied: format mask, render-target gate, pixel-format swap, bytes per block, convert kind, and the log line.
-Vulkan `surfaces.cpp` masks with `0x3f` before the gate.
-It then falls back to native if the device lacks sampled, transfer, or color-attachment features.
-Metal `metal_surfaces.mm` enters the promotion path only when `s->format` is exactly `0x001` or `0x01a`.
-Mip-chain eligibility and `NSMBU_NO_RT_MIPS` live in both surface files.
-Vulkan defaults off on Mali `vendorID 0x13B5`.
-Metal has the same env presence and `=0` rule, and no vendor default.
-Commit `7db28898` existed to keep those two copies aligned.
-`smoke.cpp` asserts mip-chain layouts through Vulkan internals.
-
-### Solution
-
-A surface-policy module answers promotion and mip eligibility.
-It returns the promoted host format and convert for this guest surface, whether this device may keep that format, and whether a mip chain may be built.
-Each backend maps the answer onto `VkImage` or `MTLTexture`.
-
-### Before
-
-- `tv_color_depth()` then Vulkan `create_surface_image` apply plus feature fallback.
-- `tv_color_depth()` then Metal `make_texture` apply with the exact-format gate.
-- `rt_mips_off` and `with_mip_chain` in each surfaces file.
-- `smoke.cpp` asserts Vulkan image layouts through backend internals.
-
-### After
-
-- Backend create calls `gfx::surface_policy::promote(desc, scale, device_caps)` and uses the host format.
-- Backend sample calls `gfx::surface_policy::want_mip_chain(desc, env, vendor)` and builds or skips.
-- Tests cover promote and mip answers.
-- Smoke only checks the GPU image the backend built.
-
-### Wins
-
-- Locality: #69 promotion and #137 mip gates stop drifting.
-- Leverage: one policy, two adapters.
-- The Metal format gate becomes a table test.
-- Smoke stops asserting Vulkan internals.
-
-## 3. Guest scene and player view
+### 3. Guest scene and player view
 
 Strength: Strong.
-Dependency: in-process.
+Status: landed for FieldGame and PlayerMgr reads.
 
 Files:
 
-- `runtime/src/hooks/cheats.cpp`
+- `runtime/src/hooks/guest_view.h`
 - `runtime/src/hooks/interp.cpp`
+- `runtime/src/hooks/cheats.cpp`
 - `runtime/src/hooks/cs_probe.cpp`
 - `runtime/src/mods/sdk/nsmbu.cpp`
+- `runtime/src/hle/pad_players.cpp`
 - `runtime/src/save/savestate.cpp`
 - `runtime/src/gfx/frame_dump.h`
-- `runtime/src/scripting/scripting_ctl.cpp`
-- `runtime/src/core/debug_dump.cpp`
+- `runtime/test/guest_view_test.cpp`
 
-### Problem
-
-Course, FieldGame, PlayerMgr, timer, and player-slot offsets are copied across cheats, interpolation, SDK, savestate, and dumps.
-`GD(0x101D1604)` and `GD(0x101E6994)` appear in those files.
-Scripting `handle_status` and the L-key dump in `debug_dump.cpp` both call `interp::player_snapshot` and `mods::scene::scene_report`.
-They then walk the same fields into JSON or text.
-`--open` entrance is set from `main.cpp` into `cs_probe.cpp`.
-
-### Solution
-
-One guest-view module owns USA 1.3.0 singletons and player or course reads: `player(i)`, `in_course()`, `timer()`, `scene_report()`.
-Cheats write through named fields (`set_lives`, `set_pos`).
-SDK, interp, savestate, scripting, and debug dump call that view.
-`nsmbu.h` keeps scene actions: goto, leave, and reload.
-The view owns reads.
-
-### Before
-
-- `cheats.cpp`, `nsmbu.cpp`, `interp.cpp`, and `cs_probe.cpp` each `ld32(GD(...))`.
-- `handle_status` and `debug_dump.cpp` each format the same snapshot.
-- `--open` entrance is set from `main.cpp` into `cs_probe.cpp`.
-
-### After
-
-- Callers read `guest_view::player(0)` or `guest_view::scene()`.
-- Cheats call `guest_view::set_lives` or `set_player_pos`.
-- Status JSON and `debug.txt` format one snapshot.
-
-### Wins
-
-- Locality: a guest layout change touches the view.
-- Leverage: scripting, overlay, savestate, and dumps share one snapshot.
-- Tests use a guest-memory fixture without the HTTP dispatcher.
-- Deletion test: the addresses reappear at six callers.
+`guest_view` owns USA 1.3.0 canons `0x101D1604` and `0x101E6994`.
+`GD()` still remaps those canons for the other supported builds.
+Callers read `field_game()`, `player_mgr()`, `player_actor(i)`, and `player_snapshot`.
+`interp::player_snapshot` and `interp::set_player_mode` now call that view.
+Cheats, the mod SDK, course probe, pad players, savestate, and the frame dump no longer copy those two canons.
+`nsmbu.h` still owns scene actions such as goto, leave, and reload.
+Course, timer, CourseInfo, and scene-report reads still live at their old callers.
+`cheats.cpp`, `cs_probe.cpp`, `nsmbu.cpp`, `savestate.cpp`, `frame_dump.h`, `bg_scroll_wide.cpp`, and hot reload still copy `GD(0x101D1598)` or `GD(0x101D18EC)`.
+`inplace.cpp` and `archives.cpp` added those copies after the 17 Dec review.
+`interp::player_snapshot` still wraps the view, so scripting, dump, replay, and hot reload keep calling interpolation for a player read.
+`guest_view_test` maps guest pages and checks slot math, the snapshot, and `set_player_mode`.
 
 ## 4. Live settings apply
 
 Strength: Strong.
 Dependency: in-process.
+Status: not landed.
 
 Files:
 
@@ -226,6 +148,7 @@ Script `resScale` writes `settings.ini` and does not change the live scale.
 Overlay internal resolution uses `hostui::res_scale`.
 FXAA uses `render::fxaa`.
 HDR writes `hdr::` atomics.
+Invincible added another Cheats-tab pair of `cheats::set_invincibility` and `hostui::set("invincibility")`.
 Each new live setting adds another copy of get, set, and persist.
 
 ### Solution
@@ -259,6 +182,7 @@ Overlay widgets, scripting `setting` and `settings`, and boot load all call that
 
 Strength: Worth exploring.
 Dependency: ports and adapters.
+Status: not landed.
 
 Files:
 
@@ -277,6 +201,8 @@ Vulkan runs FXAA and `post_color` in `scene_filter.cpp` before the HUD.
 Present skips a second FXAA when `tv_scene_smoothed()` is true.
 Metal FXAA runs in `display.mm` present, after the HUD.
 `post_color_fs` is compiled into the Metal library and never bound.
+`display.mm` never calls `render::sharpen()` or `render::vibrance()`.
+Metal menus still save those prefs, and Settings still says the pass is before the HUD.
 `scene_filter.cpp` comments that it uses the same FXAA as `present.cpp`.
 Metal has a third copy in `display.mm`.
 
@@ -312,6 +238,7 @@ Shared FXAA source can follow `post_color.h`.
 
 Strength: Worth exploring.
 Dependency: ports and adapters.
+Status: not landed.
 
 Files:
 
@@ -330,7 +257,6 @@ It then includes Vulkan presentation, GPU inventory, Android driver, and HDR ato
 It writes `hdr::enabled`, `hdr::paperWhite`, and other atomics.
 `hostui` covers window, DRC, and `res_scale`.
 Mac menus in `menu.mm` are a second graphics UI.
-`overlay.cpp` changed 16 times in the last 80 runtime commits.
 
 ### Solution
 
@@ -359,16 +285,57 @@ HDR stays Vulkan-only behind `feature_available`, the same way aniso already is.
 - Overlay logic can run against a stub host port.
 - Metal and Vulkan already justify the seam.
 
+## Found after 17 Dec 2026
+
+Hot reload, Mods, and pad players landed after the first review.
+These cuts ranked Strong in the 22 Dec pass.
+
+### Pack bytes behind a pack module
+
+Strength: Strong.
+Dependency: in-process.
+Status: not landed.
+
+`runtime/src/mods/hot_reloading/pack.h` publishes Yaz0 and SARC field reads.
+`archives.cpp` walks the same SARC FAT twice.
+`game_font.cpp` has its own Yaz0 and `sarc_find`.
+A deeper `pack` module would load the live pack, decode the outer SARC, and return named entries.
+`archives.cpp` would ask for entries and bytes.
+A host test can feed a tiny Yaz0 and SARC fixture.
+
+### One leave-and-enter sequencer
+
+Strength: Strong.
+Dependency: in-process.
+Status: not landed.
+
+`service_hard_reload` and `service_level_open` copy the same Idle, Leave, WaitLeft, Enter, and WaitCourse phases.
+Python `reload_pack` repeats that sequence over HTTP.
+GX2 ticks `service_level_open`, `service_hard_reload`, and `service_reload` in order.
+One guest-scene sequencer would own leave, wait, enter, busy retries, and timeout.
+Mods Open, Mods Reload, and scripting `reload_pack` would request that sequencer.
+
+### Mods view answers level rows
+
+Strength: Strong.
+Dependency: in-process.
+Status: not landed.
+
+`packages::View` exposes raw guest and host paths.
+Overlay `level_guest_path` then decides what a level mod is, and walks the file list more than once to draw Open, Edit, and Reload.
+`packages.cpp` already has private `course_guest_path` and `pack_token_ok`.
+A `level_files()` query would return pack token, label, host path, and watch flag.
+
 ## Also considered
 
-These ranked below the six candidates.
+These ranked below the remaining candidates.
 
 ### Scripting command table
 
 `scripting_ctl.cpp` is a shallow dispatcher over a growing command set.
 A table of `{cmd, parse, guest_or_host, reply}` plus a guest-job adapter would stop each new command from touching three switches.
-Candidates 3 and 4 remove most of the repeated domain work first.
-The dispatcher remains a mechanical tax after those land.
+Candidate 4 removes most of the repeated settings work first.
+The dispatcher remains a mechanical tax after that lands.
 Strength: Speculative.
 Dependency: in-process.
 
@@ -390,11 +357,12 @@ A process snapshot with explicit live versus restart keys pairs with candidate 4
 Strength: Speculative.
 Dependency: in-process.
 
-## First cut
+## Next cut
 
-Tackle candidate 1 first.
-#69 still leaks across Vulkan and Metal.
-The rewrite is in-process.
-`area_sample` already shows the shared pattern.
-An OpenGL backend would copy the Vulkan-only path today.
-Tests can assert rewrite output and packed `fragCoordScale` without a GPU.
+Tackle candidate 4 next.
+A settings key is still persisted in one place and applied in another.
+Script `resScale` still writes `settings.ini` and does not change the live scale.
+The apply call is in-process.
+A test can call `apply(resScale, 2)` without launching Settings.
+After that, fold the remaining Course, CourseInfo, and AreaTask reads into `guest_view`.
+The pack module is the next host-only cut that needs no guest boot.
