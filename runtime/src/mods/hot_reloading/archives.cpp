@@ -52,13 +52,14 @@ bool rebind_sarc_archive(uint32_t archive, const uint8_t* bytes, size_t len, uin
         err = "archive rebind needs a SARC";
         return false;
     }
-    if (!sarc_read_be(bytes, len)) {
+    SarcHeader header;
+    if (!sarc_header(bytes, len, header) || !header.big_endian) {
         err = "archive rebind needs a big-endian SARC";
         return false;
     }
-    const uint16_t header_size = sarc_u16(bytes, len, 4, true);
-    const uint32_t data_off = sarc_u32(bytes, len, 0x0C, true);
-    const uint16_t count = sarc_u16(bytes, len, 0x1A, true);
+    const uint16_t header_size = header.header_size;
+    const uint32_t data_off = header.data_off;
+    const uint16_t count = header.count;
     if (header_size != 0x14 || data_off < 0x20 || data_off > len) {
         err = "archive SARC header is bad";
         return false;
@@ -113,13 +114,14 @@ bool bind_sarc_view(uint32_t archive, uint32_t dest, const uint8_t* bytes, size_
         err = "archive view needs a SARC";
         return false;
     }
-    if (!sarc_read_be(bytes, len)) {
+    SarcHeader header;
+    if (!sarc_header(bytes, len, header) || !header.big_endian) {
         err = "archive view needs a big-endian SARC";
         return false;
     }
-    const uint16_t header_size = sarc_u16(bytes, len, 4, true);
-    const uint32_t data_off = sarc_u32(bytes, len, 0x0C, true);
-    const uint16_t count = sarc_u16(bytes, len, 0x1A, true);
+    const uint16_t header_size = header.header_size;
+    const uint32_t data_off = header.data_off;
+    const uint16_t count = header.count;
     if (header_size != 0x14 || data_off < 0x20 || data_off > len) {
         err = "archive SARC header is bad";
         return false;
@@ -166,37 +168,16 @@ bool read_pack_archive_hashes(const std::string& pack, const std::string& path,
                                std::map<std::string, uint64_t>& hashes, std::string& err) {
     std::vector<uint8_t> raw;
     if (!read_file_bytes(path, raw, err)) return false;
-    std::vector<uint8_t> outer = yaz0_decode(raw);
-    if (outer.size() < 0x20 || std::memcmp(outer.data(), "SARC", 4) != 0) {
-        err = "pack is not SARC";
-        return false;
-    }
-    const bool be = sarc_read_be(outer.data(), outer.size());
-    const uint16_t count = sarc_u16(outer.data(), outer.size(), 0x1A, be);
-    const uint32_t data = sarc_u32(outer.data(), outer.size(), 0x0C, be);
-    const size_t names = 0x20 + (size_t)count * 16 + 8;
+    std::vector<uint8_t> outer;
+    if (!decode_pack(raw, outer, err)) return false;
+    std::vector<SarcEntry> entries;
+    if (!sarc_entries(outer.data(), outer.size(), entries, err)) return false;
     hashes.clear();
-    for (uint16_t k = 0; k < count; ++k) {
-        const size_t e = 0x20 + (size_t)k * 16;
-        const uint32_t attr = sarc_u32(outer.data(), outer.size(), e + 4, be);
-        const uint32_t begin = sarc_u32(outer.data(), outer.size(), e + 8, be);
-        const uint32_t end = sarc_u32(outer.data(), outer.size(), e + 12, be);
-        const size_t at = names + (attr & 0xFFFFu) * 4;
-        if (at >= outer.size()) {
-            err = "pack name bounds";
-            return false;
-        }
-        size_t nend = at;
-        while (nend < outer.size() && outer[nend] != 0) ++nend;
-        if (nend >= outer.size() || end < begin || (size_t)data + end > outer.size()) {
-            err = "pack entry bounds";
-            return false;
-        }
-        std::string name(reinterpret_cast<const char*>(outer.data() + at), nend - at);
-        std::vector<uint8_t> payload(outer.begin() + (std::ptrdiff_t)((size_t)data + begin),
-                                     outer.begin() + (std::ptrdiff_t)((size_t)data + end));
+    for (const SarcEntry& entry : entries) {
+        std::vector<uint8_t> payload(outer.begin() + (std::ptrdiff_t)entry.off,
+                                     outer.begin() + (std::ptrdiff_t)(entry.off + entry.len));
         payload = yaz0_decode(payload);
-        hashes[name] = hash_bytes(payload.data(), payload.size());
+        hashes[entry.name] = hash_bytes(payload.data(), payload.size());
     }
     (void)pack;
     return true;
@@ -318,11 +299,8 @@ bool refresh_course_pack_archives(uint32_t heap, uint32_t course_info, std::stri
 
     std::vector<uint8_t> raw;
     if (!read_file_bytes(path, raw, err)) return false;
-    std::vector<uint8_t> outer = yaz0_decode(raw);
-    if (outer.size() < 0x20 || std::memcmp(outer.data(), "SARC", 4) != 0) {
-        err = "pack is not SARC";
-        return false;
-    }
+    std::vector<uint8_t> outer;
+    if (!decode_pack(raw, outer, err)) return false;
 
     uint32_t res_mgr = 0;
     if (!guest::read_u32(kResMgrInstance, res_mgr, err) || res_mgr == 0) {
@@ -353,48 +331,30 @@ bool refresh_course_pack_archives(uint32_t heap, uint32_t course_info, std::stri
     }
 
     const bool have_snap = g_pack_snap.pack == pack && !g_pack_snap.hashes.empty();
-    const bool be = sarc_read_be(outer.data(), outer.size());
-    const uint16_t count = sarc_u16(outer.data(), outer.size(), 0x1A, be);
-    const uint32_t data = sarc_u32(outer.data(), outer.size(), 0x0C, be);
-    const size_t names = 0x20 + (size_t)count * 16 + 8;
+    std::vector<SarcEntry> entries;
+    if (!sarc_entries(outer.data(), outer.size(), entries, err)) return false;
     std::map<std::string, uint64_t> hashes;
-    for (uint16_t k = 0; k < count; ++k) {
-        const size_t e = 0x20 + (size_t)k * 16;
-        const uint32_t attr = sarc_u32(outer.data(), outer.size(), e + 4, be);
-        const uint32_t begin = sarc_u32(outer.data(), outer.size(), e + 8, be);
-        const uint32_t end = sarc_u32(outer.data(), outer.size(), e + 12, be);
-        const size_t at = names + (attr & 0xFFFFu) * 4;
-        if (at >= outer.size()) {
-            err = "pack name bounds";
-            return false;
-        }
-        size_t nend = at;
-        while (nend < outer.size() && outer[nend] != 0) ++nend;
-        if (nend >= outer.size() || end < begin || (size_t)data + end > outer.size()) {
-            err = "pack entry bounds";
-            return false;
-        }
-        std::string name(reinterpret_cast<const char*>(outer.data() + at), nend - at);
-        std::vector<uint8_t> payload(outer.begin() + (std::ptrdiff_t)((size_t)data + begin),
-                                     outer.begin() + (std::ptrdiff_t)((size_t)data + end));
+    for (const SarcEntry& entry : entries) {
+        std::vector<uint8_t> payload(outer.begin() + (std::ptrdiff_t)entry.off,
+                                     outer.begin() + (std::ptrdiff_t)(entry.off + entry.len));
         payload = yaz0_decode(payload);
         const uint64_t hash = hash_bytes(payload.data(), payload.size());
-        hashes[name] = hash;
-        if (name == pack) continue;
+        hashes[entry.name] = hash;
+        if (entry.name == pack) continue;
         if (payload.size() < 0x20 || std::memcmp(payload.data(), "SARC", 4) != 0) continue;
         if (course_is_outer) {
-            if (!reload_outer_pack_archive(heap, res_mgr, course_raw, outer, name, payload, err))
+            if (!reload_outer_pack_archive(heap, res_mgr, course_raw, outer, entry.name, payload, err))
                 return false;
             continue;
         }
-        const auto old = g_pack_snap.hashes.find(name);
+        const auto old = g_pack_snap.hashes.find(entry.name);
         const bool changed = !have_snap || old == g_pack_snap.hashes.end() || old->second != hash;
         if (!changed) continue;
         uint32_t key = 0;
-        if (!guest_safe_string(heap, name, key, err)) return false;
+        if (!guest_safe_string(heap, entry.name, key, err)) return false;
         if (guest_call(mods::scene::cpu(), kResMgrGetArchiveRes, {res_mgr, key}) == 0) continue;
-        if (!reload_pack_archive(heap, res_mgr, name, payload, err)) return false;
-        if (name.rfind("Pa", 0) == 0) g_tileset_reloaded = true;
+        if (!reload_pack_archive(heap, res_mgr, entry.name, payload, err)) return false;
+        if (entry.name.rfind("Pa", 0) == 0) g_tileset_reloaded = true;
     }
     g_pack_snap.pack = pack;
     g_pack_snap.hashes = std::move(hashes);

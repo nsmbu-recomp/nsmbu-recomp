@@ -1,14 +1,30 @@
 #include "mods/hot_reloading/pack.h"
 
-#include "core/runtime.h"
-#include "mods/content.h"
-#include "mods/guest_mem.h"
-
 #include <cstdio>
 #include <cstring>
 #include <utility>
 
 namespace mods::hot_reloading {
+namespace {
+
+bool sarc_read_be(const uint8_t* h, size_t n) {
+    return n >= 8 && h[6] == 0xFE;
+}
+
+uint16_t sarc_u16(const uint8_t* h, size_t n, size_t at, bool be) {
+    if (at + 2 > n) return 0;
+    return be ? (uint16_t)(h[at] << 8 | h[at + 1]) : (uint16_t)(h[at + 1] << 8 | h[at]);
+}
+
+uint32_t sarc_u32(const uint8_t* h, size_t n, size_t at, bool be) {
+    if (at + 4 > n) return 0;
+    return be ? (uint32_t)h[at] << 24 | (uint32_t)h[at + 1] << 16 | (uint32_t)h[at + 2] << 8 |
+                    (uint32_t)h[at + 3]
+              : (uint32_t)h[at + 3] << 24 | (uint32_t)h[at + 2] << 16 | (uint32_t)h[at + 1] << 8 |
+                    (uint32_t)h[at];
+}
+
+}
 
 std::vector<uint8_t> yaz0_decode(const std::vector<uint8_t>& in) {
     if (in.size() < 16 || std::memcmp(in.data(), "Yaz0", 4) != 0) return in;
@@ -43,40 +59,66 @@ std::vector<uint8_t> yaz0_decode(const std::vector<uint8_t>& in) {
     return out;
 }
 
-bool sarc_read_be(const uint8_t* h, size_t n) {
-    return n >= 8 && h[6] == 0xFE;
+bool decode_pack(const std::vector<uint8_t>& raw, std::vector<uint8_t>& outer, std::string& err) {
+    outer = yaz0_decode(raw);
+    if (outer.size() < 0x20 || std::memcmp(outer.data(), "SARC", 4) != 0) {
+        err = "pack is not SARC";
+        return false;
+    }
+    return true;
 }
 
-uint16_t sarc_u16(const uint8_t* h, size_t n, size_t at, bool be) {
-    if (at + 2 > n) return 0;
-    return be ? (uint16_t)(h[at] << 8 | h[at + 1]) : (uint16_t)(h[at + 1] << 8 | h[at]);
+bool sarc_header(const uint8_t* h, size_t n, SarcHeader& out) {
+    if (n < 0x20 || std::memcmp(h, "SARC", 4) != 0) return false;
+    out.big_endian = sarc_read_be(h, n);
+    out.header_size = sarc_u16(h, n, 4, out.big_endian);
+    out.data_off = sarc_u32(h, n, 0x0C, out.big_endian);
+    out.count = sarc_u16(h, n, 0x1A, out.big_endian);
+    return true;
 }
 
-uint32_t sarc_u32(const uint8_t* h, size_t n, size_t at, bool be) {
-    if (at + 4 > n) return 0;
-    return be ? (uint32_t)h[at] << 24 | (uint32_t)h[at + 1] << 16 | (uint32_t)h[at + 2] << 8 |
-                    (uint32_t)h[at + 3]
-              : (uint32_t)h[at + 3] << 24 | (uint32_t)h[at + 2] << 16 | (uint32_t)h[at + 1] << 8 |
-                    (uint32_t)h[at];
+bool sarc_entries(const uint8_t* h, size_t n, std::vector<SarcEntry>& out, std::string& err) {
+    SarcHeader header;
+    if (!sarc_header(h, n, header)) {
+        err = "pack is not SARC";
+        return false;
+    }
+    const size_t names = 0x20 + (size_t)header.count * 16 + 8;
+    out.clear();
+    out.reserve(header.count);
+    for (uint16_t k = 0; k < header.count; ++k) {
+        const size_t e = 0x20 + (size_t)k * 16;
+        const uint32_t attr = sarc_u32(h, n, e + 4, header.big_endian);
+        const uint32_t begin = sarc_u32(h, n, e + 8, header.big_endian);
+        const uint32_t end = sarc_u32(h, n, e + 12, header.big_endian);
+        const size_t at = names + (attr & 0xFFFFu) * 4;
+        if (at >= n) {
+            err = "pack name bounds";
+            return false;
+        }
+        size_t nend = at;
+        while (nend < n && h[nend] != 0) ++nend;
+        if (nend >= n || end < begin || (size_t)header.data_off + end > n) {
+            err = "pack entry bounds";
+            return false;
+        }
+        SarcEntry entry;
+        entry.name.assign(reinterpret_cast<const char*>(h + at), nend - at);
+        entry.off = (size_t)header.data_off + begin;
+        entry.len = end - begin;
+        out.push_back(std::move(entry));
+    }
+    return true;
 }
 
 bool sarc_find(const uint8_t* h, size_t n, const char* name, size_t* off, size_t* len) {
-    if (n < 0x20 || std::memcmp(h, "SARC", 4) != 0) return false;
-    const bool be = sarc_read_be(h, n);
-    const uint32_t data = sarc_u32(h, n, 0x0C, be);
-    const uint16_t count = sarc_u16(h, n, 0x1A, be);
-    const size_t names = 0x20 + (size_t)count * 16 + 8;
-    const size_t name_len = std::strlen(name);
-    for (uint16_t k = 0; k < count; ++k) {
-        const size_t e = 0x20 + (size_t)k * 16;
-        const uint32_t attr = sarc_u32(h, n, e + 4, be);
-        const uint32_t begin = sarc_u32(h, n, e + 8, be);
-        const uint32_t end = sarc_u32(h, n, e + 12, be);
-        const size_t at = names + (attr & 0xFFFFu) * 4;
-        if (at + name_len + 1 > n || std::memcmp(h + at, name, name_len + 1) != 0) continue;
-        if (end < begin) return false;
-        *off = (size_t)data + begin;
-        *len = end - begin;
+    std::vector<SarcEntry> entries;
+    std::string err;
+    if (!sarc_entries(h, n, entries, err)) return false;
+    for (const SarcEntry& entry : entries) {
+        if (entry.name != name) continue;
+        *off = entry.off;
+        *len = entry.len;
         return true;
     }
     return false;
@@ -149,22 +191,6 @@ void format_pack(uint8_t world, uint8_t course, std::string& out) {
     char buf[16];
     std::snprintf(buf, sizeof buf, "%u-%u", unsigned(world) + 1u, unsigned(course) + 1u);
     out = buf;
-}
-
-bool live_pack_path(uint32_t course_info, std::string& pack, std::string& path, std::string& err) {
-    uint8_t world = 0;
-    uint8_t course = 0;
-    if (!guest::read_u8(course_info + 0x10u, world, err)) return false;
-    if (!guest::read_u8(course_info + 0x11u, course, err)) return false;
-    if (!pack_bytes(world, course)) {
-        err = "bad pack";
-        return false;
-    }
-    format_pack(world, course, pack);
-    const std::string guest = "Common/course_res_pack/" + pack + ".szs";
-    path = mods::content::replacement(guest);
-    if (path.empty()) path = config::game_dir + "/content/" + guest;
-    return true;
 }
 
 }
