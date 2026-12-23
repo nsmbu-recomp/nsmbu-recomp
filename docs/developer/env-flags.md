@@ -14,13 +14,12 @@ Most players should use normal Settings and the top of Settings → Debug:
 
 - **Logs** — Performance, Graphics, Input, Audio, Stalls (do not set the matching `NSMBU_LOG_*` flags by hand).
 - **Collision viewer** and **world-map settings** — dedicated controls, not this table.
-- **Advanced** — a small curated set (no GamePad window, save-state disk mode, Vulkan validation, and the like).
 - **Fast forward**, **edge smoothing (FXAA)**, **anisotropic filtering**, and the other choices that already have a Settings control stay on those tabs.
   Debug does not list them.
   A shell value still overrides that control for one start.
 
 Use this table when a developer doc, issue reply, or script names a specific flag.
-Settings → Debug only lists rows tagged `debug` in `env.h`, not every flag in this file.
+Settings → Debug does not list catalog flags; use this table, `settings.ini` `dbg.*` lines, or the shell.
 
 ## Session
 
@@ -189,7 +188,7 @@ Guest tracing, watches, and scheduler probes.
 ## Tests
 
 Automation hooks (`NSMBU_TEST_*`).
-Hidden on Settings → Debug until you turn on **Show automation variables**.
+Set from the shell or `settings.ini` when a script names one.
 
 | Variable | Debug label | Effect |
 | --- | --- | --- |

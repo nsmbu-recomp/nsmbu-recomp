@@ -2,6 +2,11 @@
 
 Maps **visible UI text** and **tab ids** to `nsmbu.overlay_*` and `nsmbu.ui()`.
 Settings is the port overlay on top of the game.
+A short **Start** and **Select** tap opens Settings on button-up.
+Holding those two buttons for about half a second shows the quit confirmation.
+**Select** does not close Settings.
+From a tab, **Up** or **Right** from the last tab moves onto the close button.
+**Down** or **Left** from the close button returns to the active tab.
 Pause and map menus are guest UI read through `nsmbu.ui()`.
 
 API summary: [commands.md](../../developer/commands.md#settings-overlay) and [scripting.md](../script/scripting.md).
@@ -17,8 +22,8 @@ API summary: [commands.md](../../developer/commands.md#settings-overlay) and [sc
 | `graphics` | Graphics |
 | `display` | Display |
 | `audio` | Audio |
-| `saves` | Saves |
-| `save-states` | Save states |
+| `saves` | Saves (default: **File 1** row) |
+| `save-states` | Saves with **Save States** selected (button after **File 3**) |
 | `mods` | Mods |
 | `cheats` | Cheats |
 | `about` | Language |

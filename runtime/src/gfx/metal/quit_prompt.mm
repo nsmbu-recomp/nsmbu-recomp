@@ -154,6 +154,12 @@ bool quit_request(const char* from) {
 @end
 
 namespace gfx {
+
+void quit_from_settings() {
+    LOG("[quit] answered: quitting");
+    quit_now();
+}
+
 Class tv_window_class() { return [NsmbuTvWindow class]; }
 
 void install_quit_prompt(NSWindow* tv) {

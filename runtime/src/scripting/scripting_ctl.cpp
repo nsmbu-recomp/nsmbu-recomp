@@ -1203,6 +1203,36 @@ void apply_pad(input::PadState& pad, int player) {
     }
 }
 
+void peek_pad(input::PadState& pad, int player) {
+    if (!g_active.load()) return;
+    player = std::clamp(player, 0, input::kMaxPlayers - 1);
+    const uint64_t step = interp::logic_steps();
+    std::lock_guard<std::mutex> lk(g_mu);
+    const PadOverlay& overlay = g_pad[player];
+    if (overlay.samples > 0) {
+        pad.buttons |= overlay.buttons;
+        if (overlay.stick) {
+            pad.lx = overlay.lx;
+            pad.ly = overlay.ly;
+        }
+        if (overlay.rstick) {
+            pad.rx = overlay.rx;
+            pad.ry = overlay.ry;
+        }
+        return;
+    }
+    if (!overlay.until || overlay.until <= step) return;
+    pad.buttons |= overlay.buttons;
+    if (overlay.stick) {
+        pad.lx = overlay.lx;
+        pad.ly = overlay.ly;
+    }
+    if (overlay.rstick) {
+        pad.rx = overlay.rx;
+        pad.ry = overlay.ry;
+    }
+}
+
 void apply_touch(input::PadState& pad) {
     if (!g_active.load()) return;
     const uint64_t step = interp::logic_steps();

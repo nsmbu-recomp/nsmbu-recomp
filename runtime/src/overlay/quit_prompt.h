@@ -6,6 +6,9 @@
 
 namespace quitprompt {
 
+constexpr const char* kTitle = "Quit New Super Mario Bros. U?";
+constexpr const char* kProgressLost = "Progress since your last in-game save is lost.";
+
 constexpr int kSaveSlot = 1;
 
 inline bool gameplay_stage(const std::string& stage) { return !stage.empty(); }

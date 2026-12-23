@@ -35,6 +35,40 @@ int main() {
     keys[kVK_Tab] = true;
     check(!keyboard_start_select(m, keys), "tab is not bubble");
 
+    float pad[input_map::kPadCount] = {};
+    check(!controller_start_select(m, pad), "default pads idle");
+    pad[input_map::kPadMenu] = 1;
+    check(!controller_start_select(m, pad), "start only");
+    pad[input_map::kPadOptions] = 1;
+    check(controller_start_select(m, pad), "default start+back");
+    auto rebound = m;
+    rebound.pad[input_map::kPlus] = input_map::kPadLB;
+    rebound.pad[input_map::kMinus] = input_map::kPadRB;
+    std::fill(std::begin(pad), std::end(pad), 0.f);
+    pad[input_map::kPadLB] = 1;
+    pad[input_map::kPadRB] = 1;
+    check(controller_start_select(rebound, pad), "rebound plus+minus pads");
+    std::fill(std::begin(pad), std::end(pad), 0.f);
+    pad[input_map::kPadMenu] = 1;
+    pad[input_map::kPadOptions] = 1;
+    check(physical_start_select(pad), "physical start+back");
+    check(!controller_start_select(rebound, pad), "physical start+back is not rebound plus/minus");
+    check(quit_hold_chord(m, pad), "quit chord physical");
+    pad[input_map::kPadMenu] = 0;
+    check(!quit_hold_chord(m, pad), "quit chord needs both");
+
+    double since = -1;
+    check(!buttons_hold(false, false, 0, since), "buttons up");
+    check(!buttons_hold(true, false, 1, since), "one only");
+    check(!buttons_hold(true, true, 0, since, overlay_shortcuts::kQuitHoldSeconds),
+          "both pressed but not held long enough");
+    check(since >= 0, "both pressed starts hold");
+    check(!buttons_hold(true, true, overlay_shortcuts::kQuitHoldSeconds - 0.01, since,
+                       overlay_shortcuts::kQuitHoldSeconds),
+          "sub-threshold hold does not fire");
+    check(buttons_hold(true, true, overlay_shortcuts::kQuitHoldSeconds, since, overlay_shortcuts::kQuitHoldSeconds),
+          "hold at threshold fires");
+
     std::printf("controller_shortcuts_test: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }

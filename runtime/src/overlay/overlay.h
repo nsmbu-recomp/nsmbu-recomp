@@ -13,6 +13,11 @@ const char* settings_tab();
 bool wants_text_input();
 void set_open(bool open);
 
+// Start+Select hold timing (quit after kQuitHoldSeconds while held; short tap toggles Settings on release).
+void tick_start_select_chord(const float* pad_values);
+// True while the quit modal is up or Start+Select is held toward quit (including release grace).
+bool quit_overlay_active();
+
 // A clickable control in the settings overlay from the last drawn frame.
 // The rect is normalized to the TV window, so a script can click it without
 // knowing the window size or where the overlay sits on screen.

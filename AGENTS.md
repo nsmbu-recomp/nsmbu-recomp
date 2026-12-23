@@ -3,30 +3,16 @@
 ## Rules
 
 - Never commit any game files to the repo they must always be gitignored.
-- `decomp` is pure decomp only.
-  No port `#if`, no `NSMBU_*` toggles, no `__has_include` of harness or guest-memory headers, and no `#define NSMBU_*` before includes.
-  Verify, decomp-build glue, ctor shims, and import mocks live under `tools/verify/` and `tools/decomp_build/` (include-path overrides, `host_prefix.h`, `decomp_guest.h`, harness).
-  Decompile agents must not add conditional compilation to dodge the harness; fix the external harness instead.
+- When editing `decomp`, follow `decomp/AGENTS.md`.
   Leave `decomp` uncommitted for human review.
-  Follow `decomp/AGENTS.md` when editing that tree.
-  Track each declared or decompiled piece in `decomp/CHANGELOG.md` under `## YYYY-MM-DD` (date-only, no versions).
-  Update `decomp/docs/progress.md` on the same change.
-  Keep decomp notes out of the top-level `CHANGELOG.md` (player-facing only).
-- Keep `tools/scripting/` for golden repros and e2e checks.
-  Put a one-off or variation in a scratch file (scripting skill).
-  For exit-at-frame env boots, use `helpers/headless_boot.py`; see `docs/developer/automation.md`.
-- One-shot live control uses `python3 tools/cli/nsmbu_agent.py` or `nsmbu-agent` after `just install-agent` (nsmbu-agent skill).
-- Run a live script with `nsmbu-agent py -s NAME FILE`.
-  The file calls the bound `nsmbu` API.
-- Drive live UI through `nsmbu-agent` and the bound `nsmbu` API.
+  Keep decomp notes out of the top-level `CHANGELOG.md`.
+- Live game control is `nsmbu-agent` (nsmbu-agent and scripting skills).
+  Drive live UI through that API.
   Never use direct mouse control.
-  If you need to click UI, edit the CLI and the scripting library so that click is supported.
-- Quit a live scripted game with `nsmbu-agent py -s NAME checks/close.py`, `nsmbu.close()`, or `nsmbu-agent -s NAME session stop`; never `pkill` the binary (scripting skill).
+- Keep `tools/scripting/` for golden repros and e2e checks.
+  Put a one-off or variation inline or in tmp folder.
 - Before you finish a change, run an automated script that can fail it.
   Read the log and each screenshot that script writes.
-  The `debug` skill is that loop.
-- A long live check is a good fit for a subagent.
-  The top-level agent decides whether to start one.
 
 ## Versions
 

@@ -2079,7 +2079,7 @@ void swap() {
 #endif
   set_present_plan(&plan);
 
-  if (delay > 0) set_overlay_draw(nullptr);
+  if (delay > 0 && !overlay::quit_overlay_active()) set_overlay_draw(nullptr);
   else {
     gx2::pace_host_present();
     set_overlay_draw(overlay::frame(plan.dw > 0 ? plan.dw : layerW, plan.dh > 0 ? plan.dh : layerH, overlay_renderer_init));

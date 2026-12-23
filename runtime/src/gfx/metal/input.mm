@@ -443,6 +443,7 @@ static void poll_controllers() {
         motion::poll_recalibrate(v, keys);
         screenshot::poll_controller(v);
     }
+    if (!env::NO_HOST_INPUT()) overlay::tick_start_select_chord(v);
     mods::update_gyro_mouse();
 }
 

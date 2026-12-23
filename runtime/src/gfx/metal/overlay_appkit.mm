@@ -28,6 +28,7 @@ void display_set_pip(int corner, float size, float opacity);
 bool tv_fullscreen();
 void display_set_tv_fullscreen(bool on);
 void* display_tv_window();
+void quit_from_settings();
 bool drc_window_available();
 bool drc_window_shown();
 void show_drc_window(bool on);
@@ -114,6 +115,8 @@ void tv_fullscreen_changed() {}
 bool window_size(int&, int&) { return false; }
 void window_resized() {}
 void keep_tv_startup() {}
+
+void quit() { gfx::quit_from_settings(); }
 
 }
 

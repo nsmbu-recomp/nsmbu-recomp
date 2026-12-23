@@ -60,4 +60,6 @@ void tv_fullscreen_changed();
 bool window_size(int& width, int& height);
 void window_resized();
 
+void quit();
+
 }

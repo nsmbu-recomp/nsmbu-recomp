@@ -12,6 +12,7 @@ void service();
 void guest_service();
 void guest_observe();
 void apply_pad(input::PadState& pad, int player);
+void peek_pad(input::PadState& pad, int player);
 void apply_touch(input::PadState& pad);
 bool active();
 

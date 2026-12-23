@@ -681,5 +681,11 @@ void open_folder(const std::string& path) {
 }
 #endif
 
+void quit() {
+    SDL_Event e{};
+    e.type = SDL_EVENT_QUIT;
+    SDL_PushEvent(&e);
+}
+
 }
 #endif

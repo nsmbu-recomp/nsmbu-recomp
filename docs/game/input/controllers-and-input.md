@@ -88,6 +88,13 @@ Details: [map-play.md](../world/map-play.md#map-view-zoom).
 
 **Settings** on the port overlay is not a `press` name.
 Open it with `nsmbu.overlay_open()` or the map-start **Settings** row from `nsmbu.ui()` when enabled.
+A short tap of **Start** and **Select** together opens Settings when you let go.
+Holding **Start** and **Select** together for about half a second shows the quit confirmation over the game.
+The confirmation dims the game in transparent black.
+**Select** does not close Settings.
+From a tab, **Up** or **Right** from the last tab moves onto the close button.
+**Down** or **Left** from the close button returns to the active tab.
+**A** then closes Settings.
 
 ## Related pages
 

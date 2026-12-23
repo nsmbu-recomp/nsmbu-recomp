@@ -761,8 +761,10 @@ void update(){
   for(auto [id,pad]:g_controllers){
    if(!SDL_GamepadConnected(pad))continue;
    const int slot=slot_of_locked(id);
-   if(slot<0)continue;
-   auto put=[&](int p,float x){pv[slot][p]=std::max(pv[slot][p],x);v[p]=std::max(v[p],x);};
+   auto put=[&](int p,float x){
+    v[p]=std::max(v[p],x);
+    if(slot>=0)pv[slot][p]=std::max(pv[slot][p],x);
+   };
    auto button=[&](SDL_GamepadButton b,int p){put(p,SDL_GetGamepadButton(pad,b)?1.f:0.f);};
    button(SDL_GAMEPAD_BUTTON_SOUTH,kPadA);button(SDL_GAMEPAD_BUTTON_EAST,kPadB);button(SDL_GAMEPAD_BUTTON_WEST,kPadX);button(SDL_GAMEPAD_BUTTON_NORTH,kPadY);
    button(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER,kPadLB);button(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER,kPadRB);
@@ -778,6 +780,7 @@ void update(){
  for(int i=0;i<input::kMaxPlayers;i++)states[i]=input_map::controller_state(input_map::player(i),pv[i]);
 
  {static bool plus=false;const bool now=(states[0].buttons&input::kPlus)!=0;if(now&&!plus&&!overlay::blocks_input())gfx::display_plus_pressed();plus=now;}
+ if(!env::NO_HOST_INPUT())overlay::tick_start_select_chord(v);
  std::lock_guard lk(g_mu);std::copy(std::begin(v),std::end(v),g_values);
  for(int i=0;i<input::kMaxPlayers;i++){std::copy(std::begin(pv[i]),std::end(pv[i]),g_player_values[i]);g_pads[i]=states[i];}
  if(!overlay::blocks_input()&&!env::NO_HOST_INPUT()){

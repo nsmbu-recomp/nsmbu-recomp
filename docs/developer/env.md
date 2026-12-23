@@ -46,18 +46,9 @@ It fails when `runtime/src` passes an `NSMBU_` name to `getenv`.
 
 ## Debug tab
 
-Settings → Debug lists a short **Advanced** set tagged `debug` in `env.h`, plus optional automation rows.
-A flag is a checkbox.
-A checked flag sets the variable to `1`.
-A cleared flag removes the variable.
-A cleared CPU-path flag saves `0`.
-`default_vulkan_cpu_paths` writes `1` only when that variable is unset.
-A value is a text field when it appears in the Advanced list (automation values only today).
-An empty value removes the variable.
-The variable name is under the control.
-A text filter matches the label or the variable name.
-The Tests group holds every `NSMBU_TEST_` row.
-It stays hidden until you turn on **Show automation variables**, or you filter by a test name.
+Settings → Debug lists **Logs**, **World map**, and **Course debug** controls only.
+It does not list the environment catalog.
+Use [env-flags.md](env-flags.md) or set a shell variable when you need a flag that has no Settings control.
 
 Logs, World map, and the collision viewer stay on this tab.
 The five log boxes leave the `NSMBU_LOG_*` variables unset.

@@ -252,6 +252,8 @@ bool window_size(int&, int&) { return false; }
 void window_resized() {}
 void keep_tv_startup() {}
 
+void quit() { std::_Exit(0); }
+
 }
 
 namespace mods {
