@@ -92,6 +92,46 @@ def tree_is_clean_at(commit):
     return status.stdout == ""
 
 
+def _submodule_gitdir(main_path):
+    gitfile = os.path.join(main_path, ".git")
+    if not os.path.isfile(gitfile):
+        return None
+    with open(gitfile, encoding="utf-8") as handle:
+        line = handle.read().strip()
+    if not line.startswith("gitdir:"):
+        return None
+    gitdir = line.split(":", 1)[1].strip()
+    if not os.path.isabs(gitdir):
+        gitdir = os.path.normpath(os.path.join(os.path.dirname(main_path), gitdir))
+    return gitdir
+
+
+def sync_submodules_into(tree):
+    subprocess.run(
+        ["git", "-C", ROOT, "submodule", "update", "--init", "--recursive"],
+        check=True,
+    )
+    listed = subprocess.run(
+        ["git", "-C", ROOT, "submodule", "foreach", "--quiet", "echo $sm_path"],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    for sm in listed.stdout.splitlines():
+        sm = sm.strip()
+        if not sm:
+            continue
+        src = os.path.join(ROOT, sm)
+        dst = os.path.join(tree, sm)
+        if os.path.exists(dst):
+            shutil.rmtree(dst)
+        shutil.copytree(src, dst, symlinks=True)
+        gitdir = _submodule_gitdir(src)
+        if gitdir:
+            with open(os.path.join(dst, ".git"), "w", encoding="utf-8") as handle:
+                handle.write("gitdir: " + gitdir + "\n")
+
+
 def worktree_is_registered(path):
     listed = subprocess.run(
         ["git", "worktree", "list", "--porcelain"],
@@ -135,10 +175,7 @@ def ensure_worktree(commit):
             check=True,
         )
         subprocess.run(["git", "-C", WORKTREE, "clean", "-fd"], check=True)
-    subprocess.run(
-        ["git", "-C", WORKTREE, "submodule", "update", "--init", "--recursive"],
-        check=True,
-    )
+    sync_submodules_into(WORKTREE)
 
 
 def release_gates(tree):
