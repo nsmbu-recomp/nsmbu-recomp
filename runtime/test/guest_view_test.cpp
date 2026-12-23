@@ -29,11 +29,21 @@ constexpr uint32_t kField = 0x11000000u;
 constexpr uint32_t kMgr = 0x11001000u;
 constexpr uint32_t kActor = 0x11002000u;
 
+bool reserve_guest_arena() {
+#ifdef _WIN32
+    void* arena = VirtualAlloc(PPC_MEM_BASE, 0x100000000ull, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+    return arena == PPC_MEM_BASE;
+#else
+    return true;
+#endif
+}
+
 bool map_guest(uint32_t ea, uint32_t size) {
     const uint32_t page = ea & ~0xfffu;
     const uint32_t end = (ea + size + 0xfffu) & ~0xfffu;
     void* want = PPC_MEM_BASE + page;
 #ifdef _WIN32
+    if (VirtualAlloc(want, end - page, MEM_COMMIT, PAGE_READWRITE) == want) return true;
     return VirtualAlloc(want, end - page, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE) == want;
 #else
     return mmap(want, end - page, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0) == want;
@@ -103,6 +113,10 @@ void test_snapshot_and_mode() {
 }
 
 int main() {
+    if (!reserve_guest_arena()) {
+        std::fprintf(stderr, "guest_view_test: reserve guest arena failed\n");
+        return 1;
+    }
     if (!map_guest(guest_view::field_game_slot(), 4) || !map_guest(guest_view::player_mgr_slot(), 4) ||
         !map_guest(guest_view::area_task_slot(), 4) || !map_guest(guest_view::course_info_slot(), 4) ||
         !map_guest(guest_view::course_task_slot(), 4) || !map_guest(guest_view::timer_slot(), 4) ||
