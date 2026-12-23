@@ -9,6 +9,8 @@ Each update opens with a short summary, then New, Changed, and Fixed.
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-23
+
 Settings → Mods can create an empty mod from a dialog for name, author, version, and description, reopen that dialog from **Edit Mod Metadata**, add stock levels inside it, and show an English name for every stock level.
 **Edit mod** starts off and hides **Edit**, **Open**, **Reload**, and **Hot reload level on change**.
 Check **Edit mod** to show those controls.
@@ -1293,7 +1295,8 @@ The first start builds the game from your dump.
 
 - **The TV and the GamePad show their pictures together,** on one refresh of the screen.
 
-[Unreleased]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.16.1...HEAD
+[Unreleased]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.16.1...v0.17.0
 [0.16.1]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.16.0...v0.16.1
 [0.16.0]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.15.1...v0.16.0
 [0.15.1]: https://github.com/nsmbu-recomp/nsmbu-recomp/compare/v0.15.0...v0.15.1
