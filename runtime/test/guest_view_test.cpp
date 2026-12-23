@@ -6,6 +6,9 @@
 
 #ifdef _WIN32
 #include <windows.h>
+#elif defined(__APPLE__)
+#include <mach/mach.h>
+#include <mach/mach_vm.h>
 #else
 #include <sys/mman.h>
 #ifndef MAP_ANONYMOUS
@@ -33,6 +36,9 @@ bool reserve_guest_arena() {
 #ifdef _WIN32
     void* arena = VirtualAlloc(PPC_MEM_BASE, 0x100000000ull, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
     return arena == PPC_MEM_BASE;
+#elif defined(__APPLE__)
+    mach_vm_address_t addr = (mach_vm_address_t)PPC_MEM_BASE;
+    return mach_vm_allocate(mach_task_self(), &addr, 0x100000000ull, VM_FLAGS_FIXED) == KERN_SUCCESS;
 #else
     return true;
 #endif
@@ -45,6 +51,11 @@ bool map_guest(uint32_t ea, uint32_t size) {
 #ifdef _WIN32
     if (VirtualAlloc(want, end - page, MEM_COMMIT, PAGE_READWRITE) == want) return true;
     return VirtualAlloc(want, end - page, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE) == want;
+#elif defined(__APPLE__)
+    (void)want;
+    (void)end;
+    (void)page;
+    return true;
 #else
     return mmap(want, end - page, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0) == want;
 #endif
