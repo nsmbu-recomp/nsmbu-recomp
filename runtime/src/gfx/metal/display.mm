@@ -19,7 +19,9 @@
 #include <vector>
 
 #include "gfx/aspect.h"
+#include "gfx/background_shaders.h"
 #include "gfx/display.h"
+#include "overlay/hostui.h"
 #include "gfx/display_modes.h"
 #include "gx2/gx2.h"
 #include "input/input.h"
@@ -419,6 +421,13 @@ static void create_windows() {
     load_settings();
     load_options();
     hostui::load_saved_options();
+    {
+        std::string saved;
+        bgshaders::Level level = bgshaders::kLevelOff;
+        if (!bgshaders::env_override() && hostui::get(bgshaders::kSettingKey, saved))
+            level = bgshaders::parse_level(saved.c_str());
+        bgshaders::start(level);
+    }
     for (NSNotificationName n in @[ NSApplicationDidBecomeActiveNotification, NSApplicationDidResignActiveNotification ])
         [[NSNotificationCenter defaultCenter] addObserverForName:n object:NSApp queue:nil
                                                       usingBlock:^(NSNotification*) { update_app_focus(); }];

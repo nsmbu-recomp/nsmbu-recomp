@@ -377,6 +377,7 @@ static void check_dl_race(uint32_t ea, uint32_t bytes) {
     const uint64_t now = timebase::now();
     if (now - last <= timebase::kTicksPerSec) return;
     last = now;
+    if (!log_detail::on(log_detail::kPerformance)) return;
     LOG("[gx2] display list %08X of %X bytes reused while %u of %u lists still queued",
         ea, bytes, clash, [] {
             std::lock_guard<std::mutex> lk(g_dl_leases_mutex);
@@ -872,7 +873,8 @@ void gx2::set_display_vsync_ns(int64_t ns) {
     const int64_t reported = ns;
     if (ns < 16000000 || ns > 17000000) ns = interp::pacing::present_period_ns(60);
     const int64_t old = g_vsync_period_ns.exchange(ns, std::memory_order_relaxed);
-    if (old != ns) LOG("[gx2] vsync period %lld ns (display reported %lld ns)", (long long)ns, (long long)reported);
+    if (old != ns && log_detail::on(log_detail::kPerformance))
+        LOG("[gx2] vsync period %lld ns (display reported %lld ns)", (long long)ns, (long long)reported);
 }
 static int64_t vsync_period_ns() { return g_vsync_period_ns.load(std::memory_order_relaxed); }
 
@@ -1155,7 +1157,8 @@ void gx2::set_uncapped(bool on) {
         reset_uncapped_guest_pace();
         capped_vsync_reset_pace();
     }
-    LOG("[gx2] fast forward %s", on ? "on (the game runs as fast as it can)" : "off");
+    if (log_detail::on(log_detail::kPerformance))
+        LOG("[gx2] fast forward %s", on ? "on (the game runs as fast as it can)" : "off");
 }
 static bool uncapped_benchmark() { return gx2::uncapped(); }
 
@@ -1475,7 +1478,8 @@ HLE(gx2, GX2SwapScanBuffers) {
         }
         if (ms > limit) {
             pace_slow++;
-            if (detail) {
+            if (!log_detail::on(log_detail::kPerformance)) {
+            } else if (detail) {
                 LOG("[gx2] slow swap %llu: %.1f ms", (unsigned long long)g_swap_count, ms);
             } else if (!pace_slow_logged || pace_now - pace_slow_log >= std::chrono::seconds(1)) {
                 pace_held++;
@@ -1492,17 +1496,19 @@ HLE(gx2, GX2SwapScanBuffers) {
             }
         }
         if (pace_now - pace_window >= std::chrono::seconds(5)) {
-            const double secs = std::chrono::duration<double>(pace_now - pace_window).count();
-            const uint64_t logic = interp::logic_steps();
-            LOG("[gx2] frame %llu, %.1f swaps/s, %.1f logic/s, interval %u, worst %.1f ms, slow %u",
-                (unsigned long long)g_swap_count, pace_swaps / secs, (logic - pace_logic) / secs, g_swap_interval,
-                pace_worst, pace_slow);
-            if (env::SCHED_STATS()) threads::report_sched();
+            if (log_detail::on(log_detail::kPerformance)) {
+                const double secs = std::chrono::duration<double>(pace_now - pace_window).count();
+                const uint64_t logic = interp::logic_steps();
+                LOG("[gx2] frame %llu, %.1f swaps/s, %.1f logic/s, interval %u, worst %.1f ms, slow %u",
+                    (unsigned long long)g_swap_count, pace_swaps / secs, (logic - pace_logic) / secs, g_swap_interval,
+                    pace_worst, pace_slow);
+                if (env::SCHED_STATS()) threads::report_sched();
+            }
             pace_window = pace_now;
             pace_swaps = 0;
             pace_slow = 0;
             pace_worst = 0;
-            pace_logic = logic;
+            pace_logic = interp::logic_steps();
         }
     }
     ss::service(c);

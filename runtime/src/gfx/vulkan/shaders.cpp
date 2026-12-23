@@ -206,7 +206,12 @@ void apply_disk_load(DiskLoadResult result) {
             diskDirty = !diskPath.empty();
             diskChangedFrame = 0;
         }
-    }
+        log_msg("[shaders] SPIR-V disk cache: %zu entries, %.1f MiB from %s", diskShaders.size(),
+                diskBytes / (1024.0 * 1024.0), diskPath.c_str());
+    } else if (!result.path.empty())
+        log_msg("[shaders] SPIR-V disk cache: none at %s", result.path.c_str());
+    else
+        log_msg("[shaders] SPIR-V disk cache: disabled");
     stats.diskLoadNs += result.loadNs;
     diskInitialized.store(true, std::memory_order_release);
 }

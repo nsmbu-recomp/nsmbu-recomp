@@ -30,7 +30,16 @@
 #include "test/status_trace.h"
 
 #include "core/env.h"
+#include "core/log_detail.h"
 #include "input/input.h"
+
+namespace {
+#define INTERP_LOG(...)                                                                                \
+    do {                                                                                               \
+        if (log_detail::on(log_detail::kPerformance))                                                  \
+            LOG(__VA_ARGS__);                                                                          \
+    } while (0)
+}  // namespace
 extern "C" {
 void f_029C52CC_orig(Cpu* c);
 void f_029C4FE4_orig(Cpu* c);
@@ -105,8 +114,8 @@ void set_match_display(bool on) {
     if (on) {
         set_enabled(match_display_fps() > 60);
         const int hz = display_hz();
-        LOG("[interp] match display%s", hz > 0 ? "" : " (refresh rate not known yet)");
-        if (hz > 0) LOG("[interp] frame interpolation at display %d fps", match_display_fps());
+        INTERP_LOG("[interp] match display%s", hz > 0 ? "" : " (refresh rate not known yet)");
+        if (hz > 0) INTERP_LOG("[interp] frame interpolation at display %d fps", match_display_fps());
     } else if (fps() == 60) {
         g_on.store(false, std::memory_order_relaxed);
     }
@@ -131,7 +140,7 @@ void set_unlocked(bool on) {
     } else if (fps() == 60) {
         g_on.store(false, std::memory_order_relaxed);
     }
-    LOG("[interp] unlocked fps %s", on ? "on: pictures are drawn as fast as they can, and the game stays at 60 logic steps per second" : "off");
+    INTERP_LOG("[interp] unlocked fps %s", on ? "on: pictures are drawn as fast as they can, and the game stays at 60 logic steps per second" : "off");
 }
 bool unlocked() { return g_unlocked.load(std::memory_order_relaxed); }
 
@@ -161,8 +170,8 @@ void set_display_hz(int hz) {
     if (!hz) return;
     const int old = g_display_hz.exchange(hz);
     if (old == hz) return;
-    if (g_env_hz >= 0) LOG("[interp] display refresh rate %d Hz (NSMBU_DISPLAY_HZ=%d is used)", hz, g_env_hz);
-    else LOG("[interp] display refresh rate %d Hz: frame interpolation draws up to %d fps", hz, pacing::cap_fps(240, hz, present_vsync()));
+    if (g_env_hz >= 0) INTERP_LOG("[interp] display refresh rate %d Hz (NSMBU_DISPLAY_HZ=%d is used)", hz, g_env_hz);
+    else INTERP_LOG("[interp] display refresh rate %d Hz: frame interpolation draws up to %d fps", hz, pacing::cap_fps(240, hz, present_vsync()));
     if (g_match_display.load(std::memory_order_relaxed)) {
         const int cap = match_display_fps();
         if (cap > 60 && !interp_on()) set_enabled(true);
@@ -170,7 +179,7 @@ void set_display_hz(int hz) {
     }
 }
 void set_present_vsync(bool on) {
-    if (g_present_vsync.exchange(on) != on) LOG("[interp] presentation %s the display's vsync", on ? "waits for" : "does not wait for");
+    if (g_present_vsync.exchange(on) != on) INTERP_LOG("[interp] presentation %s the display's vsync", on ? "waits for" : "does not wait for");
 }
 static const char* fps_name(int f) {
     static char buf[32];
@@ -195,7 +204,7 @@ void set_enabled(bool v) {
     if (v && fps() == 60 && !unlocked()) v = false;
     if (g_on.exchange(v) == v) return;
     pose_reset();
-    LOG("[interp] frame interpolation %s", v ? fps_name(fps()) : "off");
+    INTERP_LOG("[interp] frame interpolation %s", v ? fps_name(fps()) : "off");
 }
 void set_fps(int f) {
     g_unlocked.store(false, std::memory_order_relaxed);
@@ -204,7 +213,7 @@ void set_fps(int f) {
     f = valid_fps(f);
     if (g_fps.exchange(f) == f) return;
     pose_reset();
-    if (interp_on()) LOG("[interp] frame interpolation at %s", fps_name(f));
+    if (interp_on()) INTERP_LOG("[interp] frame interpolation at %s", fps_name(f));
 }
 void set_custom_fps(int f) {
     g_unlocked.store(false, std::memory_order_relaxed);
@@ -214,7 +223,7 @@ void set_custom_fps(int f) {
     const bool was = g_custom_on.exchange(true);
     if (f == 60) {
         if (g_on.exchange(false)) pose_reset();
-        LOG("[interp] frame interpolation off");
+        INTERP_LOG("[interp] frame interpolation off");
         return;
     }
     if (old != f || !was) pose_reset();
@@ -527,7 +536,7 @@ void capture_grass_wave() {
     }
     if (!g_grass_logged && decos > 0) {
         g_grass_logged = true;
-        LOG("[interp] grass deco blend on (%d layers, %d positions)", decos, positions);
+        INTERP_LOG("[interp] grass deco blend on (%d layers, %d positions)", decos, positions);
     }
 }
 
@@ -633,7 +642,7 @@ static void remember_grass_bake(uint32_t n0) {
     static bool saw = false;
     if (!saw) {
         saw = true;
-        LOG("[interp] grass bake obj=%08x n0=%u", obj, n0);
+        INTERP_LOG("[interp] grass bake obj=%08x n0=%u", obj, n0);
     }
     if (!obj || !wwatch::readable(obj + 0x394, 0x24)) return;
     const uint32_t n1 = ld32(obj + 0x398);
@@ -644,7 +653,7 @@ static void remember_grass_bake(uint32_t n0) {
     static bool fields = false;
     if (!fields) {
         fields = true;
-        LOG("[interp] grass bake fields n0=%u n1=%u span=%u slot=%u base=%08x pos=%08x", n0, n1, span, slot, base_raw, pos);
+        INTERP_LOG("[interp] grass bake fields n0=%u n1=%u span=%u slot=%u base=%08x pos=%08x", n0, n1, span, slot, base_raw, pos);
     }
     const uint32_t per = ld32(obj + 0x3A4);
     const uint32_t limit = ld32(obj + 0x3A0);
@@ -678,7 +687,7 @@ static void remember_grass_bake(uint32_t n0) {
         logged = true;
         const uint32_t a = base + g_bake.begin * g_bake.per * 0x88u;
         const bool have = g_bake.count > 0 && wwatch::readable(a, 12);
-        LOG("[interp] grass bake count=%u n0=%u n1=%u x=%.1f y=%.1f z=%.1f cam=%.1f", g_bake.count, n0, n1,
+        INTERP_LOG("[interp] grass bake count=%u n0=%u n1=%u x=%.1f y=%.1f z=%.1f cam=%.1f", g_bake.count, n0, n1,
             have ? (double)ldf32(a) : 0.0, have ? (double)ldf32(a + 4) : 0.0, have ? (double)ldf32(a + 8) : 0.0, g_bake.cam_x);
     }
 }
@@ -865,7 +874,7 @@ static void trace_grass_screen() {
                               ? ld8(bg + kGrassBase + kGrassDeco[layer] + 0xBC)
                               : 0;
     left--;
-    LOG("[interp] grass px hold=%d t=%.2f step=%llu cam=%.1f live=%.1f lerp=%.1f match=%s patch=%d dx=%.2f L%d i=%d k=%u pos=%.1f off=%.1f y=%.1f wave=%.3f/%.3f sway=%.3f scr=%.1f slip=%.2f fix=%.1f fslip=%.2f ply=%.1f pslip=%.2f bg=%.1f/%.1f",
+    INTERP_LOG("[interp] grass px hold=%d t=%.2f step=%llu cam=%.1f live=%.1f lerp=%.1f match=%s patch=%d dx=%.2f L%d i=%d k=%u pos=%.1f off=%.1f y=%.1f wave=%.3f/%.3f sway=%.3f scr=%.1f slip=%.2f fix=%.1f fslip=%.2f ply=%.1f pslip=%.2f bg=%.1f/%.1f",
         g_hold ? 1 : 0, t, (unsigned long long)g_logic_steps, now[0], g_live_box[0], lerp_box[0], match, patch ? 1 : 0, dx, layer, index,
         kind, x, off, y, wave0, wave1, sway, scr, slip, fix, fslip, ply, pslip, bg14, bg18);
 }
@@ -903,7 +912,7 @@ void cam_trace(const char* what, const float* prev, const float* cur, const floa
     if (left <= 0 || !enabled()) return;
     left--;
     const uint32_t bg = ld32(GD(0x101E7C54));
-    LOG("[interp] cam %-6s step %llu hold %d phase %d/%d prev %.1f %.1f %.1f %.1f cur %.1f %.1f %.1f %.1f drawn %.1f %.1f %.1f %.1f bg %.1f %.1f %.1f %.1f",
+    INTERP_LOG("[interp] cam %-6s step %llu hold %d phase %d/%d prev %.1f %.1f %.1f %.1f cur %.1f %.1f %.1f %.1f drawn %.1f %.1f %.1f %.1f bg %.1f %.1f %.1f %.1f",
         what, (unsigned long long)g_logic_steps, g_hold, g_phase, g_step_n, prev[0], prev[1], prev[2], prev[3], cur[0], cur[1], cur[2],
         cur[3], drawn[0], drawn[1], drawn[2], drawn[3], bg ? (double)ldf32(bg + kBgScreen) : 0.0,
         bg ? (double)ldf32(bg + kBgScreen + 4) : 0.0, bg ? (double)ldf32(bg + kBgScreen + 8) : 0.0,
@@ -1263,7 +1272,7 @@ void log_pose(const PoseTrace& tr, float t) {
             camD[i] = pacing::lerp_f(camP[i], camC[i], t);
         }
     }
-    LOG("[interp] pose hold=%d t=%.3f step=%llu bones=%u bone=%u elem=%u ePrev=%.4f eCur=%.4f eDrawn=%.4f travel=%.3f prev=%.3f,%.3f,%.3f cur=%.3f,%.3f,%.3f drawn=%.3f,%.3f,%.3f camPrev=%.2f,%.2f,%.2f,%.2f camCur=%.2f,%.2f,%.2f,%.2f camDrawn=%.2f,%.2f,%.2f,%.2f",
+    INTERP_LOG("[interp] pose hold=%d t=%.3f step=%llu bones=%u bone=%u elem=%u ePrev=%.4f eCur=%.4f eDrawn=%.4f travel=%.3f prev=%.3f,%.3f,%.3f cur=%.3f,%.3f,%.3f drawn=%.3f,%.3f,%.3f camPrev=%.2f,%.2f,%.2f,%.2f camCur=%.2f,%.2f,%.2f,%.2f camDrawn=%.2f,%.2f,%.2f,%.2f",
         g_hold ? 1 : 0, t, (unsigned long long)g_logic_steps, tr.bones, tr.bone, tr.elem, tr.e_prev, tr.e_cur, tr.e_drawn,
         std::sqrt(std::max(0.f, tr.travel)), tr.prev[0], tr.prev[1], tr.prev[2], tr.cur[0], tr.cur[1], tr.cur[2], tr.drawn[0], tr.drawn[1],
         tr.drawn[2], camP[0], camP[1], camP[2], camP[3], camC[0], camC[1], camC[2], camC[3], camD[0], camD[1], camD[2], camD[3]);
@@ -1285,7 +1294,7 @@ void upload_pose(Cpu* c, ModelPose& p) {
             static bool logged = false;
             if (!logged) {
                 logged = true;
-                LOG("[interp] view-dependent pose on");
+                INTERP_LOG("[interp] view-dependent pose on");
             }
         }
     }
@@ -1419,7 +1428,7 @@ void log_player_part(const char* tag, uint32_t model) {
         const uint32_t res = obj && wwatch::readable(obj, 4) ? ld32(obj) : 0;
         const uint32_t n = res && wwatch::readable(res + 8, 2) ? ld16(res + 8) : 0;
         const uint32_t ubo = obj && wwatch::readable(obj + 0x1C, 4) ? ld32(obj + 0x1C) : 0;
-        LOG("[interp] player %s model=%08x recorded=0 n=%u ubo=%u", tag, model, n, ubo);
+        INTERP_LOG("[interp] player %s model=%08x recorded=0 n=%u ubo=%u", tag, model, n, ubo);
         return;
     }
     float best = 0.f;
@@ -1467,7 +1476,7 @@ void log_player_part(const char* tag, uint32_t model) {
     const float span = cx - px;
     const float frac = std::fabs(span) > 0.05f ? (dx - px) / span : -1.f;
     left--;
-    LOG("[interp] player %s n=%u bone=%u ubo=%u shp=%u ent=%u frac=%.2f prev=%.2f cur=%.2f drawn=%.2f",
+    INTERP_LOG("[interp] player %s n=%u bone=%u ubo=%u shp=%u ent=%u frac=%.2f prev=%.2f cur=%.2f drawn=%.2f",
         tag, found->n, bone, ubo, shp, ent, frac, px, cx, dx);
 }
 
@@ -1509,7 +1518,7 @@ bool present_models(Cpu* c) {
                 static bool logged = false;
                 if (!logged) {
                     logged = true;
-                    LOG("[interp] course model pose blend on (%u bones)", p.n);
+                    INTERP_LOG("[interp] course model pose blend on (%u bones)", p.n);
                 }
                 continue;
             }
@@ -1579,7 +1588,7 @@ bool paced_interpolation_at(int f) {
 void set_paced_interpolation_at(int f, bool on) {
     if (f > 60) return;
     if (g_paced.exchange(on) != on)
-        LOG("[interp] paced interpolation at 60 fps %s", on ? "on (keeps the game's speed)" : "off");
+        INTERP_LOG("[interp] paced interpolation at 60 fps %s", on ? "on (keeps the game's speed)" : "off");
 }
 void set_paced_interpolation(bool on) { set_paced_interpolation_at(fps(), on); }
 
@@ -1668,7 +1677,7 @@ void finish_logic_pass() {
     if (!have && slot > 0) return;
     const pacing::ShedUpdate upd = pacing::note_logic_work(g_shed, work, slot);
     if (!upd.changed) return;
-    LOG("[interp] in-between frames %s: logic pass %.1f ms", upd.shed ? "paused" : "resumed", work / 1e6);
+    INTERP_LOG("[interp] in-between frames %s: logic pass %.1f ms", upd.shed ? "paused" : "resumed", work / 1e6);
 }
 
 static void note_present_share(bool hold) {
@@ -1683,7 +1692,7 @@ static void note_present_share(bool hold) {
         recentHolds = recentPresents = recentN = 0;
     }
     if (g_paced_presents >= 300) {
-        LOG("[interp] present cap %s: %.0f%% holds (%.2f presents per logic)", mode_name(),
+        INTERP_LOG("[interp] present cap %s: %.0f%% holds (%.2f presents per logic)", mode_name(),
             100.0 * g_paced_holds / double(std::max<uint64_t>(1, g_paced_presents)),
             g_paced_presents / double(std::max<uint64_t>(1, g_paced_steps)));
         g_paced_holds = g_paced_steps = g_paced_presents = 0;
@@ -1831,7 +1840,7 @@ extern "C" void hook_029C52CC(Cpu* c) {
     static uint64_t n = 0, t0 = timebase::now(), f0 = 0;
     if (++n % 300 == 0) {
         uint64_t t = timebase::now();
-        LOG("[interp] %.1f logic steps/s (%s, %.2f presents per logic)%s", 300.0 * timebase::kTicksPerSec / (double)(t - t0), mode_name(),
+        INTERP_LOG("[interp] %.1f logic steps/s (%s, %.2f presents per logic)%s", 300.0 * timebase::kTicksPerSec / (double)(t - t0), mode_name(),
             (g_passes - f0) / 300.0, pass_cpu_report().c_str());
         t0 = t;
         f0 = g_passes;
@@ -1940,7 +1949,7 @@ void trace_read(const char* who) {
     static int n = env::TRACE_INPUT_PHASE.integer_or(0);
     if (n > 0 && enabled()) {
         n--;
-        LOG("[interp] %s read: logic_pass=%d hold=%d hold_next=%d", who, g_logic_pass, g_hold, g_hold_next);
+        INTERP_LOG("[interp] %s read: logic_pass=%d hold=%d hold_next=%d", who, g_logic_pass, g_hold, g_hold_next);
     }
 }
 bool hold_pass() { return g_hold; }

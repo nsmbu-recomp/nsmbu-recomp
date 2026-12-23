@@ -12,6 +12,7 @@
 #include "overlay/hostui.h"
 #include "overlay/settings.h"
 #include "gfx/hdr.h"
+#include "gfx/background_shaders.h"
 #include "platform/host.h"
 #include "platform/perf_hint.h"
 #ifdef __ANDROID__
@@ -483,6 +484,14 @@ void load_saved_options() {
         const int mode = (int)num("vkPresentMode");
         const bool chosen = v.count("vkPresentChosen") && v["vkPresentChosen"] == "1";
         if (chosen || mode != gfxvk::kPresentFifo) gfxvk::set_present_mode(mode);
+    }
+    {
+        bgshaders::Level level = bgshaders::kLevelOff;
+        if (!bgshaders::env_override()) {
+            auto it = v.find(bgshaders::kSettingKey);
+            if (it != v.end()) level = bgshaders::parse_level(it->second.c_str());
+        }
+        bgshaders::start(level);
     }
 
     using namespace gfx;

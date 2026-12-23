@@ -468,4 +468,44 @@ void replay_shader_headstart() {
         shaders_ok, pipes_ok, missing, failed, ms, path);
 }
 
+std::string headstart_library_path() {
+    const char* path = env::HEADSTART();
+    if (path && *path) return path;
+    if (config::game_dir.empty()) return {};
+    return config::game_dir + "/shadercache/headstart.bin";
+}
+
+void log_shader_precompile_inventory() {
+    const std::string path = headstart_library_path();
+    if (path.empty() || path == "0") {
+        LOG("[shaders] setup precompile library: none (no game folder)");
+        return;
+    }
+    std::error_code ec;
+    if (!std::filesystem::is_regular_file(path, ec)) {
+        LOG("[shaders] setup precompile library: none at %s", path.c_str());
+        return;
+    }
+    const auto length = std::filesystem::file_size(path, ec);
+    if (ec || length == 0 || length > 128 * 1024 * 1024) {
+        LOG("[shaders] setup precompile library: unreadable at %s", path.c_str());
+        return;
+    }
+    std::vector<uint8_t> bytes(static_cast<size_t>(length));
+    FILE* file = std::fopen(path.c_str(), "rb");
+    if (!file || std::fread(bytes.data(), 1, bytes.size(), file) != bytes.size()) {
+        if (file) std::fclose(file);
+        LOG("[shaders] setup precompile library: cannot read %s", path.c_str());
+        return;
+    }
+    std::fclose(file);
+    size_t shaders = 0, pipelines = 0;
+    if (!recipe::count_records(bytes.data(), bytes.size(), &shaders, &pipelines)) {
+        LOG("[shaders] setup precompile library: damaged (%zu bytes) at %s", bytes.size(), path.c_str());
+        return;
+    }
+    LOG("[shaders] setup precompile library: %zu shaders, %zu pipelines (%.1f MiB) at %s", shaders, pipelines,
+        bytes.size() / (1024.0 * 1024.0), path.c_str());
+}
+
 }

@@ -159,4 +159,23 @@ bool read_records(const uint8_t* data, size_t size, std::vector<Stored>& out) {
     return true;
 }
 
+bool count_records(const uint8_t* data, size_t size, size_t* shaders, size_t* pipelines) {
+    if (!shaders || !pipelines) return false;
+    *shaders = 0;
+    *pipelines = 0;
+    size_t at = 0;
+    while (at + 12 <= size) {
+        Cursor c{data + at, 12};
+        const uint32_t type = c.u32();
+        const uint32_t rawSize = c.u32();
+        const uint32_t compSize = c.u32();
+        if (!c.ok || !compSize || compSize > 8u * 1024u * 1024u || rawSize > 8u * 1024u * 1024u) return false;
+        if (at + 12 + compSize > size) return at + 12 <= size;
+        if (type == kShader) (*shaders)++;
+        else if (type == kPipe) (*pipelines)++;
+        at += 12 + compSize;
+    }
+    return true;
+}
+
 }

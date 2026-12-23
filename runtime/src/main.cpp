@@ -42,6 +42,7 @@
 #include "core/build_info.h"
 #ifdef NSMBU_HAS_VULKAN
 #include "gfx/vulkan/compile_journal.h"
+#include "gfx/vulkan/shader_capture.h"
 #endif
 #include "core/game_folder.h"
 #include "core/install_paths.h"
@@ -725,6 +726,9 @@ int main(int argc, char** argv) {
     st32(argv_arr, arg0);
 
     render::init();
+#ifdef NSMBU_HAS_VULKAN
+    gfxvk::log_shader_precompile_inventory();
+#endif
     scripting_ctl::init();
     mods::cemu::set_vulkan(render::active()==render::Api::Vulkan);
     if (warm_shaders) {

@@ -16,6 +16,7 @@ namespace bgshaders {
 
 namespace {
 std::atomic<uint8_t> g_requested{kLevelOff};
+std::atomic<bool> g_announced{false};
 std::mutex g_counterMutex;
 Counters g_counters;
 uint64_t g_budgetFrame = ~uint64_t{0}, g_budgetSpent = 0;
@@ -44,15 +45,18 @@ void set_level(Level l) {
         LOG("[shaders] shader compile %s (setting)", level_name(l));
 }
 void start(Level saved) {
-    g_requested = saved < kLevels ? saved : kLevelOff;
+    if (saved >= kLevels) saved = kLevelOff;
+    g_requested = saved;
+    if (g_announced.exchange(true)) return;
     if (env_override() && !strcmp(env_override(), "safe"))
         LOG("[shaders] NSMBU_BG_SHADERS=safe: the Safe level was removed; using 0 (Off)");
     LOG("[shaders] shader compile %s (%s); wait budget %.1f ms per frame", level_name(level()), source().c_str(),
         wait_budget_ms());
 }
+bool started() { return g_announced.load(std::memory_order_relaxed); }
 void ensure_started() {
-    static const bool once = (start(kLevelOff), true);
-    (void)once;
+    if (started()) return;
+    start(kLevelOff);
 }
 double wait_budget_ms() {
     static const double ms = [] {

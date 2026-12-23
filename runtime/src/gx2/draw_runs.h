@@ -8,7 +8,8 @@ inline bool batch_on() {
     const bool on = render::vulkan() && draw_batch::runs_on();
     if (on && !logged) {
         logged = true;
-        LOG("[gx2] same-state draw runs on (NSMBU_VK_BATCH_RUNS=0 turns them off)");
+        if (log_detail::on(log_detail::kPerformance))
+            LOG("[gx2] same-state draw runs on (NSMBU_VK_BATCH_RUNS=0 turns them off)");
     }
     return on;
 }
@@ -17,7 +18,8 @@ inline bool index_on() {
     const bool on = render::vulkan() && draw_batch::index_runs_on();
     if (on && !logged) {
         logged = true;
-        LOG("[gx2] index draw runs on (NSMBU_VK_INDEX_RUNS=0 turns them off)");
+        if (log_detail::on(log_detail::kPerformance))
+            LOG("[gx2] index draw runs on (NSMBU_VK_INDEX_RUNS=0 turns them off)");
     }
     return on;
 }

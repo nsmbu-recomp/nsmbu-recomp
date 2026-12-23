@@ -74,6 +74,7 @@
 #include "scripting/scripting_ctl.h"
 #include "gfx/screenshot.h"
 #include "gfx/render_prof.h"
+#include "gfx/background_shaders.h"
 #include "perf_metrics.h"
 #include "core/window_title.h"
 
@@ -1556,6 +1557,19 @@ void tab_graphics() {
         ImGui::SameLine();
         if (ImGui::Button("Vivid")) post_changed([] { settings::apply("vibrance", std::to_string(post_color::kVivid)); });
         help("100% is the original colour. Vivid is 130%. 0% is grey. The HUD stays as drawn.");
+    }
+    {
+        const bool env = bgshaders::env_override() != nullptr;
+        bool fast = env ? bgshaders::enabled() : bgshaders::requested() == bgshaders::kLevelFast;
+        if (check("Fast shader compile", fast, &fast, !env)) {
+            const auto level = fast ? bgshaders::kLevelFast : bgshaders::kLevelOff;
+            bgshaders::set_level(level);
+            hostui::post([level] { hostui::set(bgshaders::kSettingKey, bgshaders::level_value(level)); });
+        }
+        if (env) note("NSMBU_BG_SHADERS=%s is set for this start and takes precedence.", bgshaders::env_override());
+        help("Off waits for each shader, so the picture is complete; a new place can hitch.\n"
+             "Fast caps how long a frame waits, then skips that draw until the compile finishes; "
+             "something can be missing for a moment. Readbacks and one-off targets still wait.");
     }
     {
         const host_graphics::HdrView hdr = host_graphics::hdr();
@@ -3104,7 +3118,7 @@ void tab_debug() {
     heading("Logs");
     note("For a bug report. Each box adds many lines to nsmbu.log, and the game runs slower. Turn the box off after you save the log.");
     static const char* const tips[] = {
-        "Frame times, slow frames, and renderer stats. This slows the game the most, and the log grows the fastest.",
+        "Frame pace, interpolation, slow frames, and renderer stats. This slows the game the most, and the log grows the fastest.",
         "Texture updates and surface invalidation.",
         "Controller buttons, gyro, and rumble.",
         "Voice starts and how many voices play.",

@@ -16,6 +16,7 @@ void note_new_pipeline(const uint32_t* regs, const vk::Shader* vs, const vk::Sha
 void save_shader_capture();
 
 void replay_shader_headstart();
+void log_shader_precompile_inventory();
 
 void compile_recorded_pipeline(const uint32_t* regs, vk::Shader* vs, vk::Shader* ps,
                                LatteFetchShader* fetch, uint32_t topology,

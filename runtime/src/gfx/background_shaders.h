@@ -42,6 +42,7 @@ Level requested();
 void set_level(Level l);
 void start(Level saved);
 void ensure_started();
+bool started();
 double wait_budget_ms();
 
 enum Verdict : uint8_t {

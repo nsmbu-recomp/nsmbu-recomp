@@ -9,6 +9,16 @@ Each update opens with a short summary, then New, Changed, and Fixed.
 
 ## [Unreleased]
 
+### Changed
+
+- **`nsmbu.log` is quieter during normal play.**
+  The repeating GX2 frame-pace and slow-frame lines, and interpolation lines such as logic steps per second, print only when Settings → Debug → Logs → Performance is on.
+
+- **Settings → Graphics has Fast shader compile again.**
+  The checkbox is off by default.
+  Off waits for each shader so the picture stays complete.
+  Fast can skip a draw for a moment while its shader compiles, for smoother frame pacing in new places.
+
 ## [0.17.0] - 2026-12-23
 
 **Settings → Mods** can create and edit content mods, **Settings → Saves** has a save file editor, and a controller can quit or open Settings with **Start** and **Select** (#145).

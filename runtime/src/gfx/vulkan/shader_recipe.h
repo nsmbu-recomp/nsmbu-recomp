@@ -47,5 +47,6 @@ struct Stored {
     std::vector<uint8_t> raw;
 };
 bool read_records(const uint8_t* data, size_t size, std::vector<Stored>& out);
+bool count_records(const uint8_t* data, size_t size, size_t* shaders, size_t* pipelines);
 
 }
