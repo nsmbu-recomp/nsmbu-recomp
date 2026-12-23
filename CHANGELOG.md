@@ -11,28 +11,9 @@ Each update opens with a short summary, then New, Changed, and Fixed.
 
 ## [0.17.0] - 2026-12-23
 
-Settings → Mods can create an empty mod from a dialog for name, author, version, and description, reopen that dialog from **Edit Mod Metadata**, add stock levels inside it, and show an English name for every stock level.
-**Edit mod** starts off and hides **Edit**, **Open**, **Reload**, and **Hot reload level on change**.
-Check **Edit mod** to show those controls.
-On desktop, **Edit** opens that copy in Pyamoto.
-**Open** starts that course the same way `--open` does.
-**Hot reload level on change** starts off.
-When it is on, a change waits until the file stops changing, then reloads the live course in place and skips the world-map transition.
-Terrain, background items, tilesets, and actors update in that reload.
-A moved enemy stays on the platform you placed it on.
-**Reload** leaves that course and enters the pack again.
-A hot reload of a level saved from Pyamoto no longer crashes.
-On a desktop with display scaling, the window draws at the screen pixel size, so the picture and Settings stay sharp.
-The TV window starts at the same size each time, including when Internal resolution changes.
-A script can change Internal resolution while the game is running.
-Entering a course no longer freezes the picture for about a third of a second.
-The first picture of a course at 2x Internal resolution hitches for less time.
-Saving a state no longer freezes the picture while the slot thumbnail is written.
-Full save states and crash recovery are gone; F1–F5 and **Settings → Save states** use portable states only.
-Setup and **Recompile shaders** now compile more course shaders, including draws from later rooms.
-Above 720p, soft course clouds no longer show a diamond hatch (#69).
-Holding Start and Select together for about half a second asks before the game closes (#145).
-Select does not close Settings.
+**Settings → Mods** can create and edit content mods, **Settings → Saves** has a save file editor, and a controller can quit or open Settings with **Start** and **Select** (#145).
+Full save states are gone; shortcuts and **Settings → Saves** keep portable states only.
+Course entry and save-state thumbnails hitch less, scaled desktop windows stay sharp, and soft clouds above 720p stay smooth (#69).
 
 ### Removed
 
