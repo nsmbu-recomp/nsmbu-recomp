@@ -69,6 +69,8 @@
 #include "core/runtime.h"
 #include "save/savestate.h"
 #include "save/save_preview.h"
+#include "save/save_editor.h"
+#include "save/portable_state.h"
 #include "gfx/screenshot.h"
 #include "gfx/render_prof.h"
 #include "perf_metrics.h"
@@ -147,17 +149,17 @@ ImGuiKey imgui_key(int code) {
     }
 }
 
-enum Tab { kControls, kGraphics, kDisplay, kAudio, kSaves, kMods, kCheats, kAbout, kDebug,
+enum Tab { kControls, kGraphics, kDisplay, kAudio, kSaves, kSaveStates, kMods, kCheats, kAbout, kDebug,
 #ifdef __ANDROID__
            kAndroid,
 #endif
            kTabs };
 #ifdef __ANDROID__
-const char* const kTabNames[kTabs] = {"Controls", "Graphics", "Display", "Audio", "Saves", "Mods", "Cheats", "Language", "Debug", "Android"};
-const char* const kTabIds[kTabs] = {"controls", "graphics", "display", "audio", "saves", "mods", "cheats", "about", "debug", "android"};
+const char* const kTabNames[kTabs] = {"Controls", "Graphics", "Display", "Audio", "Saves", "Save states", "Mods", "Cheats", "Language", "Debug", "Android"};
+const char* const kTabIds[kTabs] = {"controls", "graphics", "display", "audio", "saves", "save-states", "mods", "cheats", "about", "debug", "android"};
 #else
-const char* const kTabNames[kTabs] = {"Controls", "Graphics", "Display", "Audio", "Saves", "Mods", "Cheats", "Language", "Debug"};
-const char* const kTabIds[kTabs] = {"controls", "graphics", "display", "audio", "saves", "mods", "cheats", "about", "debug"};
+const char* const kTabNames[kTabs] = {"Controls", "Graphics", "Display", "Audio", "Saves", "Save states", "Mods", "Cheats", "Language", "Debug"};
+const char* const kTabIds[kTabs] = {"controls", "graphics", "display", "audio", "saves", "save-states", "mods", "cheats", "about", "debug"};
 #endif
 
 struct Ui {
@@ -699,32 +701,500 @@ bool check(const char* label, bool value, bool* out, bool enabled = true) {
     return changed;
 }
 
+void refresh_game_save() { U.game_save = save_preview::inspect_dir(config::save_dir); }
+
 void refresh_slots(bool force) {
     double t = now_s();
     if (!force && U.slots_time >= 0 && t - U.slots_time < 0.5) return;
     U.slots_time = t;
     for (int i = 1; i <= ss::kSlots; i++) U.slots[i] = ss::slot_info(i);
-    U.game_save = save_preview::inspect_dir(config::save_dir);
+    refresh_game_save();
+}
+
+save_editor::Document g_save_edit;
+bool g_save_allow_edit = false;
+int g_save_world = 0;
+char g_save_edit_note[160] = {};
+
+static void save_edit_note(const char* fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(g_save_edit_note, sizeof g_save_edit_note, fmt, ap);
+    va_end(ap);
+}
+
+void center_width(float width) {
+    const float avail = ImGui::GetContentRegionAvail().x;
+    if (width < avail) ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (avail - width) * 0.5f);
+}
+
+void center_text_disabled(const char* text) {
+    center_width(ImGui::CalcTextSize(text).x);
+    ImGui::TextDisabled("%s", text);
+}
+
+bool save_tab_button(const char* label, bool on, const ImVec2& size) {
+    const ImVec4 face = on ? ImVec4(0.18f, 0.52f, 0.64f, 1.0f) : ImVec4(0.08f, 0.18f, 0.26f, 0.95f);
+    const ImVec4 hover = on ? ImVec4(0.22f, 0.60f, 0.72f, 1.0f) : ImVec4(0.12f, 0.30f, 0.40f, 1.0f);
+    ImGui::PushStyleColor(ImGuiCol_Button, face);
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, hover);
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, face);
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 8.0f);
+    const bool pressed = ov_button(label, size);
+    ImGui::PopStyleVar();
+    ImGui::PopStyleColor(3);
+    return pressed && !on;
+}
+
+float save_stepper_width() { return 28.0f + 8.0f + 36.0f + 8.0f + 28.0f; }
+
+bool save_stepper(const char* id, int* value, int lo, int hi, bool editing) {
+    bool changed = false;
+    ImGui::BeginDisabled(!editing);
+    char minus[32];
+    char plus[32];
+    snprintf(minus, sizeof minus, "-##%s", id);
+    snprintf(plus, sizeof plus, "+##%s", id);
+    if (ov_button(minus, ImVec2(28, 28))) {
+        *value -= 1;
+        changed = true;
+    }
+    ImGui::SameLine(0, 8);
+    char shown[16];
+    snprintf(shown, sizeof shown, "%d", *value);
+    const float num_w = 36.0f;
+    const float slot_x = ImGui::GetCursorPosX();
+    const float text_w = ImGui::CalcTextSize(shown).x;
+    ImGui::SetCursorPosX(slot_x + (num_w - text_w) * 0.5f);
+    ImGui::AlignTextToFramePadding();
+    ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * 1.25f);
+    ImGui::TextUnformatted(shown);
+    ImGui::PopFont();
+    ImGui::SameLine(0, 0);
+    ImGui::SetCursorPosX(slot_x + num_w + 8.0f);
+    if (ov_button(plus, ImVec2(28, 28))) {
+        *value += 1;
+        changed = true;
+    }
+    ImGui::EndDisabled();
+    if (*value < lo) {
+        *value = lo;
+        changed = true;
+    }
+    if (*value > hi) {
+        *value = hi;
+        changed = true;
+    }
+    return changed && editing;
+}
+
+void save_stat_stepper(const char* label, const char* id, int* value, int lo, int hi, bool editing) {
+    center_text_disabled(label);
+    center_width(save_stepper_width());
+    save_stepper(id, value, lo, hi, editing);
+}
+
+bool save_star_pip(const char* name, bool on, bool editing) {
+    const float size = 22.0f;
+    const ImVec2 p = ImGui::GetCursorScreenPos();
+    ImGui::InvisibleButton(name, ImVec2(size, size));
+    track_item(name, on ? 1 : 0);
+    const bool hovered = ImGui::IsItemHovered();
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const ImVec2 c(p.x + size * 0.5f, p.y + size * 0.5f);
+    const ImU32 fill = on ? IM_COL32(242, 196, 52, 255) : IM_COL32(28, 36, 46, 255);
+    const ImU32 ring = on ? IM_COL32(255, 230, 120, 255) : IM_COL32(96, 112, 128, 255);
+    dl->AddCircleFilled(c, 8.5f, fill, 18);
+    dl->AddCircle(c, 8.5f, hovered ? IM_COL32(255, 255, 255, 200) : ring, 18, 1.6f);
+    if (on) dl->AddCircleFilled(ImVec2(c.x - 2.2f, c.y - 2.4f), 2.2f, IM_COL32(255, 244, 190, 220), 10);
+    return editing && ImGui::IsItemClicked();
+}
+
+void ensure_save_editor_loaded() {
+    const std::string path = save_editor::rp_savedata_path(config::save_dir);
+    if (path.empty()) return;
+    if (g_save_edit.loaded && g_save_edit.path == path) return;
+    if (g_save_edit.dirty && g_save_edit.path == path) return;
+    std::string why;
+    if (save_editor::load_file(g_save_edit, path, why)) {
+        g_save_edit.story_file = (int)g_save_edit.last_file;
+        if (g_save_edit.story_file < 0 || g_save_edit.story_file >= (int)save_editor::kStoryFiles)
+            g_save_edit.story_file = 0;
+        g_save_edit_note[0] = '\0';
+    } else {
+        g_save_edit.loaded = false;
+        save_edit_note("%s", why.c_str());
+    }
+}
+
+uint8_t cycle_course_flag(uint8_t flags) {
+    const uint8_t high = (uint8_t)(flags & ~0x03u);
+    const uint8_t low = (uint8_t)(flags & 0x03u);
+    if (low == 0) return (uint8_t)(high | 0x01u);
+    if (low == 1) return (uint8_t)(high | 0x03u);
+    return 0;
+}
+
+void tab_save_editor() {
+    const std::string path = save_editor::rp_savedata_path(config::save_dir);
+    if (path.empty()) {
+        note("Save editor needs a save folder.");
+        return;
+    }
+    ensure_save_editor_loaded();
+
+    const float file_w = 132.0f;
+    const float file_gap = 8.0f;
+    center_width(file_w * 3.0f + file_gap * 2.0f);
+    for (int f = 0; f < (int)save_editor::kStoryFiles; f++) {
+        if (f) ImGui::SameLine(0, file_gap);
+        char label[16];
+        snprintf(label, sizeof label, "File %d", f + 1);
+        if (save_tab_button(label, g_save_edit.story_file == f, ImVec2(file_w, 36)))
+            g_save_edit.story_file = f;
+    }
+
+    ImGui::Dummy(ImVec2(0, 4));
+    center_width(ImGui::CalcTextSize("Allow editing").x + 28.0f);
+    ov_checkbox("Allow editing", &g_save_allow_edit);
+    help("Check this before changing lives, courses, star coins, or writing the save.");
+    if (g_save_edit.dirty) {
+        ImGui::SameLine();
+        ImGui::TextDisabled("Unsaved changes");
+    }
+    if (g_save_edit_note[0]) note("%s", g_save_edit_note);
+
+    if (!g_save_edit.loaded) {
+        note("Could not read rp_savedata.dat.");
+        return;
+    }
+
+    const bool editing = g_save_allow_edit;
+    save_editor::Slot slot = save_editor::read_slot(g_save_edit, (size_t)g_save_edit.story_file);
+    bool slot_changed = false;
+
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.05f, 0.11f, 0.17f, 1.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 10.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(12, 8));
+    ImGui::BeginChild("save-file", ImVec2(0, 0), ImGuiChildFlags_Borders | ImGuiChildFlags_AutoResizeY);
+    {
+        char file_title[24];
+        snprintf(file_title, sizeof file_title, "File %d", g_save_edit.story_file + 1);
+        ImGui::TextUnformatted(file_title);
+        ImGui::SameLine();
+        ImGui::TextDisabled("%s", slot.used ? "In use" : "Empty");
+        if (g_save_edit.last_file == (uint8_t)g_save_edit.story_file) {
+            ImGui::SameLine();
+            ImGui::TextDisabled("Last opened");
+        }
+        ImGui::SameLine();
+        bool used = slot.used;
+        if (check("Slot in use", used, &used, editing)) {
+            slot.used = used;
+            slot_changed = true;
+        }
+        if (g_save_edit.last_file != (uint8_t)g_save_edit.story_file) {
+            ImGui::SameLine();
+            ImGui::BeginDisabled(!editing);
+            if (ov_button("Make last opened")) {
+                save_editor::set_last_file(g_save_edit, (uint8_t)g_save_edit.story_file);
+                save_edit_note("File %d is now the last opened file", g_save_edit.story_file + 1);
+            }
+            ImGui::EndDisabled();
+        }
+        if (slot.quick_differs)
+            warn("Quick-save copy for this file differs from the main record. Clear it if the map shows stale progress.");
+
+        int lives = slot.lives[0];
+        int coins = slot.coins;
+        int score = (int)slot.score;
+        int world = (int)slot.world + 1;
+        int section = (int)slot.section;
+        int node = (int)slot.node;
+        const float stats_avail = ImGui::GetContentRegionAvail().x;
+        const int stat_cols = stats_avail >= 780.0f ? 6 : 3;
+        if (ImGui::BeginTable("save-stats", stat_cols, ImGuiTableFlags_SizingStretchSame)) {
+            ImGui::TableNextColumn();
+            save_stat_stepper("Lives", "lives", &lives, 0, 99, editing);
+            ImGui::TableNextColumn();
+            save_stat_stepper("Coins", "coins", &coins, 0, 99, editing);
+            ImGui::TableNextColumn();
+            center_text_disabled("Score");
+            const float score_w = stat_cols == 6 ? 108.0f : 128.0f;
+            center_width(score_w);
+            ImGui::BeginDisabled(!editing);
+            ImGui::SetNextItemWidth(score_w);
+            if (ImGui::InputInt("##score", &score, 0, 0)) {
+                if (score < 0) score = 0;
+                slot.score = (uint32_t)score;
+                slot_changed = true;
+            }
+            ImGui::EndDisabled();
+            track_item("Score");
+            if (stat_cols == 3) ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            save_stat_stepper("World", "map-world", &world, 1, 9, editing);
+            ImGui::TableNextColumn();
+            save_stat_stepper("Section", "section", &section, 0, 255, editing);
+            ImGui::TableNextColumn();
+            save_stat_stepper("Node", "node", &node, 0, 255, editing);
+            ImGui::EndTable();
+        }
+        if (editing && lives != slot.lives[0]) {
+            slot.lives[0] = (uint8_t)lives;
+            slot_changed = true;
+        }
+        if (editing && coins != slot.coins) {
+            slot.coins = (uint8_t)coins;
+            slot_changed = true;
+        }
+        if (editing && world != (int)slot.world + 1) {
+            slot.world = (uint8_t)(world - 1);
+            slot_changed = true;
+        }
+        if (editing && section != (int)slot.section) {
+            slot.section = (uint8_t)section;
+            slot_changed = true;
+        }
+        if (editing && node != (int)slot.node) {
+            slot.node = (uint8_t)node;
+            slot_changed = true;
+        }
+
+        bool beat = (slot.complete_flags & 0x02) != 0;
+        bool stars = (slot.complete_flags & 0x08) != 0;
+        bool exits = (slot.complete_flags & 0x10) != 0;
+        if (ImGui::BeginTable("save-complete", 3, ImGuiTableFlags_SizingStretchSame)) {
+            ImGui::TableNextColumn();
+            if (check("All levels beaten", beat, &beat, editing)) {
+                slot.complete_flags = (uint8_t)((slot.complete_flags & ~0x02u) | (beat ? 0x02u : 0));
+                slot_changed = true;
+            }
+            ImGui::TableNextColumn();
+            if (check("All star coins collected", stars, &stars, editing)) {
+                slot.complete_flags = (uint8_t)((slot.complete_flags & ~0x08u) | (stars ? 0x08u : 0));
+                slot_changed = true;
+            }
+            ImGui::TableNextColumn();
+            if (check("All exits reached", exits, &exits, editing)) {
+                slot.complete_flags = (uint8_t)((slot.complete_flags & ~0x10u) | (exits ? 0x10u : 0));
+                slot_changed = true;
+            }
+            ImGui::EndTable();
+        }
+    }
+    ImGui::EndChild();
+    ImGui::PopStyleVar(2);
+    ImGui::PopStyleColor();
+
+    ImGui::Dummy(ImVec2(0, 2));
+    const float world_w = 40.0f;
+    const float world_gap = 6.0f;
+    center_width(world_w * 9.0f + world_gap * 8.0f);
+    for (int w = 0; w < save_editor::kWorldCount; w++) {
+        if (w) ImGui::SameLine(0, world_gap);
+        char label[8];
+        snprintf(label, sizeof label, "%d", w + 1);
+        if (save_tab_button(label, g_save_world == w, ImVec2(world_w, 30))) g_save_world = w;
+        help(save_editor::world_name(w));
+    }
+    heading(save_editor::world_name(g_save_world));
+
+    save_editor::Course courses[save_editor::kMaxWorldCourses];
+    const int course_n = save_editor::world_courses(g_save_world, courses, save_editor::kMaxWorldCourses);
+    const float grid_avail = ImGui::GetContentRegionAvail().x;
+    int cols = 3;
+    if (grid_avail < 720.0f) cols = 2;
+    if (grid_avail < 420.0f) cols = 1;
+    const float card_h = 94.0f;
+    if (ImGui::BeginTable("save-courses", cols, ImGuiTableFlags_SizingStretchSame)) {
+        for (int i = 0; i < course_n; i++) {
+            const save_editor::Course& course = courses[i];
+            ImGui::TableNextColumn();
+            ImGui::PushID(i);
+            const uint8_t flags = course.flag >= 0 ? save_editor::level_flag(slot, course.flag) : 0;
+            ImVec4 fill(0.09f, 0.12f, 0.16f, 1.0f);
+            ImVec4 border(0.28f, 0.34f, 0.40f, 0.70f);
+            if (flags & 0x02) {
+                fill = ImVec4(0.10f, 0.32f, 0.22f, 1.0f);
+                border = ImVec4(0.34f, 0.72f, 0.48f, 0.70f);
+            } else if (flags & 0x01) {
+                fill = ImVec4(0.10f, 0.26f, 0.40f, 1.0f);
+                border = ImVec4(0.32f, 0.58f, 0.78f, 0.70f);
+            }
+            ImGui::PushStyleColor(ImGuiCol_ChildBg, fill);
+            ImGui::PushStyleColor(ImGuiCol_Border, border);
+            ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 8.0f);
+            ImGui::BeginChild("course", ImVec2(0, card_h), ImGuiChildFlags_Borders,
+                              ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+            char pack[16];
+            snprintf(pack, sizeof pack, "%d-%d", course.world + 1, course.course + 1);
+            track_item(pack, (flags & 0x02) ? 1 : 0);
+            ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * 1.08f);
+            ImGui::TextUnformatted(pack);
+            ImGui::PopFont();
+            ImGui::SameLine();
+            const char* state = (flags & 0x02) ? "Cleared" : (flags & 0x01) ? "Open" : "Locked";
+            const ImVec4 state_col = (flags & 0x02)   ? ImVec4(0.62f, 0.92f, 0.70f, 1.0f)
+                                     : (flags & 0x01) ? ImVec4(0.62f, 0.82f, 0.96f, 1.0f)
+                                                      : ImVec4(0.62f, 0.66f, 0.70f, 1.0f);
+            ImGui::PushStyleColor(ImGuiCol_Text, state_col);
+            ImGui::TextUnformatted(state);
+            ImGui::PopStyleColor();
+            if (flags & 0x80) {
+                ImGui::SameLine();
+                ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.96f, 0.82f, 0.38f, 1.0f));
+                ImGui::TextUnformatted("Secret");
+                ImGui::PopStyleColor();
+            }
+            if (course.name) ImGui::TextWrapped("%s", course.name);
+            else ImGui::TextDisabled("Course");
+            if (course.star >= 0) {
+                const float star_y = card_h - 30.0f;
+                if (ImGui::GetCursorPosY() < star_y) ImGui::SetCursorPosY(star_y);
+                const int got = save_editor::star_coins_collected(slot, course.star);
+                for (int s = 0; s < 3; s++) {
+                    if (s) ImGui::SameLine(0, 6);
+                    char star_name[32];
+                    snprintf(star_name, sizeof star_name, "%s star %d", pack, s + 1);
+                    const bool on = s < got;
+                    if (save_star_pip(star_name, on, editing)) {
+                        save_editor::set_star_coins_collected(slot, course.star, on && s + 1 == got ? s : s + 1);
+                        slot_changed = true;
+                    }
+                }
+            }
+            if (editing && course.flag >= 0 && ImGui::IsWindowHovered() &&
+                ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !ImGui::IsAnyItemHovered()) {
+                save_editor::set_level_flag(slot, course.flag, cycle_course_flag(flags));
+                slot_changed = true;
+            }
+            ImGui::EndChild();
+            ImGui::PopStyleVar();
+            ImGui::PopStyleColor(2);
+            ImGui::PopID();
+        }
+        ImGui::EndTable();
+    }
+    if (!editing) note("Check Allow editing to change this file.");
+
+    ImGui::Dummy(ImVec2(0, 4));
+    ImGui::BeginDisabled(!editing);
+    if (ov_button("Unlock all courses")) {
+        save_editor::unlock_all_courses(slot);
+        slot_changed = true;
+    }
+    ImGui::SameLine();
+    if (ov_button("Max star coins")) {
+        save_editor::max_star_coins(slot);
+        slot_changed = true;
+    }
+    ImGui::SameLine();
+    if (ov_button("Clear quick-save")) {
+        if (slot_changed) save_editor::write_slot(g_save_edit, (size_t)g_save_edit.story_file, slot);
+        save_editor::clear_quick_slot(g_save_edit, (size_t)g_save_edit.story_file);
+        slot = save_editor::read_slot(g_save_edit, (size_t)g_save_edit.story_file);
+        slot_changed = false;
+        save_edit_note("Quick-save cleared for file %d", g_save_edit.story_file + 1);
+    }
+    if (slot_changed) save_editor::write_slot(g_save_edit, (size_t)g_save_edit.story_file, slot);
+
+    if (ov_button("Reload from disk")) {
+        std::string why;
+        if (save_editor::load_file(g_save_edit, path, why)) {
+            save_edit_note("Reloaded from disk");
+            U.game_save = save_preview::inspect_dir(config::save_dir);
+        } else {
+            save_edit_note("%s", why.c_str());
+        }
+    }
+    ImGui::SameLine();
+    if (ov_button("Save to disk")) {
+        std::string why;
+        if (save_editor::save_file(g_save_edit, why)) {
+            save_edit_note("Saved to disk");
+            U.game_save = save_preview::inspect_dir(config::save_dir);
+        } else {
+            save_edit_note("%s", why.c_str());
+        }
+    }
+    ImGui::SameLine();
+    if (ov_button("Read from game")) {
+        std::string why;
+        std::vector<uint8_t> live;
+        if (ss::read_live_savedata(live, why)) {
+            g_save_edit.bytes = std::move(live);
+            g_save_edit.loaded = true;
+            g_save_edit.dirty = true;
+            g_save_edit.path = path;
+            g_save_edit.last_file = g_save_edit.bytes[7];
+            save_edit_note("Copied from running game");
+        } else {
+            save_edit_note("%s", why.c_str());
+        }
+    }
+    ImGui::SameLine();
+    if (ov_button("Apply to game")) {
+        std::string why;
+        if (g_save_edit.dirty) pstate::seal_nsmbu_savedata(g_save_edit.bytes);
+        if (ss::write_live_savedata(g_save_edit.bytes, why)) {
+            g_save_edit.dirty = false;
+            save_edit_note("Applied to running game");
+        } else {
+            save_edit_note("%s", why.c_str());
+        }
+    }
+    ImGui::EndDisabled();
+}
+
+void tab_screenshots() {
+    heading("Screenshots");
+    {
+        const input_map::Mapping m = input_map::current();
+        std::string keys;
+        for (int k : m.keys[input_map::kScreenshot])
+            if (k != input_map::kNoKey) keys += (keys.empty() ? "" : " or ") + input_map::key_label(k);
+        if (m.pad[input_map::kScreenshot] != input_map::kPadNone)
+            keys += (keys.empty() ? "controller " : " or controller ") + std::string(input_map::pad_short_label(m.pad[input_map::kScreenshot]));
+        if (keys.empty()) note("Screenshot is not bound: set a key in the Controls tab (Screenshot).");
+        else note("%s in game saves the TV picture as a PNG at the internal resolution, without this menu (change the key in Controls).", keys.c_str());
+    }
+    bool gp;
+    if (check("Also save the GamePad screen (while it is shown)", screenshot::gamepad_too(), &gp))
+        hostui::post([gp] { screenshot::set_gamepad_too(gp); });
+    help("A second file, ..._GamePad.png, while the GamePad picture is on screen (its window or the overlay in the TV picture).");
+    if (hostui::can_open_folder()) {
+        if (ov_button("Open screenshots folder")) {
+            std::string d = screenshot::dir();
+            hostui::post([d] { hostui::open_folder(d); });
+        }
+        ImGui::SameLine();
+    }
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextDisabled("%s", screenshot::dir().c_str());
 }
 
 void tab_saves() {
-    refresh_slots(false);
-    note("%s", save_preview::summary(U.game_save).c_str());
+    tab_save_editor();
     if (hostui::can_open_folder() && !config::save_dir.empty()) {
         if (ov_button("Open saves folder")) {
             std::string d = config::save_dir;
             hostui::post([d] { hostui::open_folder(d); });
         }
-        help("Your game save files (rp_personal_savedata.dat and rp_savedata.dat), not save states.");
+        help("Your game save files (rp_personal_savedata.dat and rp_savedata.dat). Portable save states are on the Save states tab.");
         ImGui::SameLine();
         ImGui::AlignTextToFramePadding();
         ImGui::TextDisabled("%s", config::save_dir.c_str());
     } else if (!config::save_dir.empty()) {
         note("Saves folder: %s", config::save_dir.c_str());
     }
+}
+
+void tab_save_states() {
+    refresh_slots(false);
     std::string msg = ss::last_message();
     if (!msg.empty()) note("%s", msg.c_str());
-    heading("Save states");
+    heading("Portable save states");
     note("A save state keeps your progress and where the player stands (a few KB, no game data). Loading enters that place "
          "with that progress; enemies and cutscenes start fresh. Shift+F1..F5 save in game, F1..F5 load (` or F12 opens this menu).");
     if (ImGui::BeginTable("slots", 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_SizingStretchProp)) {
@@ -783,31 +1253,6 @@ void tab_saves() {
     help("Copies the paths of your newest save state and of your save files (rp_personal_savedata.dat and rp_savedata.dat): "
          "attach them to the bug report. Save a state at the place of the problem first.");
     note("States folder: %s", ss::states_dir().c_str());
-    heading("Screenshots");
-    {
-
-        const input_map::Mapping m = input_map::current();
-        std::string keys;
-        for (int k : m.keys[input_map::kScreenshot])
-            if (k != input_map::kNoKey) keys += (keys.empty() ? "" : " or ") + input_map::key_label(k);
-        if (m.pad[input_map::kScreenshot] != input_map::kPadNone)
-            keys += (keys.empty() ? "controller " : " or controller ") + std::string(input_map::pad_short_label(m.pad[input_map::kScreenshot]));
-        if (keys.empty()) note("Screenshot is not bound: set a key in the Controls tab (Screenshot).");
-        else note("%s in game saves the TV picture as a PNG at the internal resolution, without this menu (change the key in Controls).", keys.c_str());
-    }
-    bool gp;
-    if (check("Also save the GamePad screen (while it is shown)", screenshot::gamepad_too(), &gp))
-        hostui::post([gp] { screenshot::set_gamepad_too(gp); });
-    help("A second file, ..._GamePad.png, while the GamePad picture is on screen (its window or the overlay in the TV picture).");
-    if (hostui::can_open_folder()) {
-        if (ov_button("Open screenshots folder")) {
-            std::string d = screenshot::dir();
-            hostui::post([d] { hostui::open_folder(d); });
-        }
-        ImGui::SameLine();
-    }
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextDisabled("%s", screenshot::dir().c_str());
 }
 
 void tab_graphics() {
@@ -1300,6 +1745,8 @@ void tab_display() {
         }
         note("A click (or touch) on the GamePad picture touches the GamePad screen.");
     }
+
+    tab_screenshots();
 
     heading("Performance overlay");
     const int perf = (int)perf_mode();
@@ -3150,6 +3597,7 @@ void settings_window() {
         case kDisplay: tab_display(); break;
         case kAudio: tab_audio(); break;
         case kSaves: tab_saves(); break;
+        case kSaveStates: tab_save_states(); break;
         case kMods: tab_mods(); break;
         case kCheats: tab_cheats(); break;
         case kAbout: tab_about(); break;
@@ -3173,6 +3621,7 @@ void settings_window() {
                     case kDisplay: tab_display(); break;
                     case kAudio: tab_audio(); break;
                     case kSaves: tab_saves(); break;
+                    case kSaveStates: tab_save_states(); break;
                     case kMods: tab_mods(); break;
                     case kCheats: tab_cheats(); break;
                     case kAbout: tab_about(); break;

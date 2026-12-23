@@ -18,6 +18,7 @@ API summary: [commands.md](../../developer/commands.md#settings-overlay) and [sc
 | `display` | Display |
 | `audio` | Audio |
 | `saves` | Saves |
+| `save-states` | Save states |
 | `mods` | Mods |
 | `cheats` | Cheats |
 | `about` | Language |

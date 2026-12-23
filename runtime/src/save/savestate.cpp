@@ -687,6 +687,19 @@ std::string bug_report_text() {
     return out;
 }
 
+bool read_live_savedata(std::vector<uint8_t>& out, std::string& why) { return copy_savedata(out, why); }
+
+bool write_live_savedata(const std::vector<uint8_t>& data, std::string& why) {
+    if (data.size() != pstate::kNsmbuSaveDataSize) {
+        why = "save data has the wrong size";
+        return false;
+    }
+    pstate::State s;
+    s.savedata = data;
+    s.file_slot = data[7];
+    return restore_savedata(s, why);
+}
+
 void notice(const std::string& text) { message("%s", text.c_str()); }
 
 std::string last_message() {

@@ -825,6 +825,11 @@ add_executable(save_preview_test runtime/test/save_preview_test.cpp runtime/src/
 target_include_directories(save_preview_test PRIVATE runtime/src)
 target_compile_options(save_preview_test PRIVATE -UNDEBUG)
 add_test(NAME save_preview COMMAND save_preview_test)
+
+add_executable(save_editor_test runtime/test/save_editor_test.cpp runtime/src/save/save_editor.cpp runtime/src/save/portable_state.cpp)
+target_include_directories(save_editor_test PRIVATE runtime/src)
+target_compile_options(save_editor_test PRIVATE -UNDEBUG)
+add_test(NAME save_editor COMMAND save_editor_test)
 add_executable(crash_redact_test runtime/test/crash_redact_test.cpp)
 target_include_directories(crash_redact_test PRIVATE runtime/src)
 target_compile_options(crash_redact_test PRIVATE -UNDEBUG)

@@ -25,7 +25,7 @@ A script can change Internal resolution while the game is running.
 Entering a course no longer freezes the picture for about a third of a second.
 The first picture of a course at 2x Internal resolution hitches for less time.
 Saving a state no longer freezes the picture while the slot thumbnail is written.
-Full save states and crash recovery are gone; F1–F5 and **Settings → Saves** use portable states only.
+Full save states and crash recovery are gone; F1–F5 and **Settings → Save states** use portable states only.
 Setup and **Recompile shaders** now compile more course shaders, including draws from later rooms.
 Above 720p, soft course clouds no longer show a diamond hatch (#69).
 
@@ -37,6 +37,13 @@ Above 720p, soft course clouds no longer show a diamond hatch (#69).
   Older `slot#.bin` files in the states folder are ignored; you can delete them to free space.
 
 ### New
+
+- **Save file editor.**
+  **Settings → Saves** shows the three story files as **File 1**, **File 2**, and **File 3**.
+  The page lists lives, coins, score, map position, and each course as a card with its star coins.
+  Check **Allow editing** before any of those values can change.
+  **Save to disk** writes `rp_savedata.dat`.
+  **Apply to game** copies the edits into the running game.
 
 - **Invincible cheat.**
   **Settings → Cheats** has **Invincible**.
@@ -67,6 +74,11 @@ Above 720p, soft course clouds no longer show a diamond hatch (#69).
   **Reload** leaves the live course, plays the world-map transition, and enters that pack again.
 
 ### Changed
+
+- **Settings tabs for saves and pictures.**
+  Portable save states moved to **Settings → Save states**.
+  **Settings → Saves** is for game progress and the save file editor.
+  Screenshot options moved to **Settings → Display**.
 
 - **Script internal resolution.**
   A script `setting` write of `resScale` used to save the value and leave the live picture at the old scale.

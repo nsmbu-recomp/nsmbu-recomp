@@ -85,4 +85,7 @@ void service(Cpu* c);
 uint64_t last_load_frame();
 uint64_t last_load_step();
 uint32_t last_load_counter();
+
+bool read_live_savedata(std::vector<uint8_t>& out, std::string& why);
+bool write_live_savedata(const std::vector<uint8_t>& data, std::string& why);
 }
