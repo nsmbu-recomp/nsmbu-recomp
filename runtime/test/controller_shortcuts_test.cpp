@@ -2,6 +2,7 @@
 #include "input/input_map.h"
 #include "platform/keycodes.h"
 
+#include <algorithm>
 #include <cstdio>
 
 static int g_pass = 0, g_fail = 0;
