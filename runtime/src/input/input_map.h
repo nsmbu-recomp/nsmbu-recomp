@@ -36,7 +36,7 @@ const char* pad_id(int p);
 const char* pad_label(int p);
 int pad_from_id(const std::string& id);
 
-enum class PadPrompt { kXbox, kPlayStation };
+enum class PadPrompt { kXbox, kPlayStation, kKeyboard };
 PadPrompt pad_prompt();
 void set_pad_prompt(PadPrompt p);
 const char* pad_prompt_id(PadPrompt p);

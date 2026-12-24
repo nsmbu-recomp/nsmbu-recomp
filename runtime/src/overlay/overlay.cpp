@@ -2900,7 +2900,8 @@ void tab_controls() {
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted("Button names");
     const input_map::PadPrompt prompt = input_map::pad_prompt();
-    for (const input_map::PadPrompt choice : {input_map::PadPrompt::kXbox, input_map::PadPrompt::kPlayStation}) {
+    for (const input_map::PadPrompt choice :
+         {input_map::PadPrompt::kXbox, input_map::PadPrompt::kPlayStation, input_map::PadPrompt::kKeyboard}) {
 #ifdef __ANDROID__
         flow::next(flow::check(input_map::pad_prompt_label(choice)));
 #else
@@ -2911,7 +2912,7 @@ void tab_controls() {
             hostui::post([choice] { hostui::set("padPrompt", input_map::pad_prompt_id(choice)); });
         }
     }
-    help("Xbox shows A, B, LB, and Start. PlayStation shows Cross, Circle, L1, and Options.");
+    help("Xbox shows A, B, LB, and Start. PlayStation shows Cross, Circle, L1, and Options. Keyboard shows the bound key. In-game button pictures follow this choice and the current bind.");
 
     std::string status;
     ImVec4 sc(0.70f, 0.78f, 0.84f, 1.0f);

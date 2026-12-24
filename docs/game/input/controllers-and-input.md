@@ -81,7 +81,9 @@ The TV window does not need focus for `press` / `stick` injection.
 **Settings → Controls** has **Button names**.
 **Xbox** shows names such as **A**, **LB**, and **Start**.
 **PlayStation** shows names such as **Cross**, **L1**, and **Options**.
+**Keyboard** shows the key bound to each action on in-game button pictures.
 The choice is saved in `settings.ini` as `padPrompt`.
+In-game button pictures follow that choice and the current bind.
 `nsmbu.press` still uses the gameplay names in the table above.
 
 ## Map View shoulder button

@@ -11,18 +11,22 @@ Each update opens with a short summary, then New, Changed, and Fixed.
 
 The game shows a picture on GPUs that use classic render passes (#147).
 Settings → Controls lists every game button with a gameplay name, and the same rows drive the GamePad, the Pro Controller, and the Wii Remote.
-Settings → Controls can show Xbox or PlayStation button names.
+Settings → Controls can show Xbox, PlayStation, or Keyboard button names.
+In-game button pictures follow that choice and the current bind.
 Tab uses the stored item and zooms the world map out.
 On the USA or Europe base disc, Map View closes again with L or B (#146).
 
 ### New
 
-- **Xbox and PlayStation button names.**
+- **Xbox, PlayStation, and Keyboard button names.**
   **Settings → Controls** has **Button names**.
   **Xbox** shows names such as **A**, **LB**, and **Start**.
   **PlayStation** shows names such as **Cross**, **L1**, and **Options**.
+  **Keyboard** shows the key bound to each action on in-game button pictures.
   The choice is saved.
   Controller rows, the trigger view, and the rebind prompt use the names you pick.
+  In-game button pictures follow the same choice and the current bind.
+  If Jump is on **B**, the GamePad A picture shows **B**.
 
 ### Changed
 

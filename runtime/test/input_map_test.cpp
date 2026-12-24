@@ -455,6 +455,7 @@ static void test_pad_prompts() {
     CHECK(std::string(pad_prompt_label(PadPrompt::kPlayStation)) == "PlayStation");
     CHECK(pad_prompt_from_id("playstation") == PadPrompt::kPlayStation);
     CHECK(pad_prompt_from_id("xbox") == PadPrompt::kXbox);
+    CHECK(pad_prompt_from_id("keyboard") == PadPrompt::kKeyboard);
     CHECK(pad_prompt_from_id("nonsense") == PadPrompt::kXbox);
     CHECK(std::string(pad_label(kPadA)) == "Cross");
     CHECK(std::string(pad_label(kPadB)) == "Circle");
@@ -470,6 +471,11 @@ static void test_pad_prompts() {
         CHECK(*pad_label(p));
         CHECK(*pad_short_label(p));
     }
+    set_pad_prompt(PadPrompt::kKeyboard);
+    CHECK(pad_prompt() == PadPrompt::kKeyboard);
+    CHECK(std::string(pad_prompt_label(PadPrompt::kKeyboard)) == "Keyboard");
+    CHECK(std::string(pad_prompt_id(PadPrompt::kKeyboard)) == "keyboard");
+    CHECK(std::string(pad_label(kPadA)) == "A");
     set_pad_prompt(PadPrompt::kXbox);
 }
 

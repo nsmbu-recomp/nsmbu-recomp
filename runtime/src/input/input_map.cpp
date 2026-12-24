@@ -90,6 +90,7 @@ const char* const kPadShortPlayStation[kPadCount] = {
 };
 
 std::atomic<int> g_pad_prompt{static_cast<int>(PadPrompt::kXbox)};
+std::atomic<uint32_t> g_gen{1};
 
 const char* const* pad_labels() {
     return pad_prompt() == PadPrompt::kPlayStation ? kPadLabelPlayStation : kPadLabelXbox;
@@ -171,20 +172,26 @@ PadPrompt pad_prompt() {
 }
 
 void set_pad_prompt(PadPrompt p) {
-    if (p != PadPrompt::kXbox && p != PadPrompt::kPlayStation) p = PadPrompt::kXbox;
-    g_pad_prompt.store(static_cast<int>(p), std::memory_order_relaxed);
+    if (p != PadPrompt::kXbox && p != PadPrompt::kPlayStation && p != PadPrompt::kKeyboard) p = PadPrompt::kXbox;
+    const int next = static_cast<int>(p);
+    if (g_pad_prompt.exchange(next, std::memory_order_relaxed) != next) g_gen++;
 }
 
 const char* pad_prompt_id(PadPrompt p) {
-    return p == PadPrompt::kPlayStation ? "playstation" : "xbox";
+    if (p == PadPrompt::kPlayStation) return "playstation";
+    if (p == PadPrompt::kKeyboard) return "keyboard";
+    return "xbox";
 }
 
 const char* pad_prompt_label(PadPrompt p) {
-    return p == PadPrompt::kPlayStation ? "PlayStation" : "Xbox";
+    if (p == PadPrompt::kPlayStation) return "PlayStation";
+    if (p == PadPrompt::kKeyboard) return "Keyboard";
+    return "Xbox";
 }
 
 PadPrompt pad_prompt_from_id(const char* id) {
     if (id && std::strcmp(id, "playstation") == 0) return PadPrompt::kPlayStation;
+    if (id && std::strcmp(id, "keyboard") == 0) return PadPrompt::kKeyboard;
     return PadPrompt::kXbox;
 }
 
@@ -808,7 +815,6 @@ std::string default_path() {
 
 static std::mutex g_mu;
 static Config g_config = Config::defaults();
-static std::atomic<uint32_t> g_gen{1};
 
 void load_startup() {
     std::string path = default_path(), err;

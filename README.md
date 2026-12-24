@@ -37,7 +37,8 @@ These are the defaults.
 Change any of them under **Settings → Controls**, where **Reset to defaults** brings these back.
 That list has a row for every game button, including both Run buttons, each shoulder, the D-pad, Bubble, zoom out, and the left stick click.
 The same rows drive the GamePad, the Wii U Pro Controller, and the Wii Remote.
-**Button names** on that page shows Xbox names or PlayStation names.
+**Button names** on that page shows Xbox names, PlayStation names, or the bound keyboard key.
+In-game button pictures follow that choice and the current bind.
 The table below uses the Xbox names.
 
 In the game:
