@@ -159,7 +159,7 @@ Opening it focuses the port Settings overlay (same as the Home shortcut in some 
 | `Up` / `Down` / `Left` | move pause cursor |
 
 Button and stick names for scripts: [controllers-and-input.md](controllers-and-input.md).
-Full API: [scripting skill](../../../.cursor/skills/scripting/SKILL.md).
+Full API: [nsmbu-agent skill](../../../.cursor/skills/nsmbu-agent/SKILL.md).
 
 ## Click by position
 

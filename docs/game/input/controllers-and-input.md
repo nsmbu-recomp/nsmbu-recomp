@@ -110,4 +110,4 @@ From a tab, **Up** or **Right** from the last tab moves onto the close button.
 | --- | --- |
 | Pause button labels | [menus.md](menus.md) |
 | Save file + controller issues | [players-and-saves.md](../player/players-and-saves.md) |
-| Full API | [scripting skill](../../../.cursor/skills/scripting/SKILL.md) |
+| Full API | [nsmbu-agent skill](../../../.cursor/skills/nsmbu-agent/SKILL.md) |

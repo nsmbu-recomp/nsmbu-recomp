@@ -103,4 +103,4 @@ The JSON marks them `"group": "reserved"` with no `english` field.
 | When to probe | [scenes.md](../world/scenes.md) |
 | Yoshi spawn script | [script-checks.md](../script/script-checks.md) |
 | Full table | [actor-profiles.json](actor-profiles.json) |
-| API | [scripting skill](../../../.cursor/skills/scripting/SKILL.md) |
+| API | [nsmbu-agent skill](../../../.cursor/skills/nsmbu-agent/SKILL.md) |

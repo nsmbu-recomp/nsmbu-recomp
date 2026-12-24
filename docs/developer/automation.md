@@ -4,7 +4,7 @@ The TypeScript `nsmbu` CLI is gone.
 One-shot live control is `python3 tools/cli/nsmbu_agent.py`.
 `just install-agent` writes `nsmbu-agent` to `~/.local/bin`.
 A headless exit-at-frame boot is `python3 tools/scripting/helpers/headless_boot.py` with `NSMBU_EXIT_AT_FRAME` set.
-A live look uses the `scripting` skill (`docs/developer/commands.md`).
+A live look uses the `nsmbu-agent` skill (`docs/developer/commands.md`).
 A multi-step check is a Python file that calls the bound `nsmbu` API.
 Keep `tools/scripting/` for golden repros and e2e checks.
 Put a one-off or variation in a scratch file.

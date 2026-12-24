@@ -87,7 +87,7 @@ nsmbu-agent py -s play -c 'print(nsmbu.status())'
 
 - Workflow and examples: [.cursor/skills/nsmbu-agent/SKILL.md](../../.cursor/skills/nsmbu-agent/SKILL.md)
 - Build, launch, and scripting overview: [docs/developer/commands.md](../../docs/developer/commands.md)
-- Multi-step scripts: [.cursor/skills/scripting/SKILL.md](../../.cursor/skills/scripting/SKILL.md)
+- Multi-step scripts: [.cursor/skills/nsmbu-agent/SKILL.md](../../.cursor/skills/nsmbu-agent/SKILL.md)
 
 ## Check
 

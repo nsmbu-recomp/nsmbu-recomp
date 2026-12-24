@@ -2,7 +2,7 @@
 
 Use a pack token when you mean a level file.
 Use a place keyword when you mean a menu or the overworld.
-Full API detail is in the [scripting skill](../../../.cursor/skills/scripting/SKILL.md) and [commands.md](../../developer/commands.md).
+Full API detail is in the [nsmbu-agent skill](../../../.cursor/skills/nsmbu-agent/SKILL.md) and [commands.md](../../developer/commands.md).
 One-shot live control is `python3 tools/cli/nsmbu_agent.py` ([nsmbu-agent skill](../../../.cursor/skills/nsmbu-agent/SKILL.md)).
 `just install-agent` writes `nsmbu-agent` to `~/.local/bin`.
 The CLI and the scripts share the `nsmbu` library in `tools/cli/nsmbu`.
@@ -142,7 +142,7 @@ nsmbu.teleport(1000, -200, player=2)    # player 2
 ```
 
 Turn on **Noclip** before a mid-air snap so gravity does not drop him.
-Full API notes are in the [scripting skill](../../../.cursor/skills/scripting/SKILL.md).
+Full API notes are in the [nsmbu-agent skill](../../../.cursor/skills/nsmbu-agent/SKILL.md).
 
 ## Read where you are
 
