@@ -24,14 +24,14 @@ namespace {
 struct ActionInfo { const char* id; const char* label; uint32_t bit; };
 const ActionInfo kActions[kActionCount] = {
     {"A", "Jump", input::kA}, {"B", "Back", input::kB},
-    {"X", "Run", input::kX}, {"Y", "Run", input::kY},
-    {"L", "Spin", input::kL}, {"R", "Spin", input::kR},
-    {"ZL", "Spin", input::kZL}, {"ZR", "Spin", input::kZR},
+    {"X", "Run", input::kX}, {"Y", "Second run", input::kY},
+    {"L", "Spin (L)", input::kL}, {"R", "Spin (R)", input::kR},
+    {"ZL", "Spin (ZL)", input::kZL}, {"ZR", "Spin (ZR)", input::kZR},
     {"Plus", "Pause", input::kPlus}, {"Minus", "Bubble, zoom out", input::kMinus},
     {"Home", "Settings", input::kHome},
-    {"DpadUp", "Climb", input::kUp}, {"DpadDown", "Crouch", input::kDown},
-    {"DpadLeft", "Walk left", input::kLeft}, {"DpadRight", "Walk right", input::kRight},
-    {"LeftStickClick", "Left stick press", input::kStickL}, {"RightStickClick", "Settings", input::kStickR},
+    {"DpadUp", "Climb (D-pad)", input::kUp}, {"DpadDown", "Crouch (D-pad)", input::kDown},
+    {"DpadLeft", "Walk left (D-pad)", input::kLeft}, {"DpadRight", "Walk right (D-pad)", input::kRight},
+    {"LeftStickClick", "Click left stick", input::kStickL}, {"RightStickClick", "Settings (right stick)", input::kStickR},
     {"LeftStickUp", "Climb", 0}, {"LeftStickDown", "Crouch", 0},
     {"LeftStickLeft", "Walk left", 0}, {"LeftStickRight", "Walk right", 0},
     {"RightStickUp", "Right stick up", 0}, {"RightStickDown", "Right stick down", 0},
@@ -39,19 +39,65 @@ const ActionInfo kActions[kActionCount] = {
     {"Screenshot", "Screenshot", 0},
 };
 
-struct PadInfo { const char* id; const char* label; };
+struct PadInfo { const char* id; };
 const PadInfo kPads[kPadCount] = {
-    {"", ""},
-    {"A", "A / Cross / South"}, {"B", "B / Circle / East"}, {"X", "X / Square / West"}, {"Y", "Y / Triangle / North"},
-    {"LeftShoulder", "LB / L1"}, {"RightShoulder", "RB / R1"}, {"LeftTrigger", "LT / L2"}, {"RightTrigger", "RT / R2"},
-    {"Menu", "Menu / Options"}, {"Options", "View / Share"}, {"Home", "Home / Guide"},
-    {"LeftStickButton", "Left stick click"}, {"RightStickButton", "Right stick click"},
-    {"DpadUp", "D-pad ↑"}, {"DpadDown", "D-pad ↓"}, {"DpadLeft", "D-pad ←"}, {"DpadRight", "D-pad →"},
-    {"LeftStickUp", "Left stick ↑"}, {"LeftStickDown", "Left stick ↓"},
-    {"LeftStickLeft", "Left stick ←"}, {"LeftStickRight", "Left stick →"},
-    {"RightStickUp", "Right stick ↑"}, {"RightStickDown", "Right stick ↓"},
-    {"RightStickLeft", "Right stick ←"}, {"RightStickRight", "Right stick →"},
+    {""},
+    {"A"}, {"B"}, {"X"}, {"Y"},
+    {"LeftShoulder"}, {"RightShoulder"}, {"LeftTrigger"}, {"RightTrigger"},
+    {"Menu"}, {"Options"}, {"Home"},
+    {"LeftStickButton"}, {"RightStickButton"},
+    {"DpadUp"}, {"DpadDown"}, {"DpadLeft"}, {"DpadRight"},
+    {"LeftStickUp"}, {"LeftStickDown"},
+    {"LeftStickLeft"}, {"LeftStickRight"},
+    {"RightStickUp"}, {"RightStickDown"},
+    {"RightStickLeft"}, {"RightStickRight"},
 };
+
+const char* const kPadLabelXbox[kPadCount] = {
+    "",
+    "A", "B", "X", "Y",
+    "LB", "RB", "LT", "RT",
+    "Start", "Back", "Guide",
+    "Left stick click", "Right stick click",
+    "D-pad ↑", "D-pad ↓", "D-pad ←", "D-pad →",
+    "Left stick ↑", "Left stick ↓",
+    "Left stick ←", "Left stick →",
+    "Right stick ↑", "Right stick ↓",
+    "Right stick ←", "Right stick →",
+};
+
+const char* const kPadLabelPlayStation[kPadCount] = {
+    "",
+    "Cross", "Circle", "Square", "Triangle",
+    "L1", "R1", "L2", "R2",
+    "Options", "Share", "PS",
+    "L3", "R3",
+    "D-pad ↑", "D-pad ↓", "D-pad ←", "D-pad →",
+    "Left stick ↑", "Left stick ↓",
+    "Left stick ←", "Left stick →",
+    "Right stick ↑", "Right stick ↓",
+    "Right stick ←", "Right stick →",
+};
+
+const char* const kPadShortXbox[kPadCount] = {
+    "", "A", "B", "X", "Y", "LB", "RB", "LT", "RT", "Start", "Back", "Guide", "LS", "RS",
+    "D-pad ↑", "D-pad ↓", "D-pad ←", "D-pad →", "LS ↑", "LS ↓", "LS ←", "LS →", "RS ↑", "RS ↓", "RS ←", "RS →",
+};
+
+const char* const kPadShortPlayStation[kPadCount] = {
+    "", "Cross", "Circle", "Square", "Triangle", "L1", "R1", "L2", "R2", "Options", "Share", "PS", "L3", "R3",
+    "D-pad ↑", "D-pad ↓", "D-pad ←", "D-pad →", "LS ↑", "LS ↓", "LS ←", "LS →", "RS ↑", "RS ↓", "RS ←", "RS →",
+};
+
+std::atomic<int> g_pad_prompt{static_cast<int>(PadPrompt::kXbox)};
+
+const char* const* pad_labels() {
+    return pad_prompt() == PadPrompt::kPlayStation ? kPadLabelPlayStation : kPadLabelXbox;
+}
+
+const char* const* pad_shorts() {
+    return pad_prompt() == PadPrompt::kPlayStation ? kPadShortPlayStation : kPadShortXbox;
+}
 
 struct KeyInfo { int code; const char* id; const char* label; };
 const KeyInfo kKeys[] = {
@@ -112,12 +158,34 @@ int action_from_id(const std::string& id) {
 }
 
 const char* pad_id(int p) { return p >= 0 && p < kPadCount ? kPads[p].id : ""; }
-const char* pad_label(int p) { return p > 0 && p < kPadCount ? kPads[p].label : ""; }
+const char* pad_label(int p) { return p > 0 && p < kPadCount ? pad_labels()[p] : ""; }
 int pad_from_id(const std::string& id) {
     if (id.empty()) return kPadNone;
     for (int p = 1; p < kPadCount; p++)
         if (id == kPads[p].id) return p;
     return -1;
+}
+
+PadPrompt pad_prompt() {
+    return static_cast<PadPrompt>(g_pad_prompt.load(std::memory_order_relaxed));
+}
+
+void set_pad_prompt(PadPrompt p) {
+    if (p != PadPrompt::kXbox && p != PadPrompt::kPlayStation) p = PadPrompt::kXbox;
+    g_pad_prompt.store(static_cast<int>(p), std::memory_order_relaxed);
+}
+
+const char* pad_prompt_id(PadPrompt p) {
+    return p == PadPrompt::kPlayStation ? "playstation" : "xbox";
+}
+
+const char* pad_prompt_label(PadPrompt p) {
+    return p == PadPrompt::kPlayStation ? "PlayStation" : "Xbox";
+}
+
+PadPrompt pad_prompt_from_id(const char* id) {
+    if (id && std::strcmp(id, "playstation") == 0) return PadPrompt::kPlayStation;
+    return PadPrompt::kXbox;
 }
 
 std::string key_id(int code) {
@@ -173,7 +241,7 @@ Mapping Mapping::defaults() {
     auto key = [&](int a, int k0, int k1 = kNoKey) { m.keys[a] = {k0, k1}; };
     key(kA, kVK_ANSI_K, kVK_Space); key(kB, kVK_ANSI_J, kVK_Escape); key(kX, kVK_Shift);
     key(kL, kVK_ANSI_Q); key(kR, kVK_ANSI_E); key(kZR, kVK_Control);
-    key(kPlus, kVK_Return); key(kHome, kVK_ANSI_H);
+    key(kPlus, kVK_Return); key(kMinus, kVK_Tab); key(kHome, kVK_ANSI_H);
     key(kDUp, kVK_ANSI_1); key(kDDown, kVK_ANSI_2); key(kDLeft, kVK_ANSI_3); key(kDRight, kVK_ANSI_4);
     key(kStickLClick, kVK_ANSI_X); key(kStickRClick, kVK_ANSI_V);
     key(kLUp, kVK_ANSI_W); key(kLDown, kVK_ANSI_S); key(kLLeft, kVK_ANSI_A); key(kLRight, kVK_ANSI_D);
@@ -260,14 +328,7 @@ std::vector<int> pad_users(const Mapping& m, int pad, int except) {
 
 namespace {
 bool control_listed(int a) {
-    switch (a) {
-    case kA: case kB: case kX: case kL: case kPlus: case kHome: case kStickRClick: case kScreenshot:
-    case kLUp: case kLDown: case kLLeft: case kLRight:
-    case kRUp: case kRDown: case kRLeft: case kRRight:
-        return true;
-    default:
-        return false;
-    }
+    return a >= 0 && a < kActionCount;
 }
 
 bool users_clash(const std::vector<int>& users) {
@@ -327,11 +388,7 @@ std::string key_short_label(int code) {
 }
 
 const char* pad_short_label(int p) {
-    static const char* const kShort[kPadCount] = {
-        "", "A", "B", "X", "Y", "LB", "RB", "LT", "RT", "Menu", "View", "Home", "L3", "R3",
-        "D-pad ↑", "D-pad ↓", "D-pad ←", "D-pad →", "LS ↑", "LS ↓", "LS ←", "LS →", "RS ↑", "RS ↓", "RS ←", "RS →",
-    };
-    return p > 0 && p < kPadCount ? kShort[p] : "";
+    return p > 0 && p < kPadCount ? pad_shorts()[p] : "";
 }
 
 input::PadState keyboard_state(const Mapping& m, const bool keys[256]) {
@@ -633,8 +690,8 @@ void mapping_from_json(const Json& root, Mapping& out, std::string& warn) {
             m.deadzone = std::clamp((float)d->n, 0.0f, 0.9f);
         if (const Json* i = op->get("invert_camera_y"); i && i->type == Json::Bool) m.invert_camera_y = i->b;
     }
-    for (int& k : m.keys[kMinus])
-        if (k == kVK_Tab) k = kNoKey;
+    if (m.keys[kMinus][0] == kNoKey && m.keys[kMinus][1] == kNoKey)
+        m.keys[kMinus][0] = kVK_Tab;
     if (m.keys[kB][0] == kNoKey && m.keys[kB][1] == kNoKey)
         m.keys[kB][0] = kVK_ANSI_J;
     if (m.keys[kB][1] == kNoKey && m.keys[kB][0] != kVK_Escape)

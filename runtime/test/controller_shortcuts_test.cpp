@@ -34,7 +34,7 @@ int main() {
     keys[kVK_Return] = true;
     check(!keyboard_start_select(m, keys), "start key only");
     keys[kVK_Tab] = true;
-    check(!keyboard_start_select(m, keys), "tab is not bubble");
+    check(keyboard_start_select(m, keys), "return+tab is start+select");
 
     float pad[input_map::kPadCount] = {};
     check(!controller_start_select(m, pad), "default pads idle");

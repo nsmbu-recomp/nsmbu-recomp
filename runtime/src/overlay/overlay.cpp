@@ -2350,8 +2350,12 @@ void apply_capture() {
             else s.recenter_key = -1;
             save_gyro(s);
         } else {
-            if (colm == kColPad) m.pad[a] = kPadNone;
-            else m.keys[a][colm == kColAny ? 0 : colm] = kNoKey;
+            if (colm == kColPad) {
+                m.pad[a] = kPadNone;
+            } else {
+                const int slot = colm == kColAny ? 0 : colm;
+                m.keys[a][slot] = kNoKey;
+            }
             input_map::set_player(U.cap_player, m);
         }
         done = true;
@@ -2365,7 +2369,8 @@ void apply_capture() {
             done = true;
             commit = true;
         } else {
-            m.keys[a][colm == kColAny ? 0 : colm] = code;
+            const int slot = colm == kColAny ? 0 : colm;
+            m.keys[a][slot] = code;
             input_map::set_player(U.cap_player, m);
             done = true;
             commit = true;
@@ -2411,7 +2416,7 @@ struct ControlRow {
 };
 struct ControlGroup {
     const char* title;
-    ControlRow rows[8];
+    ControlRow rows[12];
     int count;
 };
 
@@ -2454,8 +2459,11 @@ void clear_slot(int action, int col) {
         return;
     }
     input_map::Mapping m = input_map::player(U.control_player);
-    if (col == kColPad) m.pad[action] = input_map::kPadNone;
-    else m.keys[action][col] = input_map::kNoKey;
+    if (col == kColPad) {
+        m.pad[action] = input_map::kPadNone;
+    } else {
+        m.keys[action][col] = input_map::kNoKey;
+    }
     input_map::set_player(U.control_player, m);
 }
 
@@ -2625,9 +2633,19 @@ void controls_list(input_map::Mapping& m, bool keys) {
     using input_map::kA;
     using input_map::kB;
     using input_map::kX;
+    using input_map::kY;
     using input_map::kL;
+    using input_map::kR;
+    using input_map::kZL;
+    using input_map::kZR;
     using input_map::kPlus;
+    using input_map::kMinus;
     using input_map::kHome;
+    using input_map::kDUp;
+    using input_map::kDDown;
+    using input_map::kDLeft;
+    using input_map::kDRight;
+    using input_map::kStickLClick;
     using input_map::kStickRClick;
     using input_map::kLUp;
     using input_map::kLDown;
@@ -2638,23 +2656,39 @@ void controls_list(input_map::Mapping& m, bool keys) {
     using input_map::kRLeft;
     using input_map::kRRight;
     using input_map::kScreenshot;
+    const char* spin_tip =
+        "Spin jump. On a Wii Remote, a shoulder button shakes the remote to spin.";
     const ControlGroup groups[] = {
         {"Movement",
-         {          {"Climb", {kLUp}, 1},
+         {{"Climb", {kLUp}, 1},
           {"Walk left", {kLLeft}, 1},
           {"Walk right", {kLRight}, 1},
           {"Crouch", {kLDown}, 1}},
          4},
-        {"Actions",
-         {{"Jump", {kA}, 1, "In a menu, this button accepts."},
-          {"Back", {kB}, 1, "In a menu, this button goes back. In a level, it still jumps."},
-          {"Run", {kX}, 1, "The other run button still runs."},
-          {"Spin", {kL}, 1, "The other shoulder buttons still spin."}},
+        {"D-pad",
+         {{"Climb (D-pad)", {kDUp}, 1, "The D-pad also moves the highlight in menus."},
+          {"Walk left (D-pad)", {kDLeft}, 1, "The D-pad also moves the highlight in menus."},
+          {"Walk right (D-pad)", {kDRight}, 1, "The D-pad also moves the highlight in menus."},
+          {"Crouch (D-pad)", {kDDown}, 1, "The D-pad also moves the highlight in menus."}},
          4},
-        {"Misc",
-         {{"Pause", {kPlus}, 1},
-          {"Settings", {kHome}, 1},
-          {"Settings", {kStickRClick}, 1},
+        {"Actions",
+         {{"Jump", {kA}, 1, "In a menu, this button accepts. On a Wii Remote, this is button 2."},
+          {"Back", {kB}, 1, "In a menu, this button goes back. In a level, it still jumps. On a Wii Remote, menu Back is button 1."},
+          {"Run", {kX}, 1, "Dash. On a Wii Remote, this is button 1."},
+          {"Second run", {kY}, 1, "The second dash button. On a Wii Remote, this is button 1."},
+          {"Spin (L)", {kL}, 1, "Spin jump. On the world map, L also opens Map View. On a Wii Remote, a shoulder button shakes the remote to spin."},
+          {"Spin (R)", {kR}, 1, spin_tip},
+          {"Spin (ZL)", {kZL}, 1, spin_tip},
+          {"Spin (ZR)", {kZR}, 1, spin_tip}},
+         8},
+        {"Items and pause",
+         {{"Bubble, zoom out", {kMinus}, 1, "Uses the stored item. On the world map, zooms out. On the GamePad, also switches Off-TV Play."},
+          {"Pause", {kPlus}, 1}},
+         2},
+        {"App",
+         {{"Settings", {kHome}, 1},
+          {"Settings (right stick)", {kStickRClick}, 1},
+          {"Click left stick", {kStickLClick}, 1, "Sent to the game as the left stick click."},
           {"Screenshot", {kScreenshot}, 1}},
          4},
         {"Gyro Emulation",
@@ -2676,7 +2710,7 @@ void controls_list(input_map::Mapping& m, bool keys) {
         heading(group.title);
         const int columns = keys ? 4 : 2;
         if (!ImGui::BeginTable(group.title, columns, ImGuiTableFlags_SizingStretchSame)) continue;
-        ImGui::TableSetupColumn("action", ImGuiTableColumnFlags_WidthFixed, 150.0f);
+        ImGui::TableSetupColumn("action", ImGuiTableColumnFlags_WidthFixed, 200.0f);
         if (keys) {
             ImGui::TableSetupColumn("key", ImGuiTableColumnFlags_WidthStretch);
             ImGui::TableSetupColumn("key2", ImGuiTableColumnFlags_WidthStretch);
@@ -2764,10 +2798,11 @@ void analog_view(int player, float deadzone) {
     ImGui::SameLine(0.0f, gap);
     stick_view("Right", raw[kPadRSRight] - raw[kPadRSLeft], raw[kPadRSDown] - raw[kPadRSUp], deadzone, size);
     ImGui::SameLine(0.0f, gap * 2.0f);
-    trigger_view("L", raw[kPadLT], size + ImGui::GetTextLineHeight());
+    trigger_view(input_map::pad_short_label(kPadLT), raw[kPadLT], size + ImGui::GetTextLineHeight());
     ImGui::SameLine(0.0f, gap);
-    trigger_view("R", raw[kPadRT], size + ImGui::GetTextLineHeight());
-    help("The ring on each stick is the dead zone. The dot lights up once the stick moves past it. L and R are the triggers.");
+    trigger_view(input_map::pad_short_label(kPadRT), raw[kPadRT], size + ImGui::GetTextLineHeight());
+    help("The ring on each stick is the dead zone. The dot lights up once the stick moves past it. "
+         "The bars are the triggers.");
 }
 
 void tab_controls() {
@@ -2838,6 +2873,22 @@ void tab_controls() {
 
     const bool keys = p == 0;
 
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Button names");
+    const input_map::PadPrompt prompt = input_map::pad_prompt();
+    for (const input_map::PadPrompt choice : {input_map::PadPrompt::kXbox, input_map::PadPrompt::kPlayStation}) {
+#ifdef __ANDROID__
+        flow::next(flow::check(input_map::pad_prompt_label(choice)));
+#else
+        ImGui::SameLine();
+#endif
+        if (radio(input_map::pad_prompt_label(choice), prompt == choice)) {
+            input_map::set_pad_prompt(choice);
+            hostui::post([choice] { hostui::set("padPrompt", input_map::pad_prompt_id(choice)); });
+        }
+    }
+    help("Xbox shows A, B, LB, and Start. PlayStation shows Cross, Circle, L1, and Options.");
+
     std::string status;
     ImVec4 sc(0.70f, 0.78f, 0.84f, 1.0f);
     if (!U.cap_note.empty() && U.cap_action < 0) {
@@ -2854,16 +2905,23 @@ void tab_controls() {
             status = std::to_string(conflicts) + " input(s) are bound to more than one action (orange).";
         }
     }
+    note("These rows drive the GamePad, the Wii U Pro Controller, and the Wii Remote. "
+         "On a Wii Remote, Jump is button 2, Run and menu Back are button 1, and Spin shakes the remote.");
     controls_list(m, keys);
     if (!status.empty()) {
         ImGui::PushStyleColor(ImGuiCol_Text, sc);
         ImGui::TextUnformatted(status.c_str());
         ImGui::PopStyleColor();
     }
-    if (U.gamepad_navigation.controller_active())
-        ImGui::TextUnformatted("South rebind    West clear    North reset    East closes an open list");
-    else
+    if (U.gamepad_navigation.controller_active()) {
+        char nav[128];
+        std::snprintf(nav, sizeof nav, "%s rebind    %s clear    %s reset    %s closes an open list",
+                      input_map::pad_short_label(input_map::kPadA), input_map::pad_short_label(input_map::kPadX),
+                      input_map::pad_short_label(input_map::kPadY), input_map::pad_short_label(input_map::kPadB));
+        ImGui::TextUnformatted(nav);
+    } else {
         ImGui::TextUnformatted("Enter or click rebinds. Delete or right-click clears. Esc closes an open list.");
+    }
     float dz = m.deadzone * 100.0f;
 #ifdef __ANDROID__
     const float gap = 24.0f;
@@ -3016,8 +3074,17 @@ void rebind_popup() {
     ImGui::Text("Rebinding: %s", input_map::action_label(U.cap_action));
     ImGui::TextUnformatted(U.cap_col == kColPad ? "Press a controller button, or move a stick most of the way."
                                                : "Press a key.");
-    ImGui::TextUnformatted("Hold Start for 1.5 seconds to cancel, or press Esc.");
-    if (U.cap_menu_hold >= 0) ImGui::TextUnformatted("Holding Start...");
+    {
+        char cancel[96];
+        std::snprintf(cancel, sizeof cancel, "Hold %s for 1.5 seconds to cancel, or press Esc.",
+                      input_map::pad_short_label(input_map::kPadMenu));
+        ImGui::TextUnformatted(cancel);
+    }
+    if (U.cap_menu_hold >= 0) {
+        char holding[48];
+        std::snprintf(holding, sizeof holding, "Holding %s...", input_map::pad_short_label(input_map::kPadMenu));
+        ImGui::TextUnformatted(holding);
+    }
     if (!U.cap_note.empty()) {
         ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.62f, 0.20f, 1.0f));
         ImGui::TextUnformatted(U.cap_note.c_str());
@@ -4050,6 +4117,7 @@ ImDrawData* frame(float pw, float ph, void (*renderer_init)()) {
         settings::apply_saved("noclip");
 
         if (!rumble::env_override() && hostui::get("rumble", v)) rumble::set_enabled(v != "0");
+        if (hostui::get("padPrompt", v)) input_map::set_pad_prompt(input_map::pad_prompt_from_id(v.c_str()));
 #ifdef __ANDROID__
         if (hostui::get("touchButtons", v) && !v.empty()) touch_buttons::mode = std::clamp(atoi(v.c_str()), 0, 2);
         if (hostui::get("touchControls", v)) touch_buttons::controls = v != "0";

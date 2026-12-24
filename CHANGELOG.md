@@ -10,8 +10,27 @@ Each update opens with a short summary, then New, Changed, and Fixed.
 ## [Unreleased]
 
 The game shows a picture on GPUs that use classic render passes (#147).
+Settings → Controls lists every game button with a gameplay name, and the same rows drive the GamePad, the Pro Controller, and the Wii Remote.
+Settings → Controls can show Xbox or PlayStation button names.
+Tab uses the stored item and zooms the world map out.
+
+### New
+
+- **Xbox and PlayStation button names.**
+  **Settings → Controls** has **Button names**.
+  **Xbox** shows names such as **A**, **LB**, and **Start**.
+  **PlayStation** shows names such as **Cross**, **L1**, and **Options**.
+  The choice is saved.
+  Controller rows, the trigger view, and the rebind prompt use the names you pick.
 
 ### Changed
+
+- **Controls lists every button.**
+  **Settings → Controls** now has a row for both **Run** buttons, each **Spin** shoulder, the D-pad, **Bubble, zoom out**, and **Click left stick**.
+  Each row has its own key and controller bind.
+  Changing **Spin** no longer copies that bind onto the other shoulders.
+  An overlap still binds, and the rows turn orange.
+  The same list works when the game uses the GamePad, a Wii U Pro Controller, or a Wii Remote.
 
 - **`nsmbu.log` is quieter during normal play.**
   The repeating GX2 frame-pace and slow-frame lines, and interpolation lines such as logic steps per second, print only when Settings → Debug → Logs → Performance is on.
@@ -26,6 +45,19 @@ The game shows a picture on GPUs that use classic render passes (#147).
 - **Black screen on some older GPUs (#147).**
   On a GPU whose driver has no dynamic rendering, the game opened to a black window.
   The picture now appears on those GPUs.
+
+- **Bubble, zoom out on Tab.**
+  **Settings → Controls** showed **Bubble, zoom out** with no keyboard key.
+  **Tab** now uses the stored item, zooms the world map out, and on the GamePad switches Off-TV Play.
+  A saved control file with no Bubble key gets **Tab**.
+  A saved Bubble key stays as you set it.
+
+- **Run on RT / R2 after Spin moves.**
+  **Settings → Controls** turned the **Run** row orange after **Run** was set to **RT**, even when **Spin** was on another button.
+  **Spin (ZR)** stayed on **RT** in the background.
+  That shoulder now has its own row, so **Run** on **RT** is clear once **Spin (ZR)** moves.
+  Two actions can still share a button or key.
+  The rows turn orange, and both binds stay.
 
 ## [0.17.0] - 2026-12-23
 
@@ -129,7 +161,7 @@ Course entry and save-state thumbnails hitch less, scaled desktop windows stay s
   From a Settings tab, the D-pad could not move onto the close button.
   Up from a tab, or Right from the last tab, now highlights close.
   Down or Left from close returns to the active tab instead of jumping into the page.
-  A or South then closes Settings.
+  A then closes Settings.
 
 - **Soft cloud hatch above 720p (#69).**
   At 1440p and 4K, soft course clouds showed a diamond hatch that was absent at 720p.

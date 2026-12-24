@@ -81,6 +81,8 @@ int main() {
     assert(remote_buttons(input::kR) == 0);
     assert(remote_buttons(input::kZL) == 0);
     assert(remote_buttons(input::kZR) == 0);
+    assert(remote_buttons(input::kStickL) == 0);
+    assert(remote_buttons(input::kStickR) == 0);
 
     assert(!remote_spin_button(0));
     assert(!remote_spin_button(input::kA));

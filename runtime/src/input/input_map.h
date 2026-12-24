@@ -36,6 +36,13 @@ const char* pad_id(int p);
 const char* pad_label(int p);
 int pad_from_id(const std::string& id);
 
+enum class PadPrompt { kXbox, kPlayStation };
+PadPrompt pad_prompt();
+void set_pad_prompt(PadPrompt p);
+const char* pad_prompt_id(PadPrompt p);
+const char* pad_prompt_label(PadPrompt p);
+PadPrompt pad_prompt_from_id(const char* id);
+
 constexpr int kNoKey = -1;
 constexpr int kKeysPerAction = 2;
 constexpr int kPlayers = input::kMaxPlayers;

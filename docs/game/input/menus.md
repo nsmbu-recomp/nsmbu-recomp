@@ -87,6 +87,9 @@ nsmbu.overlay_click("Fire")
 Most Controls, Graphics, and Debug rows change every release.
 Do not hardcode long control lists in scripts unless you pin a port version.
 
+**Settings → Controls** has **Button names**.
+Click **Xbox** or **PlayStation** to change the controller names on that page.
+
 Pattern:
 
 ```python

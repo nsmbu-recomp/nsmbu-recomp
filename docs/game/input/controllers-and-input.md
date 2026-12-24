@@ -17,7 +17,7 @@ You can also pass a hex bitmask.
 | `X`, `Y` | alternate face buttons |
 | `L`, `R`, `ZL`, `ZR` | shoulders |
 | `Plus` | **pause** in course |
-| `Minus` | — |
+| `Minus` | bubble, map zoom out |
 | `Home` | — |
 | `Up`, `Down`, `Left`, `Right` | D-pad |
 
@@ -75,6 +75,14 @@ Pause **Change Controller** follows the same game choice.
 
 Scripting defaults on Linux use keyboard as the GamePad player in **1 Player**.
 The TV window does not need focus for `press` / `stick` injection.
+
+## Settings button names
+
+**Settings → Controls** has **Button names**.
+**Xbox** shows names such as **A**, **LB**, and **Start**.
+**PlayStation** shows names such as **Cross**, **L1**, and **Options**.
+The choice is saved in `settings.ini` as `padPrompt`.
+`nsmbu.press` still uses the gameplay names in the table above.
 
 ## Map View shoulder button
 
