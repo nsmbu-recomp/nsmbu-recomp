@@ -20,7 +20,17 @@ A catalog file path is relative to `tools/scripting/`.
 A basename that matches one listed file is enough.
 `script list` names those catalog files.
 A scratch file uses an absolute path, or a path that exists from the current directory.
-Which files belong in `tools/scripting/` is in the `scripting` skill.
+
+## Catalog
+
+`tools/scripting/` holds golden repros and e2e checks.
+Reuse a catalog file that already covers the check.
+Add a new file there only for a lasting repro or e2e check.
+Keep that folder as clean examples.
+Put a one-off, debug, or variation script in a scratch file outside that folder.
+Name a catalog file for the check.
+Leave a catalog file in that folder when the run finishes.
+Search `docs/game/script/script-checks.md` before you add a catalog file.
 
 `script run FILE` runs a catalog file on this session.
 Prefer `py` when the file calls the bound `nsmbu` API.
@@ -37,5 +47,5 @@ print(nsmbu.name())
 `nsmbu.name()` is the bound session name.
 Extra words after the file go to `sys.argv`.
 
-The Python call list, fly path, teleport, and overlay helpers are in the `scripting` skill.
+The Python call list, fly path, teleport, and overlay helpers are in `python.md`.
 Named waits from the shell are in `waits.md`.
