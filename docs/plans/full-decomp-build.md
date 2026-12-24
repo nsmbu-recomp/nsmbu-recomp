@@ -6,7 +6,7 @@ This page is the plan to compile and hook as much of that tree as the host build
 
 Current behavior is in [Decompile one function](../developer/decomp.md).
 The glue block format is in [tools/verify/README.md](../../tools/verify/README.md).
-The build procedure is the `decompile` skill's decomp build reference.
+The build procedure is in [Decompile one function](../developer/decomp.md).
 
 ## What "as much as possible" means
 
@@ -38,7 +38,7 @@ Functions the port replaces stay recompiled.
 That is the rule for `decomp/lib` and for any NSMBU function that already has a port hook.
 
 The Wind Waker port's own `ld -r` pass and its guest stack-frame rebuild stay out until one NSMBU function shows it needs them.
-The `decompile` skill's decomp build reference already says to name that function first.
+Name that function before you add Wind Waker's unit isolation or its guest stack-frame rebuild.
 Unit isolation for verify is the Wind Waker harness.
 It is not the same step as `ld -r` on the final link.
 

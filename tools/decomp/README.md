@@ -12,13 +12,21 @@ Several are adapted from [ZeldaWWHDRecomp/decomp/tools](https://github.com/Zelda
 | `inline_vendor_libs.py` | Replace nested gitlinks under `decomp/lib` with plain trees |
 | `test_sync_upstream.py` | Catalog test for `sources.toml` |
 
-User-requested workflow: `.cursor/skills/decompile/references/decomp-sync.md`.
+Run a user-requested pull only.
+Default is `--preset port`: `include/` and every `lib/*` tree from the nsmbu Clang forks, plus Abood ninTexUtils.
+Add `game` only when you want `src/` and `include/` from `nsmbu/decomp` or `aboood40091/red-pro2`.
 
 ```bash
+git submodule update --init decomp
+git -C decomp checkout master
+git -C decomp pull --ff-only
 python3 tools/decomp/sync_upstream.py --dry-run --preset port
 python3 tools/decomp/sync_upstream.py --preset port
 python3 tools/decomp/test_sync_upstream.py
 ```
+
+Leave the diff uncommitted for human review.
+When `decomp/lib/*` are gitlinks again, run `python3 tools/decomp/inline_vendor_libs.py`.
 
 ## Build inventory
 
@@ -61,7 +69,7 @@ The sketch is not a decompiled body.
 ## Verify harness
 
 Differential checks live under `tools/verify/`.
-See [tools/verify/README.md](../verify/README.md) and `.cursor/skills/decompile/references/decomp-build.md`.
+See [tools/verify/README.md](../verify/README.md) and [Decompile one function](../../docs/developer/decomp.md).
 
 Opted-in sources go through `tools/verify/autoglue.py` before verify and the decomp build compile them.
 The glue block format is in [tools/verify/README.md](../verify/README.md).

@@ -11,7 +11,7 @@ For a normal versioned release (`vX.Y.Z`), launch the **`release`** subagent wit
 Pass the version and `post_issues` only when the user approved issue comments or asked to reply and close issues.
 Otherwise follow this skill in the parent only for prepare or review, or when the subagent is unavailable.
 Read the request and the checkout, then do the first heading whose done condition is still false.
-When you read a GitHub issue, use `gh issue view` the way the `issues-triage` skill does.
+When you read a GitHub issue, use `gh issue view` the way the `issues` skill does.
 Stop before Push when the user asked to prepare or review and the version block is still uncommitted.
 Continue through Tag when the user asked to publish or tag.
 
@@ -69,7 +69,7 @@ Each issue number in `## [X.Y.Z]` gets `fixed in dev` when that label is missing
 Leave the issue open.
 `gh issue edit <n> --add-label "fixed in dev"`
 When the issue already has the label, leave it.
-When an issue gets the label here and has no fixed-in-dev comment yet, read the **fixed-in-dev** comment reference in the `issues-triage` skill, show the full comment, wait for approval, then post.
+When an issue gets the label here and has no fixed-in-dev comment yet, read the **fixed-in-dev** comment reference in the `issues` skill, show the full comment, wait for approval, then post.
 After `vX.Y.Z` is pushed to `origin`, skip the fixed-on-main comment.
 Wait for `gh release view vX.Y.Z` with `isDraft` false, then use the **Issues** heading.
 Done when each cited issue shows the label and any needed fixed-in-dev comment on `gh issue view`, the block names no issues, or the GitHub Release `vX.Y.Z` already exists and is not a draft.

@@ -19,7 +19,9 @@ Update `decomp/docs/port-added-functions.md` when the symbol is port-added.
 Commit inside `decomp` and bump the parent gitlink only when the user asks.
 
 Edit only this function's header and source.
-Use the `decompile` skill's `references/decomp-tools.md` when you need an assert index or an RPX xref.
+For an assert index, run `python3 tools/decomp/decomp_index.py decomp`.
+For an RPX xref, run `python3 tools/decomp/xref.py`.
+More analysis commands are in `tools/decomp/README.md`.
 
 1. Resolve the address, the symbol, the parameters, and the mode.
    An address is `0x` plus eight hex digits.
@@ -69,7 +71,23 @@ Use the `decompile` skill's `references/decomp-tools.md` when you need an assert
    A line that ends in `ok` means the return value, the changed bytes, and the calls match.
    Fix the body and run the command again when that line names a difference.
    When `tools/decomp_build/drop.txt` names this source, that `ok` line is the proof.
-   When it does not, follow the `decompile` skill's `references/decomp-build.md` with `NSMBU_DECOMP_FUNCS` set to this address.
+   When it does not, prove the body in the decomp build as well.
+   Refresh the list, translate the USA game, and build:
+
+   ```bash
+   python3 tools/decomp_build/gen.py --out build/gen-decomp --drop tools/decomp_build/drop.txt
+   python3 recomp/recomp.py game/usa-1.3.0/code/red-pro2.rpx build/gen-decomp --decomp-hooks build/gen-decomp/decomp_hooks.txt
+   python3 tools/build/build.py --dir build/decomp-debug -- -DNSMBU_DECOMP=ON -DGEN_DIR=$PWD/build/gen-decomp
+   ```
+
+   Then compare the normal build and the decomp build:
+
+   ```bash
+   python3 tools/run/decomp_compare.py --funcs ADDR --exit-frame 600
+   ```
+
+   `ADDR` has no `0x`.
+   That command boots both binaries hidden and prints the first status difference.
    When the traces differ, name the first step that differs, fix the body, and run this step again.
    Done when the harness line ends in `ok`, and the two boots match when `drop.txt` omits this source.
    When the unit does not compile, or the command dies before a score line, name that result and stop.

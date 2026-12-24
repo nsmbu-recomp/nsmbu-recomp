@@ -4,12 +4,15 @@ The decompile agent is the only writer of `decomp`.
 `decomp` holds only game decomp C++ as it would read on the Wii U side: no port `#if`, no harness includes, and no `NSMBU_*` compile switches.
 Verify and the decomp build supply glue from `tools/verify/` and `tools/decomp_build/` (forced `host_prefix.h`, header overrides on the include path, and harness import mocks).
 `decomp::be32` / `decomp::call` and the other guest helpers are a last resort when readable C++ cannot pass verify yet; see `decomp/AGENTS.md`.
-Pull upstream headers and vendored libraries on a user request with `tools/decomp/sync_upstream.py` (the `decompile` skill's sync reference).
-Inventory, xref, and verify commands are in the `decompile` skill's tools reference (`.cursor/skills/decompile/references/decomp-tools.md`) and [tools/decomp/README.md](../../tools/decomp/README.md).
+Pull upstream headers and vendored libraries on a user request with `tools/decomp/sync_upstream.py`.
+The sync commands are in [tools/decomp/README.md](../../tools/decomp/README.md).
+Inventory, xref, and verify commands are in that same README.
 One run writes one function.
-The parent follows [`.cursor/skills/decompile/SKILL.md`](../../.cursor/skills/decompile/SKILL.md) and launches one **`decompile`** subagent through Task (`subagent_type` `decompile`).
+Launch one **`decompile`** subagent through Task (`subagent_type` `decompile`).
 Pass `model` on that call.
-Start on composer; swap to grok only after composer fails twice on that entry or one attempt runs longer than 10 minutes (see the decompile skill).
+Start on composer.
+Swap to grok only after composer fails twice on that entry, or one attempt runs longer than 10 minutes.
+Run one subagent at a time.
 Modes are **sketch** (pseudocode stub, default while exploring), **declare**, and **decompile** (verified C++).
 The disassembler is [`tools/rpx/ppcdis.py`](../../tools/rpx/ppcdis.py).
 Run `python3 tools/rpx/ppcdis.py ADDR [COUNT] [RPX]`.
@@ -66,7 +69,16 @@ Configure it with `-DNSMBU_DECOMP=ON` and `-DGEN_DIR` pointed at `build/gen-deco
 The normal build stays the default.
 The normal link omits `decomp`.
 The decomp build stays USA 1.3.0 only, the same rule as `--decomp-hooks` in `recomp/recomp.py`.
-The procedure is the `decompile` skill's decomp build reference (`.cursor/skills/decompile/references/decomp-build.md`).
+Build it with:
+
+```bash
+python3 tools/decomp_build/gen.py --out build/gen-decomp --drop tools/decomp_build/drop.txt
+python3 recomp/recomp.py game/usa-1.3.0/code/red-pro2.rpx build/gen-decomp --decomp-hooks build/gen-decomp/decomp_hooks.txt
+python3 tools/build/build.py --dir build/decomp-debug -- -DNSMBU_DECOMP=ON -DGEN_DIR=$PWD/build/gen-decomp
+```
+
+The binary is `build/decomp-debug/nsmbu`.
+Compare the two builds with `python3 tools/run/decomp_compare.py --funcs ADDR --exit-frame 600`.
 `NSMBU_DECOMP=all` turns on every slot that survived the filter.
 `NSMBU_DECOMP=none` runs the recompiled body for every listed function.
 `NSMBU_DECOMP_FUNCS` is a comma-separated address list, and only those functions stay on.

@@ -10,10 +10,7 @@ The full comment is that callout, one blank line, and the body.
 ```
 
 Replace `<model>` with the verified model name.
-Show the full comment and wait for approval, as `AGENTS.md` requires, before every post.
-A step 6 comment uses the fixed-in-dev template instead.
-A published-release close follows the release skill.
-Player text follows simplified technical English: short active sentences, American spelling.
+A published-release close and a fixed-in-dev comment use their own templates.
 Each body names what arrived, then gives the one next action.
 Fill each `<...>` slot and delete the lines that do not apply.
 
@@ -21,7 +18,6 @@ Fill each `<...>` slot and delete the lines that do not apply.
 
 Use when the reporter attached a run log that GitHub renamed, such as `nsmbu (1).log` or `nsmbu.1.log`, and the thread still asks for `nsmbu.log`.
 Use it also when the reporter says the file they sent is all they have.
-Step 4 counts the renamed copy as the named file.
 Ask only for what the log still lacks.
 
 ```md
@@ -34,7 +30,6 @@ GitHub saved it as `nsmbu (1).log`, and that is the run log I need.
 ## The reporter sends screenshots
 
 Use when pictures arrive in place of logs, or the thread asks for logs more than once without a new file.
-This replaces a reply that only says to send logs.
 
 ```md
 Thanks for the screenshots. They show the glitch well.
@@ -53,7 +48,7 @@ On a desktop install, ask for `nsmbu.log` from the logs folder instead of **Shar
 ## The reporter's reply is unclear
 
 Use when a follow-up comment is in another language, or its English is too short to act on.
-Translate the comment first, as in step 2.
+Translate the comment first.
 Write down what it asks before you answer.
 Say how you read it, so the reporter can correct you.
 
@@ -84,7 +79,6 @@ It asks for a **Share log** from the device that shows the problem.
 
 Use when the reporter names a problem the issue did not describe.
 Keep this issue on the first symptom.
-One issue per symptom keeps each fix trackable.
 
 ```md
 Thanks for the new screenshots. I keep this issue on the background glitch after a pipe exit.
@@ -97,7 +91,6 @@ Then I can fix both problems one at a time.
 ## The issue reopened after a release fix
 
 Use when the issue reopened and the newest comment reports a failure on the release that fixed the first one.
-Step 5 treats that comment as a new report.
 Ask for a fresh log of the new failure and leave the issue open.
 
 ```md
@@ -109,7 +102,7 @@ The issue stays open for this failure.
 
 ## The log does not show the cause
 
-Use when a log is on file but the box for this problem is off (step 9).
+Use when a log is on file but the box for this problem is off.
 Name the box and give the path to it: Settings, then the **Debug** tab, then **Logs**.
 
 ```md

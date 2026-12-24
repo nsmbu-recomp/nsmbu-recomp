@@ -98,7 +98,7 @@ Also see [intro-skip.md](../modding/intro-skip.md#save-and-file-loading-re) for 
 
 ## Sketch (not verified)
 
-Replace these with real C++ under `/decompile` when you want verified bodies.
+Replace these with real C++ through the `decompile` agent when you want verified bodies.
 
 ### `startWritePersonalSavedata` (`0x029D8394`)
 
