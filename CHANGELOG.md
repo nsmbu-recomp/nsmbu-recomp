@@ -9,6 +9,8 @@ Each update opens with a short summary, then New, Changed, and Fixed.
 
 ## [Unreleased]
 
+The game shows a picture on GPUs that use classic render passes (#147).
+
 ### Changed
 
 - **`nsmbu.log` is quieter during normal play.**
@@ -18,6 +20,12 @@ Each update opens with a short summary, then New, Changed, and Fixed.
   The checkbox is off by default.
   Off waits for each shader so the picture stays complete.
   Fast can skip a draw for a moment while its shader compiles, for smoother frame pacing in new places.
+
+### Fixed
+
+- **Black screen on some older GPUs (#147).**
+  On a GPU whose driver has no dynamic rendering, the game opened to a black window.
+  The picture now appears on those GPUs.
 
 ## [0.17.0] - 2026-12-23
 
