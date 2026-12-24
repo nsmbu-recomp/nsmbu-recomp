@@ -11,6 +11,7 @@
 #endif
 
 #include <algorithm>
+#include <initializer_list>
 #include <map>
 #include <cstdarg>
 #include <functional>
@@ -2520,16 +2521,29 @@ void save_gyro(motion::Settings s) {
     });
 }
 
+float field_label_width(std::initializer_list<const char*> labels) {
+    float width = 0.0f;
+    for (const char* label : labels) width = std::max(width, ImGui::CalcTextSize(label).x);
+    return width + ImGui::GetStyle().ItemSpacing.x * 2.0f;
+}
+
+void field_label(const char* label, float col) {
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted(label);
+    ImGui::SameLine(col);
+}
+
 void gyro_section() {
     motion::Settings g = motion::settings();
     const bool locked = motion::env_override();
+    heading("Gyro");
     note("Motion turns a virtual GamePad for tilt platforms and the in-game gyro camera. "
          "The game's own gyro switch still decides whether it uses that motion, and it ignores motion while the right stick is held.");
-    heading("Source");
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Source");
+    help("Off leaves the GamePad still. Controller gyro reads a pad SDL can see. Cemuhook reads a DSU server. Mouse is for Steam Input gyro-to-mouse.");
     for (int i = 0; i < motion::kSourceCount; i++) {
-#ifdef __ANDROID__
         flow::next(flow::check(motion::source_label(i)));
-#endif
         if (radio(motion::source_label(i), g.source == i, !locked)) {
             g.source = i;
             save_gyro(g);
@@ -2538,15 +2552,14 @@ void gyro_section() {
     if (locked && env::GYRO()) note("NSMBU_GYRO=%s overrides the saved source for this start.", env::GYRO());
     if (g.source == motion::kOff && motion::gyro_controllers() > 0)
         note("A controller with a gyro is connected. Choose Controller gyro to use it.");
+    note("%s", motion::status().c_str());
+    if (ov_button("Recalibrate now")) motion::recalibrate();
+    help("If the view drifts while the controller rests, recalibrate and set it down for a second.");
     if (g.source == motion::kController || g.source == motion::kCemuhook) {
         ImGui::AlignTextToFramePadding();
         ImGui::TextUnformatted("Turn left/right by");
         for (int a = 0; a < motion::kAxisModeCount; a++) {
-#ifdef __ANDROID__
             flow::next(flow::check(motion::axis_label(a)));
-#else
-            ImGui::SameLine();
-#endif
             if (radio(motion::axis_label(a), g.tuning.axis == a)) {
                 g.tuning.axis = a;
                 save_gyro(g);
@@ -2557,8 +2570,16 @@ void gyro_section() {
              "Tilting the top up or down always looks up or down.");
     }
     const float lo = motion::Tuning::kMinSensitivity, hi = motion::Tuning::kMaxSensitivity;
-    ImGui::SetNextItemWidth(220);
-    if (ImGui::SliderFloat("Sensitivity left/right", &g.tuning.sensitivity_x, lo, hi, "%.2fx", ImGuiSliderFlags_Logarithmic))
+    float label_w = field_label_width({"Sensitivity left/right", "Sensitivity up/down"});
+    if (g.source == motion::kMouse)
+        label_w = std::max(label_w, field_label_width({"Mouse degrees per point"}));
+    if (g.source == motion::kCemuhook)
+        label_w = std::max(label_w, field_label_width({"Server", "Port", "Controller slot"}));
+    const float col = ImGui::GetCursorPosX() + label_w;
+    const float slider_w = 220.0f;
+    field_label("Sensitivity left/right", col);
+    ImGui::SetNextItemWidth(slider_w);
+    if (ImGui::SliderFloat("##gyro-sens-x", &g.tuning.sensitivity_x, lo, hi, "%.2fx", ImGuiSliderFlags_Logarithmic))
         save_gyro(g);
     track_item("Sensitivity left/right");
     bool inv = g.tuning.invert_x;
@@ -2571,8 +2592,9 @@ void gyro_section() {
         g.tuning.invert_x = inv;
         save_gyro(g);
     }
-    ImGui::SetNextItemWidth(220);
-    if (ImGui::SliderFloat("Sensitivity up/down", &g.tuning.sensitivity_y, lo, hi, "%.2fx", ImGuiSliderFlags_Logarithmic))
+    field_label("Sensitivity up/down", col);
+    ImGui::SetNextItemWidth(slider_w);
+    if (ImGui::SliderFloat("##gyro-sens-y", &g.tuning.sensitivity_y, lo, hi, "%.2fx", ImGuiSliderFlags_Logarithmic))
         save_gyro(g);
     track_item("Sensitivity up/down");
     inv = g.tuning.invert_y;
@@ -2587,8 +2609,9 @@ void gyro_section() {
     }
     help("1.0 turns as far as a real GamePad turned by the same angle. 0.5 lets the view follow the controller about one to one.");
     if (g.source == motion::kMouse) {
-        ImGui::SetNextItemWidth(220);
-        if (ImGui::SliderFloat("Mouse degrees per point", &g.mouse_degrees, 0.01f, 1.0f, "%.3f", ImGuiSliderFlags_Logarithmic))
+        field_label("Mouse degrees per point", col);
+        ImGui::SetNextItemWidth(slider_w);
+        if (ImGui::SliderFloat("##gyro-mouse", &g.mouse_degrees, 0.01f, 1.0f, "%.3f", ImGuiSliderFlags_Logarithmic))
             save_gyro(g);
         track_item("Mouse degrees per point");
         help("How far one point of mouse movement turns the GamePad, before the sensitivity above. "
@@ -2603,30 +2626,32 @@ void gyro_section() {
             port = g.dsu_port;
             ready = true;
         }
-        ImGui::SetNextItemWidth(220);
-        if (ImGui::InputText("Server", host, sizeof host, ImGuiInputTextFlags_EnterReturnsTrue) ||
+        field_label("Server", col);
+        ImGui::SetNextItemWidth(slider_w);
+        if (ImGui::InputText("##gyro-dsu-host", host, sizeof host, ImGuiInputTextFlags_EnterReturnsTrue) ||
             ImGui::IsItemDeactivatedAfterEdit()) {
             g.dsu_host = host[0] ? host : "127.0.0.1";
             save_gyro(g);
         }
+        track_item("Server");
+        field_label("Port", col);
         ImGui::SetNextItemWidth(120);
-        const bool port_enter = ImGui::InputInt("Port", &port, 0, 0, ImGuiInputTextFlags_EnterReturnsTrue);
+        const bool port_enter = ImGui::InputInt("##gyro-dsu-port", &port, 0, 0, ImGuiInputTextFlags_EnterReturnsTrue);
         if ((port_enter || ImGui::IsItemDeactivatedAfterEdit()) && port >= 1 && port <= 65535) {
             g.dsu_port = port;
             save_gyro(g);
         }
+        track_item("Port");
         int slot = g.dsu_slot + 1;
+        field_label("Controller slot", col);
         ImGui::SetNextItemWidth(160);
-        if (ImGui::SliderInt("Controller slot", &slot, 1, 4)) {
+        if (ImGui::SliderInt("##gyro-dsu-slot", &slot, 1, 4)) {
             g.dsu_slot = slot - 1;
             save_gyro(g);
         }
         track_item("Controller slot");
         help("A Cemuhook server such as DS4Windows, BetterJoy, or a phone app. The usual address is 127.0.0.1 port 26760.");
     }
-    if (ov_button("Recalibrate now")) motion::recalibrate();
-    help("If the view drifts while the controller rests, recalibrate and set it down for a second.");
-    note("%s", motion::status().c_str());
 }
 
 void controls_list(input_map::Mapping& m, bool keys) {
@@ -2719,7 +2744,6 @@ void controls_list(input_map::Mapping& m, bool keys) {
         for (int i = 0; i < group.count; i++) control_row(m, group.rows[i], keys, index++, want_focus);
         ImGui::EndTable();
     }
-    gyro_section();
 }
 
 void load_gyro() {
@@ -2922,15 +2946,19 @@ void tab_controls() {
     } else {
         ImGui::TextUnformatted("Enter or click rebinds. Delete or right-click clears. Esc closes an open list.");
     }
+    gyro_section();
+    heading("Sticks");
     float dz = m.deadzone * 100.0f;
+    const float stick_col = ImGui::GetCursorPosX() + field_label_width({"Stick dead zone"});
+    field_label("Stick dead zone", stick_col);
 #ifdef __ANDROID__
     const float gap = 24.0f;
     const float slider_least = ImGui::GetFontSize() * 6.0f;
-    ImGui::SetNextItemWidth(flow::item_width(200.0f, "Stick dead zone", slider_least));
+    ImGui::SetNextItemWidth(flow::item_width(220.0f, "", slider_least));
 #else
-    ImGui::SetNextItemWidth(200);
+    ImGui::SetNextItemWidth(220);
 #endif
-    if (ImGui::SliderFloat("Stick dead zone", &dz, 0.0f, 90.0f, "%.0f%%")) {
+    if (ImGui::SliderFloat("##stick-deadzone", &dz, 0.0f, 90.0f, "%.0f%%")) {
         m.deadzone = std::clamp(dz / 100.0f, 0.0f, 0.9f);
         input_map::set_player(p, m);
     }
@@ -2987,17 +3015,12 @@ void tab_controls() {
         ImGui::IsKeyPressed(ImGuiKey_GamepadFaceUp, false))
         U.reset_confirm = true;
 
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted("Controller");
-    help(has_pro ? "The game asks which controller to use.\n"
-                   "1 Player uses the Wii U GamePad.\n"
-                   "1-5 Players uses a Wii U Pro Controller.\n"
-                   "In multiplayer the GamePad is Boost Mode."
-                 : "The game asks which controller to use.\n"
-                   "1 Player uses the Wii U GamePad.\n"
-                   "1-5 Players uses a Wii Remote.\n"
-                   "This disc has no Pro Controller.\n"
-                   "In multiplayer the GamePad is Boost Mode.");
+    heading("Controller type");
+    note("%s", has_pro ? "The game asks which controller to use. 1 Player uses the Wii U GamePad. "
+                         "1-5 Players uses a Wii U Pro Controller. In multiplayer the GamePad is Boost Mode."
+                       : "The game asks which controller to use. 1 Player uses the Wii U GamePad. "
+                         "1-5 Players uses a Wii Remote. This disc has no Pro Controller. "
+                         "In multiplayer the GamePad is Boost Mode.");
 #ifdef __ANDROID__
     heading("Touch controls");
     if (check("On-screen controls", touch_buttons::controls.load(), &v))

@@ -32,6 +32,13 @@ Tab uses the stored item and zooms the world map out.
   An overlap still binds, and the rows turn orange.
   The same list works when the game uses the GamePad, a Wii U Pro Controller, or a Wii Remote.
 
+- **Controls Gyro and Sticks.**
+  **Settings → Controls** groups motion under **Gyro**.
+  The source choices sit on one row.
+  Sensitivity labels sit to the left of the sliders, with **Invert** beside each slider.
+  Stick dead zone, invert, and rumble sit under **Sticks**.
+  The game's controller prompt is explained under **Controller type**.
+
 - **`nsmbu.log` is quieter during normal play.**
   The repeating GX2 frame-pace and slow-frame lines, and interpolation lines such as logic steps per second, print only when Settings → Debug → Logs → Performance is on.
 
