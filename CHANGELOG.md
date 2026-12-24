@@ -13,6 +13,7 @@ The game shows a picture on GPUs that use classic render passes (#147).
 Settings → Controls lists every game button with a gameplay name, and the same rows drive the GamePad, the Pro Controller, and the Wii Remote.
 Settings → Controls can show Xbox or PlayStation button names.
 Tab uses the stored item and zooms the world map out.
+On the USA or Europe base disc, Map View closes again with L or B (#146).
 
 ### New
 
@@ -48,6 +49,11 @@ Tab uses the stored item and zooms the world map out.
   Fast can skip a draw for a moment while its shader compiles, for smoother frame pacing in new places.
 
 ### Fixed
+
+- **Map View on the base disc (#146).**
+  On the USA or Europe base disc, L opened Map View and a second L or B did not leave it.
+  The wide map stayed zoomed.
+  L or B now leaves Map View on those discs, the same as on 1.3.0.
 
 - **Black screen on some older GPUs (#147).**
   On a GPU whose driver has no dynamic rendering, the game opened to a black window.
