@@ -1,6 +1,6 @@
 ---
 name: nsmbu-agent
-description: "Drive one named live NSMBU debug game with nsmbu-agent or a live script. Use for session, status, pad, wait, place, overlay, screenshot, py, teleport, or Noclip. Pass -s NAME and stop only that session. Name places from docs/game/."
+description: "Drive one named live NSMBU debug game with nsmbu-agent. Use when you start or stop a session, read status, press or stick, wait, open a course or map, click Settings, screenshot the TV or GamePad, teleport, fly with Noclip, or run a live py check."
 ---
 
 # nsmbu-agent
