@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "gx2.h"
+#include "button_glyphs.h"
 #include "gfx/frame_dump.h"
 #include "gx2_cmd.h"
 #include "gx2_fence.h"
@@ -1411,9 +1412,11 @@ HLE(gx2, GX2SwapScanBuffers) {
         mods::hot_reloading::service_reload();
         mods::scene::native_intro_skip_tick(steps);
         scripting_ctl::guest_service();
+        button_glyphs::refresh();
         debug_dump::flush_queued_on_game_tick();
         collision_wireframe::capture(c);
     } else {
+        button_glyphs::refresh();
         scripting_ctl::guest_observe();
         debug_dump::flush_queued_on_game_tick();
     }

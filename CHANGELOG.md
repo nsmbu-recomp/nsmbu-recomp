@@ -13,6 +13,7 @@ The game shows a picture on GPUs that use classic render passes (#147).
 Settings → Controls lists every game button with a gameplay name, and the same rows drive the GamePad, the Pro Controller, and the Wii Remote.
 Settings → Controls can show Xbox, PlayStation, or Keyboard button names.
 In-game button pictures follow that choice and the current bind.
+Those pictures keep the original badge and change the label.
 Tab uses the stored item and zooms the world map out.
 On the USA or Europe base disc, Map View closes again with L or B (#146).
 
@@ -26,6 +27,7 @@ On the USA or Europe base disc, Map View closes again with L or B (#146).
   The choice is saved.
   Controller rows, the trigger view, and the rebind prompt use the names you pick.
   In-game button pictures follow the same choice and the current bind.
+  Those pictures keep the original badge, outline, and shadow, and they change the label.
   If Jump is on **B**, the GamePad A picture shows **B**.
 
 ### Changed

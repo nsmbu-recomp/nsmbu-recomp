@@ -84,6 +84,7 @@ The TV window does not need focus for `press` / `stick` injection.
 **Keyboard** shows the key bound to each action on in-game button pictures.
 The choice is saved in `settings.ini` as `padPrompt`.
 In-game button pictures follow that choice and the current bind.
+Those pictures keep the original badge and change the label.
 `nsmbu.press` still uses the gameplay names in the table above.
 
 ## Map View shoulder button
