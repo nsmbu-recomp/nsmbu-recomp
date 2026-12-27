@@ -65,23 +65,21 @@ struct FontGlyph {
 
 const FontGlyph kFontGlyphs[] = {
     {117, input_map::kL},
-    {118, input_map::kB},
-    {126, input_map::kA},
-    {128, input_map::kL},
-    {129, input_map::kY},
+    {118, input_map::kR},
+    {129, input_map::kA},
     {130, input_map::kB},
     {131, input_map::kX},
-    {132, input_map::kA},
-    {133, input_map::kPlus},
-    {134, input_map::kMinus},
-    {136, input_map::kPlus},
-    {137, input_map::kY},
+    {132, input_map::kY},
+    {133, input_map::kZL},
+    {134, input_map::kZR},
+    {136, input_map::kDUp},
+    {137, input_map::kA},
     {138, input_map::kB},
-    {139, input_map::kA},
+    {139, input_map::kHome},
     {140, input_map::kPlus},
     {141, input_map::kMinus},
-    {142, input_map::kStickLClick},
-    {143, input_map::kStickRClick},
+    {142, input_map::kX},
+    {143, input_map::kA},
 };
 
 struct CatalogIcon {
@@ -297,12 +295,11 @@ bool draw_ttf_text(std::vector<uint8_t>& rgba, int w, int h, const std::string& 
     const int pad = std::max(text.size() > 1 ? 4 : 3, std::min(w, h) / 8);
     const int max_w = std::max(1, w - pad * 2);
     const int max_h = std::max(1, h - pad * 2);
-    const float shear = 0.12f;
     float size = (float)std::min(max_h, w);
     float scale = 0.f;
     for (; size >= 8.f; size -= 0.5f) {
         scale = stbtt_ScaleForPixelHeight(font, size);
-        if (text_width(font, text, scale) + size * shear + 2.f <= (float)max_w) break;
+        if (text_width(font, text, scale) + 2.f <= (float)max_w) break;
     }
     if (size < 8.f) return false;
     int ascent = 0, descent = 0, line_gap = 0;
@@ -310,7 +307,6 @@ bool draw_ttf_text(std::vector<uint8_t>& rgba, int w, int h, const std::string& 
     const float tw = text_width(font, text, scale);
     float x = ((float)w - tw) * 0.5f;
     const float baseline = ((float)h + (ascent + descent) * scale) * 0.5f;
-    const float mid_y = h * 0.5f;
     for (size_t i = 0; i < text.size(); i++) {
         int advance = 0, bearing = 0;
         stbtt_GetCodepointHMetrics(font, (unsigned char)text[i], &advance, &bearing);
@@ -334,7 +330,7 @@ bool draw_ttf_text(std::vector<uint8_t>& rgba, int w, int h, const std::string& 
             for (int py = 0; py < gh; py++) {
                 for (int px = 0; px < gw; px++) {
                     const int dest_y = dy + py;
-                    const int dest_x = dx + px + (int)std::lround((mid_y - (float)dest_y) * shear);
+                    const int dest_x = dx + px;
                     put_px(rgba, w, h, dest_x, dest_y, r, g, b, thick[(size_t)py * gw + px]);
                 }
             }
@@ -431,27 +427,126 @@ void draw_bars(std::vector<uint8_t>& rgba, int w, int h, uint8_t r, uint8_t g, u
     }
 }
 
+void draw_rect_outline(std::vector<uint8_t>& rgba, int w, int h, int x0, int y0, int x1, int y1, int thick,
+                       uint8_t r, uint8_t g, uint8_t b) {
+    if (x1 < x0 || y1 < y0) return;
+    thick = std::max(1, thick);
+    for (int y = y0; y <= y1; y++) {
+        for (int x = x0; x <= x1; x++) {
+            if (x < x0 + thick || x > x1 - thick || y < y0 + thick || y > y1 - thick)
+                put_px(rgba, w, h, x, y, r, g, b, 255);
+        }
+    }
+}
+
+void draw_view(std::vector<uint8_t>& rgba, int w, int h, uint8_t r, uint8_t g, uint8_t b) {
+    const int side = std::max(8, (int)(std::min(w, h) * 0.34f));
+    const int thick = std::max(1, side / 7);
+    const int shift = std::max(2, side / 3);
+    const int cx = w / 2, cy = h / 2;
+    const int back_x0 = cx - side / 2 - shift / 2;
+    const int back_y0 = cy - side / 2 - shift / 2;
+    const int front_x0 = back_x0 + shift;
+    const int front_y0 = back_y0 + shift;
+    draw_rect_outline(rgba, w, h, back_x0, back_y0, back_x0 + side - 1, back_y0 + side - 1, thick, r, g, b);
+    for (int y = front_y0 + thick; y <= front_y0 + side - 1 - thick; y++) {
+        for (int x = front_x0 + thick; x <= front_x0 + side - 1 - thick; x++)
+            put_px(rgba, w, h, x, y, 255, 255, 255, 255);
+    }
+    draw_rect_outline(rgba, w, h, front_x0, front_y0, front_x0 + side - 1, front_y0 + side - 1, thick, r, g, b);
+}
+
+void draw_share(std::vector<uint8_t>& rgba, int w, int h, uint8_t r, uint8_t g, uint8_t b) {
+    const int side = std::max(8, (int)(std::min(w, h) * 0.34f));
+    const int thick = std::max(1, side / 7);
+    const int x0 = w / 2 - side / 2 - side / 8;
+    const int y0 = h / 2 - side / 2 + side / 8;
+    const int x1 = x0 + side - 1;
+    const int y1 = y0 + side - 1;
+    draw_rect_outline(rgba, w, h, x0, y0, x1, y1, thick, r, g, b);
+    const int gap = std::max(2, side / 3);
+    for (int y = y0; y <= y0 + gap; y++)
+        for (int x = x1 - gap; x <= x1; x++) put_px(rgba, w, h, x, y, 255, 255, 255, 255);
+    const int ax0 = w / 2 - side / 8;
+    const int ay0 = h / 2 + side / 8;
+    const int ax1 = w / 2 + side / 2;
+    const int ay1 = h / 2 - side / 2;
+    const int steps = std::max(std::abs(ax1 - ax0), std::abs(ay1 - ay0));
+    for (int i = 0; i <= steps; i++) {
+        const int x = ax0 + (ax1 - ax0) * i / std::max(1, steps);
+        const int y = ay0 + (ay1 - ay0) * i / std::max(1, steps);
+        for (int oy = -thick / 2; oy <= thick / 2; oy++)
+            for (int ox = -thick / 2; ox <= thick / 2; ox++) put_px(rgba, w, h, x + ox, y + oy, r, g, b, 255);
+    }
+    for (int i = 0; i <= gap; i++) {
+        for (int t = 0; t < thick; t++) {
+            put_px(rgba, w, h, ax1 - i, ay1 + t, r, g, b, 255);
+            put_px(rgba, w, h, ax1 - t, ay1 + i, r, g, b, 255);
+        }
+    }
+}
+
 std::string compact_key(int code) {
     switch (code) {
-    case kVK_Space: return "Spc";
-    case kVK_Return: return "Ent";
+    case kVK_Space: return "Space";
+    case kVK_Return:
+    case kVK_ANSI_KeypadEnter: return "Enter";
     case kVK_Tab: return "Tab";
     case kVK_Escape: return "Esc";
-    case kVK_Shift: return "Sh";
-    case kVK_RightShift: return "Sh";
-    case kVK_Control: return "Ctl";
-    case kVK_RightControl: return "Ctl";
-    case kVK_Option: return "Alt";
+    case kVK_Shift:
+    case kVK_RightShift: return "Shift";
+    case kVK_Control:
+    case kVK_RightControl: return "Ctrl";
+    case kVK_Option:
     case kVK_RightOption: return "Alt";
+    case kVK_Command:
+    case kVK_RightCommand: return "Cmd";
+    case kVK_Function: return "Fn";
     case kVK_UpArrow: return "Up";
-    case kVK_DownArrow: return "Dn";
-    case kVK_LeftArrow: return "Lt";
-    case kVK_RightArrow: return "Rt";
+    case kVK_DownArrow: return "Down";
+    case kVK_LeftArrow: return "Left";
+    case kVK_RightArrow: return "Right";
+    case kVK_Delete: return "Back";
+    case kVK_ForwardDelete: return "Dele";
+    case kVK_CapsLock: return "Caps";
+    case kVK_Home: return "Home";
+    case kVK_End: return "End";
+    case kVK_PageUp: return "PgUp";
+    case kVK_PageDown: return "PgDn";
+    case kVK_ANSI_Minus:
+    case kVK_ANSI_KeypadMinus: return "Minus";
+    case kVK_ANSI_Equal:
+    case kVK_ANSI_KeypadEquals: return "Equal";
+    case kVK_ANSI_Slash:
+    case kVK_ANSI_KeypadDivide: return "Slash";
+    case kVK_ANSI_Semicolon: return "Semi";
+    case kVK_ANSI_Quote: return "Quote";
+    case kVK_ANSI_Comma: return "Comma";
+    case kVK_ANSI_Period:
+    case kVK_ANSI_KeypadDecimal: return "Period";
+    case kVK_ANSI_Grave: return "Grave";
+    case kVK_ANSI_LeftBracket: return "LBrack";
+    case kVK_ANSI_RightBracket: return "RBrack";
+    case kVK_ANSI_Backslash: return "Bslash";
+    case kVK_ISO_Section: return "Section";
+    case kVK_ANSI_KeypadMultiply: return "Star";
+    case kVK_ANSI_KeypadPlus: return "Plus";
+    case kVK_ANSI_KeypadClear: return "Clear";
+    case kVK_ANSI_Keypad0: return "0";
+    case kVK_ANSI_Keypad1: return "1";
+    case kVK_ANSI_Keypad2: return "2";
+    case kVK_ANSI_Keypad3: return "3";
+    case kVK_ANSI_Keypad4: return "4";
+    case kVK_ANSI_Keypad5: return "5";
+    case kVK_ANSI_Keypad6: return "6";
+    case kVK_ANSI_Keypad7: return "7";
+    case kVK_ANSI_Keypad8: return "8";
+    case kVK_ANSI_Keypad9: return "9";
     default: break;
     }
     std::string label = input_map::key_id(code);
     if (label.size() == 1) return label;
-    if (label.size() > 4) label.resize(4);
+    if (label.size() >= 2 && label[0] == 'F') return label;
     return label;
 }
 
@@ -781,7 +876,7 @@ int action_for_font_glyph(int glyph) {
 std::string prompt_text(int action) {
     const input_map::Mapping m = input_map::current();
     if (action < 0 || action >= input_map::kActionCount) return "";
-    if (input_map::pad_prompt() == input_map::PadPrompt::kKeyboard) {
+    if (input_map::pad_glyph() == input_map::PadPrompt::kKeyboard) {
         int key = m.keys[action][0];
         if (key == input_map::kNoKey) key = m.keys[action][1];
         if (key == input_map::kNoKey) return "";
@@ -789,7 +884,7 @@ std::string prompt_text(int action) {
     }
     const int pad = m.pad[action];
     if (pad <= 0) return "";
-    return input_map::pad_short_label(pad);
+    return input_map::pad_glyph_short_label(pad);
 }
 
 std::string picture_label(int action) {
@@ -801,6 +896,8 @@ std::string stored_glyph_name(const std::string& label) {
     if (label == "D-pad ↓") return "DDown";
     if (label == "D-pad ←") return "DLeft";
     if (label == "D-pad →") return "DRight";
+    if (label == "+") return "Plus";
+    if (label == "-") return "Minus";
     return label;
 }
 
@@ -816,6 +913,7 @@ const char* stock_label(int action) {
     case input_map::kZR: return "ZR";
     case input_map::kPlus: return "+";
     case input_map::kMinus: return "-";
+    case input_map::kHome: return "Home";
     case input_map::kStickLClick: return "J";
     case input_map::kStickRClick: return "S";
     default: return "";
@@ -828,6 +926,7 @@ bool dpad_action(int action) {
 }
 
 bool needs_overlay(int action) {
+    if (input_map::pad_glyph() == input_map::PadPrompt::kNintendo) return false;
     if (action < 0 || dpad_action(action)) return false;
     const std::string label = picture_label(action);
     if (label.empty()) return false;
@@ -907,20 +1006,100 @@ void erase_letter(std::vector<uint8_t>& rgba, int w, int h) {
     }
 }
 
-void blit_overlay(const StoredGlyphArt& glyph, int w, int h, std::vector<uint8_t>& rgba) {
+bool ink_box(const StoredGlyphArt& glyph, int& x0, int& y0, int& x1, int& y1) {
+    x0 = glyph.width;
+    y0 = glyph.height;
+    x1 = -1;
+    y1 = -1;
+    for (int y = 0; y < glyph.height; y++) {
+        for (int x = 0; x < glyph.width; x++) {
+            if (glyph.rgba[((size_t)y * glyph.width + x) * 4 + 3] < 8) continue;
+            x0 = std::min(x0, x);
+            y0 = std::min(y0, y);
+            x1 = std::max(x1, x);
+            y1 = std::max(y1, y);
+        }
+    }
+    return x1 >= x0 && y1 >= y0;
+}
+
+bool fill_box(const std::vector<uint8_t>& rgba, int w, int h, int& x0, int& y0, int& x1, int& y1) {
+    x0 = w;
+    y0 = h;
+    x1 = -1;
+    y1 = -1;
+    for (int y = 0; y < h; y++) {
+        for (int x = 0; x < w; x++) {
+            const uint8_t* p = rgba.data() + ((size_t)y * w + x) * 4;
+            if (p[3] <= 180 || pixel_lum(p) <= 175) continue;
+            x0 = std::min(x0, x);
+            y0 = std::min(y0, y);
+            x1 = std::max(x1, x);
+            y1 = std::max(y1, y);
+        }
+    }
+    return x1 >= x0 && y1 >= y0;
+}
+
+bool letter_box(const std::vector<uint8_t>& rgba, int w, int h, int& x0, int& y0, int& x1, int& y1) {
+    x0 = w;
+    y0 = h;
+    x1 = -1;
+    y1 = -1;
+    for (int y = 0; y < h; y++) {
+        for (int x = 0; x < w; x++) {
+            const uint8_t* p = rgba.data() + ((size_t)y * w + x) * 4;
+            if (p[3] <= 70 || pixel_lum(p) >= 100 || near_outside(rgba, w, h, x, y, 3)) continue;
+            x0 = std::min(x0, x);
+            y0 = std::min(y0, y);
+            x1 = std::max(x1, x);
+            y1 = std::max(y1, y);
+        }
+    }
+    return x1 >= x0 && y1 >= y0;
+}
+
+void blit_overlay(const StoredGlyphArt& glyph, int w, int h, std::vector<uint8_t>& rgba, int letter_h) {
     if (w <= 0 || h <= 0 || glyph.width <= 0 || glyph.height <= 0) return;
-    const float scale = std::min((float)w / (float)glyph.width, (float)h / (float)glyph.height);
-    const int dw = std::max(1, (int)std::lround(glyph.width * scale));
-    const int dh = std::max(1, (int)std::lround(glyph.height * scale));
-    const int ox = (w - dw) / 2;
-    const int oy = (h - dh) / 2;
+    int sx0 = 0, sy0 = 0, sx1 = glyph.width - 1, sy1 = glyph.height - 1;
+    int dw = 0, dh = 0, ox = 0, oy = 0;
+    int ix0 = 0, iy0 = 0, ix1 = 0, iy1 = 0;
+    const bool have_ink = ink_box(glyph, ix0, iy0, ix1, iy1);
+    const int ink_w = have_ink ? ix1 - ix0 + 1 : 0;
+    const int ink_h = have_ink ? iy1 - iy0 + 1 : 0;
+    int fx0 = 0, fy0 = 0, fx1 = 0, fy1 = 0;
+    const bool have_fill = fill_box(rgba, w, h, fx0, fy0, fx1, fy1);
+    const bool wide_dest = w >= h + 4;
+    const bool wide_ink = have_ink && ink_w * 5 > ink_h * 6;
+    if (wide_dest && wide_ink && letter_h > 0 && have_fill) {
+        sx0 = ix0;
+        sy0 = iy0;
+        sx1 = ix1;
+        sy1 = iy1;
+        const int fill_w = fx1 - fx0 + 1;
+        const int max_w = std::max(1, fill_w - 4);
+        float scale = (float)letter_h / (float)ink_h;
+        if ((float)ink_w * scale > (float)max_w) scale = (float)max_w / (float)ink_w;
+        dw = std::max(1, (int)std::lround((float)ink_w * scale));
+        dh = std::max(1, (int)std::lround((float)ink_h * scale));
+        ox = fx0 + (fill_w - dw) / 2;
+        oy = fy0 + ((fy1 - fy0 + 1) - dh) / 2;
+    } else {
+        const float scale = std::min((float)w / (float)glyph.width, (float)h / (float)glyph.height);
+        dw = std::max(1, (int)std::lround(glyph.width * scale));
+        dh = std::max(1, (int)std::lround(glyph.height * scale));
+        ox = (w - dw) / 2;
+        oy = (h - dh) / 2;
+    }
+    const int sw = sx1 - sx0 + 1;
+    const int sh = sy1 - sy0 + 1;
     for (int y = 0; y < dh; y++) {
-        const float sy = ((float)y + 0.5f) * (float)glyph.height / (float)dh - 0.5f;
+        const float sy = (float)sy0 + ((float)y + 0.5f) * (float)sh / (float)dh - 0.5f;
         const int y0 = std::clamp((int)std::floor(sy), 0, glyph.height - 1);
         const int y1 = std::min(glyph.height - 1, y0 + 1);
         const float fy = std::clamp(sy - (float)y0, 0.f, 1.f);
         for (int x = 0; x < dw; x++) {
-            const float sx = ((float)x + 0.5f) * (float)glyph.width / (float)dw - 0.5f;
+            const float sx = (float)sx0 + ((float)x + 0.5f) * (float)sw / (float)dw - 0.5f;
             const int x0 = std::clamp((int)std::floor(sx), 0, glyph.width - 1);
             const int x1 = std::min(glyph.width - 1, x0 + 1);
             const float fx = std::clamp(sx - (float)x0, 0.f, 1.f);
@@ -940,18 +1119,18 @@ void blit_overlay(const StoredGlyphArt& glyph, int w, int h, std::vector<uint8_t
     }
 }
 
-bool paint_stored_overlay(int action, int w, int h, std::vector<uint8_t>& rgba) {
-    const char* style = input_map::pad_prompt_id(input_map::pad_prompt());
+bool paint_stored_overlay(int action, int w, int h, std::vector<uint8_t>& rgba, int letter_h) {
+    const char* style = input_map::pad_prompt_id(input_map::pad_glyph());
     const std::string name = stored_glyph_name(picture_label(action));
     if (name.empty()) return false;
     const StoredGlyphArt* glyph = find_stored_glyph(style, name);
     if (!glyph) return false;
-    blit_overlay(*glyph, w, h, rgba);
+    blit_overlay(*glyph, w, h, rgba, letter_h);
     return true;
 }
 
 void draw_prompt_mark(int action, int w, int h, std::vector<uint8_t>& rgba) {
-    const input_map::PadPrompt style = input_map::pad_prompt();
+    const input_map::PadPrompt style = input_map::pad_glyph();
     const input_map::Mapping m = input_map::current();
     const int pad = (action >= 0 && action < input_map::kActionCount) ? m.pad[action] : input_map::kPadNone;
     if (style == input_map::PadPrompt::kPlayStation && pad >= input_map::kPadA && pad <= input_map::kPadY) {
@@ -962,7 +1141,15 @@ void draw_prompt_mark(int action, int w, int h, std::vector<uint8_t>& rgba) {
         return;
     }
     const std::string text = picture_label(action);
-    const bool compact_menu = text == "Start" || text == "Options" || text == "Share" || text == "Guide";
+    if (style == input_map::PadPrompt::kXbox && text == "Back") {
+        draw_view(rgba, w, h, 0, 0, 0);
+        return;
+    }
+    if (style == input_map::PadPrompt::kPlayStation && text == "Share") {
+        draw_share(rgba, w, h, 0, 0, 0);
+        return;
+    }
+    const bool compact_menu = text == "Start" || text == "Options" || text == "Guide";
     if (compact_menu) draw_bars(rgba, w, h, 0, 0, 0);
     else draw_text(rgba, w, h, text.empty() ? "?" : text, 0, 0, 0);
 }
@@ -970,15 +1157,17 @@ void draw_prompt_mark(int action, int w, int h, std::vector<uint8_t>& rgba) {
 void overlay_prompt_wh(int action, int w, int h, std::vector<uint8_t>& rgba) {
     if (!needs_overlay(action)) return;
     if (rgba.size() < (size_t)w * h * 4) return;
+    int lx0 = 0, ly0 = 0, lx1 = 0, ly1 = 0;
+    const int letter_h = letter_box(rgba, w, h, lx0, ly0, lx1, ly1) ? ly1 - ly0 + 1 : 0;
     erase_letter(rgba, w, h);
-    if (paint_stored_overlay(action, w, h, rgba)) return;
+    if (paint_stored_overlay(action, w, h, rgba, letter_h)) return;
     draw_prompt_mark(action, w, h, rgba);
 }
 
 void paint_prompt_wh(int action, int w, int h, std::vector<uint8_t>& rgba) {
     rgba.assign((size_t)w * h * 4, 0);
     fill_badge(rgba, w, h);
-    if (paint_stored_overlay(action, w, h, rgba)) return;
+    if (paint_stored_overlay(action, w, h, rgba, 0)) return;
     draw_prompt_mark(action, w, h, rgba);
 }
 
@@ -1263,7 +1452,7 @@ void on_texture(uint32_t tex_addr) {
     if (!icon && !font) return;
 
     const uint32_t gen = input_map::generation();
-    const int style = (int)input_map::pad_prompt();
+    const int style = (int)input_map::pad_glyph();
     if (!live) {
         LiveTex created;
         created.tex_addr = tex_addr;
@@ -1307,7 +1496,7 @@ void on_texture(uint32_t tex_addr) {
 void refresh() {
     if (!glyphs_enabled()) return;
     const uint32_t gen = input_map::generation();
-    const int style = (int)input_map::pad_prompt();
+    const int style = (int)input_map::pad_glyph();
     std::vector<uint32_t> addrs;
     {
         std::lock_guard<std::mutex> lk(g_mu);

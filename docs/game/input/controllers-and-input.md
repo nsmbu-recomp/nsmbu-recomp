@@ -79,13 +79,43 @@ The TV window does not need focus for `press` / `stick` injection.
 ## Settings button names
 
 **Settings → Controls** has **Button names**.
+**Auto** is the default.
+It follows the Player 1 controller.
+While Player 1 uses the keyboard, it shows the bound key.
+**Nintendo** shows names such as **B**, **L**, and **+**.
+While Player 1 uses the keyboard, controller rows use those Nintendo names.
 **Xbox** shows names such as **A**, **LB**, and **Start**.
 **PlayStation** shows names such as **Cross**, **L1**, and **Options**.
-**Keyboard** shows the key bound to each action on in-game button pictures.
 The choice is saved in `settings.ini` as `padPrompt`.
-In-game button pictures follow that choice and the current bind.
-Those pictures keep the original badge and change the label.
 `nsmbu.press` still uses the gameplay names in the table above.
+
+## Settings glyphs
+
+**Settings → Controls** has **Glyphs**.
+**Nintendo** is the default.
+The radios are **Nintendo**, **Xbox**, **PlayStation**, **Keyboard**, and **Auto**.
+**Nintendo** keeps the original game pictures.
+**Keyboard** shows the first bound key from **Controls**.
+Keyboard pictures cover every key you can bind.
+Keyboard pictures use letters, digits, and marks.
+Left shows a left arrow.
+Slash shows a slash.
+Space shows a space-bar mark.
+Enter, Shift, and the other named keys show icons.
+The title **Press** prompt uses the Jump bind.
+Default Jump is **Space**, then **K**.
+A saved control file that still has Jump as **K**, then **Space**, loads as **Space**, then **K**.
+**Reset to defaults** restores that pair.
+**Auto** follows the Player 1 controller.
+While Player 1 uses the keyboard, it shows the bound key.
+**Xbox** shows pictures such as **A**, **LB**, and **Start**.
+Xbox Select uses the View icon.
+**PlayStation** shows pictures such as **Cross**, **L1**, and **Options**.
+PlayStation Select uses the Share icon.
+The choice is saved in `settings.ini` as `padGlyph`.
+In-game button pictures follow that choice and the current bind.
+Xbox, PlayStation, and keyboard pictures keep the original badge and change the label.
+Shoulder labels such as **LB** and **L1** use the same letter size and upright stance as the original badge.
 
 ## Map View shoulder button
 

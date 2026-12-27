@@ -50,6 +50,7 @@ static void test_defaults() {
     CHECK(s.rx == 1 && s.ry == 1);
     CHECK(press(m, {kVK_ANSI_Z}).buttons == 0);
     CHECK(press(m, {kVK_ANSI_L}).buttons == 0);
+    CHECK(m.keys[kA][0] == kVK_Space && m.keys[kA][1] == kVK_ANSI_K);
     CHECK(m.keys[kMinus][0] == kVK_Tab && m.keys[kMinus][1] == kNoKey);
 
     CHECK(m.keys[kScreenshot][0] == kVK_F10 && m.pad[kScreenshot] == kPadNone);
@@ -236,6 +237,17 @@ static void test_json_partial_and_bad() {
     CHECK(!from_json("{} x", r, &err));
     CHECK(r == before);
     CHECK(from_json("{}", r, &err) && r == Mapping::defaults());
+}
+
+static void test_old_jump_order() {
+    Config r;
+    std::string err;
+    CHECK(config_from_json(
+        R"({"version": 2, "sync": false, "players": [{"keyboard": {"A": ["K", "Space"]}}]})", r, &err));
+    CHECK(r.players[0].keys[kA][0] == kVK_Space && r.players[0].keys[kA][1] == kVK_ANSI_K);
+    CHECK(config_from_json(
+        R"({"version": 3, "sync": false, "players": [{"keyboard": {"A": ["K", "Space"]}}]})", r, &err));
+    CHECK(r.players[0].keys[kA][0] == kVK_ANSI_K && r.players[0].keys[kA][1] == kVK_Space);
 }
 
 static void test_deadzone() {
@@ -434,13 +446,45 @@ static void test_conflict_helpers() {
     CHECK(key_short_label(kVK_Shift) == "L ⇧");
     CHECK(key_short_label(kVK_ANSI_Keypad5) == "Num 5");
     CHECK(key_short_label(kVK_ANSI_K) == "K");
-    CHECK(std::string(pad_short_label(kPadLT)) == "LT");
+    CHECK(std::string(pad_short_label(kPadLT)) == "ZL");
     CHECK(std::string(pad_short_label(kPadNone)).empty());
     for (int p = 1; p < kPadCount; p++) CHECK(*pad_short_label(p));
 }
 
 static void test_pad_prompts() {
+    CHECK(pad_prompt_choice() == PadPrompt::kAuto);
+    CHECK(pad_prompt() == PadPrompt::kKeyboard);
+    CHECK(std::string(pad_label(kPadA)) == "B");
+    CHECK(std::string(pad_short_label(kPadLT)) == "ZL");
+    CHECK(std::string(pad_label(kPadMenu)) == "+");
+    CHECK(std::string(pad_prompt_label(PadPrompt::kAuto)) == "Auto");
+    CHECK(std::string(pad_prompt_id(PadPrompt::kAuto)) == "auto");
+    CHECK(pad_prompt_from_id("auto") == PadPrompt::kAuto);
+    CHECK(pad_prompt_from_id("nintendo") == PadPrompt::kNintendo);
+    CHECK(pad_prompt_from_id("xbox") == PadPrompt::kXbox);
+    CHECK(pad_prompt_from_id("playstation") == PadPrompt::kPlayStation);
+    CHECK(pad_prompt_from_id("keyboard") == PadPrompt::kAuto);
+    CHECK(pad_prompt_from_id("nonsense") == PadPrompt::kAuto);
+    CHECK(prompt_from_pad(3, 0) == PadPrompt::kXbox);
+    CHECK(prompt_from_pad(5, 0) == PadPrompt::kPlayStation);
+    CHECK(prompt_from_pad(7, 0) == PadPrompt::kNintendo);
+    CHECK(prompt_from_pad(0, 0x045e) == PadPrompt::kXbox);
+    CHECK(prompt_from_pad(0, 0x054c) == PadPrompt::kPlayStation);
+    CHECK(prompt_from_pad(0, 0x057e) == PadPrompt::kNintendo);
+
+    note_prompt_source(PadPrompt::kPlayStation);
+    CHECK(pad_prompt() == PadPrompt::kPlayStation);
+    CHECK(std::string(pad_label(kPadA)) == "Cross");
+    note_prompt_source(PadPrompt::kNintendo);
+    CHECK(pad_prompt() == PadPrompt::kNintendo);
+    CHECK(std::string(pad_label(kPadA)) == "B");
+    CHECK(std::string(pad_label(kPadLB)) == "L");
+    CHECK(std::string(pad_short_label(kPadMenu)) == "+");
+    note_prompt_source(PadPrompt::kXbox);
+    CHECK(pad_prompt() == PadPrompt::kXbox);
+
     set_pad_prompt(PadPrompt::kXbox);
+    CHECK(pad_prompt_choice() == PadPrompt::kXbox);
     CHECK(pad_prompt() == PadPrompt::kXbox);
     CHECK(std::string(pad_prompt_label(PadPrompt::kXbox)) == "Xbox");
     CHECK(std::string(pad_prompt_id(PadPrompt::kXbox)) == "xbox");
@@ -449,14 +493,12 @@ static void test_pad_prompts() {
     CHECK(std::string(pad_label(kPadMenu)) == "Start");
     CHECK(std::string(pad_short_label(kPadLT)) == "LT");
     CHECK(std::string(pad_short_label(kPadOptions)) == "Back");
+    note_prompt_source(PadPrompt::kPlayStation);
+    CHECK(pad_prompt() == PadPrompt::kXbox);
 
     set_pad_prompt(PadPrompt::kPlayStation);
     CHECK(pad_prompt() == PadPrompt::kPlayStation);
     CHECK(std::string(pad_prompt_label(PadPrompt::kPlayStation)) == "PlayStation");
-    CHECK(pad_prompt_from_id("playstation") == PadPrompt::kPlayStation);
-    CHECK(pad_prompt_from_id("xbox") == PadPrompt::kXbox);
-    CHECK(pad_prompt_from_id("keyboard") == PadPrompt::kKeyboard);
-    CHECK(pad_prompt_from_id("nonsense") == PadPrompt::kXbox);
     CHECK(std::string(pad_label(kPadA)) == "Cross");
     CHECK(std::string(pad_label(kPadB)) == "Circle");
     CHECK(std::string(pad_label(kPadX)) == "Square");
@@ -471,12 +513,83 @@ static void test_pad_prompts() {
         CHECK(*pad_label(p));
         CHECK(*pad_short_label(p));
     }
+
+    set_pad_prompt(PadPrompt::kNintendo);
+    CHECK(pad_prompt() == PadPrompt::kNintendo);
+    CHECK(std::string(pad_prompt_label(PadPrompt::kNintendo)) == "Nintendo");
+    CHECK(std::string(pad_prompt_id(PadPrompt::kNintendo)) == "nintendo");
+    CHECK(std::string(pad_label(kPadA)) == "B");
+    CHECK(std::string(pad_label(kPadB)) == "A");
+    CHECK(std::string(pad_label(kPadX)) == "Y");
+    CHECK(std::string(pad_label(kPadY)) == "X");
+    CHECK(std::string(pad_label(kPadLB)) == "L");
+    CHECK(std::string(pad_label(kPadLT)) == "ZL");
+    CHECK(std::string(pad_label(kPadMenu)) == "+");
+    CHECK(std::string(pad_short_label(kPadOptions)) == "-");
+
     set_pad_prompt(PadPrompt::kKeyboard);
     CHECK(pad_prompt() == PadPrompt::kKeyboard);
     CHECK(std::string(pad_prompt_label(PadPrompt::kKeyboard)) == "Keyboard");
     CHECK(std::string(pad_prompt_id(PadPrompt::kKeyboard)) == "keyboard");
-    CHECK(std::string(pad_label(kPadA)) == "A");
+    CHECK(std::string(pad_label(kPadA)) == "B");
+    CHECK(std::string(pad_short_label(kPadLT)) == "ZL");
+    CHECK(std::string(pad_label(kPadMenu)) == "+");
+    set_pad_prompt(PadPrompt::kAuto);
+    note_prompt_source(PadPrompt::kKeyboard);
+}
+
+static void test_pad_glyphs() {
+    CHECK(pad_glyph_choice() == PadPrompt::kNintendo);
+    CHECK(pad_glyph() == PadPrompt::kNintendo);
+    CHECK(std::string(pad_glyph_short_label(kPadA)) == "B");
+    CHECK(std::string(pad_glyph_short_label(kPadLT)) == "ZL");
+    CHECK(pad_glyph_from_id("auto") == PadPrompt::kAuto);
+    CHECK(pad_glyph_from_id("nintendo") == PadPrompt::kNintendo);
+    CHECK(pad_glyph_from_id("xbox") == PadPrompt::kXbox);
+    CHECK(pad_glyph_from_id("playstation") == PadPrompt::kPlayStation);
+    CHECK(pad_glyph_from_id("keyboard") == PadPrompt::kKeyboard);
+    CHECK(pad_glyph_from_id("nonsense") == PadPrompt::kNintendo);
+
     set_pad_prompt(PadPrompt::kXbox);
+    CHECK(pad_prompt() == PadPrompt::kXbox);
+    CHECK(std::string(pad_label(kPadA)) == "A");
+    CHECK(pad_glyph() == PadPrompt::kNintendo);
+    CHECK(std::string(pad_glyph_short_label(kPadA)) == "B");
+
+    set_pad_glyph(PadPrompt::kXbox);
+    CHECK(pad_glyph_choice() == PadPrompt::kXbox);
+    CHECK(pad_glyph() == PadPrompt::kXbox);
+    CHECK(std::string(pad_glyph_short_label(kPadA)) == "A");
+    CHECK(std::string(pad_glyph_short_label(kPadLB)) == "LB");
+    CHECK(std::string(pad_label(kPadA)) == "A");
+
+    set_pad_prompt(PadPrompt::kNintendo);
+    CHECK(std::string(pad_label(kPadA)) == "B");
+    CHECK(pad_glyph() == PadPrompt::kXbox);
+    CHECK(std::string(pad_glyph_short_label(kPadA)) == "A");
+
+    set_pad_glyph(PadPrompt::kPlayStation);
+    CHECK(pad_glyph() == PadPrompt::kPlayStation);
+    CHECK(std::string(pad_glyph_short_label(kPadA)) == "Cross");
+    CHECK(std::string(pad_glyph_short_label(kPadLB)) == "L1");
+
+    set_pad_glyph(PadPrompt::kAuto);
+    note_prompt_source(PadPrompt::kPlayStation);
+    CHECK(pad_glyph() == PadPrompt::kPlayStation);
+    CHECK(std::string(pad_glyph_short_label(kPadA)) == "Cross");
+    CHECK(pad_prompt() == PadPrompt::kNintendo);
+    CHECK(std::string(pad_label(kPadA)) == "B");
+    note_prompt_source(PadPrompt::kXbox);
+    CHECK(pad_glyph() == PadPrompt::kXbox);
+    CHECK(std::string(pad_glyph_short_label(kPadA)) == "A");
+
+    set_pad_glyph(PadPrompt::kKeyboard);
+    CHECK(pad_glyph_choice() == PadPrompt::kKeyboard);
+    CHECK(pad_glyph() == PadPrompt::kKeyboard);
+    CHECK(pad_glyph_from_id("keyboard") == PadPrompt::kKeyboard);
+    set_pad_glyph(PadPrompt::kNintendo);
+    set_pad_prompt(PadPrompt::kAuto);
+    note_prompt_source(PadPrompt::kKeyboard);
 }
 
 static void bind_spin_pad(Mapping& m, int pad) {
@@ -626,6 +739,7 @@ static void test_menu_fallback() {
 int main() {
     test_conflict_helpers();
     test_pad_prompts();
+    test_pad_glyphs();
     test_overlap_stays_bound();
     test_touch_face();
     test_defaults();
@@ -635,6 +749,7 @@ int main() {
     test_conflicts();
     test_json_roundtrip();
     test_json_partial_and_bad();
+    test_old_jump_order();
     test_config_json();
     test_players();
     test_copy_controller();

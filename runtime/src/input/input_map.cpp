@@ -53,6 +53,19 @@ const PadInfo kPads[kPadCount] = {
     {"RightStickLeft"}, {"RightStickRight"},
 };
 
+const char* const kPadLabelNintendo[kPadCount] = {
+    "",
+    "B", "A", "Y", "X",
+    "L", "R", "ZL", "ZR",
+    "+", "-", "Home",
+    "Left stick click", "Right stick click",
+    "D-pad ↑", "D-pad ↓", "D-pad ←", "D-pad →",
+    "Left stick ↑", "Left stick ↓",
+    "Left stick ←", "Left stick →",
+    "Right stick ↑", "Right stick ↓",
+    "Right stick ←", "Right stick →",
+};
+
 const char* const kPadLabelXbox[kPadCount] = {
     "",
     "A", "B", "X", "Y",
@@ -79,6 +92,11 @@ const char* const kPadLabelPlayStation[kPadCount] = {
     "Right stick ←", "Right stick →",
 };
 
+const char* const kPadShortNintendo[kPadCount] = {
+    "", "B", "A", "Y", "X", "L", "R", "ZL", "ZR", "+", "-", "Home", "LS", "RS",
+    "D-pad ↑", "D-pad ↓", "D-pad ←", "D-pad →", "LS ↑", "LS ↓", "LS ←", "LS →", "RS ↑", "RS ↓", "RS ←", "RS →",
+};
+
 const char* const kPadShortXbox[kPadCount] = {
     "", "A", "B", "X", "Y", "LB", "RB", "LT", "RT", "Start", "Back", "Guide", "LS", "RS",
     "D-pad ↑", "D-pad ↓", "D-pad ←", "D-pad →", "LS ↑", "LS ↓", "LS ←", "LS →", "RS ↑", "RS ↓", "RS ←", "RS →",
@@ -89,16 +107,31 @@ const char* const kPadShortPlayStation[kPadCount] = {
     "D-pad ↑", "D-pad ↓", "D-pad ←", "D-pad →", "LS ↑", "LS ↓", "LS ←", "LS →", "RS ↑", "RS ↓", "RS ←", "RS →",
 };
 
-std::atomic<int> g_pad_prompt{static_cast<int>(PadPrompt::kXbox)};
+std::atomic<int> g_pad_prompt{static_cast<int>(PadPrompt::kAuto)};
+std::atomic<int> g_pad_glyph{static_cast<int>(PadPrompt::kNintendo)};
+std::atomic<int> g_detected_prompt{static_cast<int>(PadPrompt::kKeyboard)};
 std::atomic<uint32_t> g_gen{1};
 
-const char* const* pad_labels() {
-    return pad_prompt() == PadPrompt::kPlayStation ? kPadLabelPlayStation : kPadLabelXbox;
+bool resolved_prompt(PadPrompt p) {
+    return p == PadPrompt::kNintendo || p == PadPrompt::kXbox || p == PadPrompt::kPlayStation ||
+           p == PadPrompt::kKeyboard;
 }
 
-const char* const* pad_shorts() {
-    return pad_prompt() == PadPrompt::kPlayStation ? kPadShortPlayStation : kPadShortXbox;
+const char* const* labels_for(PadPrompt prompt) {
+    if (prompt == PadPrompt::kPlayStation) return kPadLabelPlayStation;
+    if (prompt == PadPrompt::kXbox) return kPadLabelXbox;
+    return kPadLabelNintendo;
 }
+
+const char* const* shorts_for(PadPrompt prompt) {
+    if (prompt == PadPrompt::kPlayStation) return kPadShortPlayStation;
+    if (prompt == PadPrompt::kXbox) return kPadShortXbox;
+    return kPadShortNintendo;
+}
+
+const char* const* pad_labels() { return labels_for(pad_prompt()); }
+
+const char* const* pad_shorts() { return shorts_for(pad_prompt()); }
 
 struct KeyInfo { int code; const char* id; const char* label; };
 const KeyInfo kKeys[] = {
@@ -167,32 +200,101 @@ int pad_from_id(const std::string& id) {
     return -1;
 }
 
-PadPrompt pad_prompt() {
+PadPrompt pad_prompt_choice() {
     return static_cast<PadPrompt>(g_pad_prompt.load(std::memory_order_relaxed));
 }
 
+PadPrompt pad_prompt() {
+    const PadPrompt choice = pad_prompt_choice();
+    if (choice == PadPrompt::kAuto) return static_cast<PadPrompt>(g_detected_prompt.load(std::memory_order_relaxed));
+    return choice;
+}
+
 void set_pad_prompt(PadPrompt p) {
-    if (p != PadPrompt::kXbox && p != PadPrompt::kPlayStation && p != PadPrompt::kKeyboard) p = PadPrompt::kXbox;
+    if (p != PadPrompt::kAuto && !resolved_prompt(p)) p = PadPrompt::kAuto;
     const int next = static_cast<int>(p);
     if (g_pad_prompt.exchange(next, std::memory_order_relaxed) != next) g_gen++;
 }
 
+PadPrompt pad_glyph_choice() {
+    return static_cast<PadPrompt>(g_pad_glyph.load(std::memory_order_relaxed));
+}
+
+PadPrompt pad_glyph() {
+    const PadPrompt choice = pad_glyph_choice();
+    if (choice == PadPrompt::kAuto) return static_cast<PadPrompt>(g_detected_prompt.load(std::memory_order_relaxed));
+    return choice;
+}
+
+void set_pad_glyph(PadPrompt p) {
+    if (p != PadPrompt::kAuto && !resolved_prompt(p)) p = PadPrompt::kNintendo;
+    const int next = static_cast<int>(p);
+    if (g_pad_glyph.exchange(next, std::memory_order_relaxed) != next) g_gen++;
+}
+
+void note_prompt_source(PadPrompt p) {
+    if (!resolved_prompt(p)) return;
+    const int next = static_cast<int>(p);
+    if (g_detected_prompt.exchange(next, std::memory_order_relaxed) != next &&
+        (pad_prompt_choice() == PadPrompt::kAuto || pad_glyph_choice() == PadPrompt::kAuto))
+        g_gen++;
+}
+
+PadPrompt prompt_from_pad(int type, unsigned vendor) {
+    switch (type) {
+    case 2:
+    case 3:
+        return PadPrompt::kXbox;
+    case 4:
+    case 5:
+    case 6:
+        return PadPrompt::kPlayStation;
+    case 7:
+    case 8:
+    case 9:
+    case 10:
+    case 11:
+        return PadPrompt::kNintendo;
+    default:
+        break;
+    }
+    if (vendor == 0x045e) return PadPrompt::kXbox;
+    if (vendor == 0x054c) return PadPrompt::kPlayStation;
+    if (vendor == 0x057e) return PadPrompt::kNintendo;
+    return PadPrompt::kXbox;
+}
+
 const char* pad_prompt_id(PadPrompt p) {
+    if (p == PadPrompt::kAuto) return "auto";
+    if (p == PadPrompt::kNintendo) return "nintendo";
     if (p == PadPrompt::kPlayStation) return "playstation";
     if (p == PadPrompt::kKeyboard) return "keyboard";
     return "xbox";
 }
 
 const char* pad_prompt_label(PadPrompt p) {
+    if (p == PadPrompt::kAuto) return "Auto";
+    if (p == PadPrompt::kNintendo) return "Nintendo";
     if (p == PadPrompt::kPlayStation) return "PlayStation";
     if (p == PadPrompt::kKeyboard) return "Keyboard";
     return "Xbox";
 }
 
 PadPrompt pad_prompt_from_id(const char* id) {
+    if (id && std::strcmp(id, "nintendo") == 0) return PadPrompt::kNintendo;
+    if (id && std::strcmp(id, "xbox") == 0) return PadPrompt::kXbox;
+    if (id && std::strcmp(id, "playstation") == 0) return PadPrompt::kPlayStation;
+    if (id && std::strcmp(id, "keyboard") == 0) return PadPrompt::kAuto;
+    return PadPrompt::kAuto;
+}
+
+PadPrompt pad_glyph_from_id(const char* id) {
+    if (id && std::strcmp(id, "auto") == 0) return PadPrompt::kAuto;
+    if (id && std::strcmp(id, "nintendo") == 0) return PadPrompt::kNintendo;
+    if (id && std::strcmp(id, "xbox") == 0) return PadPrompt::kXbox;
     if (id && std::strcmp(id, "playstation") == 0) return PadPrompt::kPlayStation;
     if (id && std::strcmp(id, "keyboard") == 0) return PadPrompt::kKeyboard;
-    return PadPrompt::kXbox;
+    return PadPrompt::kNintendo;
 }
 
 std::string key_id(int code) {
@@ -246,7 +348,7 @@ Mapping Mapping::defaults() {
     for (auto& k : m.keys) k.fill(kNoKey);
     m.pad.fill(kPadNone);
     auto key = [&](int a, int k0, int k1 = kNoKey) { m.keys[a] = {k0, k1}; };
-    key(kA, kVK_ANSI_K, kVK_Space); key(kB, kVK_ANSI_J, kVK_Escape); key(kX, kVK_Shift);
+    key(kA, kVK_Space, kVK_ANSI_K); key(kB, kVK_ANSI_J, kVK_Escape); key(kX, kVK_Shift);
     key(kL, kVK_ANSI_Q); key(kR, kVK_ANSI_E); key(kZR, kVK_Control);
     key(kPlus, kVK_Return); key(kMinus, kVK_Tab); key(kHome, kVK_ANSI_H);
     key(kDUp, kVK_ANSI_1); key(kDDown, kVK_ANSI_2); key(kDLeft, kVK_ANSI_3); key(kDRight, kVK_ANSI_4);
@@ -396,6 +498,10 @@ std::string key_short_label(int code) {
 
 const char* pad_short_label(int p) {
     return p > 0 && p < kPadCount ? pad_shorts()[p] : "";
+}
+
+const char* pad_glyph_short_label(int p) {
+    return p > 0 && p < kPadCount ? shorts_for(pad_glyph())[p] : "";
 }
 
 input::PadState keyboard_state(const Mapping& m, const bool keys[256]) {
@@ -706,6 +812,13 @@ void mapping_from_json(const Json& root, Mapping& out, std::string& warn) {
     out = m;
 }
 
+void migrate_old_jump(Mapping& m) {
+    if (m.keys[kA][0] == kVK_ANSI_K && m.keys[kA][1] == kVK_Space) {
+        m.keys[kA][0] = kVK_Space;
+        m.keys[kA][1] = kVK_ANSI_K;
+    }
+}
+
 std::string read_text(const std::string& path, bool& ok, int& error) {
     FILE* f = fopen(path.c_str(), "rb");
     if (!f) { ok = false; error = errno; return {}; }
@@ -748,7 +861,7 @@ bool from_json(const std::string& text, Mapping& out, std::string* error) {
 }
 
 std::string config_to_json(const Config& c) {
-    std::string o = "{\n  \"version\": 2,\n  \"sync\": ";
+    std::string o = "{\n  \"version\": 3,\n  \"sync\": ";
     o += c.sync ? "true" : "false";
     o += ",\n  \"players\": [\n";
     for (int i = 0; i < kPlayers; i++) {
@@ -764,6 +877,8 @@ bool config_from_json(const std::string& text, Config& out, std::string* error) 
     if (!parse_json(text, root, error)) return false;
     Config c = Config::defaults();
     std::string warn;
+    int version = 0;
+    if (const Json* v = root.get("version"); v && v->type == Json::Num) version = (int)v->n;
     const Json* players = root.get("players");
     if (players && players->type == Json::Arr) {
         for (int i = 0; i < kPlayers && i < (int)players->arr.size(); i++)
@@ -773,6 +888,8 @@ bool config_from_json(const std::string& text, Config& out, std::string* error) 
         mapping_from_json(root, m, warn);
         for (auto& p : c.players) p = m;
     }
+    if (version < 3)
+        for (auto& p : c.players) migrate_old_jump(p);
     if (const Json* s = root.get("sync"); s && s->type == Json::Bool) c.sync = s->b;
     if (c.sync)
         for (int i = 1; i < kPlayers; i++) c.players[i] = c.players[0];
@@ -827,6 +944,11 @@ void load_startup() {
     }
     if (load_config_file(path, c, &err)) {
         set_config(c, false);
+        bool ok = false;
+        int read_err = 0;
+        const std::string text = read_text(path, ok, read_err);
+        if (ok && text.find("\"version\": 3") == std::string::npos && !save_config_file(path, c))
+            fprintf(stderr, "[input] could not save controls to %s\n", path.c_str());
         fprintf(stderr, "[input] controls loaded from %s%s%s\n", path.c_str(), err.empty() ? "" : ": ", err.c_str());
     } else {
         fprintf(stderr, "[input] %s: %s; using default controls\n", path.c_str(), err.c_str());

@@ -193,6 +193,22 @@ std::string controller_name(int player){
  std::lock_guard lk(g_pads_mu);
  return g_slot_name[player];
 }
+static input_map::PadPrompt player1_pad_prompt_locked(){
+ auto it=g_controllers.find(g_slot[0]);
+ if(g_slot[0]==0||it==g_controllers.end()||!it->second)return input_map::PadPrompt::kKeyboard;
+ return input_map::prompt_from_pad((int)SDL_GetGamepadType(it->second),(unsigned)SDL_GetGamepadVendor(it->second));
+}
+static void note_player1_pad_prompt(){
+ std::lock_guard lk(g_pads_mu);
+ input_map::note_prompt_source(player1_pad_prompt_locked());
+}
+static bool player1_pad_active(const float values[input_map::kPadCount]){
+ for(int i=1;i<input_map::kPadCount;i++){
+  const float limit=(i>=input_map::kPadLSUp)?0.60f:0.50f;
+  if(values[i]>=limit)return true;
+ }
+ return false;
+}
 
 static int overlay_mods(SDL_Keymod m){
  return (m&SDL_KMOD_SHIFT?overlay::kShift:0)|(m&SDL_KMOD_CTRL?overlay::kCtrl:0)|(m&SDL_KMOD_ALT?overlay::kAlt:0)|(m&SDL_KMOD_GUI?overlay::kSuper:0);
@@ -415,6 +431,7 @@ static void assign_controller_locked(int player,uint32_t id){
  if(!id){
   g_slot[player]=0;g_slot_name[player].clear();
   LOG("[input] player %d: no controller",player+1);
+  if(player==0)input_map::note_prompt_source(input_map::PadPrompt::kKeyboard);
   return;
  }
  auto it=g_controllers.find((SDL_JoystickID)id);
@@ -428,6 +445,7 @@ static void assign_controller_locked(int player,uint32_t id){
  g_slot_name[player]=name?name:"";
  if(other>=0){g_slot[other]=mine;g_slot_name[other]=myname;}
  LOG("[input] player %d: %s",player+1,g_slot_name[player].c_str());
+ if(player==0||other==0)input_map::note_prompt_source(player1_pad_prompt_locked());
 }
 bool scripting_connect_player(int player){
  if(player<=0||player>=input::kMaxPlayers)return false;
@@ -534,7 +552,7 @@ static void open_controller(SDL_JoystickID id){
   g_controllers[id]=pad;
   const int slot=free_slot_locked();
   const char* name=SDL_GetGamepadName(pad);
-  if(slot>=0){g_slot[slot]=id;g_slot_name[slot]=name?name:"";LOG("[input] controller %d: %s",slot+1,name?name:"?");}
+  if(slot>=0){g_slot[slot]=id;g_slot_name[slot]=name?name:"";LOG("[input] controller %d: %s",slot+1,name?name:"?");if(slot==0)input_map::note_prompt_source(player1_pad_prompt_locked());}
   else LOG("[input] controller not assigned (four players already): %s",name?name:"?");
 #ifdef __ANDROID__
   LOG("[input] controller connected: %s (id %u, vendor %04X, product %04X, type %d)",SDL_GetGamepadName(pad)?SDL_GetGamepadName(pad):"?",(unsigned)id,
@@ -559,6 +577,7 @@ void init(){
   SDL_SetHint(SDL_HINT_JOYSTICK_DIRECTINPUT, "0");
   if(!SDL_InitSubSystem(SDL_INIT_GAMEPAD)){LOG("[input] SDL gamepad initialization: %s",SDL_GetError());return;}
   int count=0;auto* ids=SDL_GetGamepads(&count);for(int i=0;i<count;i++)open_known_gamepad(ids[i]);SDL_free(ids);
+  note_player1_pad_prompt();
   SDL_AddEventWatch(rumble_quit_watch,nullptr);
   atexit(stop_rumble_now);
   std::thread(rumble_watchdog).detach();
@@ -659,7 +678,8 @@ void handle_event(const SDL_Event& event){
  else if(mods::handle_mouse_event(event))return;
  if(event.type==SDL_EVENT_JOYSTICK_ADDED&&!env::NO_CONTROLLERS())open_known_gamepad(event.jdevice.which);
  if(event.type==SDL_EVENT_GAMEPAD_ADDED&&!env::NO_CONTROLLERS())open_controller(event.gdevice.which);
- if(event.type==SDL_EVENT_GAMEPAD_REMOVED){std::lock_guard lk(g_pads_mu);auto i=g_controllers.find(event.gdevice.which);if(i!=g_controllers.end()){SDL_CloseGamepad(i->second);g_controllers.erase(i);}const int slot=slot_of_locked(event.gdevice.which);if(slot>=0){g_slot[slot]=0;g_slot_name[slot].clear();}g_rumble_controllers.erase(event.gdevice.which);g_rumble_sent.erase(event.gdevice.which);g_accel.erase(event.gdevice.which);g_sensor_seen.erase(event.gdevice.which);g_sensor_kick.erase(event.gdevice.which);motion::controller_gone(event.gdevice.which);}
+ if(event.type==SDL_EVENT_GAMEPAD_REMOVED){std::lock_guard lk(g_pads_mu);auto i=g_controllers.find(event.gdevice.which);if(i!=g_controllers.end()){SDL_CloseGamepad(i->second);g_controllers.erase(i);}const int slot=slot_of_locked(event.gdevice.which);if(slot>=0){g_slot[slot]=0;g_slot_name[slot].clear();}g_rumble_controllers.erase(event.gdevice.which);g_rumble_sent.erase(event.gdevice.which);g_accel.erase(event.gdevice.which);g_sensor_seen.erase(event.gdevice.which);g_sensor_kick.erase(event.gdevice.which);motion::controller_gone(event.gdevice.which);if(slot==0)input_map::note_prompt_source(input_map::PadPrompt::kKeyboard);}
+ if(event.type==SDL_EVENT_GAMEPAD_BUTTON_DOWN){std::lock_guard lk(g_pads_mu);if(slot_of_locked(event.gbutton.which)==0)input_map::note_prompt_source(player1_pad_prompt_locked());}
  if(event.type==SDL_EVENT_GAMEPAD_SENSOR_UPDATE){g_sensor_seen[event.gsensor.which]=SDL_GetTicks();if(!env::NO_HOST_INPUT()&&!overlay::blocks_input())sensor_event(event.gsensor);return;}
  if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)release_keys();
  if(text_entry_event(event))return;
@@ -722,7 +742,7 @@ void handle_event(const SDL_Event& event){
  if(!keyboardPad&&(event.type==SDL_EVENT_KEY_DOWN||event.type==SDL_EVENT_KEY_UP))return;
  #endif
 
- if(event.type==SDL_EVENT_KEY_DOWN||event.type==SDL_EVENT_KEY_UP){int code=keycode(event.key.scancode);if(code>=0){std::lock_guard lk(g_mu);g_keys[code]=event.type==SDL_EVENT_KEY_DOWN&&(g_keys[code]||!event.key.repeat);}}
+ if(event.type==SDL_EVENT_KEY_DOWN||event.type==SDL_EVENT_KEY_UP){int code=keycode(event.key.scancode);if(code>=0){std::lock_guard lk(g_mu);g_keys[code]=event.type==SDL_EVENT_KEY_DOWN&&(g_keys[code]||!event.key.repeat);if(event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat)input_map::note_prompt_source(input_map::PadPrompt::kKeyboard);}}
 }
 void update(){
  mods::update_mouse();
@@ -776,6 +796,7 @@ void update(){
    stick(SDL_GAMEPAD_AXIS_LEFTX,SDL_GAMEPAD_AXIS_LEFTY,kPadLSUp,kPadLSDown,kPadLSLeft,kPadLSRight);stick(SDL_GAMEPAD_AXIS_RIGHTX,SDL_GAMEPAD_AXIS_RIGHTY,kPadRSUp,kPadRSDown,kPadRSLeft,kPadRSRight);
   }
  }
+ if(player1_pad_active(pv[0]))note_player1_pad_prompt();
  PadState states[input::kMaxPlayers];
  for(int i=0;i<input::kMaxPlayers;i++)states[i]=input_map::controller_state(input_map::player(i),pv[i]);
 

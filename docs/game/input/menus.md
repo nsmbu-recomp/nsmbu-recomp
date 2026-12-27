@@ -88,7 +88,12 @@ Most Controls, Graphics, and Debug rows change every release.
 Do not hardcode long control lists in scripts unless you pin a port version.
 
 **Settings → Controls** has **Button names**.
-Click **Xbox**, **PlayStation**, or **Keyboard** to change the controller names on that page and the in-game button pictures.
+Click **Auto**, **Nintendo**, **Xbox**, or **PlayStation** to change the controller names on that page.
+**Auto** follows the Player 1 controller.
+**Settings → Controls** has **Glyphs**.
+Click **Nintendo**, **Xbox**, **PlayStation**, **Keyboard**, or **Auto** to change the in-game button pictures.
+**Nintendo** is the default and keeps the original game pictures.
+**Keyboard** shows the first bound key from **Controls**.
 
 Pattern:
 

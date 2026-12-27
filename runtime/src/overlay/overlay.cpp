@@ -2899,9 +2899,10 @@ void tab_controls() {
 
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted("Button names");
-    const input_map::PadPrompt prompt = input_map::pad_prompt();
+    const input_map::PadPrompt prompt = input_map::pad_prompt_choice();
     for (const input_map::PadPrompt choice :
-         {input_map::PadPrompt::kXbox, input_map::PadPrompt::kPlayStation, input_map::PadPrompt::kKeyboard}) {
+         {input_map::PadPrompt::kAuto, input_map::PadPrompt::kNintendo, input_map::PadPrompt::kXbox,
+          input_map::PadPrompt::kPlayStation}) {
 #ifdef __ANDROID__
         flow::next(flow::check(input_map::pad_prompt_label(choice)));
 #else
@@ -2912,7 +2913,27 @@ void tab_controls() {
             hostui::post([choice] { hostui::set("padPrompt", input_map::pad_prompt_id(choice)); });
         }
     }
-    help("Xbox shows A, B, LB, and Start. PlayStation shows Cross, Circle, L1, and Options. Keyboard shows the bound key. In-game button pictures follow this choice and the current bind.");
+    help("Auto follows Player 1. Keyboard shows the bound key. Nintendo shows B, L, and +. Xbox shows LB and Start. PlayStation shows L1 and Options.");
+
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Glyphs");
+    const input_map::PadPrompt glyph = input_map::pad_glyph_choice();
+    for (const input_map::PadPrompt choice :
+         {input_map::PadPrompt::kNintendo, input_map::PadPrompt::kXbox, input_map::PadPrompt::kPlayStation,
+          input_map::PadPrompt::kKeyboard, input_map::PadPrompt::kAuto}) {
+        char label[32];
+        std::snprintf(label, sizeof label, "%s##glyph", input_map::pad_prompt_label(choice));
+#ifdef __ANDROID__
+        flow::next(flow::check(label));
+#else
+        ImGui::SameLine();
+#endif
+        if (radio(label, glyph == choice)) {
+            input_map::set_pad_glyph(choice);
+            hostui::post([choice] { hostui::set("padGlyph", input_map::pad_prompt_id(choice)); });
+        }
+    }
+    help("Nintendo is the default and keeps the original pictures. Keyboard shows the bound key. Auto follows Player 1. Xbox shows LB and Start. PlayStation shows L1 and Options. Xbox, PlayStation, and Keyboard pictures keep the original badge and change the label.");
 
     std::string status;
     ImVec4 sc(0.70f, 0.78f, 0.84f, 1.0f);
@@ -3630,10 +3651,15 @@ static void settings_nav_leave_close_pills() {
     if (controller_down(input_map::kPadDDown) || controller_down(input_map::kPadLSDown)) g_settings_wait_down_release = true;
 }
 
+static bool settings_popup_open() {
+    return ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel);
+}
+
 static void settings_nav_preact() {
     ImGuiContext* ctx = ImGui::GetCurrentContext();
     ImGuiWindow* win = settings_nav_window();
     if (!ctx || !win) return;
+    if (settings_popup_open()) return;
     const ImGuiID nav = ctx->NavId;
     const bool on_tab = settings_nav_on_tab(nav) || !ctx->NavIdIsAlive || g_settings_focus_tab;
     if (g_settings_close_id && on_tab &&
@@ -3652,6 +3678,7 @@ static void settings_nav_preact() {
 }
 
 static void settings_nav_revive_tab() {
+    if (settings_popup_open()) return;
     if (!g_settings_tab_ids[U.tab]) return;
     if (!g_settings_focus_tab && ImGui::GetCurrentContext()->NavIdIsAlive) return;
     if (settings_nav_on_tab(ImGui::GetFocusID()) || ImGui::GetFocusID() == g_settings_close_id) {
@@ -4142,6 +4169,7 @@ ImDrawData* frame(float pw, float ph, void (*renderer_init)()) {
 
         if (!rumble::env_override() && hostui::get("rumble", v)) rumble::set_enabled(v != "0");
         if (hostui::get("padPrompt", v)) input_map::set_pad_prompt(input_map::pad_prompt_from_id(v.c_str()));
+        if (hostui::get("padGlyph", v)) input_map::set_pad_glyph(input_map::pad_glyph_from_id(v.c_str()));
 #ifdef __ANDROID__
         if (hostui::get("touchButtons", v) && !v.empty()) touch_buttons::mode = std::clamp(atoi(v.c_str()), 0, 2);
         if (hostui::get("touchControls", v)) touch_buttons::controls = v != "0";

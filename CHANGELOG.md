@@ -11,26 +11,54 @@ Each update opens with a short summary, then New, Changed, and Fixed.
 
 The game shows a picture on GPUs that use classic render passes (#147).
 Settings → Controls lists every game button with a gameplay name, and the same rows drive the GamePad, the Pro Controller, and the Wii Remote.
-Settings → Controls can show Xbox, PlayStation, or Keyboard button names.
-In-game button pictures follow that choice and the current bind.
-Those pictures keep the original badge and change the label.
+Settings → Controls can follow Player 1, or show Nintendo, Xbox, or PlayStation button names.
+**Glyphs** on that page starts on Nintendo and keeps the original pictures, or shows Xbox, PlayStation, or keyboard pictures, or follows Player 1.
+Xbox, PlayStation, and keyboard pictures keep the original badge and change the label.
 Tab uses the stored item and zooms the world map out.
 On the USA or Europe base disc, Map View closes again with L or B (#146).
 
 ### New
 
-- **Xbox, PlayStation, and Keyboard button names.**
+- **Auto, Nintendo, Xbox, and PlayStation button names.**
   **Settings → Controls** has **Button names**.
+  **Auto** is the default.
+  It follows the Player 1 controller, and it shows the bound key while Player 1 uses the keyboard.
+  **Nintendo** shows names such as **B**, **L**, and **+**.
+  While Player 1 uses the keyboard, controller rows use those Nintendo names.
   **Xbox** shows names such as **A**, **LB**, and **Start**.
   **PlayStation** shows names such as **Cross**, **L1**, and **Options**.
-  **Keyboard** shows the key bound to each action on in-game button pictures.
   The choice is saved.
   Controller rows, the trigger view, and the rebind prompt use the names you pick.
-  In-game button pictures follow the same choice and the current bind.
-  Those pictures keep the original badge, outline, and shadow, and they change the label.
+
+- **Nintendo, Xbox, PlayStation, Keyboard, and Auto glyphs.**
+  **Settings → Controls** has **Glyphs**.
+  **Nintendo** is the default.
+  The radios are **Nintendo**, **Xbox**, **PlayStation**, **Keyboard**, and **Auto**.
+  **Nintendo** keeps the original game pictures.
+  **Keyboard** shows the bound key.
+  Keyboard pictures use letters, digits, and marks.
+  Left shows a left arrow.
+  Slash shows a slash.
+  Space shows a space-bar mark.
+  Enter, Shift, and the other named keys show icons.
+  **Auto** follows the Player 1 controller, and it shows the bound key while Player 1 uses the keyboard.
+  **Xbox** shows pictures such as **A**, **LB**, and **Start**.
+  **PlayStation** shows pictures such as **Cross**, **L1**, and **Options**.
+  The choice is saved.
+  In-game button pictures follow this choice and the current bind.
+  Xbox, PlayStation, and keyboard pictures keep the original badge, outline, and shadow, and they change the label.
+  Shoulder labels such as **LB** and **L1** use the same letter size and upright stance as the original badge.
   If Jump is on **B**, the GamePad A picture shows **B**.
+  Keyboard pictures cover every key you can bind in **Controls**.
+  Xbox Select uses the View icon.
+  PlayStation Select uses the Share icon.
 
 ### Changed
+
+- **Default Jump keys.**
+  Jump is **Space**, then **K**.
+  Keyboard pictures show the first Jump key, so the title **Press** prompt shows **Space**.
+  A saved control file that still has Jump as **K**, then **Space**, loads as **Space**, then **K**.
 
 - **Controls lists every button.**
   **Settings → Controls** now has a row for both **Run** buttons, each **Spin** shoulder, the D-pad, **Bubble, zoom out**, and **Click left stick**.
@@ -56,6 +84,12 @@ On the USA or Europe base disc, Map View closes again with L or B (#146).
 
 ### Fixed
 
+- **Reset to defaults.**
+  **Settings → Controls → Reset to defaults** opened a confirm dialog.
+  **Keep** and **Reset** did not close that dialog.
+  Those buttons now close it.
+  **Reset** restores the default binds.
+
 - **Map View on the base disc (#146).**
   On the USA or Europe base disc, L opened Map View and a second L or B did not leave it.
   The wide map stayed zoomed.
@@ -68,6 +102,12 @@ On the USA or Europe base disc, Map View closes again with L or B (#146).
 - **Bubble, zoom out on Tab.**
   **Settings → Controls** showed **Bubble, zoom out** with no keyboard key.
   **Tab** now uses the stored item, zooms the world map out, and on the GamePad switches Off-TV Play.
+
+- **Title Press picture.**
+  With **Keyboard** glyphs, the title **Press** prompt showed **V**.
+  **V** is the right-stick click key.
+  The title now shows the Jump key from **Controls**.
+  Other unused button pictures, such as **R**, **Y**, **ZL**, **ZR**, **Home**, **1**, and **2**, now follow the same bind.
   A saved control file with no Bubble key gets **Tab**.
   A saved Bubble key stays as you set it.
 
