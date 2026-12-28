@@ -235,7 +235,7 @@ def wrapper(ret_s, name, params, is_static=False):
     if cls and not is_static:
         lines.append("    auto* self = reinterpret_cast<%s*>((uintptr_t)c->r[3]);" % cls)
         if method == cls.split("::")[-1]:
-            call = "new (self) %s(%s)" % (method, call_args)
+            call = "new (self) %s(%s)" % (cls, call_args)
         else:
             call = "self->%s(%s)" % (method, call_args)
     elif cls:

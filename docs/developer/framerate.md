@@ -4,7 +4,7 @@ Guest logic stays at 60 steps a second.
 Pictures above that rate are extra draws between those steps.
 The present cap is 30, 60, 120, 144, 165, or 240, or a custom cap from 60 to 1000.
 The present-cap variables are in [Interpolation variables](#interpolation-variables).
-The sead frame order is in `decomp/docs/frame-loop.md`.
+The sead frame order and the decomp progress for a true frame rate are in [True frame rate](../features/true-frame-rate.md).
 
 ## In-between pictures
 

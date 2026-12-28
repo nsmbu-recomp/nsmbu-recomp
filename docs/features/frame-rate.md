@@ -14,6 +14,7 @@ Frame rate is under **Settings → Graphics → Frame rate**.
 
 Rates above 60 draw in-between pictures from the last two game poses.
 That is smoother motion, not faster gameplay.
+The frame-loop decomp for a later true frame rate is on [True frame rate](true-frame-rate.md).
 
 The fps number is how fast pictures are drawn.
 Your display may not show every frame when its refresh rate is lower.

@@ -21,6 +21,7 @@ Install steps are in the [Install](../../README.md#install) section of the READM
 | `NSMBU_*` flag catalog | [env-flags.md](env-flags.md) |
 | How a variable is defined and saved | [env.md](env.md) |
 | In-between pictures and the present cap | [framerate.md](framerate.md) |
+| True frame rate decomp progress | [true-frame-rate.md](../features/true-frame-rate.md) |
 | Regional address maps | [builds.md](builds.md) |
 | Function names and hook addresses | [names.md](names.md) |
 | Every listed intercept | [hooks.md](hooks.md) |
