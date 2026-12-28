@@ -204,7 +204,7 @@ Course pad timelines live in `tools/scripting/replays/`.
 Both boots are hidden.
 The tool logs each status difference while both boots run.
 Set `NSMBU_EXIT_AT_FRAME` or pass `--exit-frame`.
-The harness check is in [Decompile one function](decomp.md#check).
+The harness check is in [Decompile a call tree](decomp.md#check).
 
 ## Shader course list
 

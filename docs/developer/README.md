@@ -11,7 +11,7 @@ Install steps are in the [Install](../../README.md#install) section of the READM
 | Build and launch | [commands.md](commands.md) |
 | Scripted boots and playtest conditions | [automation.md](automation.md) |
 | Refresh the shader course list | [shader-tour.md](shader-tour.md) |
-| Decompile one function | [decomp.md](decomp.md) |
+| Decompile a call tree | [decomp.md](decomp.md) |
 | Android setup, device checks, and GPU paths | [android/](android/) |
 
 ## Look up a fact
