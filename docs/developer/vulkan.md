@@ -272,6 +272,7 @@ Attachment layer views pass `VkImageViewUsageCreateInfo` on Intel GPUs so the dr
 The same drivers also crash in dynamic rendering (`vkCmdBeginRendering`) even after the view usage is set.
 Intel Windows drivers older than 101.5000 therefore use classic render passes.
 Vulkan 1.1 / 1.2 drivers that lack `VK_KHR_dynamic_rendering` use the same path (issue #63).
+A colour attachment that asks for `DONT_CARE` uses `LOAD` on that path, because the render-pass cache keeps `LOAD` and `CLEAR` only (issue #147).
 `NSMBU_VK_FORCE_RENDERPASS=1` forces render passes on any GPU.
 `NSMBU_VK_FORCE_RENDERPASS=0` keeps dynamic rendering where the driver has it, and refuses a GPU that does not.
 The startup log names the path, for example `render passes (driver rule: Intel Windows < 101.5000)`.

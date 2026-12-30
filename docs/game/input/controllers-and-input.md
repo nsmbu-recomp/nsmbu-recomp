@@ -17,7 +17,7 @@ You can also pass a hex bitmask.
 | `X`, `Y` | alternate face buttons |
 | `L`, `R`, `ZL`, `ZR` | shoulders |
 | `Plus` | **pause** in course |
-| `Minus` | — |
+| `Minus` | bubble, map zoom out |
 | `Home` | — |
 | `Up`, `Down`, `Left`, `Right` | D-pad |
 
@@ -76,6 +76,47 @@ Pause **Change Controller** follows the same game choice.
 Scripting defaults on Linux use keyboard as the GamePad player in **1 Player**.
 The TV window does not need focus for `press` / `stick` injection.
 
+## Settings button names
+
+**Settings → Controls** has **Button names**.
+**Auto** is the default.
+It follows the Player 1 controller.
+While Player 1 uses the keyboard, it shows the bound key.
+**Nintendo** shows names such as **B**, **L**, and **+**.
+While Player 1 uses the keyboard, controller rows use those Nintendo names.
+**Xbox** shows names such as **A**, **LB**, and **Start**.
+**PlayStation** shows names such as **Cross**, **L1**, and **Options**.
+The choice is saved in `settings.ini` as `padPrompt`.
+`nsmbu.press` still uses the gameplay names in the table above.
+
+## Settings glyphs
+
+**Settings → Controls** has **Glyphs**.
+**Nintendo** is the default.
+The radios are **Nintendo**, **Xbox**, **PlayStation**, **Keyboard**, and **Auto**.
+**Nintendo** keeps the original game pictures.
+**Keyboard** shows the first bound key from **Controls**.
+Keyboard pictures cover every key you can bind.
+Keyboard pictures use letters, digits, and marks.
+Left shows a left arrow.
+Slash shows a slash.
+Space shows a space-bar mark.
+Enter, Shift, and the other named keys show icons.
+The title **Press** prompt uses the Jump bind.
+Default Jump is **Space**, then **K**.
+A saved control file that still has Jump as **K**, then **Space**, loads as **Space**, then **K**.
+**Reset to defaults** restores that pair.
+**Auto** follows the Player 1 controller.
+While Player 1 uses the keyboard, it shows the bound key.
+**Xbox** shows pictures such as **A**, **LB**, and **Start**.
+Xbox Select uses the View icon.
+**PlayStation** shows pictures such as **Cross**, **L1**, and **Options**.
+PlayStation Select uses the Share icon.
+The choice is saved in `settings.ini` as `padGlyph`.
+In-game button pictures follow that choice and the current bind.
+Xbox, PlayStation, and keyboard pictures keep the original badge and change the label.
+Shoulder labels such as **LB** and **L1** use the same letter size and upright stance as the original badge.
+
 ## Map View shoulder button
 
 On the overworld, retail uses **L** to toggle **Map View** zoom.
@@ -102,4 +143,4 @@ From a tab, **Up** or **Right** from the last tab moves onto the close button.
 | --- | --- |
 | Pause button labels | [menus.md](menus.md) |
 | Save file + controller issues | [players-and-saves.md](../player/players-and-saves.md) |
-| Full API | [scripting skill](../../../.cursor/skills/scripting/SKILL.md) |
+| Full API | [nsmbu-agent skill](../../../.cursor/skills/nsmbu-agent/SKILL.md) |

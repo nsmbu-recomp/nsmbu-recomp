@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <string>
 
 #include "input/input_map.h"
@@ -34,7 +35,7 @@ static void test_defaults() {
     struct { int code; uint32_t bit; } old[] = {
         {kVK_ANSI_K, input::kA}, {kVK_Space, input::kA}, {kVK_ANSI_J, input::kB}, {kVK_Escape, input::kB}, {kVK_Shift, input::kX},
         {kVK_ANSI_Q, input::kL}, {kVK_ANSI_E, input::kR},
-        {kVK_Control, input::kZR}, {kVK_Return, input::kPlus}, {kVK_ANSI_H, input::kHome},
+        {kVK_Control, input::kZR}, {kVK_Return, input::kPlus}, {kVK_Tab, input::kMinus}, {kVK_ANSI_H, input::kHome},
         {kVK_ANSI_1, input::kUp}, {kVK_ANSI_2, input::kDown}, {kVK_ANSI_3, input::kLeft}, {kVK_ANSI_4, input::kRight},
         {kVK_ANSI_X, input::kStickL}, {kVK_ANSI_V, input::kStickR},
     };
@@ -49,7 +50,8 @@ static void test_defaults() {
     CHECK(s.rx == 1 && s.ry == 1);
     CHECK(press(m, {kVK_ANSI_Z}).buttons == 0);
     CHECK(press(m, {kVK_ANSI_L}).buttons == 0);
-    CHECK(press(m, {kVK_Tab}).buttons == 0);
+    CHECK(m.keys[kA][0] == kVK_Space && m.keys[kA][1] == kVK_ANSI_K);
+    CHECK(m.keys[kMinus][0] == kVK_Tab && m.keys[kMinus][1] == kNoKey);
 
     CHECK(m.keys[kScreenshot][0] == kVK_F10 && m.pad[kScreenshot] == kPadNone);
     CHECK(press(m, {kVK_F10}).buttons == 0 && press(m, {kVK_F10}).lx == 0);
@@ -73,6 +75,26 @@ static void test_defaults() {
     v[kPadLT] = 0; v[kPadLSLeft] = 0.6f; v[kPadRSUp] = 0.3f;
     s = controller_state(m, v);
     CHECK(std::fabs(s.lx + 0.6f) < 1e-6 && std::fabs(s.ry - 0.3f) < 1e-6);
+
+    const struct { int action; uint32_t bit; } pads[] = {
+        {kA, input::kA}, {kB, input::kB}, {kX, input::kX}, {kY, input::kY},
+        {kL, input::kL}, {kR, input::kR}, {kZL, input::kZL}, {kZR, input::kZR},
+        {kPlus, input::kPlus}, {kMinus, input::kMinus}, {kHome, input::kHome},
+        {kDUp, input::kUp}, {kDDown, input::kDown}, {kDLeft, input::kLeft}, {kDRight, input::kRight},
+        {kStickLClick, input::kStickL}, {kStickRClick, input::kStickR},
+    };
+    for (const auto& row : pads) {
+        float one[kPadCount] = {};
+        CHECK(m.pad[row.action] != kPadNone);
+        one[m.pad[row.action]] = 1;
+        CHECK(controller_state(m, one).buttons == row.bit);
+    }
+    float up[kPadCount] = {};
+    up[m.pad[kLUp]] = 1;
+    CHECK(controller_state(m, up).ly == 1);
+    float right[kPadCount] = {};
+    right[m.pad[kRRight]] = 1;
+    CHECK(controller_state(m, right).rx == 1);
 }
 
 static void test_face_layout() {
@@ -201,6 +223,13 @@ static void test_json_partial_and_bad() {
     CHECK(r.keys[kB][0] == kVK_ANSI_H && r.keys[kB][1] == kVK_Escape);
     CHECK(from_json(R"({"keyboard": {"B": ["K", "Space"]}})", r, &err) && err.empty());
     CHECK(r.keys[kB][0] == kVK_ANSI_K && r.keys[kB][1] == kVK_Space);
+    CHECK(from_json(R"({"keyboard": {"Minus": []}})", r, &err) && err.empty());
+    CHECK(r.keys[kMinus][0] == kVK_Tab && r.keys[kMinus][1] == kNoKey);
+    CHECK(from_json(R"({"keyboard": {"Minus": ["Tab"]}})", r, &err) && err.empty());
+    CHECK(r.keys[kMinus][0] == kVK_Tab && press(r, {kVK_Tab}).buttons == input::kMinus);
+    CHECK(from_json(R"({"keyboard": {"Minus": ["B"]}})", r, &err) && err.empty());
+    CHECK(r.keys[kMinus][0] == kVK_ANSI_B && r.keys[kMinus][1] == kNoKey);
+    CHECK(press(r, {kVK_Tab}).buttons == 0);
     Mapping before = r;
     CHECK(!from_json("{\"keyboard\": {\"A\": [\"K\"}", r, &err) && !err.empty());
     CHECK(!from_json("[1, 2]", r, &err));
@@ -208,6 +237,17 @@ static void test_json_partial_and_bad() {
     CHECK(!from_json("{} x", r, &err));
     CHECK(r == before);
     CHECK(from_json("{}", r, &err) && r == Mapping::defaults());
+}
+
+static void test_old_jump_order() {
+    Config r;
+    std::string err;
+    CHECK(config_from_json(
+        R"({"version": 2, "sync": false, "players": [{"keyboard": {"A": ["K", "Space"]}}]})", r, &err));
+    CHECK(r.players[0].keys[kA][0] == kVK_Space && r.players[0].keys[kA][1] == kVK_ANSI_K);
+    CHECK(config_from_json(
+        R"({"version": 3, "sync": false, "players": [{"keyboard": {"A": ["K", "Space"]}}]})", r, &err));
+    CHECK(r.players[0].keys[kA][0] == kVK_ANSI_K && r.players[0].keys[kA][1] == kVK_Space);
 }
 
 static void test_deadzone() {
@@ -373,6 +413,15 @@ static void test_conflict_helpers() {
     CHECK(conflict_count(m) == 0);
     for (int a = 0; a < kActionCount; a++) CHECK(!has_conflict(m, a));
     CHECK(std::string(action_label(kB)) == "Back");
+    CHECK(std::string(action_label(kY)) == "Second run");
+    CHECK(std::string(action_label(kL)) == "Spin (L)");
+    CHECK(std::string(action_label(kMinus)) == "Bubble, zoom out");
+    CHECK(std::string(action_label(kDUp)) == "Climb (D-pad)");
+    CHECK(std::string(action_label(kStickLClick)) == "Click left stick");
+    for (int a = 0; a < kActionCount; a++) CHECK(action_label(a) && *action_label(a));
+    for (int a = 0; a < kActionCount; a++)
+        for (int b = a + 1; b < kActionCount; b++)
+            CHECK(std::strcmp(action_label(a), action_label(b)) != 0);
     m.keys[kB][0] = kVK_ANSI_K;
     CHECK(has_conflict(m, kA) && has_conflict(m, kB));
     m.keys[kB][0] = Mapping::defaults().keys[kB][0];
@@ -381,23 +430,233 @@ static void test_conflict_helpers() {
     CHECK(has_conflict(m, kZR) && has_conflict(m, kA) && !has_conflict(m, kB));
     CHECK(conflict_count(m) == 1);
     m.keys[kY][0] = kVK_Shift;
-    CHECK(!has_conflict(m, kX) && !has_conflict(m, kY) && conflict_count(m) == 1);
+    CHECK(has_conflict(m, kX) && has_conflict(m, kY) && conflict_count(m) == 2);
     m.pad[kX] = m.pad[kY];
-    CHECK(!has_conflict(m, kX) && !has_conflict(m, kY));
-    CHECK(conflict_count(m) == 1);
+    CHECK(has_conflict(m, kX) && has_conflict(m, kY));
+    CHECK(conflict_count(m) == 3);
     m.pad[kHome] = m.pad[kStickRClick];
     CHECK(has_conflict(m, kHome) && has_conflict(m, kStickRClick));
-    CHECK(conflict_count(m) == 2);
+    CHECK(conflict_count(m) == 4);
     m.pad[kX] = kPadNone;
+    m.pad[kY] = Mapping::defaults().pad[kY];
+    m.keys[kY][0] = kNoKey;
     m.pad[kHome] = Mapping::defaults().pad[kHome];
     CHECK(!has_conflict(m, kX) && !has_conflict(m, kY) && !has_conflict(m, kHome));
     CHECK(conflict_count(m) == 1);
     CHECK(key_short_label(kVK_Shift) == "L ⇧");
     CHECK(key_short_label(kVK_ANSI_Keypad5) == "Num 5");
     CHECK(key_short_label(kVK_ANSI_K) == "K");
-    CHECK(std::string(pad_short_label(kPadLT)) == "LT");
+    CHECK(std::string(pad_short_label(kPadLT)) == "ZL");
     CHECK(std::string(pad_short_label(kPadNone)).empty());
     for (int p = 1; p < kPadCount; p++) CHECK(*pad_short_label(p));
+}
+
+static void test_pad_prompts() {
+    CHECK(pad_prompt_choice() == PadPrompt::kAuto);
+    CHECK(pad_prompt() == PadPrompt::kKeyboard);
+    CHECK(std::string(pad_label(kPadA)) == "B");
+    CHECK(std::string(pad_short_label(kPadLT)) == "ZL");
+    CHECK(std::string(pad_label(kPadMenu)) == "+");
+    CHECK(std::string(pad_prompt_label(PadPrompt::kAuto)) == "Auto");
+    CHECK(std::string(pad_prompt_id(PadPrompt::kAuto)) == "auto");
+    CHECK(pad_prompt_from_id("auto") == PadPrompt::kAuto);
+    CHECK(pad_prompt_from_id("nintendo") == PadPrompt::kNintendo);
+    CHECK(pad_prompt_from_id("xbox") == PadPrompt::kXbox);
+    CHECK(pad_prompt_from_id("playstation") == PadPrompt::kPlayStation);
+    CHECK(pad_prompt_from_id("keyboard") == PadPrompt::kAuto);
+    CHECK(pad_prompt_from_id("nonsense") == PadPrompt::kAuto);
+    CHECK(prompt_from_pad(3, 0) == PadPrompt::kXbox);
+    CHECK(prompt_from_pad(5, 0) == PadPrompt::kPlayStation);
+    CHECK(prompt_from_pad(7, 0) == PadPrompt::kNintendo);
+    CHECK(prompt_from_pad(0, 0x045e) == PadPrompt::kXbox);
+    CHECK(prompt_from_pad(0, 0x054c) == PadPrompt::kPlayStation);
+    CHECK(prompt_from_pad(0, 0x057e) == PadPrompt::kNintendo);
+
+    note_prompt_source(PadPrompt::kPlayStation);
+    CHECK(pad_prompt() == PadPrompt::kPlayStation);
+    CHECK(std::string(pad_label(kPadA)) == "Cross");
+    note_prompt_source(PadPrompt::kNintendo);
+    CHECK(pad_prompt() == PadPrompt::kNintendo);
+    CHECK(std::string(pad_label(kPadA)) == "B");
+    CHECK(std::string(pad_label(kPadLB)) == "L");
+    CHECK(std::string(pad_short_label(kPadMenu)) == "+");
+    note_prompt_source(PadPrompt::kXbox);
+    CHECK(pad_prompt() == PadPrompt::kXbox);
+
+    set_pad_prompt(PadPrompt::kXbox);
+    CHECK(pad_prompt_choice() == PadPrompt::kXbox);
+    CHECK(pad_prompt() == PadPrompt::kXbox);
+    CHECK(std::string(pad_prompt_label(PadPrompt::kXbox)) == "Xbox");
+    CHECK(std::string(pad_prompt_id(PadPrompt::kXbox)) == "xbox");
+    CHECK(std::string(pad_label(kPadA)) == "A");
+    CHECK(std::string(pad_label(kPadLB)) == "LB");
+    CHECK(std::string(pad_label(kPadMenu)) == "Start");
+    CHECK(std::string(pad_short_label(kPadLT)) == "LT");
+    CHECK(std::string(pad_short_label(kPadOptions)) == "Back");
+    note_prompt_source(PadPrompt::kPlayStation);
+    CHECK(pad_prompt() == PadPrompt::kXbox);
+
+    set_pad_prompt(PadPrompt::kPlayStation);
+    CHECK(pad_prompt() == PadPrompt::kPlayStation);
+    CHECK(std::string(pad_prompt_label(PadPrompt::kPlayStation)) == "PlayStation");
+    CHECK(std::string(pad_label(kPadA)) == "Cross");
+    CHECK(std::string(pad_label(kPadB)) == "Circle");
+    CHECK(std::string(pad_label(kPadX)) == "Square");
+    CHECK(std::string(pad_label(kPadY)) == "Triangle");
+    CHECK(std::string(pad_label(kPadLB)) == "L1");
+    CHECK(std::string(pad_label(kPadLT)) == "L2");
+    CHECK(std::string(pad_label(kPadMenu)) == "Options");
+    CHECK(std::string(pad_label(kPadOptions)) == "Share");
+    CHECK(std::string(pad_short_label(kPadRT)) == "R2");
+    CHECK(std::string(pad_short_label(kPadL3)) == "L3");
+    for (int p = 1; p < kPadCount; p++) {
+        CHECK(*pad_label(p));
+        CHECK(*pad_short_label(p));
+    }
+
+    set_pad_prompt(PadPrompt::kNintendo);
+    CHECK(pad_prompt() == PadPrompt::kNintendo);
+    CHECK(std::string(pad_prompt_label(PadPrompt::kNintendo)) == "Nintendo");
+    CHECK(std::string(pad_prompt_id(PadPrompt::kNintendo)) == "nintendo");
+    CHECK(std::string(pad_label(kPadA)) == "B");
+    CHECK(std::string(pad_label(kPadB)) == "A");
+    CHECK(std::string(pad_label(kPadX)) == "Y");
+    CHECK(std::string(pad_label(kPadY)) == "X");
+    CHECK(std::string(pad_label(kPadLB)) == "L");
+    CHECK(std::string(pad_label(kPadLT)) == "ZL");
+    CHECK(std::string(pad_label(kPadMenu)) == "+");
+    CHECK(std::string(pad_short_label(kPadOptions)) == "-");
+
+    set_pad_prompt(PadPrompt::kKeyboard);
+    CHECK(pad_prompt() == PadPrompt::kKeyboard);
+    CHECK(std::string(pad_prompt_label(PadPrompt::kKeyboard)) == "Keyboard");
+    CHECK(std::string(pad_prompt_id(PadPrompt::kKeyboard)) == "keyboard");
+    CHECK(std::string(pad_label(kPadA)) == "B");
+    CHECK(std::string(pad_short_label(kPadLT)) == "ZL");
+    CHECK(std::string(pad_label(kPadMenu)) == "+");
+    set_pad_prompt(PadPrompt::kAuto);
+    note_prompt_source(PadPrompt::kKeyboard);
+}
+
+static void test_pad_glyphs() {
+    CHECK(pad_glyph_choice() == PadPrompt::kNintendo);
+    CHECK(pad_glyph() == PadPrompt::kNintendo);
+    CHECK(std::string(pad_glyph_short_label(kPadA)) == "B");
+    CHECK(std::string(pad_glyph_short_label(kPadLT)) == "ZL");
+    CHECK(pad_glyph_from_id("auto") == PadPrompt::kAuto);
+    CHECK(pad_glyph_from_id("nintendo") == PadPrompt::kNintendo);
+    CHECK(pad_glyph_from_id("xbox") == PadPrompt::kXbox);
+    CHECK(pad_glyph_from_id("playstation") == PadPrompt::kPlayStation);
+    CHECK(pad_glyph_from_id("keyboard") == PadPrompt::kKeyboard);
+    CHECK(pad_glyph_from_id("nonsense") == PadPrompt::kNintendo);
+
+    set_pad_prompt(PadPrompt::kXbox);
+    CHECK(pad_prompt() == PadPrompt::kXbox);
+    CHECK(std::string(pad_label(kPadA)) == "A");
+    CHECK(pad_glyph() == PadPrompt::kNintendo);
+    CHECK(std::string(pad_glyph_short_label(kPadA)) == "B");
+
+    set_pad_glyph(PadPrompt::kXbox);
+    CHECK(pad_glyph_choice() == PadPrompt::kXbox);
+    CHECK(pad_glyph() == PadPrompt::kXbox);
+    CHECK(std::string(pad_glyph_short_label(kPadA)) == "A");
+    CHECK(std::string(pad_glyph_short_label(kPadLB)) == "LB");
+    CHECK(std::string(pad_label(kPadA)) == "A");
+
+    set_pad_prompt(PadPrompt::kNintendo);
+    CHECK(std::string(pad_label(kPadA)) == "B");
+    CHECK(pad_glyph() == PadPrompt::kXbox);
+    CHECK(std::string(pad_glyph_short_label(kPadA)) == "A");
+
+    set_pad_glyph(PadPrompt::kPlayStation);
+    CHECK(pad_glyph() == PadPrompt::kPlayStation);
+    CHECK(std::string(pad_glyph_short_label(kPadA)) == "Cross");
+    CHECK(std::string(pad_glyph_short_label(kPadLB)) == "L1");
+
+    set_pad_glyph(PadPrompt::kAuto);
+    note_prompt_source(PadPrompt::kPlayStation);
+    CHECK(pad_glyph() == PadPrompt::kPlayStation);
+    CHECK(std::string(pad_glyph_short_label(kPadA)) == "Cross");
+    CHECK(pad_prompt() == PadPrompt::kNintendo);
+    CHECK(std::string(pad_label(kPadA)) == "B");
+    note_prompt_source(PadPrompt::kXbox);
+    CHECK(pad_glyph() == PadPrompt::kXbox);
+    CHECK(std::string(pad_glyph_short_label(kPadA)) == "A");
+
+    set_pad_glyph(PadPrompt::kKeyboard);
+    CHECK(pad_glyph_choice() == PadPrompt::kKeyboard);
+    CHECK(pad_glyph() == PadPrompt::kKeyboard);
+    CHECK(pad_glyph_from_id("keyboard") == PadPrompt::kKeyboard);
+    set_pad_glyph(PadPrompt::kNintendo);
+    set_pad_prompt(PadPrompt::kAuto);
+    note_prompt_source(PadPrompt::kKeyboard);
+}
+
+static void bind_spin_pad(Mapping& m, int pad) {
+    m.pad[kL] = m.pad[kR] = m.pad[kZL] = m.pad[kZR] = pad;
+}
+
+static void test_overlap_stays_bound() {
+    Mapping m = Mapping::defaults();
+    m.pad[kX] = kPadRT;
+    CHECK(m.pad[kZR] == kPadRT);
+    CHECK(has_conflict(m, kX) && has_conflict(m, kZR) && conflict_count(m) == 1);
+    float v[kPadCount] = {};
+    v[kPadRT] = 1;
+    CHECK(controller_state(m, v).buttons == (input::kX | input::kZR));
+
+    m = Mapping::defaults();
+    m.pad[kA] = kPadLB;
+    CHECK(m.pad[kL] == kPadLB);
+    CHECK(has_conflict(m, kA) && has_conflict(m, kL) && conflict_count(m) == 1);
+
+    m = Mapping::defaults();
+    m.keys[kX][0] = kVK_Control;
+    CHECK(m.keys[kZR][0] == kVK_Control);
+    CHECK(has_conflict(m, kX) && conflict_count(m) == 1);
+    CHECK(press(m, {kVK_Control}).buttons == (input::kX | input::kZR));
+
+    m = Mapping::defaults();
+    bind_spin_pad(m, kPadLT);
+    CHECK(m.pad[kL] == kPadLT && m.pad[kR] == kPadLT && m.pad[kZL] == kPadLT && m.pad[kZR] == kPadLT);
+    CHECK(has_conflict(m, kL) && has_conflict(m, kZR) && conflict_count(m) == 1);
+    m.pad[kX] = kPadRT;
+    CHECK(m.pad[kX] == kPadRT && m.pad[kZR] == kPadLT);
+    CHECK(!has_conflict(m, kX) && has_conflict(m, kL) && conflict_count(m) == 1);
+    v[kPadRT] = 1;
+    CHECK(controller_state(m, v).buttons == input::kX);
+    v[kPadRT] = 0;
+    v[kPadLT] = 1;
+    CHECK(controller_state(m, v).buttons == (input::kL | input::kR | input::kZL | input::kZR));
+
+    m = Mapping::defaults();
+    m.pad[kZR] = kPadLT;
+    m.pad[kX] = kPadRT;
+    CHECK(m.pad[kX] == kPadRT && m.pad[kZR] == kPadLT);
+    CHECK(!has_conflict(m, kX) && has_conflict(m, kZR) && has_conflict(m, kZL));
+
+    m = Mapping::defaults();
+    m.pad[kX] = kPadX;
+    CHECK(m.pad[kY] == kPadX);
+    CHECK(has_conflict(m, kX) && has_conflict(m, kY) && conflict_count(m) == 1);
+
+    m = Mapping::defaults();
+    m.pad[kLUp] = kPadDUp;
+    CHECK(m.pad[kDUp] == kPadDUp);
+    CHECK(has_conflict(m, kLUp) && has_conflict(m, kDUp) && conflict_count(m) == 1);
+
+    Mapping loaded;
+    std::string err;
+    m = Mapping::defaults();
+    m.pad[kA] = kPadLB;
+    CHECK(from_json(to_json(m), loaded, &err) && err.empty());
+    CHECK(loaded.pad[kA] == kPadLB && loaded.pad[kL] == kPadLB);
+    CHECK(has_conflict(loaded, kA) && has_conflict(loaded, kL));
+
+    CHECK(from_json(R"({"controller": {"L": "LeftTrigger", "X": "RightTrigger"}})", loaded, &err));
+    CHECK(loaded.pad[kL] == kPadLT && loaded.pad[kX] == kPadRT);
+    CHECK(loaded.pad[kZL] == kPadLT && loaded.pad[kZR] == kPadRT);
+    CHECK(has_conflict(loaded, kX) && has_conflict(loaded, kL) && conflict_count(loaded) == 2);
 }
 
 static void test_touch_face() {
@@ -479,6 +738,9 @@ static void test_menu_fallback() {
 
 int main() {
     test_conflict_helpers();
+    test_pad_prompts();
+    test_pad_glyphs();
+    test_overlap_stays_bound();
     test_touch_face();
     test_defaults();
     test_face_layout();
@@ -487,6 +749,7 @@ int main() {
     test_conflicts();
     test_json_roundtrip();
     test_json_partial_and_bad();
+    test_old_jump_order();
     test_config_json();
     test_players();
     test_copy_controller();

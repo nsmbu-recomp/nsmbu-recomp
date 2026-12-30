@@ -1,10 +1,12 @@
 # Frame rate
 
-Guest logic stays at 60 steps a second.
+On the interpolation choices, guest logic stays at 60 steps a second.
 Pictures above that rate are extra draws between those steps.
-The present cap is 30, 60, 120, 144, 165, or 240, or a custom cap from 60 to 1000.
+The present cap is 30, 60, 120, 144, 165, or 240, Match display, or a custom cap from 60 to 1000.
+**Frame rate delta time** is a separate choice.
+It runs one game step per picture at the display refresh rate.
 The present-cap variables are in [Interpolation variables](#interpolation-variables).
-The sead frame order is in `decomp/docs/frame-loop.md`.
+The sead frame order and the **Frame rate delta time** option are in [Frame rate delta time](../features/frame-rate-delta-time.md).
 
 ## In-between pictures
 
@@ -121,6 +123,8 @@ That mode runs one game step per picture and sets no frame limit.
 When `NSMBU_INTERP` is unset, in-between pictures above 60 fps stay on.
 Off keeps one picture per game step and paces those pictures at 60 fps.
 The 30 fps preset still runs two logic steps per picture.
+`NSMBU_TRUE_FPS=1` starts **Frame rate delta time**.
+That start ignores a saved interpolation cap.
 Other interpolation names, including `NSMBU_INTERP_PACED`, stay in `runtime/src/core/env.h` until a feature page describes them.
 How a Debug choice is saved is in [env.md](env.md).
 

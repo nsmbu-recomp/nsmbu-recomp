@@ -135,6 +135,7 @@ struct Row {
     M(CONTROLS_SNAPSHOT, "NSMBU_CONTROLS_SNAPSHOT", Value, Input, "", none) \
     M(CONTROLS_SNAPSHOT_AT, "NSMBU_CONTROLS_SNAPSHOT_AT", Value, Input, "", none) \
     M(SHOW_CONTROLS, "NSMBU_SHOW_CONTROLS", Flag, Input, "Show the controls window", debug) \
+    M(BUTTON_GLYPHS, "NSMBU_BUTTON_GLYPHS", Flag, Input, "Button glyph overlays", none) \
     M(PRESS, "NSMBU_PRESS", Value, Input, "", none) \
     M(KEYS, "NSMBU_KEYS", Value, Input, "", none) \
     M(STICK, "NSMBU_STICK", Value, Input, "", none) \
@@ -168,6 +169,7 @@ struct Row {
     M(INTERP_GRASS_TRACE, "NSMBU_INTERP_GRASS_TRACE", Value, Interpolation, "", none) \
     M(INTERP_CUT, "NSMBU_INTERP_CUT", Value, Interpolation, "", none) \
     M(INTERP_FPS, "NSMBU_INTERP_FPS", Value, Interpolation, "", placed) \
+    M(TRUE_FPS, "NSMBU_TRUE_FPS", Value, Interpolation, "", placed) \
     M(INTERP_MODEL_TRACE, "NSMBU_INTERP_MODEL_TRACE", Value, Interpolation, "", none) \
     M(INTERP_NO_REPEAT, "NSMBU_INTERP_NO_REPEAT", Flag, Interpolation, "No repeated interpolation frames", none) \
     M(INTERP_PACED, "NSMBU_INTERP_PACED", Value, Interpolation, "", none) \

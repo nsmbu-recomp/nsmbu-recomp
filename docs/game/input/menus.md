@@ -87,6 +87,14 @@ nsmbu.overlay_click("Fire")
 Most Controls, Graphics, and Debug rows change every release.
 Do not hardcode long control lists in scripts unless you pin a port version.
 
+**Settings → Controls** has **Button names**.
+Click **Auto**, **Nintendo**, **Xbox**, or **PlayStation** to change the controller names on that page.
+**Auto** follows the Player 1 controller.
+**Settings → Controls** has **Glyphs**.
+Click **Nintendo**, **Xbox**, **PlayStation**, **Keyboard**, or **Auto** to change the in-game button pictures.
+**Nintendo** is the default and keeps the original game pictures.
+**Keyboard** shows the first bound key from **Controls**.
+
 Pattern:
 
 ```python
@@ -156,7 +164,7 @@ Opening it focuses the port Settings overlay (same as the Home shortcut in some 
 | `Up` / `Down` / `Left` | move pause cursor |
 
 Button and stick names for scripts: [controllers-and-input.md](controllers-and-input.md).
-Full API: [scripting skill](../../../.cursor/skills/scripting/SKILL.md).
+Full API: [nsmbu-agent skill](../../../.cursor/skills/nsmbu-agent/SKILL.md).
 
 ## Click by position
 

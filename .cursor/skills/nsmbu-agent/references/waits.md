@@ -56,10 +56,30 @@ nsmbu.watch(quiet=5)
 `nsmbu.left_course` is true on Map or CourseSelect with `course` off.
 That is death or a course quit.
 `nsmbu.no_player` is true when the player snapshot is missing in a live course.
+`nsmbu.clear_fails()` drops the registered preds.
+`wait`, `check`, and `pulse` all honor them.
+`nsmbu.watch(quiet=5)` shortens the still-screen timer for later waits and for pulse.
+Pass `quiet=None` on one call, or `nsmbu.watch(quiet=None)`, when a load must sit until `timeout`.
+
+`nsmbu.wait(ready)` polls `status()` until `ready` returns true.
+`timeout` is 90 seconds unless the call sets another one.
+`nsmbu.check(ready)` reads `status()` once and raises `GameError` when the goal is already missed.
+
+Pass `progress` when the goal is a map node or an actor and those screen fields stay still.
+`progress` is a function of the status object.
+Call `nsmbu.pulse(status)` inside a custom loop so a frozen frame, a still screen (when watch quiet is set), or a fail_when pred still raises.
+`still=True` also raises when the screen stays still, with the same boot and course-load pause as `wait`.
+Let that `GameError` leave the loop.
 
 Run a long command under `timeout` set to that budget plus 15 seconds.
+
+```bash
+timeout 105 nsmbu-agent py -s play checks/check.py
+```
+
 Ask the tool to wait 20 seconds, then read the output.
-A new line means the run is moving.
-Fifteen seconds with no new line means the run is stuck.
+A new line means the run is moving: wait another 20 seconds, until `timeout` stops it.
+Fifteen seconds with no new line means the run is stuck: stop that process.
+Report that exit status and stop.
 
 Read `status get` before you judge a screenshot.

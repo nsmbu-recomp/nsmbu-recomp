@@ -61,8 +61,7 @@ A warm build, same compilers and flags, can run `cmake --build build/debug` only
 
 ## Live game
 
-The script guide is `.cursor/skills/scripting/SKILL.md`.
-The one-shot CLI guide is `.cursor/skills/nsmbu-agent/SKILL.md`.
+The live-game guide is `.cursor/skills/nsmbu-agent/SKILL.md`.
 `nsmbu.open()` starts one muted debug game in the background.
 It copies `game/scripting-save/` into that session's save first.
 The game writes `nsmbu/sessions/` and leaves `game/scripting-save/` alone.
@@ -193,7 +192,7 @@ Other words go to `tools/run/launch.py`, as in `just record door 1-1 -- --trace`
 `python3 tools/scripting/helpers/headless_boot.py NAME` runs one hidden boot.
 Set `NSMBU_EXIT_AT_FRAME` or the script refuses.
 `NSMBU_PRESS` and `NSMBU_STICK` are the pad timeline.
-A custom check is its own Python file that imports `nsmbu` (live checks use `nsmbu.open()` and `nsmbu-agent py -s NAME FILE`; see the scripting skill).
+A custom check is its own Python file that imports `nsmbu` (live checks use `nsmbu.open()` and `nsmbu-agent py -s NAME FILE`; see the nsmbu-agent skill).
 Keep a lasting repro or e2e check under `tools/scripting/`.
 One-shot live commands use `python3 tools/cli/nsmbu_agent.py`, or `nsmbu-agent` after `just install-agent`.
 Course pad timelines live in `tools/scripting/replays/`.
@@ -205,7 +204,7 @@ Course pad timelines live in `tools/scripting/replays/`.
 Both boots are hidden.
 The tool logs each status difference while both boots run.
 Set `NSMBU_EXIT_AT_FRAME` or pass `--exit-frame`.
-The harness check is in [Decompile one function](decomp.md#check).
+The harness check is in [Decompile a call tree](decomp.md#check).
 
 ## Shader course list
 

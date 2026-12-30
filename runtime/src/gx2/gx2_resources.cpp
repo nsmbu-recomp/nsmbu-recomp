@@ -6,6 +6,7 @@
 #include "gx2_regs.h"
 #include "gx2_surface_calc.h"
 #include "gx2_texture_regs.h"
+#include "button_glyphs.h"
 #include "core/runtime.h"
 #include "hooks/interp.h"
 
@@ -82,9 +83,13 @@ HLE(gx2, GX2SetDepthBuffer) {
     set_reg(gx2::kDepthSlicesReg, db->surface.dim.value() == Latte::E_DIM::DIM_2D_ARRAY ? std::max<uint32>(db->surface.depth, 1) : 1);
 }
 
-HLE(gx2, GX2InitTextureRegs) { GX2::GX2InitTextureRegs(gp<GX2::GX2Texture>(arg(c, 0))); }
+HLE(gx2, GX2InitTextureRegs) {
+    GX2::GX2InitTextureRegs(gp<GX2::GX2Texture>(arg(c, 0)));
+    button_glyphs::on_texture(arg(c, 0));
+}
 
 static void set_texture(uint32 texAddr, uint32 baseReg, uint32 unit) {
+    button_glyphs::on_texture(texAddr);
     auto* tex = gp<GX2::GX2Texture>(texAddr);
     uint32 image = tex->surface.imagePtr, mip = tex->surface.mipPtr;
     if (!mip) mip = image;

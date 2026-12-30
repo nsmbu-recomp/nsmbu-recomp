@@ -82,7 +82,7 @@ The ground-step check is `tools/scripting/checks/ground_shift.py` above.
 4. Search this file and `tools/scripting/` for an existing check.
 5. If this is a lasting repro or e2e check, add it under `tools/scripting/`.
    Otherwise keep the file as a scratch script.
-   Pass `-s NAME` on every run ([scripting skill](../../../.cursor/skills/scripting/SKILL.md)).
+   Pass `-s NAME` on every run ([nsmbu-agent skill](../../../.cursor/skills/nsmbu-agent/SKILL.md)).
 
 ## Related issues (input and UI, not map pose)
 

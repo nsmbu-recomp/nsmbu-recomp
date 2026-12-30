@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <title>nsmbu-recomp square map</title>
+  <style>
+    @layer reset, base, chrome;
+
+    @layer reset {
+      :where(html, body) { margin: 0; padding: 0; }
+      :where(button, input) { font: inherit; }
+    }
+
+    @layer base {
+      :root {
+        color-scheme: dark;
+        --bg-editor: #181818;
+        --bg-chrome: #141414;
+        --bg-elevated: #1f1f1f;
+        --bg-dropdown: #262626;
+        --text-primary: #d6d6d6;
+        --text-bright: #f0f0f0;
+        --text-secondary: #a3a3a3;
+        --text-tertiary: #7a7a7a;
+        --stroke: #2e2e2e;
+        --accent: #3b8eea;
+        --focus: #4ca0f5;
+        --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+        --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        --radius-md: 6px;
+        --radius-lg: 8px;
+      }
+      html, body { height: 100%; background: var(--bg-editor); color: var(--text-primary); }
+      body {
+        display: flex;
+        flex-direction: column;
+        font-family: var(--font-ui);
+        overflow: hidden;
+      }
+      .skip {
+        position: absolute;
+        inset-inline-start: 0.75rem;
+        top: 0.75rem;
+        z-index: 5;
+        padding: 0.4rem 0.7rem;
+        background: var(--bg-chrome);
+        color: var(--text-bright);
+        border: 1px solid var(--stroke);
+      }
+      .skip:not(:focus) {
+        clip-path: inset(50%);
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+      }
+    }
+
+    @layer chrome {
+      header.app {
+        position: relative;
+        z-index: 3;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.6rem 1rem;
+        align-items: end;
+        justify-content: space-between;
+        padding: 1.1rem 1.35rem 0.85rem;
+        background: var(--bg-chrome);
+        border-block-end: 1px solid var(--stroke);
+      }
+      .brand {
+        margin: 0;
+        font-size: 10px;
+        letter-spacing: 0.32em;
+        text-transform: uppercase;
+        color: var(--text-tertiary);
+      }
+      h1 {
+        margin: 4px 0 0;
+        font-size: 22px;
+        font-weight: 590;
+        color: var(--text-bright);
+      }
+      .lede { margin: 3px 0 0; color: var(--text-secondary); font: 11px var(--font-mono); max-width: 42rem; }
+      search, search form, .tools { display: flex; gap: 0.45rem; align-items: center; }
+      label { color: var(--text-tertiary); font-size: 0.82rem; }
+      input[type="search"] {
+        width: min(18rem, 46vw);
+        min-block-size: 1.75rem;
+        font-size: max(1rem, 1em);
+        padding: 0.4rem 0.55rem;
+        border: 1px solid var(--stroke);
+        border-radius: var(--radius-md);
+        background: var(--bg-dropdown);
+        color: var(--text-primary);
+      }
+      button {
+        min-block-size: 1.75rem;
+        padding: 0.4rem 0.65rem;
+        border: 1px solid var(--stroke);
+        border-radius: var(--radius-md);
+        background: var(--bg-dropdown);
+        color: var(--text-primary);
+        cursor: pointer;
+      }
+      :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+      main { position: relative; flex: 1; min-block-size: 0; }
+      canvas#map {
+        display: block;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+        cursor: grab;
+      }
+      canvas#map:active { cursor: grabbing; }
+      #readout {
+        position: absolute;
+        inset-inline-start: 1rem;
+        inset-block-end: 1rem;
+        z-index: 3;
+        max-width: min(36rem, calc(100vw - 2rem));
+        padding: 0.45rem 0.65rem;
+        background: var(--bg-chrome);
+        border: 1px solid var(--stroke);
+        border-radius: var(--radius-lg);
+        color: var(--text-primary);
+        font: 12px var(--font-mono);
+        pointer-events: none;
+      }
+      #readout:empty { display: none; }
+      aside.legend {
+        position: absolute;
+        inset-inline-start: 1rem;
+        inset-block-end: 1rem;
+        z-index: 3;
+        padding: 0.45rem 0.65rem;
+        background: var(--bg-chrome);
+        border: 1px solid var(--stroke);
+        border-radius: var(--radius-lg);
+        font-size: 0.8rem;
+        color: var(--text-tertiary);
+      }
+      aside.legend ul { margin: 0.25rem 0 0; padding-inline-start: 1.1rem; }
+      .swatch {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        margin-inline-end: 0.35rem;
+        border-radius: 2px;
+        background: #4ca0f5;
+        vertical-align: -0.05rem;
+      }
+      dialog {
+        width: min(52rem, calc(100vw - 2rem));
+        max-height: min(40rem, calc(100vh - 2rem));
+        border: 1px solid var(--stroke);
+        border-radius: var(--radius-lg);
+        background: var(--bg-chrome);
+        color: var(--text-primary);
+        padding: 1rem;
+      }
+      dialog:modal { overscroll-behavior: contain; }
+      dialog::backdrop {
+        background: rgb(0 0 0 / 0.55);
+        overflow: hidden;
+        overscroll-behavior: contain;
+      }
+      dialog h2 { margin-block-start: 0; }
+      .table-wrap {
+        overflow: auto;
+        max-block-size: 28rem;
+        container-type: inline-size;
+      }
+      table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.86rem; }
+      caption { text-align: start; margin-block-end: 0.4rem; color: var(--text-secondary); }
+      th, td { text-align: start; padding: 0.28rem 0.4rem; border-block-end: 1px solid var(--stroke); }
+      thead th { position: sticky; inset-block-start: 0; background: var(--bg-chrome); z-index: 1; }
+      tbody th { position: sticky; inset-inline-start: 0; background: var(--bg-chrome); }
+      td.num, th.num { text-align: end; font-variant-numeric: tabular-nums; }
+      @container (width < 28rem) {
+        table, thead, tbody, tr, th, td { display: block; }
+        thead { display: none; }
+        tr { margin-block-end: 0.8rem; border: 1px solid var(--stroke); }
+        tbody th { position: sticky; inset-block-start: 0; z-index: 2; }
+        table { --label-files: "Files"; --label-dirs: "Folders"; }
+        td:nth-child(2)::before { content: var(--label-files) ": "; }
+        td:nth-child(3)::before { content: var(--label-dirs) ": "; }
+      }
+      @media (prefers-contrast: more) {
+        :root { --text-secondary: #f0f0f0; --text-tertiary: #d6d6d6; }
+        input[type="search"], button, #readout, aside.legend, dialog { border-color: #fff; }
+      }
+      @media (forced-colors: active) {
+        header.app, #readout, aside.legend, dialog, button, input[type="search"] {
+          background: Canvas;
+          color: CanvasText;
+          border-color: CanvasText;
+        }
+      }
+      @media (pointer: coarse) {
+        button, input[type="search"] { min-block-size: 3rem; }
+      }
+      @media (max-width: 720px) {
+        aside.legend { display: none; }
+        .lede { display: none; }
+      }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#open-table">Skip to system table</a>
+  <header class="app">
+    <div>
+      <p class="brand">Repository</p>
+      <h1>nsmbu-recomp</h1>
+      <p class="lede">Colored squares are files. Each large folder is its own group of systems.</p>
+    </div>
+    <search>
+      <form id="find-form">
+        <label for="filter">Find</label>
+        <input id="filter" type="search" name="q" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="folder, system, path, or file name">
+      </form>
+    </search>
+    <div class="tools">
+      <button type="button" id="reset">Reset view</button>
+      <button type="button" id="open-table">System table</button>
+    </div>
+  </header>
+  <main>
+    <canvas id="map" tabindex="0" role="img" aria-labelledby="map-title" aria-describedby="map-desc readout"></canvas>
+    <p id="map-title" hidden>Square map of the nsmbu-recomp systems</p>
+    <p id="map-desc" hidden>Large folders are separate groups of squares. Systems sit inside those groups. Small squares are files. A text table lists every folder group and system with its file count.</p>
+    <p id="readout" role="status"></p>
+  </main>
+  <dialog id="table-dialog" aria-labelledby="table-heading">
+    <h2 id="table-heading">System table</h2>
+    <div class="table-wrap" tabindex="0" role="region" aria-labelledby="table-heading">
+      <table id="directory-table">
+        <caption>Folder groups and systems in this checkout, with file and folder counts. Build output, local sessions, and game dumps are omitted.</caption>
+        <thead>
+          <tr>
+            <th scope="col">System</th>
+            <th scope="col" class="num">Files</th>
+            <th scope="col" class="num">Folders</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <form method="dialog">
+      <button type="submit">Close</button>
+    </form>
+  </dialog>
+  <script src="layout.data.js"></script>
+  <script>
+    const DATA = window.__repoMapData;
+    if (!DATA) {
+      document.getElementById("readout").textContent = "Map data did not load.";
+    }
+    const TREE = DATA.tree;
+    const CONSTELLATIONS = DATA.systems;
+    const LINKS = DATA.links;
+    const ROWS = DATA.rows;
+
+    const canvas = document.getElementById("map");
+    const ctx = canvas.getContext("2d");
+    const readout = document.getElementById("readout");
+    const filterInput = document.getElementById("filter");
+    const dialog = document.getElementById("table-dialog");
+    const WORLD = { x: 0, y: 0, w: 1800, h: 1080 };
+
+    const GROUP_COLORS = {
+      runtime: { hex: "#4ca0f5" },
+      decomp: { hex: "#d29922" },
+      vendor: { hex: "#db61a2" },
+      tools: { hex: "#3fb950" },
+      recomp: { hex: "#e3814b" },
+      docs: { hex: "#6e7681" },
+      installer: { hex: "#7c8cf8" },
+      project: { hex: "#f0f0f0" },
+    };
+
+    function rgba(hex, alpha) {
+      const n = parseInt(hex.slice(1), 16);
+      return "rgba(" + (n >> 16 & 255) + "," + (n >> 8 & 255) + "," + (n & 255) + "," + alpha + ")";
+    }
+
+    function hydrateDir(raw, group, groupLabel) {
+      const path = raw.path || ".";
+      const node = {
+        kind: "dir",
+        name: raw.name,
+        label: raw.label || raw.name,
+        path,
+        vendor: Boolean(raw.vendor),
+        group: raw.group || group || "",
+        groupLabel: raw.groupLabel || groupLabel || "",
+        files: raw.files,
+        dirs: raw.dirs,
+        children: [],
+        x: 0, y: 0, w: 0, h: 0,
+      };
+      for (const child of raw.children) {
+        if (typeof child === "string") {
+          const filePath = path === "." ? child : path + "/" + child;
+          node.children.push({
+            kind: "file",
+            name: child,
+            path: filePath,
+            group: node.group,
+            groupLabel: node.groupLabel,
+            x: 0, y: 0, w: 0, h: 0,
+          });
+        } else {
+          node.children.push(hydrateDir(child, node.group, node.groupLabel));
+        }
+      }
+      return node;
+    }
+
+    function weightOf(node) {
+      if (node.kind === "file") return 1;
+      return Math.max(1, node.files || node.children.length);
+    }
+
+    function worstRatio(row, length, area) {
+      let max = 0;
+      let min = Infinity;
+      for (const item of row) {
+        max = Math.max(max, item.area);
+        min = Math.min(min, item.area);
+      }
+      const len2 = length * length;
+      const area2 = area * area;
+      return Math.max((len2 * max) / area2, area2 / (len2 * min));
+    }
+
+    function squarify(nodes, x, y, width, height) {
+      if (!nodes.length) return;
+      if (width <= 0.2 || height <= 0.2) {
+        for (const node of nodes) {
+          node.x = x;
+          node.y = y;
+          node.w = Math.max(0, width);
+          node.h = Math.max(0, height);
+        }
+        return;
+      }
+      const items = nodes.map((node) => ({ node, value: weightOf(node) }));
+      items.sort((a, b) => b.value - a.value || String(a.node.name).localeCompare(String(b.node.name)));
+      const total = items.reduce((sum, item) => sum + item.value, 0) || 1;
+      const scale = (width * height) / total;
+      for (const item of items) item.area = item.value * scale;
+
+      let index = 0;
+      let rx = x;
+      let ry = y;
+      let rw = width;
+      let rh = height;
+      while (index < items.length) {
+        const alongHeight = rw >= rh;
+        const length = alongHeight ? rh : rw;
+        const row = [];
+        let rowArea = 0;
+        let best = Infinity;
+        while (index < items.length) {
+          const next = items[index];
+          const nextArea = rowArea + next.area;
+          const ratio = worstRatio(row.concat([next]), Math.max(length, 0.001), nextArea);
+          if (row.length && ratio > best) break;
+          row.push(next);
+          rowArea = nextArea;
+          best = ratio;
+          index += 1;
+        }
+        if (alongHeight) {
+          const rowW = rh > 0 ? rowArea / rh : 0;
+          let yy = ry;
+          for (const item of row) {
+            const h = rowW > 0 ? item.area / rowW : 0;
+            item.node.x = rx;
+            item.node.y = yy;
+            item.node.w = rowW;
+            item.node.h = h;
+            yy += h;
+          }
+          rx += rowW;
+          rw -= rowW;
+        } else {
+          const rowH = rw > 0 ? rowArea / rw : 0;
+          let xx = rx;
+          for (const item of row) {
+            const w = rowH > 0 ? item.area / rowH : 0;
+            item.node.x = xx;
+            item.node.y = ry;
+            item.node.w = w;
+            item.node.h = rowH;
+            xx += w;
+          }
+          ry += rowH;
+          rh -= rowH;
+        }
+      }
+    }
+
+    function layoutDir(node) {
+      if (!node.children.length) return;
+      const pad = Math.min(node.kind === "group" ? 10 : 4.5, node.w * 0.045, node.h * 0.045);
+      const header = node.w > 54 && node.h > 32 ? Math.min(node.kind === "group" ? 22 : 15, node.h * 0.16) : 0;
+      const x = node.x + pad;
+      const y = node.y + pad + header;
+      const w = Math.max(0.4, node.w - pad * 2);
+      const h = Math.max(0.4, node.h - pad * 2 - header);
+      squarify(node.children, x, y, w, h);
+      for (const child of node.children) {
+        const gap = child.kind === "file"
+          ? Math.min(0.7, child.w * 0.12, child.h * 0.12)
+          : Math.min(3.2, child.w * 0.035, child.h * 0.035);
+        child.x += gap;
+        child.y += gap;
+        child.w = Math.max(0.3, child.w - gap * 2);
+        child.h = Math.max(0.3, child.h - gap * 2);
+        if (child.kind !== "file") layoutDir(child);
+      }
+    }
+
+    function countFiles(node) {
+      if (node.kind === "file") return 1;
+      return node.files || node.children.reduce((sum, child) => sum + countFiles(child), 0);
+    }
+
+    const clusters = CONSTELLATIONS.map((raw) => {
+      const node = hydrateDir(raw);
+      node.label = raw.label || raw.name;
+      return node;
+    });
+
+    const groups = [];
+    {
+      const byGroup = new Map();
+      for (const cluster of clusters) {
+        if (!byGroup.has(cluster.group)) {
+          const group = {
+            kind: "group",
+            name: cluster.groupLabel,
+            label: cluster.groupLabel,
+            path: "group:" + cluster.group,
+            group: cluster.group,
+            groupLabel: cluster.groupLabel,
+            vendor: cluster.group === "vendor",
+            children: [],
+            files: 0,
+            dirs: 0,
+            x: 0, y: 0, w: 0, h: 0,
+          };
+          byGroup.set(cluster.group, group);
+          groups.push(group);
+        }
+        byGroup.get(cluster.group).children.push(cluster);
+      }
+      for (const group of groups) {
+        group.files = group.children.reduce((sum, child) => sum + countFiles(child), 0);
+        group.dirs = group.children.length;
+      }
+    }
+
+    {
+      const smallIds = new Set(["docs", "installer", "project", "recomp"]);
+      const large = groups.filter((group) => !smallIds.has(group.group));
+      const small = groups.filter((group) => smallIds.has(group.group));
+      const bottom = 176;
+      const byId = Object.fromEntries(large.map((group) => [group.group, group]));
+      const topX = 28;
+      const topY = 28;
+      const topW = WORLD.w - 56;
+      const topH = WORLD.h - 56 - bottom;
+      const largeFiles = large.reduce((sum, group) => sum + group.files, 0) || 1;
+      const decompW = topW * (byId.decomp.files / largeFiles);
+      byId.decomp.x = topX;
+      byId.decomp.y = topY;
+      byId.decomp.w = decompW;
+      byId.decomp.h = topH;
+      const restX = topX + decompW;
+      const restW = topW - decompW;
+      const restFiles = byId.vendor.files + byId.runtime.files + byId.tools.files;
+      const vendorH = topH * (byId.vendor.files / restFiles);
+      byId.vendor.x = restX;
+      byId.vendor.y = topY;
+      byId.vendor.w = restW;
+      byId.vendor.h = vendorH;
+      const pairY = topY + vendorH;
+      const pairH = topH - vendorH;
+      const pairFiles = byId.runtime.files + byId.tools.files;
+      const runtimeW = restW * (byId.runtime.files / pairFiles);
+      byId.runtime.x = restX;
+      byId.runtime.y = pairY;
+      byId.runtime.w = runtimeW;
+      byId.runtime.h = pairH;
+      byId.tools.x = restX + runtimeW;
+      byId.tools.y = pairY;
+      byId.tools.w = restW - runtimeW;
+      byId.tools.h = pairH;
+      const row = small.slice().sort((a, b) => b.files - a.files || a.label.localeCompare(b.label));
+      const smallFiles = row.reduce((sum, group) => sum + group.files, 0) || 1;
+      let rowX = 28;
+      const rowY = WORLD.h - 28 - bottom;
+      const rowW = WORLD.w - 56;
+      for (const group of row) {
+        const width = rowW * (group.files / smallFiles);
+        group.x = rowX;
+        group.y = rowY;
+        group.w = width;
+        group.h = bottom;
+        rowX += width;
+      }
+    }
+    for (const group of groups) {
+      const gap = Math.min(8, group.w * 0.02, group.h * 0.02);
+      group.x += gap;
+      group.y += gap;
+      group.w = Math.max(1, group.w - gap * 2);
+      group.h = Math.max(1, group.h - gap * 2);
+      layoutDir(group);
+    }
+
+    const byPath = new Map();
+    function indexNode(node) {
+      if (node.kind === "file") return;
+      byPath.set(node.path, node);
+      node.children.forEach(indexNode);
+    }
+    clusters.forEach(indexNode);
+    for (const group of groups) byPath.set(group.path, group);
+
+    function boxInside(parent, child) {
+      return child.x >= parent.x - 0.8
+        && child.y >= parent.y - 0.8
+        && child.x + child.w <= parent.x + parent.w + 0.8
+        && child.y + child.h <= parent.y + parent.h + 0.8;
+    }
+
+    function layoutFault() {
+      function walk(node, parent) {
+        if (!(node.w > 0) || !(node.h > 0)) return (node.label || node.path) + " has no area";
+        if (parent && !boxInside(parent, node)) return (node.label || node.path) + " sits outside " + (parent.label || parent.path);
+        if (node.kind === "file") return "";
+        for (const child of node.children) {
+          const fault = walk(child, node);
+          if (fault) return fault;
+        }
+        return "";
+      }
+      for (const group of groups) {
+        const fault = walk(group, null);
+        if (fault) return fault;
+      }
+      return "";
+    }
+
+    function rectsOverlap(a, b) {
+      return a.x < b.x + b.w - 0.4
+        && b.x < a.x + a.w - 0.4
+        && a.y < b.y + b.h - 0.4
+        && b.y < a.y + a.h - 0.4;
+    }
+
+    function overlapCount() {
+      let overlaps = 0;
+      const pairs = [groups, clusters];
+      for (const items of pairs) {
+        for (let i = 0; i < items.length; i++) {
+          for (let j = i + 1; j < items.length; j++) {
+            if (rectsOverlap(items[i], items[j])) overlaps += 1;
+          }
+        }
+      }
+      return overlaps;
+    }
+
+    let width = 0;
+    let height = 0;
+    let dpr = 1;
+    let scale = 1;
+    let panX = 0;
+    let panY = 0;
+    let focusPath = "";
+    let query = "";
+    let dragging = false;
+    let lastX = 0;
+    let lastY = 0;
+    let moved = false;
+    let frame = 0;
+
+    function worldBounds() {
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const group of groups) {
+        minX = Math.min(minX, group.x);
+        minY = Math.min(minY, group.y);
+        maxX = Math.max(maxX, group.x + group.w);
+        maxY = Math.max(maxY, group.y + group.h);
+      }
+      return { minX, minY, maxX, maxY };
+    }
+
+    function fitView() {
+      const box = worldBounds();
+      const bw = Math.max(1, box.maxX - box.minX);
+      const bh = Math.max(1, box.maxY - box.minY);
+      scale = Math.min((width - 36) / bw, (height - 36) / bh);
+      panX = width / 2 - ((box.minX + box.maxX) / 2) * scale;
+      panY = height / 2 - ((box.minY + box.maxY) / 2) * scale;
+    }
+
+    function screenRect(node) {
+      return {
+        x: node.x * scale + panX,
+        y: node.y * scale + panY,
+        w: node.w * scale,
+        h: node.h * scale,
+      };
+    }
+
+    function worldOf(x, y) {
+      return { x: (x - panX) / scale, y: (y - panY) / scale };
+    }
+
+    function visible(box) {
+      return box.x + box.w >= -20 && box.y + box.h >= -20 && box.x <= width + 20 && box.y <= height + 20;
+    }
+
+    function matches(node) {
+      if (!query) return true;
+      const label = (node.label || "").toLowerCase();
+      const groupLabel = (node.groupLabel || "").toLowerCase();
+      return node.path.toLowerCase().includes(query) || node.name.toLowerCase().includes(query) || label.includes(query) || groupLabel.includes(query);
+    }
+
+    function subtreeMatch(node) {
+      if (matches(node)) return true;
+      if (node.kind === "file") return false;
+      return node.children.some(subtreeMatch);
+    }
+
+    function activeNode(node) {
+      if (!focusPath) return false;
+      return node.path === focusPath
+        || node.path.startsWith(focusPath + "/")
+        || focusPath.startsWith((node.path || "") + "/")
+        || (node.kind === "group" && node.children.some((child) => child.path === focusPath || focusPath.startsWith(child.path + "/")));
+    }
+
+    function drawBox(node, depth) {
+      const box = screenRect(node);
+      if (!visible(box)) return;
+      if (node.kind === "file" && Math.min(box.w, box.h) < 6) return;
+      const dim = query && !subtreeMatch(node);
+      const palette = GROUP_COLORS[node.group] || GROUP_COLORS.docs;
+      const alpha = dim ? 0.08 : node.kind === "file" ? 0.38 : node.kind === "group" ? 0.10 : 0.18;
+      ctx.fillStyle = rgba(palette.hex, alpha);
+      ctx.fillRect(box.x, box.y, Math.max(box.w, 0.6), Math.max(box.h, 0.6));
+      if (node.kind !== "file") {
+        const active = activeNode(node);
+        ctx.strokeStyle = dim ? "rgba(214, 214, 214, 0.16)" : active ? "#f0f0f0" : rgba(palette.hex, 0.9);
+        ctx.lineWidth = node.kind === "group" ? 1.5 : 1;
+        ctx.strokeRect(box.x + 0.5, box.y + 0.5, Math.max(0.4, box.w - 1), Math.max(0.4, box.h - 1));
+      }
+      if (node.kind === "file") return;
+      for (const child of node.children) drawBox(child, depth + 1);
+    }
+
+    function drawLinks() {
+      if (!focusPath) return;
+      ctx.lineWidth = 1;
+      for (const link of LINKS) {
+        const a = byPath.get(link.a);
+        const b = byPath.get(link.b);
+        if (!a || !b) continue;
+        const touches = a.path === focusPath || b.path === focusPath
+          || a.path.startsWith(focusPath + "/") || b.path.startsWith(focusPath + "/")
+          || focusPath.startsWith(a.path + "/") || focusPath.startsWith(b.path + "/");
+        if (!touches) continue;
+        const ax = (a.x + a.w / 2) * scale + panX;
+        const ay = (a.y + a.h / 2) * scale + panY;
+        const bx = (b.x + b.w / 2) * scale + panX;
+        const by = (b.y + b.h / 2) * scale + panY;
+        const mx = (ax + bx) / 2;
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(mx, ay);
+        ctx.lineTo(mx, by);
+        ctx.lineTo(bx, by);
+        ctx.strokeStyle = "rgba(163, 163, 163, " + Math.min(0.28, 0.08 + link.w / 220) + ")";
+        ctx.stroke();
+      }
+    }
+
+    function drawLabels() {
+      const labels = [];
+      function consider(node, depth) {
+        if (node.kind === "file") {
+          const box = screenRect(node);
+          if (box.w >= 46 && box.h >= 14) labels.push({ node, depth, box, size: Math.min(11, box.h * 0.55) });
+          return;
+        }
+        const box = screenRect(node);
+        const minW = depth <= 0 ? 42 : 78;
+        const minH = depth <= 0 ? 18 : 28;
+        if (box.w >= minW && box.h >= minH) {
+          const size = depth < 0 ? Math.max(13, Math.min(22, box.h * 0.08, box.w * 0.08))
+            : depth === 0 ? Math.max(11, Math.min(16, box.h * 0.1, box.w * 0.08))
+            : Math.max(10, Math.min(13, box.h * 0.12));
+          labels.push({ node, depth, box, size });
+        }
+        node.children.forEach((child) => consider(child, depth + 1));
+      }
+      for (const group of groups) consider(group, -1);
+      labels.sort((a, b) => (b.box.w * b.box.h) - (a.box.w * a.box.h));
+      const placed = [];
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      for (const item of labels) {
+        const text = item.depth <= 0 ? item.node.label : item.node.name;
+        ctx.font = (item.depth <= 0 ? "650 " : "500 ") + item.size + 'px -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif';
+        const w = ctx.measureText(text).width;
+        if (w + 8 > item.box.w) continue;
+        const cx = item.box.x + item.box.w / 2;
+        const cy = item.node.kind === "file"
+          ? item.box.y + item.box.h / 2
+          : item.box.y + Math.min(item.depth < 0 ? 16 : 12, item.box.h * 0.14);
+        const mark = { x: cx - w / 2 - 3, y: cy - item.size / 2 - 2, w: w + 6, h: item.size + 4 };
+        const hit = placed.some((other) => !(mark.x + mark.w < other.x || other.x + other.w < mark.x || mark.y + mark.h < other.y || other.y + other.h < mark.y));
+        if (hit) continue;
+        const dim = query && !subtreeMatch(item.node);
+        ctx.fillStyle = dim ? "rgba(240, 240, 240, 0.32)" : "#f0f0f0";
+        ctx.fillText(text, cx, cy);
+        placed.push(mark);
+      }
+    }
+
+    function paint() {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = "#181818";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawLinks();
+      for (const group of groups) drawBox(group, 0);
+      drawLabels();
+    }
+
+    function draw() {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        paint();
+      });
+    }
+
+    function contains(node, x, y) {
+      return x >= node.x && y >= node.y && x <= node.x + node.w && y <= node.y + node.h;
+    }
+
+    function hitTest(node, x, y) {
+      if (!contains(node, x, y)) return null;
+      if (node.kind === "file") return node;
+      let best = node;
+      for (const child of node.children) {
+        const hit = hitTest(child, x, y);
+        if (hit) best = hit;
+      }
+      return best;
+    }
+
+    function pick(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      const world = worldOf(clientX - rect.left, clientY - rect.top);
+      for (const group of groups) {
+        const hit = hitTest(group, world.x, world.y);
+        if (hit) return hit;
+      }
+      return null;
+    }
+
+    function describe(node) {
+      if (!node) return "";
+      if (node.kind === "file") return node.path;
+      const files = countFiles(node);
+      const title = node.label || node.path;
+      return title + " — " + files + " file" + (files === 1 ? "" : "s");
+    }
+
+    function focusNode(node) {
+      focusPath = node.kind === "file" ? (node.path.split("/").slice(0, -1).join("/") || ".") : node.path;
+      scale = Math.min(24, (width - 40) / Math.max(node.w, 1), (height - 130) / Math.max(node.h, 1));
+      panX = width / 2 - (node.x + node.w / 2) * scale;
+      panY = height / 2 - (node.y + node.h / 2) * scale + 12;
+      readout.textContent = describe(node);
+      paint();
+    }
+
+    canvas.addEventListener("pointerdown", (event) => {
+      dragging = true;
+      moved = false;
+      lastX = event.clientX;
+      lastY = event.clientY;
+      canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener("pointermove", (event) => {
+      if (dragging) {
+        const dx = event.clientX - lastX;
+        const dy = event.clientY - lastY;
+        if (Math.hypot(dx, dy) > 2) moved = true;
+        panX += dx;
+        panY += dy;
+        lastX = event.clientX;
+        lastY = event.clientY;
+        draw();
+        return;
+      }
+      readout.textContent = describe(pick(event.clientX, event.clientY));
+    });
+    canvas.addEventListener("pointerup", (event) => {
+      dragging = false;
+      if (!moved) {
+        const hit = pick(event.clientX, event.clientY);
+        if (hit) focusNode(hit);
+      }
+    });
+    canvas.addEventListener("wheel", (event) => {
+      event.preventDefault();
+      const rect = canvas.getBoundingClientRect();
+      const x = event.clientX - rect.left;
+      const y = event.clientY - rect.top;
+      const before = worldOf(x, y);
+      const factor = event.deltaY < 0 ? 1.12 : 1 / 1.12;
+      scale = Math.min(24, Math.max(0.04, scale * factor));
+      panX = x - before.x * scale;
+      panY = y - before.y * scale;
+      draw();
+    }, { passive: false });
+
+    canvas.addEventListener("keydown", (event) => {
+      const pan = 48;
+      if (event.key === "ArrowLeft") panX += pan;
+      else if (event.key === "ArrowRight") panX -= pan;
+      else if (event.key === "ArrowUp") panY += pan;
+      else if (event.key === "ArrowDown") panY -= pan;
+      else if (event.key === "+" || event.key === "=") scale = Math.min(24, scale * 1.12);
+      else if (event.key === "-" || event.key === "_") scale = Math.max(0.04, scale / 1.12);
+      else if (event.key === "0" || event.key === "Escape") {
+        focusPath = "";
+        if (event.key === "Escape") {
+          query = "";
+          filterInput.value = "";
+        }
+        readout.textContent = "";
+        fitView();
+      } else return;
+      event.preventDefault();
+      draw();
+    });
+
+    function applyFilter() {
+      query = filterInput.value.trim().toLowerCase();
+      let hits = 0;
+      function walk(node) {
+        if (node.kind === "file" && matches(node)) hits += 1;
+        if (node.kind !== "file") node.children.forEach(walk);
+      }
+      clusters.forEach(walk);
+      readout.textContent = query ? hits + " matching file" + (hits === 1 ? "" : "s") : "";
+      paint();
+    }
+
+    filterInput.addEventListener("input", applyFilter);
+    document.getElementById("find-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      applyFilter();
+    });
+    filterInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && event.isComposing) event.preventDefault();
+    });
+
+    document.getElementById("reset").addEventListener("click", () => {
+      focusPath = "";
+      readout.textContent = "";
+      fitView();
+      paint();
+    });
+    document.getElementById("open-table").addEventListener("click", () => dialog.showModal());
+
+    const tbody = document.querySelector("#directory-table tbody");
+    for (const row of ROWS) {
+      const tr = document.createElement("tr");
+      const name = document.createElement("th");
+      name.scope = "row";
+      name.textContent = "— ".repeat(row.depth) + row.name;
+      const files = document.createElement("td");
+      files.className = "num";
+      files.textContent = String(row.files);
+      const dirs = document.createElement("td");
+      dirs.className = "num";
+      dirs.textContent = String(row.dirs);
+      tr.append(name, files, dirs);
+      tbody.append(tr);
+    }
+
+    function resize() {
+      dpr = Math.max(1, window.devicePixelRatio || 1);
+      width = canvas.clientWidth;
+      height = canvas.clientHeight;
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+    }
+
+    window.__repoMap = {
+      ready: true,
+      layout: "squares",
+      files: TREE.files,
+      dirs: TREE.dirs,
+      fault: layoutFault(),
+      clusters: clusters.map((cluster) => ({
+        path: cluster.path,
+        label: cluster.label,
+        group: cluster.group,
+        x: cluster.x,
+        y: cluster.y,
+        w: cluster.w,
+        h: cluster.h,
+        files: countFiles(cluster),
+      })),
+      groups: groups.map((group) => ({
+        path: group.path,
+        label: group.label,
+        x: group.x,
+        y: group.y,
+        w: group.w,
+        h: group.h,
+        files: group.files,
+        members: group.children.map((child) => child.label),
+      })),
+      overlaps: overlapCount(),
+      links: LINKS.length,
+      focus(path) {
+        const cluster = groups.find((item) => item.label === path || item.group === path || item.path === path)
+          || byPath.get(path)
+          || clusters.find((item) => item.label === path);
+        if (!cluster) return false;
+        focusNode(cluster);
+        return true;
+      },
+    };
+
+    window.addEventListener("resize", () => {
+      resize();
+      if (!focusPath) fitView();
+      paint();
+    });
+
+    resize();
+    fitView();
+    paint();
+  </script>
+</body>
+</html>

@@ -1,15 +1,18 @@
-# Decompile one function
+# Decompile a call tree
 
 The decompile agent is the only writer of `decomp`.
 `decomp` holds only game decomp C++ as it would read on the Wii U side: no port `#if`, no harness includes, and no `NSMBU_*` compile switches.
 Verify and the decomp build supply glue from `tools/verify/` and `tools/decomp_build/` (forced `host_prefix.h`, header overrides on the include path, and harness import mocks).
 `decomp::be32` / `decomp::call` and the other guest helpers are a last resort when readable C++ cannot pass verify yet; see `decomp/AGENTS.md`.
-Pull upstream headers and vendored libraries on a user request with `tools/decomp/sync_upstream.py` (the `decompile` skill's sync reference).
-Inventory, xref, and verify commands are in the `decompile` skill's tools reference (`.cursor/skills/decompile/references/decomp-tools.md`) and [tools/decomp/README.md](../../tools/decomp/README.md).
-One run writes one function.
-The parent follows [`.cursor/skills/decompile/SKILL.md`](../../.cursor/skills/decompile/SKILL.md) and launches one **`decompile`** subagent through Task (`subagent_type` `decompile`).
+Pull upstream headers and vendored libraries on a user request with `tools/decomp/sync_upstream.py`.
+The sync commands are in [tools/decomp/README.md](../../tools/decomp/README.md).
+Inventory, xref, and verify commands are in that same README.
+One run writes a call tree from the root the parent names.
+Launch one **`decompile`** subagent through Task (`subagent_type` `decompile`).
 Pass `model` on that call.
-Start on composer; swap to grok only after composer fails twice on that entry or one attempt runs longer than 10 minutes (see the decompile skill).
+Start on composer.
+Swap to grok only after composer fails twice on that tree, or one function in the tree sits 10 minutes without finishing.
+Run one subagent at a time.
 Modes are **sketch** (pseudocode stub, default while exploring), **declare**, and **decompile** (verified C++).
 The disassembler is [`tools/rpx/ppcdis.py`](../../tools/rpx/ppcdis.py).
 Run `python3 tools/rpx/ppcdis.py ADDR [COUNT] [RPX]`.
@@ -17,10 +20,13 @@ Run `python3 tools/rpx/ppcdis.py ADDR [COUNT] [RPX]`.
 ## Loop
 
 The worker steps are in [`.cursor/agents/decompile.md`](../../.cursor/agents/decompile.md).
-The parent hands the subagent an address, a symbol, or both, and the mode.
+The parent hands the subagent a root address, a symbol, or both, and the mode.
+Pass `this function only` when the run should stop at that root.
+Pass a depth when the tree should stop after that many callee levels.
+The worker walks `bl` callees, skips imports, and writes each missing function leaf-first so later callers reuse names and types from this run.
 A sketch is a declaration plus a `/* Sketch: ... */` C-like pseudocode body with no verify and no assembly (see `decomp/AGENTS.md`).
 A decompile replaces that sketch with verified C++.
-It leaves `decomp` uncommitted and adds one bullet to [`decomp/CHANGELOG.md`](../../decomp/CHANGELOG.md).
+It leaves `decomp` uncommitted and adds one bullet per written function to [`decomp/CHANGELOG.md`](../../decomp/CHANGELOG.md).
 Commit inside `decomp` and bump the parent gitlink only when the user asks.
 
 ## Changelog
@@ -32,13 +38,13 @@ The top-level [`CHANGELOG.md`](../../CHANGELOG.md) is player-facing only, so dec
 
 ## Check
 
-Read the listing to write the function.
-Prove a written body with the generated-input harness.
+Read the listing to write each function in the tree.
+Prove each written body with the generated-input harness.
 When `tools/decomp_build/drop.txt` does not name that source, prove it with the decomp build as well.
 A source named in `drop.txt` is proved by the harness line ending in `ok`.
 The decomp build keeps the recompiled function for that source.
-When that source is not in `drop.txt`, set `NSMBU_DECOMP_FUNCS` to that address.
-The subagent runs verify and decomp build steps from its agent definition.
+When a written source is absent from `drop.txt`, set `NSMBU_DECOMP_FUNCS` to those addresses.
+The subagent runs verify for each body, then one decomp build and one compare for the tree.
 The port compile omits `decomp`.
 
 ## Generated inputs
@@ -66,7 +72,16 @@ Configure it with `-DNSMBU_DECOMP=ON` and `-DGEN_DIR` pointed at `build/gen-deco
 The normal build stays the default.
 The normal link omits `decomp`.
 The decomp build stays USA 1.3.0 only, the same rule as `--decomp-hooks` in `recomp/recomp.py`.
-The procedure is the `decompile` skill's decomp build reference (`.cursor/skills/decompile/references/decomp-build.md`).
+Build it with:
+
+```bash
+python3 tools/decomp_build/gen.py --out build/gen-decomp --drop tools/decomp_build/drop.txt
+python3 recomp/recomp.py game/usa-1.3.0/code/red-pro2.rpx build/gen-decomp --decomp-hooks build/gen-decomp/decomp_hooks.txt
+python3 tools/build/build.py --dir build/decomp-debug -- -DNSMBU_DECOMP=ON -DGEN_DIR=$PWD/build/gen-decomp
+```
+
+The binary is `build/decomp-debug/nsmbu`.
+Compare the two builds with `python3 tools/run/decomp_compare.py --funcs ADDR --exit-frame 600`.
 `NSMBU_DECOMP=all` turns on every slot that survived the filter.
 `NSMBU_DECOMP=none` runs the recompiled body for every listed function.
 `NSMBU_DECOMP_FUNCS` is a comma-separated address list, and only those functions stay on.
@@ -139,8 +154,8 @@ Harness and boot status for written bodies is [Decomp verify progress](../../dec
 
 ## Parallel workers
 
-One worker takes one function.
-One worker owns a shared header.
+One worker takes one call tree.
+One worker owns the headers that tree writes.
 Leave a header that another worker owns.
 
 The Wind Waker recompiler passes this port uses are in the tree.

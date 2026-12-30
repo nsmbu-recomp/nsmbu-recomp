@@ -48,6 +48,12 @@ void f_024FBF6C_orig(Cpu* c);
 void f_024F30DC_orig(Cpu* c);
 void f_029C5104(Cpu* c);
 void f_0268B70C_orig(Cpu* c);
+void f_028F4898_orig(Cpu* c);
+void f_024DEF04_orig(Cpu* c);
+void f_024DF0B8_orig(Cpu* c);
+void f_029AEC60_orig(Cpu* c);
+void f_02AB8920_orig(Cpu* c);
+void hook_029A6170(Cpu* c);
 void f_024FA76C(Cpu* c);
 void f_02A05A9C(Cpu* c);
 void nsmbu_align_map_camera(Cpu* c);
@@ -77,10 +83,15 @@ static const int g_env_fps = read_env_fps();
 static const bool g_env_custom = g_env_fps && !listed_fps(g_env_fps);
 static std::atomic<bool> g_custom_on{g_env_custom};
 static std::atomic<bool> g_match_display{false};
+static std::atomic<bool> g_true_fps{[] {
+    const char* e = env::TRUE_FPS();
+    return e && atoi(e) != 0;
+}()};
 static std::atomic<int> g_custom_fps{g_env_custom ? g_env_fps : 90};
 static std::atomic<int> g_fps{!g_env_fps || g_env_custom ? 60 : g_env_fps};
 static std::atomic<bool> g_unlocked{false};
 static std::atomic<bool> g_on{[] {
+    if (g_true_fps.load(std::memory_order_relaxed)) return false;
     const char* e = env::INTERP();
     return (e ? atoi(e) != 0 : g_env_fps != 0);
 }()};
@@ -89,16 +100,22 @@ static std::atomic<bool> g_blend{[] {
     if (e && *e) return atoi(e) != 0;
     return true;
 }()};
-bool blend_enabled() { return g_blend.load(std::memory_order_relaxed); }
+bool blend_enabled() {
+    if (g_true_fps.load(std::memory_order_relaxed)) return false;
+    return g_blend.load(std::memory_order_relaxed);
+}
 bool interp_on() { return g_on.load(std::memory_order_relaxed); }
 
 static std::atomic<int> g_granule{4};
 
-bool enabled() { return unlocked() || interp_on(); }
+bool true_fps_on() { return g_true_fps.load(std::memory_order_relaxed); }
+static int match_display_fps();
+int true_fps_rate() { return pacing::true_fps_rate(display_hz()); }
+bool enabled() { return unlocked() || interp_on() || true_fps_on(); }
 void pose_reset();
 void set_enabled(bool v);
-static int match_display_fps();
 int fps() {
+    if (true_fps_on()) return true_fps_rate();
     if (g_match_display.load(std::memory_order_relaxed)) return match_display_fps();
     if (g_custom_on.load(std::memory_order_relaxed)) return g_custom_fps.load(std::memory_order_relaxed);
     return g_fps.load(std::memory_order_relaxed);
@@ -106,7 +123,10 @@ int fps() {
 bool custom_on() { return g_custom_on.load(std::memory_order_relaxed); }
 int custom_fps() { return g_custom_fps.load(std::memory_order_relaxed); }
 bool match_display_on() { return g_match_display.load(std::memory_order_relaxed); }
+static void clear_true_fps() { g_true_fps.store(false, std::memory_order_relaxed); }
+void set_true_fps(bool on);
 void set_match_display(bool on) {
+    if (on) clear_true_fps();
     if (g_match_display.exchange(on, std::memory_order_relaxed) == on) return;
     g_unlocked.store(false, std::memory_order_relaxed);
     g_custom_on.store(false, std::memory_order_relaxed);
@@ -120,11 +140,26 @@ void set_match_display(bool on) {
         g_on.store(false, std::memory_order_relaxed);
     }
 }
+void set_true_fps(bool on) {
+    if (g_true_fps.exchange(on, std::memory_order_relaxed) == on) return;
+    pose_reset();
+    if (on) {
+        g_unlocked.store(false, std::memory_order_relaxed);
+        g_match_display.store(false, std::memory_order_relaxed);
+        g_custom_on.store(false, std::memory_order_relaxed);
+        g_on.store(false, std::memory_order_relaxed);
+        gx2::set_uncapped(false);
+        const int hz = display_hz();
+        INTERP_LOG("[interp] frame rate delta time%s", hz > 0 ? "" : " (refresh rate not known yet)");
+        if (hz > 0) INTERP_LOG("[interp] frame rate delta time at display %d fps", true_fps_rate());
+    }
+}
 bool fast_forward() { return gx2::uncapped(); }
 void set_fast_forward(bool on) {
     if (on) {
         g_unlocked.store(false, std::memory_order_relaxed);
         g_match_display.store(false, std::memory_order_relaxed);
+        clear_true_fps();
     }
     gx2::set_uncapped(on);
 }
@@ -136,6 +171,7 @@ void set_unlocked(bool on) {
         gx2::set_uncapped(false);
         g_custom_on.store(false, std::memory_order_relaxed);
         g_match_display.store(false, std::memory_order_relaxed);
+        clear_true_fps();
         g_on.store(true, std::memory_order_relaxed);
     } else if (fps() == 60) {
         g_on.store(false, std::memory_order_relaxed);
@@ -157,12 +193,13 @@ bool present_vsync() { return g_present_vsync.load(std::memory_order_relaxed); }
 int output_fps() {
     const int f = std::max(1, fps());
     int out = f;
-    if (g_custom_on.load(std::memory_order_relaxed) || g_match_display.load(std::memory_order_relaxed)) {
+    if (true_fps_on() || g_custom_on.load(std::memory_order_relaxed) || g_match_display.load(std::memory_order_relaxed)) {
         const int hz = display_hz();
         if (present_vsync() && hz > 0) out = std::min(f, std::max(1, hz));
     } else {
         out = pacing::cap_fps(f, display_hz(), present_vsync());
     }
+    if (true_fps_on()) return out;
     return pacing::pace_fps(out, blend_enabled(), fast_forward());
 }
 void set_display_hz(int hz) {
@@ -177,12 +214,17 @@ void set_display_hz(int hz) {
         if (cap > 60 && !interp_on()) set_enabled(true);
         if (old > 0 && old != hz) pose_reset();
     }
+    if (true_fps_on() && old > 0 && old != hz) pose_reset();
 }
 void set_present_vsync(bool on) {
     if (g_present_vsync.exchange(on) != on) INTERP_LOG("[interp] presentation %s the display's vsync", on ? "waits for" : "does not wait for");
 }
 static const char* fps_name(int f) {
     static char buf[32];
+    if (true_fps_on()) {
+        snprintf(buf, sizeof buf, "delta time %d fps", f);
+        return buf;
+    }
     if (g_match_display.load(std::memory_order_relaxed)) {
         snprintf(buf, sizeof buf, "display %d fps", f);
         return buf;
@@ -201,6 +243,7 @@ static const char* fps_name(int f) {
     }
 }
 void set_enabled(bool v) {
+    if (true_fps_on()) v = false;
     if (v && fps() == 60 && !unlocked()) v = false;
     if (g_on.exchange(v) == v) return;
     pose_reset();
@@ -210,6 +253,7 @@ void set_fps(int f) {
     g_unlocked.store(false, std::memory_order_relaxed);
     g_match_display.store(false, std::memory_order_relaxed);
     g_custom_on.store(false, std::memory_order_relaxed);
+    clear_true_fps();
     f = valid_fps(f);
     if (g_fps.exchange(f) == f) return;
     pose_reset();
@@ -218,6 +262,7 @@ void set_fps(int f) {
 void set_custom_fps(int f) {
     g_unlocked.store(false, std::memory_order_relaxed);
     g_match_display.store(false, std::memory_order_relaxed);
+    clear_true_fps();
     f = pacing::clamp_custom_fps(f);
     const int old = g_custom_fps.exchange(f);
     const bool was = g_custom_on.exchange(true);
@@ -231,6 +276,7 @@ void set_custom_fps(int f) {
 }
 int mode() {
     if (unlocked()) return 1;
+    if (true_fps_on()) return true_fps_rate() > 60 ? 1 : 0;
     if (match_display_on()) return match_display_fps() > 60 ? 1 : 0;
     return interp_on() && fps() != 60 ? 1 : 0;
 }
@@ -238,6 +284,9 @@ void set_mode(int m) {
     if (m == 0) {
         g_unlocked.store(false, std::memory_order_relaxed);
         g_match_display.store(false, std::memory_order_relaxed);
+        clear_true_fps();
+    } else {
+        clear_true_fps();
     }
     if (m != 1) {
         if (g_on.exchange(false)) pose_reset();
@@ -258,7 +307,7 @@ const char* mode_name() {
     static char buf[48];
     if (fast_forward()) return "fast forward";
     if (unlocked()) return "unlocked";
-    if (mode() != 1 && !custom_on() && !match_display_on()) return "60 fps";
+    if (mode() != 1 && !custom_on() && !match_display_on() && !true_fps_on()) return "60 fps";
     const int f = fps(), out = output_fps();
     if (out >= f) return fps_name(f);
     snprintf(buf, sizeof buf, "%d fps (%d shown)", f, out);
@@ -288,6 +337,8 @@ bool g_interp_present = false;
 std::atomic<bool> g_pose_reset{false};
 int64_t g_acc_ns = 0;
 bool g_wake_valid = false;
+int64_t g_wake_dt_ns = 0;
+int64_t g_true_acc_ns = 0;
 std::chrono::steady_clock::time_point g_last_wake{};
 
 constexpr uint32_t kRendererBox = 0x10;
@@ -1031,6 +1082,8 @@ void apply_pose_reset() {
     g_sampling = false;
     clear_model_poses();
     clear_grass_wave();
+    g_true_acc_ns = 0;
+    g_wake_dt_ns = 0;
 }
 
 }
@@ -1563,6 +1616,8 @@ void ss_reset() {
     g_present_i = 0;
     g_acc_ns = 0;
     g_wake_valid = false;
+    g_wake_dt_ns = 0;
+    g_true_acc_ns = 0;
     reset_pass_clock();
     finish_wake();
 }
@@ -1615,12 +1670,16 @@ bool holds_shed() {
     return g_shed.shed && interp_on() && fps() > 60 && !fast_forward();
 }
 bool refresh_boost() {
-    if (fast_forward() || !blend_enabled()) return false;
+    if (fast_forward()) return false;
+    if (true_fps_on()) return fps() > 60;
+    if (!blend_enabled()) return false;
     if (unlocked()) return true;
     return mode() == 1 && fps() > 60;
 }
 int refresh_request_hz(int max_hz) {
-    if (!blend_enabled() || max_hz <= 60 || fast_forward()) return 0;
+    if (max_hz <= 60 || fast_forward()) return 0;
+    if (true_fps_on()) return fps() > 60 ? std::min(fps(), max_hz) : 0;
+    if (!blend_enabled()) return 0;
     if (unlocked()) return max_hz;
     if (mode() == 1 && fps() > 60) return std::min(fps(), max_hz);
     return 0;
@@ -1638,6 +1697,7 @@ void prepare_wake() {
     const auto now = pace_clock::now();
     int64_t dt = 0;
     if (g_wake_valid) dt = std::chrono::duration_cast<std::chrono::nanoseconds>(now - g_last_wake).count();
+    g_wake_dt_ns = dt;
     g_last_wake = now;
     g_wake_valid = true;
     const bool interpolate = pacing::wants_holds(gx2::uncapped(), shed, blend, unlocked(), interp_on(), paced);
@@ -1735,6 +1795,350 @@ std::string pass_cpu_report() {
 }
 }
 
+namespace interp {
+namespace {
+const uint32_t kTrueActorMgr = GD(0x101C30C8);
+constexpr uint32_t kTrueActorCache = 0x6A20;
+constexpr uint32_t kTrueCacheArray = 0x4;
+constexpr uint32_t kTrueCacheSize = 0x0;
+constexpr uint32_t kTrueCacheLive = 0xC;
+constexpr uint32_t kTrueActorArraySize = 520;
+constexpr uint32_t kTrueActorDelete = 0xF;
+constexpr uint32_t kTrueSpeedF = 0x58;
+constexpr uint32_t kTrueMaxSpeedF = 0x5C;
+constexpr uint32_t kTrueMaxFall = 0x60;
+constexpr uint32_t kTrueGravity = 0x64;
+constexpr uint32_t kTruePow = 0x68;
+constexpr uint32_t kTruePos = 0x6C;
+constexpr uint32_t kTrueSpeed = 0x78;
+constexpr uint32_t kTrueTimerTime = 0x14;
+constexpr uint32_t kTrueFrameRate = 0x14;
+constexpr uint32_t kTrueScreen = 0x28;
+constexpr uint32_t kTrueTrackCount = 0x28;
+constexpr uint32_t kTrueTrackRemain = 0x2C;
+constexpr uint32_t kTrueTrackHold = 0x30;
+constexpr uint32_t kTrueLytSpeed = 0x24;
+constexpr float kTrueSnapCut = 800.f;
+const uint32_t kTrueBgScroll = GD(0x101E7C54);
+
+struct TrueActorSnap {
+    uint32_t actor = 0;
+    float pos[3] = {};
+    float speed[3] = {};
+    float speed_f = 0;
+    float max_speed_f = 0;
+    float max_fall = 0;
+    float gravity = 0;
+    float pow = 0;
+    bool player = false;
+    bool scaled = false;
+};
+
+std::vector<TrueActorSnap> g_true_actors;
+std::vector<uint32_t> g_true_moved;
+float g_true_box[4] = {};
+bool g_true_box_ok = false;
+float g_true_screen[4] = {};
+bool g_true_screen_ok = false;
+uint32_t g_true_timer = 0;
+bool g_true_timer_ok = false;
+float g_true_scale = 1.f;
+bool g_true_tick = true;
+
+bool true_readable(uint32_t addr, uint32_t size) {
+    return addr && wwatch::readable(addr, size);
+}
+
+bool true_is_player(uint32_t actor) {
+    for (int player = 0; player < 4; player++)
+        if (guest_view::player_actor(player) == actor) return true;
+    return false;
+}
+
+void true_scale_field(uint32_t addr, float scale) {
+    if (true_readable(addr, 4)) stf32(addr, (float)ldf32(addr) * scale);
+}
+
+void true_restore_rate(uint32_t addr, float saved, float scale) {
+    if (!true_readable(addr, 4)) return;
+    const float now = (float)ldf32(addr);
+    if (std::fabs(now - saved * scale) <= std::fabs(now - saved) + 1e-3f)
+        stf32(addr, saved);
+}
+
+void true_save_actors() {
+    g_true_actors.clear();
+    const uint32_t mgr = ld32(kTrueActorMgr);
+    if (!true_readable(mgr + kTrueActorCache, 0x10)) return;
+    const uint32_t cache = mgr + kTrueActorCache;
+    const uint32_t array = ld32(cache + kTrueCacheArray);
+    const uint32_t size = ld32(cache + kTrueCacheSize);
+    const uint32_t live = ld32(cache + kTrueCacheLive);
+    if (size != kTrueActorArraySize || !true_readable(array, size * 4u)) return;
+    if (live < array || live > array + size * 4u || ((live - array) & 3u) != 0) return;
+    for (uint32_t slot = array; slot < live; slot += 4u) {
+        const uint32_t actor = ld32(slot);
+        if (!true_readable(actor + kTrueSpeed, 12) || !true_readable(actor + kTrueActorDelete, 1)) continue;
+        if (ld8(actor + kTrueActorDelete)) continue;
+        TrueActorSnap s;
+        s.actor = actor;
+        s.player = true_is_player(actor);
+        s.speed_f = (float)ldf32(actor + kTrueSpeedF);
+        s.max_speed_f = (float)ldf32(actor + kTrueMaxSpeedF);
+        s.max_fall = (float)ldf32(actor + kTrueMaxFall);
+        s.gravity = (float)ldf32(actor + kTrueGravity);
+        s.pow = (float)ldf32(actor + kTruePow);
+        for (int i = 0; i < 3; i++) {
+            s.pos[i] = (float)ldf32(actor + kTruePos + (uint32_t)i * 4u);
+            s.speed[i] = (float)ldf32(actor + kTrueSpeed + (uint32_t)i * 4u);
+        }
+        g_true_actors.push_back(s);
+    }
+}
+
+void true_prescale_actors(float scale) {
+    for (TrueActorSnap& s : g_true_actors) {
+        if (s.player || !true_readable(s.actor + kTrueSpeed, 12)) continue;
+        for (int i = 0; i < 3; i++)
+            stf32(s.actor + kTrueSpeed + (uint32_t)i * 4u, s.speed[i] * scale);
+        true_scale_field(s.actor + kTrueSpeedF, scale);
+        true_scale_field(s.actor + kTrueMaxSpeedF, scale);
+        true_scale_field(s.actor + kTrueMaxFall, scale);
+        true_scale_field(s.actor + kTrueGravity, scale);
+        true_scale_field(s.actor + kTruePow, scale);
+        s.scaled = true;
+    }
+}
+
+bool true_player_moved(uint32_t actor) {
+    for (uint32_t moved : g_true_moved)
+        if (moved == actor) return true;
+    return false;
+}
+
+void true_scale_player_move(Cpu* c) {
+    const uint32_t actor = c->r[3];
+    if (!true_fps_on() || g_true_scale == 1.f || !true_readable(actor + kTrueGravity, 0x20)) {
+        f_028F4898_orig(c);
+        return;
+    }
+    float pos[3];
+    for (int i = 0; i < 3; i++) pos[i] = (float)ldf32(actor + kTruePos + (uint32_t)i * 4u);
+    const float gravity = (float)ldf32(actor + kTrueGravity);
+    const float pow = (float)ldf32(actor + kTruePow);
+    stf32(actor + kTrueGravity, gravity * g_true_scale);
+    stf32(actor + kTruePow, pow * g_true_scale);
+    f_028F4898_orig(c);
+    if (true_readable(actor + kTrueGravity, 8)) {
+        stf32(actor + kTrueGravity, gravity);
+        stf32(actor + kTruePow, pow);
+    }
+    if (true_readable(actor + kTruePos, 12)) {
+        float mag = 0.f;
+        float now[3];
+        for (int i = 0; i < 3; i++) {
+            now[i] = (float)ldf32(actor + kTruePos + (uint32_t)i * 4u);
+            mag += std::fabs(now[i] - pos[i]);
+        }
+        if (mag <= kTrueSnapCut) {
+            for (int i = 0; i < 3; i++)
+                stf32(actor + kTruePos + (uint32_t)i * 4u, pos[i] + (now[i] - pos[i]) * g_true_scale);
+        }
+    }
+    g_true_moved.push_back(actor);
+}
+
+void true_scale_actors(float scale) {
+    for (const TrueActorSnap& s : g_true_actors) {
+        if (true_player_moved(s.actor)) continue;
+        if (!true_readable(s.actor + kTrueSpeed, 12) || ld8(s.actor + kTrueActorDelete)) continue;
+        float pos[3], speed[3], delta[3];
+        float mag = 0.f;
+        for (int i = 0; i < 3; i++) {
+            pos[i] = (float)ldf32(s.actor + kTruePos + (uint32_t)i * 4u);
+            speed[i] = (float)ldf32(s.actor + kTrueSpeed + (uint32_t)i * 4u);
+            delta[i] = pos[i] - s.pos[i];
+            mag += std::fabs(delta[i]);
+        }
+        if (mag > kTrueSnapCut) {
+            if (s.scaled) {
+                true_restore_rate(s.actor + kTrueMaxSpeedF, s.max_speed_f, scale);
+                true_restore_rate(s.actor + kTrueMaxFall, s.max_fall, scale);
+                true_restore_rate(s.actor + kTrueGravity, s.gravity, scale);
+                true_restore_rate(s.actor + kTruePow, s.pow, scale);
+            }
+            continue;
+        }
+        if (s.scaled) {
+            true_restore_rate(s.actor + kTrueMaxSpeedF, s.max_speed_f, scale);
+            true_restore_rate(s.actor + kTrueMaxFall, s.max_fall, scale);
+            true_restore_rate(s.actor + kTrueGravity, s.gravity, scale);
+            true_restore_rate(s.actor + kTruePow, s.pow, scale);
+            const float horiz_moved = std::fabs(delta[0]) + std::fabs(delta[2]);
+            const float horiz_speed = std::fabs(s.speed[0]) + std::fabs(s.speed[2]);
+            const bool moved_unscaled = horiz_speed > 0.01f &&
+                std::fabs(horiz_moved - horiz_speed) + 0.05f < std::fabs(horiz_moved - horiz_speed * scale);
+            if (moved_unscaled) {
+                for (int i = 0; i < 3; i++)
+                    stf32(s.actor + kTruePos + (uint32_t)i * 4u, s.pos[i] + delta[i] * scale);
+            }
+            for (int i = 0; i < 3; i++) {
+                const float saved = s.speed[i];
+                if (std::fabs(speed[i] - saved * scale) <= std::fabs(speed[i] - saved) + 1e-3f)
+                    stf32(s.actor + kTrueSpeed + (uint32_t)i * 4u, speed[i] / scale);
+            }
+            const float speed_f = (float)ldf32(s.actor + kTrueSpeedF);
+            if (std::fabs(speed_f - s.speed_f * scale) <= std::fabs(speed_f - s.speed_f) + 1e-3f)
+                stf32(s.actor + kTrueSpeedF, speed_f / scale);
+            continue;
+        }
+        for (int i = 0; i < 3; i++) {
+            stf32(s.actor + kTruePos + (uint32_t)i * 4u, s.pos[i] + delta[i] * scale);
+            stf32(s.actor + kTrueSpeed + (uint32_t)i * 4u, s.speed[i] + (speed[i] - s.speed[i]) * scale);
+        }
+        const float speed_f = (float)ldf32(s.actor + kTrueSpeedF);
+        stf32(s.actor + kTrueSpeedF, s.speed_f + (speed_f - s.speed_f) * scale);
+    }
+    g_true_actors.clear();
+}
+
+bool true_read_screen(uint32_t mgr, float* box) {
+    if (!true_readable(mgr + kTrueScreen, 16)) return false;
+    for (int i = 0; i < 4; i++) box[i] = (float)ldf32(mgr + kTrueScreen + (uint32_t)i * 4u);
+    return true;
+}
+
+void true_write_screen(uint32_t mgr, const float* box) {
+    for (int i = 0; i < 4; i++) stf32(mgr + kTrueScreen + (uint32_t)i * 4u, box[i]);
+}
+
+void true_fps_before() {
+    g_true_scale = pacing::true_fps_scale(g_wake_dt_ns);
+    g_true_tick = pacing::true_fps_tick(g_true_acc_ns, g_wake_dt_ns);
+    g_true_box_ok = false;
+    g_true_screen_ok = false;
+    g_true_timer_ok = false;
+    g_true_moved.clear();
+    const uint32_t r = renderer_instance();
+    if (r && read_box(r, g_true_box)) g_true_box_ok = true;
+    const uint32_t scroll = ld32(kTrueBgScroll);
+    if (scroll && true_read_screen(scroll, g_true_screen)) g_true_screen_ok = true;
+    const uint32_t timer = guest_view::timer();
+    if (timer && true_readable(timer + kTrueTimerTime, 4)) {
+        g_true_timer = ld32(timer + kTrueTimerTime);
+        g_true_timer_ok = true;
+    }
+    true_save_actors();
+    if (g_true_scale != 1.f) true_prescale_actors(g_true_scale);
+}
+
+void true_fps_after(Cpu* c) {
+    if (g_true_scale != 1.f) {
+        true_scale_actors(g_true_scale);
+        const uint32_t scroll = ld32(kTrueBgScroll);
+        float now[4];
+        if (g_true_screen_ok && scroll && true_read_screen(scroll, now) && !cam_cut(g_true_screen, now)) {
+            float scaled[4];
+            for (int i = 0; i < 4; i++)
+                scaled[i] = g_true_screen[i] + (now[i] - g_true_screen[i]) * g_true_scale;
+            true_write_screen(scroll, scaled);
+            const uint32_t r3 = c->r[3], r4 = c->r[4], r5 = c->r[5];
+            c->r[3] = scroll;
+            hook_029A6170(c);
+            c->r[3] = r3;
+            c->r[4] = r4;
+            c->r[5] = r5;
+            const uint32_t r = renderer_instance();
+            if (r && true_read_screen(scroll, scaled)) write_box(r, scaled);
+        } else {
+            const uint32_t r = renderer_instance();
+            if (g_true_box_ok && r && read_box(r, now) && !cam_cut(g_true_box, now)) {
+                float scaled[4];
+                for (int i = 0; i < 4; i++) scaled[i] = g_true_box[i] + (now[i] - g_true_box[i]) * g_true_scale;
+                write_box(r, scaled);
+            }
+        }
+    } else {
+        g_true_actors.clear();
+    }
+    if (g_true_timer_ok && !g_true_tick) {
+        const uint32_t timer = guest_view::timer();
+        if (timer && true_readable(timer + kTrueTimerTime, 4))
+            st32(timer + kTrueTimerTime, g_true_timer);
+    }
+    g_true_box_ok = false;
+    g_true_screen_ok = false;
+    g_true_timer_ok = false;
+}
+
+void true_gate_tracking(Cpu* c) {
+    const uint32_t mgr = c->r[3];
+    uint32_t count = 0, remain = 0, hold = 0;
+    const bool gate = true_fps_on() && g_true_scale != 1.f && true_readable(mgr + kTrueTrackCount, 12);
+    if (gate) {
+        count = ld32(mgr + kTrueTrackCount);
+        remain = ld32(mgr + kTrueTrackRemain);
+        hold = ld32(mgr + kTrueTrackHold);
+    }
+    f_029AEC60_orig(c);
+    if (gate && !g_true_tick && true_readable(mgr + kTrueTrackCount, 12)) {
+        st32(mgr + kTrueTrackCount, count);
+        st32(mgr + kTrueTrackRemain, remain);
+        st32(mgr + kTrueTrackHold, hold);
+    }
+}
+
+void true_scale_frame_rate(Cpu* c, void (*orig)(Cpu*)) {
+    const uint32_t ctrl = c->r[3];
+    if (!true_fps_on() || g_true_scale == 1.f || !true_readable(ctrl + kTrueFrameRate, 4)) {
+        orig(c);
+        return;
+    }
+    const float rate = (float)ldf32(ctrl + kTrueFrameRate);
+    stf32(ctrl + kTrueFrameRate, rate * g_true_scale);
+    orig(c);
+    if (true_readable(ctrl + kTrueFrameRate, 4)) stf32(ctrl + kTrueFrameRate, rate);
+}
+
+void true_scale_layout_speed(Cpu* c) {
+    const uint32_t anim = c->r[3];
+    if (!true_fps_on() || g_true_scale == 1.f || !true_readable(anim + kTrueLytSpeed, 4)) {
+        f_02AB8920_orig(c);
+        return;
+    }
+    const float speed = (float)ldf32(anim + kTrueLytSpeed);
+    stf32(anim + kTrueLytSpeed, speed * g_true_scale);
+    f_02AB8920_orig(c);
+    if (!true_readable(anim + kTrueLytSpeed, 4)) return;
+    const float now = (float)ldf32(anim + kTrueLytSpeed);
+    if (now == 0.f) return;
+    const float scaled = speed * g_true_scale;
+    if (std::fabs(now - scaled) <= 1e-4f) stf32(anim + kTrueLytSpeed, speed);
+    else if (std::fabs(now + scaled) <= 1e-4f) stf32(anim + kTrueLytSpeed, -speed);
+}
+}
+}
+
+extern "C" void hook_028F4898(Cpu* c) {
+    interp::true_scale_player_move(c);
+}
+
+extern "C" void hook_024DEF04(Cpu* c) {
+    interp::true_scale_frame_rate(c, f_024DEF04_orig);
+}
+
+extern "C" void hook_024DF0B8(Cpu* c) {
+    interp::true_scale_frame_rate(c, f_024DF0B8_orig);
+}
+
+extern "C" void hook_029AEC60(Cpu* c) {
+    interp::true_gate_tracking(c);
+}
+
+extern "C" void hook_02AB8920(Cpu* c) {
+    interp::true_scale_layout_speed(c);
+}
+
 extern "C" void hook_029C52CC(Cpu* c) {
     using namespace interp;
     restore_host_gamepad();
@@ -1755,6 +2159,8 @@ extern "C" void hook_029C52CC(Cpu* c) {
             g_pass_valid = false;
             g_acc_ns = 0;
             g_wake_valid = false;
+            g_wake_dt_ns = 0;
+            g_true_acc_ns = 0;
             g_blend_t = 1.f;
             g_interp_present = false;
             g_wake_hold = false;
@@ -1809,7 +2215,9 @@ extern "C" void hook_029C52CC(Cpu* c) {
         PassTimer timer(0);
         cheats::before_logic(c);
         clear_tile_capture();
+        if (true_fps_on()) true_fps_before();
         f_029C52CC_orig(c);
+        if (true_fps_on()) true_fps_after(c);
         cheats::after_logic(c);
         clear_tile_capture();
     }

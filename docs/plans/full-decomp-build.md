@@ -4,9 +4,9 @@ The decomp build can run a C++ body from `decomp` in place of a recompiled funct
 Today that covers a slice of the tree.
 This page is the plan to compile and hook as much of that tree as the host build can take, and to keep growing it until a decomp build of NSMBU is the place we change game code.
 
-Current behavior is in [Decompile one function](../developer/decomp.md).
+Current behavior is in [Decompile a call tree](../developer/decomp.md).
 The glue block format is in [tools/verify/README.md](../../tools/verify/README.md).
-The build procedure is the `decompile` skill's decomp build reference.
+The build procedure is in [Decompile a call tree](../developer/decomp.md).
 
 ## What "as much as possible" means
 
@@ -30,7 +30,7 @@ A call whose target is in the same unit stays a C++ call.
 A named call and a port-hook site still need that rewrite.
 
 Raise the verify bar toward Wind Waker: 10,000 generated inputs on two seeds, coverage of the original basic blocks, mutation tests, and in-game swaps compared step by step with the original.
-The current NSMBU bars stay in [Decompile one function](../developer/decomp.md).
+The current NSMBU bars stay in [Decompile a call tree](../developer/decomp.md).
 
 Libraries in that repo use the same harness as game code.
 They are not a second runtime linked beside the guest copy.
@@ -38,7 +38,7 @@ Functions the port replaces stay recompiled.
 That is the rule for `decomp/lib` and for any NSMBU function that already has a port hook.
 
 The Wind Waker port's own `ld -r` pass and its guest stack-frame rebuild stay out until one NSMBU function shows it needs them.
-The `decompile` skill's decomp build reference already says to name that function first.
+Name that function before you add Wind Waker's unit isolation or its guest stack-frame rebuild.
 Unit isolation for verify is the Wind Waker harness.
 It is not the same step as `ld -r` on the final link.
 
@@ -91,6 +91,6 @@ Open checks when a file needs them:
 
 ## Recount
 
-Measure progress with the commands in [Decompile one function](../developer/decomp.md).
+Measure progress with the commands in [Decompile a call tree](../developer/decomp.md).
 When `drop.txt` no longer names a file, that file's verified bodies are slots on the next decomp configure.
 A library file with an Address body uses the same glue and the same gate.

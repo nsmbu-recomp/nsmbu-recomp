@@ -155,6 +155,26 @@ if(WIN32)
   list(APPEND RUNTIME_SOURCES runtime/src/platform/windows_hdr.cpp)
 endif()
 file(GLOB GX2_SOURCES CONFIGURE_DEPENDS runtime/src/gx2/*.cpp)
+set(NSMBU_GLYPH_FONT_INC ${CMAKE_BINARY_DIR}/generated/button_glyph_font.inc)
+add_custom_command(
+  OUTPUT ${NSMBU_GLYPH_FONT_INC}
+  COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/build/embed_glyph_font.py
+          ${IMGUI_DIR}/misc/fonts/Roboto-Medium.ttf ${NSMBU_GLYPH_FONT_INC}
+  DEPENDS ${CMAKE_SOURCE_DIR}/tools/build/embed_glyph_font.py ${IMGUI_DIR}/misc/fonts/Roboto-Medium.ttf
+  VERBATIM)
+file(GLOB NSMBU_GLYPH_PNGS CONFIGURE_DEPENDS
+     ${CMAKE_SOURCE_DIR}/runtime/glyphs/xbox/*.png
+     ${CMAKE_SOURCE_DIR}/runtime/glyphs/playstation/*.png
+     ${CMAKE_SOURCE_DIR}/runtime/glyphs/keyboard/*.png)
+set(NSMBU_GLYPH_ART_INC ${CMAKE_BINARY_DIR}/generated/button_glyph_art.inc)
+add_custom_command(
+  OUTPUT ${NSMBU_GLYPH_ART_INC}
+  COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/build/embed_button_glyphs.py
+          ${CMAKE_SOURCE_DIR}/runtime/glyphs ${NSMBU_GLYPH_ART_INC}
+  DEPENDS ${CMAKE_SOURCE_DIR}/tools/build/embed_button_glyphs.py ${NSMBU_GLYPH_PNGS}
+  VERBATIM)
+add_custom_target(button_glyph_font DEPENDS ${NSMBU_GLYPH_FONT_INC} ${NSMBU_GLYPH_ART_INC})
+set_source_files_properties(runtime/src/gx2/button_glyphs.cpp PROPERTIES OBJECT_DEPENDS "${NSMBU_GLYPH_FONT_INC};${NSMBU_GLYPH_ART_INC}")
 
 set(GFX_SOURCES runtime/src/gfx/renderer.cpp runtime/src/gfx/display_modes.cpp runtime/src/gfx/depth_peek.cpp runtime/src/gfx/background_shaders.cpp runtime/src/gfx/host_graphics.cpp)
 set(MOD_GFX_SOURCES)
@@ -212,8 +232,9 @@ endif()
 if(NSMBU_DECOMP)
   nsmbu_decomp_link(nsmbu)
 endif()
-target_include_directories(nsmbu PRIVATE runtime/include runtime/src runtime/src/gx2 ${CMAKE_SOURCE_DIR}/vendor/xxHash)
-add_dependencies(nsmbu nsmbu_build_info)
+target_include_directories(nsmbu PRIVATE runtime/include runtime/src runtime/src/gx2 ${CMAKE_SOURCE_DIR}/vendor/xxHash
+                                        ${IMGUI_DIR} ${CMAKE_BINARY_DIR}/generated)
+add_dependencies(nsmbu nsmbu_build_info button_glyph_font)
 target_compile_options(nsmbu PRIVATE -Wall -Wno-unused-function -Wno-unused-variable -ffp-contract=off)
 if(NOT TARGET ZLIB::ZLIB)
   find_package(ZLIB REQUIRED)
@@ -470,6 +491,14 @@ endif()
 add_executable(pack_test runtime/test/pack_test.cpp runtime/src/mods/hot_reloading/pack.cpp)
 target_include_directories(pack_test PRIVATE runtime/src)
 target_compile_options(pack_test PRIVATE -UNDEBUG)
+add_executable(button_glyphs_test runtime/test/button_glyphs_test.cpp runtime/src/gx2/button_glyphs.cpp
+               runtime/src/mods/hot_reloading/pack.cpp runtime/src/input/input_map.cpp runtime/src/core/env.cpp)
+target_include_directories(button_glyphs_test PRIVATE runtime/src runtime/src/gx2 runtime/include ${CEMU_DIR} ${CEMU_DIR}/Cafe ${FMT_INCLUDE}
+                                                     ${IMGUI_DIR} ${CMAKE_BINARY_DIR}/generated)
+target_compile_definitions(button_glyphs_test PRIVATE NSMBU_BUTTON_GLYPH_HOST)
+target_compile_options(button_glyphs_test PRIVATE -UNDEBUG "SHELL:-include ${CEMU_DIR}/cemu_shim.h")
+target_link_libraries(button_glyphs_test PRIVATE cemu_latte)
+add_dependencies(button_glyphs_test button_glyph_font)
 add_executable(leave_enter_test runtime/test/leave_enter_test.cpp runtime/src/mods/sdk/leave_enter.cpp)
 target_include_directories(leave_enter_test PRIVATE runtime/src)
 target_compile_options(leave_enter_test PRIVATE -UNDEBUG)
@@ -638,6 +667,7 @@ add_test(NAME surface_policy COMMAND surface_policy_test)
 add_test(NAME guest_view COMMAND guest_view_test)
 add_test(NAME settings_apply COMMAND settings_apply_test)
 add_test(NAME pack COMMAND pack_test)
+add_test(NAME button_glyphs COMMAND button_glyphs_test)
 add_test(NAME leave_enter COMMAND leave_enter_test)
 add_test(NAME backend_picture COMMAND backend_picture_test)
 add_test(NAME host_graphics COMMAND host_graphics_test)

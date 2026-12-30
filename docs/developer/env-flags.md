@@ -61,6 +61,7 @@ Controllers, replay, and input logging.
 | `NSMBU_ANDROID_KEYBOARD` | Android keyboard | Shows the Android software keyboard when the game asks for text. |
 | `NSMBU_CONTROLS_SELFTEST` | Controls self-test | Runs the on-screen controls overlay self-test at startup. |
 | `NSMBU_SHOW_CONTROLS` | Show the controls window | Opens the on-screen controls debug window. |
+| `NSMBU_BUTTON_GLYPHS` | Button glyph overlays | Draws Xbox, PlayStation, and keyboard labels on in-game button pictures. Set to 0 to disable (golden image tests). |
 | `NSMBU_LOG_BUTTONS` | Log buttons | Logs controller button changes to nsmbu.log. Same detail as Settings → Debug → Logs → Input. |
 | `NSMBU_REPLAY_TRACE` | Trace the replay | Logs verbose replay timeline events while a replay file runs. |
 | `NSMBU_GYRO_LOG` | Log gyro | Logs gyro samples to nsmbu.log. Covered by Settings → Debug → Logs → Input. |

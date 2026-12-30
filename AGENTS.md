@@ -6,7 +6,7 @@
 - When editing `decomp`, follow `decomp/AGENTS.md`.
   Leave `decomp` uncommitted for human review.
   Keep decomp notes out of the top-level `CHANGELOG.md`.
-- Live game control is `nsmbu-agent` (nsmbu-agent and scripting skills).
+- Live game control is `nsmbu-agent` (the nsmbu-agent skill).
   Drive live UI through that API.
   Never use direct mouse control.
 - Keep `tools/scripting/` for golden repros and e2e checks.

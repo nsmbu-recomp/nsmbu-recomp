@@ -1,12 +1,15 @@
 ---
 name: nsmbu-agent
-description: "Drive one named live NSMBU debug game with nsmbu-agent. Use for session, status, pad, wait, place, overlay, screenshot, or py. Pass -s NAME and stop only that session. Name places from docs/game/."
+description: "Drive one named live NSMBU debug game with nsmbu-agent. Use when you start or stop a session, read status, press or stick, wait, open a course or map, click Settings, screenshot the TV or GamePad, teleport, fly with Noclip, or run a live py check."
 ---
 
 # nsmbu-agent
 
-Drive one live debug game from the command line.
+Drive one live debug game from the command line or a live script.
 The command is `nsmbu-agent`.
+A multi-step check is a Python file that calls the bound `nsmbu` API.
+The shared `nsmbu` library lives in `tools/cli/nsmbu`.
+Run that file with `nsmbu-agent py -s NAME FILE`.
 
 ## Install
 
@@ -25,10 +28,7 @@ Pass `-s NAME` on every live call.
 Each name is its own process, save, and log.
 Leave other live sessions alone.
 
-Read `docs/game/world/levels.md` before you invent a course token.
-Read `docs/game/world/scenes.md` before you invent a scene name.
-Read `docs/game/input/menus.md` before you invent an overlay label.
-The other gameplay name pages are listed in the `scripting` skill.
+When you need a course token, a scene name, an overlay label, or another gameplay name, read [Names](references/names.md).
 
 When you need start flags, save paths, or attach rules, read [Sessions](references/sessions.md).
 
@@ -82,7 +82,7 @@ Run a catalog file or a scratch file with `py`.
 `py` requires `-s NAME`.
 The runner imports `nsmbu` and binds that session.
 Catalog files live in `tools/scripting/`.
-Which files belong there is in the `scripting` skill.
+Which files belong there is in [py](references/py.md).
 
 ```bash
 nsmbu-agent script list
@@ -110,8 +110,8 @@ nsmbu.watch(quiet=5)
 Run a long command under `timeout`.
 End the file on a named wait, or on `nsmbu.check`.
 
-When you need `py` versus `script run`, stdin, or extra args, read [py](references/py.md).
-The Python API is the `scripting` skill.
+When you need `py` versus `script run`, stdin, catalog rules, or extra args, read [py](references/py.md).
+When you need the Python call list, fly path, teleport, or overlay helpers, read [Python](references/python.md).
 
 ## Discovery
 
@@ -120,6 +120,6 @@ The Python API is the `scripting` skill.
 `nsmbu-agent schema RESOURCE ACTION --json` returns the machine-readable contract for one command.
 
 This file is the workflow.
-The command catalog, wait rules, session rules, and `py` rules live in `references/`.
+The command catalog, wait rules, session rules, name pages, `py` rules, and Python API live in `references/`.
 
 The listener is not built for Windows.

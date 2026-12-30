@@ -36,6 +36,21 @@ const char* pad_id(int p);
 const char* pad_label(int p);
 int pad_from_id(const std::string& id);
 
+enum class PadPrompt { kAuto, kNintendo, kXbox, kPlayStation, kKeyboard };
+PadPrompt pad_prompt();
+PadPrompt pad_prompt_choice();
+void set_pad_prompt(PadPrompt p);
+PadPrompt pad_glyph();
+PadPrompt pad_glyph_choice();
+void set_pad_glyph(PadPrompt p);
+void note_prompt_source(PadPrompt p);
+PadPrompt prompt_from_pad(int type, unsigned vendor);
+const char* pad_prompt_id(PadPrompt p);
+const char* pad_prompt_label(PadPrompt p);
+PadPrompt pad_prompt_from_id(const char* id);
+PadPrompt pad_glyph_from_id(const char* id);
+const char* pad_glyph_short_label(int p);
+
 constexpr int kNoKey = -1;
 constexpr int kKeysPerAction = 2;
 constexpr int kPlayers = input::kMaxPlayers;

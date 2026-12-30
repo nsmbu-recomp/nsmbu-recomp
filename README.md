@@ -35,19 +35,25 @@ Experimental — each has a page under [docs/features](docs/features/):
 
 These are the defaults.
 Change any of them under **Settings → Controls**, where **Reset to defaults** brings these back.
+That list has a row for every game button, including both Run buttons, each shoulder, the D-pad, Bubble, zoom out, and the left stick click.
+The same rows drive the GamePad, the Wii U Pro Controller, and the Wii Remote.
+**Button names** on that page follows Player 1, or shows Nintendo, Xbox, or PlayStation names.
+**Glyphs** on that page starts on Nintendo and keeps the original pictures, or shows Xbox, PlayStation, or keyboard pictures, or follows Player 1.
+In-game button pictures follow **Glyphs** and the current bind.
+The table below uses the Xbox names.
 
 In the game:
 
 | Action | Keyboard | Gamepad |
 |---|---|---|
 | Move, climb, crouch | <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>, or <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> for the D-pad | Left stick or D-pad |
-| Jump | <kbd>K</kbd> or <kbd>Space</kbd> | <kbd>A</kbd> / Cross (south) |
-| Run | <kbd>Left Shift</kbd> | <kbd>X</kbd> / Square (west), or <kbd>Y</kbd> / Triangle (north) |
-| Back | <kbd>J</kbd> or <kbd>Esc</kbd> | <kbd>B</kbd> / Circle (east) |
+| Jump | <kbd>Space</kbd> or <kbd>K</kbd> | <kbd>A</kbd> |
+| Run | <kbd>Left Shift</kbd> | <kbd>X</kbd>, or <kbd>Y</kbd> |
+| Back | <kbd>J</kbd> or <kbd>Esc</kbd> | <kbd>B</kbd> |
 | Spin | <kbd>Q</kbd>, <kbd>E</kbd>, or <kbd>Left Ctrl</kbd> | LB, RB, LT, or RT |
 | Tilt (gyro emulation) | Arrow keys | Right stick |
 | Pause | <kbd>Enter</kbd> | <kbd>+</kbd> (Start) |
-| Bubble, zoom out | — | <kbd>−</kbd> (Select) |
+| Bubble, zoom out | <kbd>Tab</kbd> | <kbd>−</kbd> (Back) |
 
 The Back button goes back in menus; in a level it jumps.
 The arrow keys aim the gyro-emulated tilt, so the D-pad on the keyboard is <kbd>1</kbd>–<kbd>4</kbd>.

@@ -91,6 +91,7 @@ int main() {
         "NSMBU_AUDIO_VOLUME",
         "NSMBU_INTERP",
         "NSMBU_INTERP_FPS",
+        "NSMBU_TRUE_FPS",
         "NSMBU_SCREENSHOT_GAMEPAD",
         "NSMBU_VK_GPU",
         "NSMBU_VK_PRESENT_MODE",

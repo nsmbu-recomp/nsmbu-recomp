@@ -93,6 +93,8 @@ class Hooks(unittest.TestCase):
              (False, 0x0250ECAC), (True, 0x02512088), (True, 0x029F3B24), (True, 0x02512DB0),
              (False, 0x029C52CC), (False, 0x024FBF6C), (True, 0x0269110C), (False, 0x0268B70C),
              (False, 0x029C4FE4), (False, 0x029FD94C), (False, 0x024F30DC),
+             (False, 0x028F4898), (False, 0x024DEF04), (False, 0x024DF0B8),
+             (False, 0x029AEC60), (False, 0x02AB8920),
              (False, 0x02004C84), (False, 0x0200684C), (False, 0x02006F18), (False, 0x02007A5C),
              (False, 0x029D8304), (False, 0x029D8478), (False, 0x029D8C10), (True, 0x029D8C48),
              (True, 0x029D71A4), (True, 0x02631BE4), (True, 0x0263ADD8), (True, 0x02641A4C),
@@ -104,7 +106,7 @@ class Hooks(unittest.TestCase):
              (False, 0x025A4218), (False, 0x025A42CC), (False, 0x025A4B98),
              (True, 0x025A4C5C)],
         )
-        same_addrs = {0x024D752C, 0x029CBBB4, 0x024BD86C, 0x02930858}
+        same_addrs = {0x024D752C, 0x029CBBB4, 0x024BD86C, 0x02930858, 0x028F4898}
         pinned = {0x02631DD4: 0x880A0044}
         for site, canon, addr, where, same, word in entries:
             self.assertEqual(canon, addr, where)
@@ -138,7 +140,7 @@ class Hooks(unittest.TestCase):
         self.assertEqual(by_canon[0x029CBBB4], 0x029CBC58)
         self.assertTrue(eu.body_differs(0x029CBBB4))
         same = [canon for _, canon, _, _, checked, _word in entries if checked]
-        self.assertEqual(same, [0x02930858, 0x024BD86C, 0x024D752C, 0x029CBBB4])
+        self.assertEqual(same, [0x02930858, 0x024BD86C, 0x024D752C, 0x029CBBB4, 0x028F4898])
 
     def test_same_is_a_checked_wrap(self):
         self.assertEqual(builds.differing_hook(False, True, True), "keep")

@@ -15,6 +15,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 
 extern "C" void f_02994164_orig(Cpu* c);
 extern "C" void nsmbu_note_scene_src(uint32_t src, uint32_t factory);
@@ -584,15 +585,41 @@ static constexpr float kMapViewPanDeadzone = 0.35f;
 static constexpr uint32_t kMapUiOff = 0xB3Cu;
 static constexpr uint32_t kMapPanMask = 0x00000C00u;
 
+struct MapViewFields {
+    uint32_t zoom;
+    uint32_t pan_x;
+    uint32_t pan_y;
+    uint32_t busy;
+    uint32_t hold;
+    uint32_t leaving;
+    uint32_t posts;
+    uint32_t bound;
+};
+
+static bool map_view_base_disc() {
+    return std::strcmp(g_guest_build_name, "USA_V0") == 0 ||
+           std::strcmp(g_guest_build_name, "EU_V0") == 0;
+}
+
+static const MapViewFields& map_view_fields() {
+    static constexpr MapViewFields kUpdate{
+        0x2BEAu, 0x2DE4u, 0x2DE8u, 0x2E0Cu, 0x2E0Du, 0x2E16u, 0x2E1Du, 0x2E21u};
+    static constexpr MapViewFields kBase{
+        0x2BE6u, 0x2DD8u, 0x2DDCu, 0x2E00u, 0x2E01u, 0x2E0Au, 0x2E11u, 0x2E15u};
+    return map_view_base_disc() ? kBase : kUpdate;
+}
+
 static uint32_t map_ui() {
     uint32_t mgr = ld32(kCourseSelectMgr);
-    if (!in_mem2(mgr) || mgr + kMapUiOff + 0x2E21u >= mem::kMem2End) return 0;
+    const MapViewFields& fields = map_view_fields();
+    if (!in_mem2(mgr) || mgr + kMapUiOff + fields.bound >= mem::kMem2End) return 0;
     return mgr + kMapUiOff;
 }
 
 static void clear_map_view_pan(uint32_t screen) {
-    st32(screen + 0x2de4u, 0);
-    st32(screen + 0x2de8u, 0);
+    const MapViewFields& fields = map_view_fields();
+    st32(screen + fields.pan_x, 0);
+    st32(screen + fields.pan_y, 0);
     if (screen + 0x14a8u < mem::kMem2End)
         st32(screen + 0x14a4u, ld32(screen + 0x14a4u) & ~kMapPanMask);
     if (screen + 0x163cu < mem::kMem2End)
@@ -608,12 +635,14 @@ static void clamp_map_view_pan(uint32_t screen, const input::PadState& pad) {
 }
 
 static void log_map_view(const char* what, uint32_t screen, const input::PadState& pad) {
+    const MapViewFields& fields = map_view_fields();
     LOG("[mapview] %s ui=%08X glob=%08X bea=%u e0c=%u e0d=%u e16=%u e1d=%u 1274=%u state=%u "
         "hold=%08X/%08X pan=%08X/%08X stick=%.2f,%.2f btn=%04X",
-        what, screen, ld32(kMapScreen), ld8(screen + 0x2beau), ld8(screen + 0x2e0cu),
-        ld8(screen + 0x2e0du), ld8(screen + 0x2e16u), ld8(screen + 0x2e1du), ld8(screen + 0x1274u),
-        ld32(screen + 0x12d4u), ld32(screen + 0x14a4u), ld32(screen + 0x1638u), ld32(screen + 0x2de4u),
-        ld32(screen + 0x2de8u), pad.lx, pad.ly, pad.buttons);
+        what, screen, ld32(kMapScreen), ld8(screen + fields.zoom), ld8(screen + fields.busy),
+        ld8(screen + fields.hold), ld8(screen + fields.leaving), ld8(screen + fields.posts),
+        ld8(screen + 0x1274u), ld32(screen + 0x12d4u), ld32(screen + 0x14a4u),
+        ld32(screen + 0x1638u), ld32(screen + fields.pan_x), ld32(screen + fields.pan_y), pad.lx,
+        pad.ly, pad.buttons);
 }
 
 static char g_map_view_back;
@@ -644,7 +673,7 @@ static void release_map_view_on_shoulder(Cpu*) {
 
     const input::PadState pad = input::read(0);
     const bool l = (pad.buttons & input::kL) != 0;
-    const bool in_zoom = ld8(screen + 0x2beau) != 0;
+    const bool in_zoom = ld8(screen + map_view_fields().zoom) != 0;
 
     if (!in_zoom) {
         had_l = l;

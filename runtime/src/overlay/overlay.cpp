@@ -11,6 +11,7 @@
 #endif
 
 #include <algorithm>
+#include <initializer_list>
 #include <map>
 #include <cstdarg>
 #include <functional>
@@ -1399,6 +1400,7 @@ void tab_graphics() {
     const bool ff = gx2::uncapped();
     const bool match = interp::match_display_on() && !ff;
     const bool custom = interp::custom_on() && !ff;
+    const bool true_fps = interp::true_fps_on() && !ff;
     static int custom_value = -1;
     static char custom_buf[8] = "";
     static bool was_custom = false;
@@ -1413,10 +1415,11 @@ void tab_graphics() {
         if (i) ImGui::SameLine();
         char label[16];
         snprintf(label, sizeof label, "%d fps", r);
-        const bool on = !custom && !match && (r == 60 ? m != 1 : m == 1 && f == r);
+        const bool on = !custom && !match && !true_fps && (r == 60 ? m != 1 : m == 1 && f == r);
         if (radio(label, on)) post_changed([r] {
             interp::set_unlocked(false);
             interp::set_fast_forward(false);
+            interp::set_true_fps(false);
             interp::set_match_display(false);
             if (r == 60) { interp::set_fps(60); interp::set_mode(0); }
             else { interp::set_fps(r); interp::set_mode(1); }
@@ -1430,7 +1433,20 @@ void tab_graphics() {
         if (radio(match_label, match)) post_changed([] {
             interp::set_unlocked(false);
             interp::set_fast_forward(false);
+            interp::set_true_fps(false);
             interp::set_match_display(true);
+        });
+    }
+    {
+        char true_label[48];
+        const int dhz = interp::display_hz();
+        if (dhz > 0) snprintf(true_label, sizeof true_label, "Frame rate delta time (%d)", dhz);
+        else snprintf(true_label, sizeof true_label, "Frame rate delta time");
+        if (radio(true_label, true_fps)) post_changed([] {
+            interp::set_unlocked(false);
+            interp::set_fast_forward(false);
+            interp::set_match_display(false);
+            interp::set_true_fps(true);
         });
     }
     ImGui::EndDisabled();
@@ -1438,6 +1454,7 @@ void tab_graphics() {
     if (radio("Custom", custom)) {
         interp::set_unlocked(false);
         interp::set_fast_forward(false);
+        interp::set_true_fps(false);
         interp::set_match_display(false);
         interp::set_custom_fps(custom_value);
         post_changed([] {});
@@ -1448,6 +1465,7 @@ void tab_graphics() {
     if (ImGui::IsItemActivated()) {
         interp::set_unlocked(false);
         interp::set_fast_forward(false);
+        interp::set_true_fps(false);
         interp::set_match_display(false);
         interp::set_custom_fps(custom_value);
     }
@@ -1458,6 +1476,7 @@ void tab_graphics() {
         snprintf(custom_buf, sizeof custom_buf, "%d", v);
         interp::set_unlocked(false);
         interp::set_fast_forward(false);
+        interp::set_true_fps(false);
         interp::set_match_display(false);
         interp::set_custom_fps(v);
         post_changed([] {});
@@ -1476,12 +1495,13 @@ void tab_graphics() {
          "60 fps is the game rate. 120, 144, 165 and 240 are present caps: more draws between\n"
          "fixed 60 Hz logic steps, blended from wall-clock time left in the open step.\n"
          "Match display uses the refresh rate this window is on (shown in parentheses when known).\n"
+         "Frame rate delta time runs one game step per picture at that same refresh rate.\n"
          "Custom is any rate from 60 to 1000.\n"
          "The fps number is that render rate, even when the display cannot show every picture. 30 fps is only the preset. Fast forward (debug) runs the game as fast as this\n"
          "computer can: each picture is one game step, with no frame limit. Hotkeys: 6 = 60 fps,\n"
          "7 = cycle caps, 9 = toggle 60 fps and the last non-60 cap.");
 
-    if (!ff && !interp::blend_enabled() && interp::fps() > 60)
+    if (!ff && !true_fps && !interp::blend_enabled() && interp::fps() > 60)
         note("NSMBU_INTERP=0 is set, so pictures stay at 60 fps.");
     else if (ff)
         note("Fast forward runs the game as fast as this computer can.");
@@ -2350,8 +2370,12 @@ void apply_capture() {
             else s.recenter_key = -1;
             save_gyro(s);
         } else {
-            if (colm == kColPad) m.pad[a] = kPadNone;
-            else m.keys[a][colm == kColAny ? 0 : colm] = kNoKey;
+            if (colm == kColPad) {
+                m.pad[a] = kPadNone;
+            } else {
+                const int slot = colm == kColAny ? 0 : colm;
+                m.keys[a][slot] = kNoKey;
+            }
             input_map::set_player(U.cap_player, m);
         }
         done = true;
@@ -2365,7 +2389,8 @@ void apply_capture() {
             done = true;
             commit = true;
         } else {
-            m.keys[a][colm == kColAny ? 0 : colm] = code;
+            const int slot = colm == kColAny ? 0 : colm;
+            m.keys[a][slot] = code;
             input_map::set_player(U.cap_player, m);
             done = true;
             commit = true;
@@ -2411,7 +2436,7 @@ struct ControlRow {
 };
 struct ControlGroup {
     const char* title;
-    ControlRow rows[8];
+    ControlRow rows[12];
     int count;
 };
 
@@ -2454,8 +2479,11 @@ void clear_slot(int action, int col) {
         return;
     }
     input_map::Mapping m = input_map::player(U.control_player);
-    if (col == kColPad) m.pad[action] = input_map::kPadNone;
-    else m.keys[action][col] = input_map::kNoKey;
+    if (col == kColPad) {
+        m.pad[action] = input_map::kPadNone;
+    } else {
+        m.keys[action][col] = input_map::kNoKey;
+    }
     input_map::set_player(U.control_player, m);
 }
 
@@ -2512,16 +2540,29 @@ void save_gyro(motion::Settings s) {
     });
 }
 
+float field_label_width(std::initializer_list<const char*> labels) {
+    float width = 0.0f;
+    for (const char* label : labels) width = std::max(width, ImGui::CalcTextSize(label).x);
+    return width + ImGui::GetStyle().ItemSpacing.x * 2.0f;
+}
+
+void field_label(const char* label, float col) {
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted(label);
+    ImGui::SameLine(col);
+}
+
 void gyro_section() {
     motion::Settings g = motion::settings();
     const bool locked = motion::env_override();
+    heading("Gyro");
     note("Motion turns a virtual GamePad for tilt platforms and the in-game gyro camera. "
          "The game's own gyro switch still decides whether it uses that motion, and it ignores motion while the right stick is held.");
-    heading("Source");
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Source");
+    help("Off leaves the GamePad still. Controller gyro reads a pad SDL can see. Cemuhook reads a DSU server. Mouse is for Steam Input gyro-to-mouse.");
     for (int i = 0; i < motion::kSourceCount; i++) {
-#ifdef __ANDROID__
         flow::next(flow::check(motion::source_label(i)));
-#endif
         if (radio(motion::source_label(i), g.source == i, !locked)) {
             g.source = i;
             save_gyro(g);
@@ -2530,15 +2571,14 @@ void gyro_section() {
     if (locked && env::GYRO()) note("NSMBU_GYRO=%s overrides the saved source for this start.", env::GYRO());
     if (g.source == motion::kOff && motion::gyro_controllers() > 0)
         note("A controller with a gyro is connected. Choose Controller gyro to use it.");
+    note("%s", motion::status().c_str());
+    if (ov_button("Recalibrate now")) motion::recalibrate();
+    help("If the view drifts while the controller rests, recalibrate and set it down for a second.");
     if (g.source == motion::kController || g.source == motion::kCemuhook) {
         ImGui::AlignTextToFramePadding();
         ImGui::TextUnformatted("Turn left/right by");
         for (int a = 0; a < motion::kAxisModeCount; a++) {
-#ifdef __ANDROID__
             flow::next(flow::check(motion::axis_label(a)));
-#else
-            ImGui::SameLine();
-#endif
             if (radio(motion::axis_label(a), g.tuning.axis == a)) {
                 g.tuning.axis = a;
                 save_gyro(g);
@@ -2549,8 +2589,16 @@ void gyro_section() {
              "Tilting the top up or down always looks up or down.");
     }
     const float lo = motion::Tuning::kMinSensitivity, hi = motion::Tuning::kMaxSensitivity;
-    ImGui::SetNextItemWidth(220);
-    if (ImGui::SliderFloat("Sensitivity left/right", &g.tuning.sensitivity_x, lo, hi, "%.2fx", ImGuiSliderFlags_Logarithmic))
+    float label_w = field_label_width({"Sensitivity left/right", "Sensitivity up/down"});
+    if (g.source == motion::kMouse)
+        label_w = std::max(label_w, field_label_width({"Mouse degrees per point"}));
+    if (g.source == motion::kCemuhook)
+        label_w = std::max(label_w, field_label_width({"Server", "Port", "Controller slot"}));
+    const float col = ImGui::GetCursorPosX() + label_w;
+    const float slider_w = 220.0f;
+    field_label("Sensitivity left/right", col);
+    ImGui::SetNextItemWidth(slider_w);
+    if (ImGui::SliderFloat("##gyro-sens-x", &g.tuning.sensitivity_x, lo, hi, "%.2fx", ImGuiSliderFlags_Logarithmic))
         save_gyro(g);
     track_item("Sensitivity left/right");
     bool inv = g.tuning.invert_x;
@@ -2563,8 +2611,9 @@ void gyro_section() {
         g.tuning.invert_x = inv;
         save_gyro(g);
     }
-    ImGui::SetNextItemWidth(220);
-    if (ImGui::SliderFloat("Sensitivity up/down", &g.tuning.sensitivity_y, lo, hi, "%.2fx", ImGuiSliderFlags_Logarithmic))
+    field_label("Sensitivity up/down", col);
+    ImGui::SetNextItemWidth(slider_w);
+    if (ImGui::SliderFloat("##gyro-sens-y", &g.tuning.sensitivity_y, lo, hi, "%.2fx", ImGuiSliderFlags_Logarithmic))
         save_gyro(g);
     track_item("Sensitivity up/down");
     inv = g.tuning.invert_y;
@@ -2579,8 +2628,9 @@ void gyro_section() {
     }
     help("1.0 turns as far as a real GamePad turned by the same angle. 0.5 lets the view follow the controller about one to one.");
     if (g.source == motion::kMouse) {
-        ImGui::SetNextItemWidth(220);
-        if (ImGui::SliderFloat("Mouse degrees per point", &g.mouse_degrees, 0.01f, 1.0f, "%.3f", ImGuiSliderFlags_Logarithmic))
+        field_label("Mouse degrees per point", col);
+        ImGui::SetNextItemWidth(slider_w);
+        if (ImGui::SliderFloat("##gyro-mouse", &g.mouse_degrees, 0.01f, 1.0f, "%.3f", ImGuiSliderFlags_Logarithmic))
             save_gyro(g);
         track_item("Mouse degrees per point");
         help("How far one point of mouse movement turns the GamePad, before the sensitivity above. "
@@ -2595,39 +2645,51 @@ void gyro_section() {
             port = g.dsu_port;
             ready = true;
         }
-        ImGui::SetNextItemWidth(220);
-        if (ImGui::InputText("Server", host, sizeof host, ImGuiInputTextFlags_EnterReturnsTrue) ||
+        field_label("Server", col);
+        ImGui::SetNextItemWidth(slider_w);
+        if (ImGui::InputText("##gyro-dsu-host", host, sizeof host, ImGuiInputTextFlags_EnterReturnsTrue) ||
             ImGui::IsItemDeactivatedAfterEdit()) {
             g.dsu_host = host[0] ? host : "127.0.0.1";
             save_gyro(g);
         }
+        track_item("Server");
+        field_label("Port", col);
         ImGui::SetNextItemWidth(120);
-        const bool port_enter = ImGui::InputInt("Port", &port, 0, 0, ImGuiInputTextFlags_EnterReturnsTrue);
+        const bool port_enter = ImGui::InputInt("##gyro-dsu-port", &port, 0, 0, ImGuiInputTextFlags_EnterReturnsTrue);
         if ((port_enter || ImGui::IsItemDeactivatedAfterEdit()) && port >= 1 && port <= 65535) {
             g.dsu_port = port;
             save_gyro(g);
         }
+        track_item("Port");
         int slot = g.dsu_slot + 1;
+        field_label("Controller slot", col);
         ImGui::SetNextItemWidth(160);
-        if (ImGui::SliderInt("Controller slot", &slot, 1, 4)) {
+        if (ImGui::SliderInt("##gyro-dsu-slot", &slot, 1, 4)) {
             g.dsu_slot = slot - 1;
             save_gyro(g);
         }
         track_item("Controller slot");
         help("A Cemuhook server such as DS4Windows, BetterJoy, or a phone app. The usual address is 127.0.0.1 port 26760.");
     }
-    if (ov_button("Recalibrate now")) motion::recalibrate();
-    help("If the view drifts while the controller rests, recalibrate and set it down for a second.");
-    note("%s", motion::status().c_str());
 }
 
 void controls_list(input_map::Mapping& m, bool keys) {
     using input_map::kA;
     using input_map::kB;
     using input_map::kX;
+    using input_map::kY;
     using input_map::kL;
+    using input_map::kR;
+    using input_map::kZL;
+    using input_map::kZR;
     using input_map::kPlus;
+    using input_map::kMinus;
     using input_map::kHome;
+    using input_map::kDUp;
+    using input_map::kDDown;
+    using input_map::kDLeft;
+    using input_map::kDRight;
+    using input_map::kStickLClick;
     using input_map::kStickRClick;
     using input_map::kLUp;
     using input_map::kLDown;
@@ -2638,23 +2700,39 @@ void controls_list(input_map::Mapping& m, bool keys) {
     using input_map::kRLeft;
     using input_map::kRRight;
     using input_map::kScreenshot;
+    const char* spin_tip =
+        "Spin jump. On a Wii Remote, a shoulder button shakes the remote to spin.";
     const ControlGroup groups[] = {
         {"Movement",
-         {          {"Climb", {kLUp}, 1},
+         {{"Climb", {kLUp}, 1},
           {"Walk left", {kLLeft}, 1},
           {"Walk right", {kLRight}, 1},
           {"Crouch", {kLDown}, 1}},
          4},
-        {"Actions",
-         {{"Jump", {kA}, 1, "In a menu, this button accepts."},
-          {"Back", {kB}, 1, "In a menu, this button goes back. In a level, it still jumps."},
-          {"Run", {kX}, 1, "The other run button still runs."},
-          {"Spin", {kL}, 1, "The other shoulder buttons still spin."}},
+        {"D-pad",
+         {{"Climb (D-pad)", {kDUp}, 1, "The D-pad also moves the highlight in menus."},
+          {"Walk left (D-pad)", {kDLeft}, 1, "The D-pad also moves the highlight in menus."},
+          {"Walk right (D-pad)", {kDRight}, 1, "The D-pad also moves the highlight in menus."},
+          {"Crouch (D-pad)", {kDDown}, 1, "The D-pad also moves the highlight in menus."}},
          4},
-        {"Misc",
-         {{"Pause", {kPlus}, 1},
-          {"Settings", {kHome}, 1},
-          {"Settings", {kStickRClick}, 1},
+        {"Actions",
+         {{"Jump", {kA}, 1, "In a menu, this button accepts. On a Wii Remote, this is button 2."},
+          {"Back", {kB}, 1, "In a menu, this button goes back. In a level, it still jumps. On a Wii Remote, menu Back is button 1."},
+          {"Run", {kX}, 1, "Dash. On a Wii Remote, this is button 1."},
+          {"Second run", {kY}, 1, "The second dash button. On a Wii Remote, this is button 1."},
+          {"Spin (L)", {kL}, 1, "Spin jump. On the world map, L also opens Map View. On a Wii Remote, a shoulder button shakes the remote to spin."},
+          {"Spin (R)", {kR}, 1, spin_tip},
+          {"Spin (ZL)", {kZL}, 1, spin_tip},
+          {"Spin (ZR)", {kZR}, 1, spin_tip}},
+         8},
+        {"Items and pause",
+         {{"Bubble, zoom out", {kMinus}, 1, "Uses the stored item. On the world map, zooms out. On the GamePad, also switches Off-TV Play."},
+          {"Pause", {kPlus}, 1}},
+         2},
+        {"App",
+         {{"Settings", {kHome}, 1},
+          {"Settings (right stick)", {kStickRClick}, 1},
+          {"Click left stick", {kStickLClick}, 1, "Sent to the game as the left stick click."},
           {"Screenshot", {kScreenshot}, 1}},
          4},
         {"Gyro Emulation",
@@ -2676,7 +2754,7 @@ void controls_list(input_map::Mapping& m, bool keys) {
         heading(group.title);
         const int columns = keys ? 4 : 2;
         if (!ImGui::BeginTable(group.title, columns, ImGuiTableFlags_SizingStretchSame)) continue;
-        ImGui::TableSetupColumn("action", ImGuiTableColumnFlags_WidthFixed, 150.0f);
+        ImGui::TableSetupColumn("action", ImGuiTableColumnFlags_WidthFixed, 200.0f);
         if (keys) {
             ImGui::TableSetupColumn("key", ImGuiTableColumnFlags_WidthStretch);
             ImGui::TableSetupColumn("key2", ImGuiTableColumnFlags_WidthStretch);
@@ -2685,7 +2763,6 @@ void controls_list(input_map::Mapping& m, bool keys) {
         for (int i = 0; i < group.count; i++) control_row(m, group.rows[i], keys, index++, want_focus);
         ImGui::EndTable();
     }
-    gyro_section();
 }
 
 void load_gyro() {
@@ -2764,10 +2841,11 @@ void analog_view(int player, float deadzone) {
     ImGui::SameLine(0.0f, gap);
     stick_view("Right", raw[kPadRSRight] - raw[kPadRSLeft], raw[kPadRSDown] - raw[kPadRSUp], deadzone, size);
     ImGui::SameLine(0.0f, gap * 2.0f);
-    trigger_view("L", raw[kPadLT], size + ImGui::GetTextLineHeight());
+    trigger_view(input_map::pad_short_label(kPadLT), raw[kPadLT], size + ImGui::GetTextLineHeight());
     ImGui::SameLine(0.0f, gap);
-    trigger_view("R", raw[kPadRT], size + ImGui::GetTextLineHeight());
-    help("The ring on each stick is the dead zone. The dot lights up once the stick moves past it. L and R are the triggers.");
+    trigger_view(input_map::pad_short_label(kPadRT), raw[kPadRT], size + ImGui::GetTextLineHeight());
+    help("The ring on each stick is the dead zone. The dot lights up once the stick moves past it. "
+         "The bars are the triggers.");
 }
 
 void tab_controls() {
@@ -2838,6 +2916,44 @@ void tab_controls() {
 
     const bool keys = p == 0;
 
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Button names");
+    const input_map::PadPrompt prompt = input_map::pad_prompt_choice();
+    for (const input_map::PadPrompt choice :
+         {input_map::PadPrompt::kAuto, input_map::PadPrompt::kNintendo, input_map::PadPrompt::kXbox,
+          input_map::PadPrompt::kPlayStation}) {
+#ifdef __ANDROID__
+        flow::next(flow::check(input_map::pad_prompt_label(choice)));
+#else
+        ImGui::SameLine();
+#endif
+        if (radio(input_map::pad_prompt_label(choice), prompt == choice)) {
+            input_map::set_pad_prompt(choice);
+            hostui::post([choice] { hostui::set("padPrompt", input_map::pad_prompt_id(choice)); });
+        }
+    }
+    help("Auto follows Player 1. Keyboard shows the bound key. Nintendo shows B, L, and +. Xbox shows LB and Start. PlayStation shows L1 and Options.");
+
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Glyphs");
+    const input_map::PadPrompt glyph = input_map::pad_glyph_choice();
+    for (const input_map::PadPrompt choice :
+         {input_map::PadPrompt::kNintendo, input_map::PadPrompt::kXbox, input_map::PadPrompt::kPlayStation,
+          input_map::PadPrompt::kKeyboard, input_map::PadPrompt::kAuto}) {
+        char label[32];
+        std::snprintf(label, sizeof label, "%s##glyph", input_map::pad_prompt_label(choice));
+#ifdef __ANDROID__
+        flow::next(flow::check(label));
+#else
+        ImGui::SameLine();
+#endif
+        if (radio(label, glyph == choice)) {
+            input_map::set_pad_glyph(choice);
+            hostui::post([choice] { hostui::set("padGlyph", input_map::pad_prompt_id(choice)); });
+        }
+    }
+    help("Nintendo is the default and keeps the original pictures. Keyboard shows the bound key. Auto follows Player 1. Xbox shows LB and Start. PlayStation shows L1 and Options. Xbox, PlayStation, and Keyboard pictures keep the original badge and change the label.");
+
     std::string status;
     ImVec4 sc(0.70f, 0.78f, 0.84f, 1.0f);
     if (!U.cap_note.empty() && U.cap_action < 0) {
@@ -2854,25 +2970,36 @@ void tab_controls() {
             status = std::to_string(conflicts) + " input(s) are bound to more than one action (orange).";
         }
     }
+    note("These rows drive the GamePad, the Wii U Pro Controller, and the Wii Remote. "
+         "On a Wii Remote, Jump is button 2, Run and menu Back are button 1, and Spin shakes the remote.");
     controls_list(m, keys);
     if (!status.empty()) {
         ImGui::PushStyleColor(ImGuiCol_Text, sc);
         ImGui::TextUnformatted(status.c_str());
         ImGui::PopStyleColor();
     }
-    if (U.gamepad_navigation.controller_active())
-        ImGui::TextUnformatted("South rebind    West clear    North reset    East closes an open list");
-    else
+    if (U.gamepad_navigation.controller_active()) {
+        char nav[128];
+        std::snprintf(nav, sizeof nav, "%s rebind    %s clear    %s reset    %s closes an open list",
+                      input_map::pad_short_label(input_map::kPadA), input_map::pad_short_label(input_map::kPadX),
+                      input_map::pad_short_label(input_map::kPadY), input_map::pad_short_label(input_map::kPadB));
+        ImGui::TextUnformatted(nav);
+    } else {
         ImGui::TextUnformatted("Enter or click rebinds. Delete or right-click clears. Esc closes an open list.");
+    }
+    gyro_section();
+    heading("Sticks");
     float dz = m.deadzone * 100.0f;
+    const float stick_col = ImGui::GetCursorPosX() + field_label_width({"Stick dead zone"});
+    field_label("Stick dead zone", stick_col);
 #ifdef __ANDROID__
     const float gap = 24.0f;
     const float slider_least = ImGui::GetFontSize() * 6.0f;
-    ImGui::SetNextItemWidth(flow::item_width(200.0f, "Stick dead zone", slider_least));
+    ImGui::SetNextItemWidth(flow::item_width(220.0f, "", slider_least));
 #else
-    ImGui::SetNextItemWidth(200);
+    ImGui::SetNextItemWidth(220);
 #endif
-    if (ImGui::SliderFloat("Stick dead zone", &dz, 0.0f, 90.0f, "%.0f%%")) {
+    if (ImGui::SliderFloat("##stick-deadzone", &dz, 0.0f, 90.0f, "%.0f%%")) {
         m.deadzone = std::clamp(dz / 100.0f, 0.0f, 0.9f);
         input_map::set_player(p, m);
     }
@@ -2929,17 +3056,12 @@ void tab_controls() {
         ImGui::IsKeyPressed(ImGuiKey_GamepadFaceUp, false))
         U.reset_confirm = true;
 
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted("Controller");
-    help(has_pro ? "The game asks which controller to use.\n"
-                   "1 Player uses the Wii U GamePad.\n"
-                   "1-5 Players uses a Wii U Pro Controller.\n"
-                   "In multiplayer the GamePad is Boost Mode."
-                 : "The game asks which controller to use.\n"
-                   "1 Player uses the Wii U GamePad.\n"
-                   "1-5 Players uses a Wii Remote.\n"
-                   "This disc has no Pro Controller.\n"
-                   "In multiplayer the GamePad is Boost Mode.");
+    heading("Controller type");
+    note("%s", has_pro ? "The game asks which controller to use. 1 Player uses the Wii U GamePad. "
+                         "1-5 Players uses a Wii U Pro Controller. In multiplayer the GamePad is Boost Mode."
+                       : "The game asks which controller to use. 1 Player uses the Wii U GamePad. "
+                         "1-5 Players uses a Wii Remote. This disc has no Pro Controller. "
+                         "In multiplayer the GamePad is Boost Mode.");
 #ifdef __ANDROID__
     heading("Touch controls");
     if (check("On-screen controls", touch_buttons::controls.load(), &v))
@@ -3016,8 +3138,17 @@ void rebind_popup() {
     ImGui::Text("Rebinding: %s", input_map::action_label(U.cap_action));
     ImGui::TextUnformatted(U.cap_col == kColPad ? "Press a controller button, or move a stick most of the way."
                                                : "Press a key.");
-    ImGui::TextUnformatted("Hold Start for 1.5 seconds to cancel, or press Esc.");
-    if (U.cap_menu_hold >= 0) ImGui::TextUnformatted("Holding Start...");
+    {
+        char cancel[96];
+        std::snprintf(cancel, sizeof cancel, "Hold %s for 1.5 seconds to cancel, or press Esc.",
+                      input_map::pad_short_label(input_map::kPadMenu));
+        ImGui::TextUnformatted(cancel);
+    }
+    if (U.cap_menu_hold >= 0) {
+        char holding[48];
+        std::snprintf(holding, sizeof holding, "Holding %s...", input_map::pad_short_label(input_map::kPadMenu));
+        ImGui::TextUnformatted(holding);
+    }
     if (!U.cap_note.empty()) {
         ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.62f, 0.20f, 1.0f));
         ImGui::TextUnformatted(U.cap_note.c_str());
@@ -3539,10 +3670,15 @@ static void settings_nav_leave_close_pills() {
     if (controller_down(input_map::kPadDDown) || controller_down(input_map::kPadLSDown)) g_settings_wait_down_release = true;
 }
 
+static bool settings_popup_open() {
+    return ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel);
+}
+
 static void settings_nav_preact() {
     ImGuiContext* ctx = ImGui::GetCurrentContext();
     ImGuiWindow* win = settings_nav_window();
     if (!ctx || !win) return;
+    if (settings_popup_open()) return;
     const ImGuiID nav = ctx->NavId;
     const bool on_tab = settings_nav_on_tab(nav) || !ctx->NavIdIsAlive || g_settings_focus_tab;
     if (g_settings_close_id && on_tab &&
@@ -3561,6 +3697,7 @@ static void settings_nav_preact() {
 }
 
 static void settings_nav_revive_tab() {
+    if (settings_popup_open()) return;
     if (!g_settings_tab_ids[U.tab]) return;
     if (!g_settings_focus_tab && ImGui::GetCurrentContext()->NavIdIsAlive) return;
     if (settings_nav_on_tab(ImGui::GetFocusID()) || ImGui::GetFocusID() == g_settings_close_id) {
@@ -4050,6 +4187,8 @@ ImDrawData* frame(float pw, float ph, void (*renderer_init)()) {
         settings::apply_saved("noclip");
 
         if (!rumble::env_override() && hostui::get("rumble", v)) rumble::set_enabled(v != "0");
+        if (hostui::get("padPrompt", v)) input_map::set_pad_prompt(input_map::pad_prompt_from_id(v.c_str()));
+        if (hostui::get("padGlyph", v)) input_map::set_pad_glyph(input_map::pad_glyph_from_id(v.c_str()));
 #ifdef __ANDROID__
         if (hostui::get("touchButtons", v) && !v.empty()) touch_buttons::mode = std::clamp(atoi(v.c_str()), 0, 2);
         if (hostui::get("touchControls", v)) touch_buttons::controls = v != "0";

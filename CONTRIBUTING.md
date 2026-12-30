@@ -7,7 +7,7 @@ Players use a [release](README.md#install).
 
 Install CMake 3.20 or newer, Python 3, and Clang.
 Build and launch with `just build` and `just launch` (`just` lists every recipe).
-A live agent session uses the `scripting` skill and the `nsmbu-agent` skill.
+A live agent session uses the `nsmbu-agent` skill.
 One-shot control is `python3 tools/cli/nsmbu_agent.py -s NAME`.
 `just install-agent` writes `nsmbu-agent` to `~/.local/bin`.
 A multi-step check is a Python file that imports `nsmbu` from `tools/cli/nsmbu`.

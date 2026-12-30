@@ -49,6 +49,11 @@ inline int clamp_custom_fps(int f) {
     return f;
 }
 
+inline int true_fps_rate(int hz) {
+    if (hz <= 0) return 60;
+    return clamp_custom_fps(hz);
+}
+
 inline int valid_fps(int f) {
     if (f <= 0) return 60;
     int n = 0;
@@ -96,6 +101,22 @@ constexpr int64_t kMaxDtNs = 100'000'000LL;
 constexpr int kMaxLogicStepsPerWake = 4;
 
 inline int64_t clamp_dt_ns(int64_t dt_ns) { return std::clamp(dt_ns, int64_t{0}, kMaxDtNs); }
+
+inline float true_fps_scale(int64_t dt_ns) {
+    if (dt_ns <= 0) return 1.f;
+    float scale = float(double(dt_ns) * 60.0 / 1e9);
+    if (scale < 0.05f) return 0.05f;
+    if (scale > 2.f) return 2.f;
+    return scale;
+}
+
+inline bool true_fps_tick(int64_t& acc_ns, int64_t dt_ns) {
+    acc_ns += clamp_dt_ns(dt_ns);
+    if (acc_ns < kLogicStepNs) return false;
+    acc_ns -= kLogicStepNs;
+    if (acc_ns >= kLogicStepNs) acc_ns = 0;
+    return true;
+}
 
 inline float blend_t(int64_t acc_ns) {
     if (acc_ns <= 0) return 0.f;

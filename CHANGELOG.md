@@ -9,7 +9,81 @@ Each update opens with a short summary, then New, Changed, and Fixed.
 
 ## [Unreleased]
 
+The game shows a picture on GPUs that use classic render passes (#147).
+**Settings → Graphics → Frame rate** has **Frame rate delta time**.
+Jump leaves the ground on that choice, and animations keep the original speed.
+Settings → Controls lists every game button with a gameplay name, and the same rows drive the GamePad, the Pro Controller, and the Wii Remote.
+Settings → Controls can follow Player 1, or show Nintendo, Xbox, or PlayStation button names.
+**Glyphs** on that page starts on Nintendo and keeps the original pictures, or shows Xbox, PlayStation, or keyboard pictures, or follows Player 1.
+Xbox, PlayStation, and keyboard pictures keep the original badge and change the label.
+Tab uses the stored item and zooms the world map out.
+On the USA or Europe base disc, Map View closes again with L or B (#146).
+
+### New
+
+- **Frame rate delta time.**
+  **Settings → Graphics → Frame rate** has **Frame rate delta time** beside the earlier choices.
+  The earlier 30, 60, 120, 144, 165, 240, **Match display**, and **Custom** choices stay.
+  **Frame rate delta time** follows the display refresh rate.
+  Each picture is one game step.
+  The game keeps its original speed.
+  When the refresh rate is known, the setting shows it in parentheses, for example **Frame rate delta time (144)**.
+  The choice is saved.
+
+- **Auto, Nintendo, Xbox, and PlayStation button names.**
+  **Settings → Controls** has **Button names**.
+  **Auto** is the default.
+  It follows the Player 1 controller, and it shows the bound key while Player 1 uses the keyboard.
+  **Nintendo** shows names such as **B**, **L**, and **+**.
+  While Player 1 uses the keyboard, controller rows use those Nintendo names.
+  **Xbox** shows names such as **A**, **LB**, and **Start**.
+  **PlayStation** shows names such as **Cross**, **L1**, and **Options**.
+  The choice is saved.
+  Controller rows, the trigger view, and the rebind prompt use the names you pick.
+
+- **Nintendo, Xbox, PlayStation, Keyboard, and Auto glyphs.**
+  **Settings → Controls** has **Glyphs**.
+  **Nintendo** is the default.
+  The radios are **Nintendo**, **Xbox**, **PlayStation**, **Keyboard**, and **Auto**.
+  **Nintendo** keeps the original game pictures.
+  **Keyboard** shows the bound key.
+  Keyboard pictures use letters, digits, and marks.
+  Left shows a left arrow.
+  Slash shows a slash.
+  Space shows a space-bar mark.
+  Enter, Shift, and the other named keys show icons.
+  **Auto** follows the Player 1 controller, and it shows the bound key while Player 1 uses the keyboard.
+  **Xbox** shows pictures such as **A**, **LB**, and **Start**.
+  **PlayStation** shows pictures such as **Cross**, **L1**, and **Options**.
+  The choice is saved.
+  In-game button pictures follow this choice and the current bind.
+  Xbox, PlayStation, and keyboard pictures keep the original badge, outline, and shadow, and they change the label.
+  Shoulder labels such as **LB** and **L1** use the same letter size and upright stance as the original badge.
+  If Jump is on **B**, the GamePad A picture shows **B**.
+  Keyboard pictures cover every key you can bind in **Controls**.
+  Xbox Select uses the View icon.
+  PlayStation Select uses the Share icon.
+
 ### Changed
+
+- **Default Jump keys.**
+  Jump is **Space**, then **K**.
+  Keyboard pictures show the first Jump key, so the title **Press** prompt shows **Space**.
+  A saved control file that still has Jump as **K**, then **Space**, loads as **Space**, then **K**.
+
+- **Controls lists every button.**
+  **Settings → Controls** now has a row for both **Run** buttons, each **Spin** shoulder, the D-pad, **Bubble, zoom out**, and **Click left stick**.
+  Each row has its own key and controller bind.
+  Changing **Spin** no longer copies that bind onto the other shoulders.
+  An overlap still binds, and the rows turn orange.
+  The same list works when the game uses the GamePad, a Wii U Pro Controller, or a Wii Remote.
+
+- **Controls Gyro and Sticks.**
+  **Settings → Controls** groups motion under **Gyro**.
+  The source choices sit on one row.
+  Sensitivity labels sit to the left of the sliders, with **Invert** beside each slider.
+  Stick dead zone, invert, and rumble sit under **Sticks**.
+  The game's controller prompt is explained under **Controller type**.
 
 - **`nsmbu.log` is quieter during normal play.**
   The repeating GX2 frame-pace and slow-frame lines, and interpolation lines such as logic steps per second, print only when Settings → Debug → Logs → Performance is on.
@@ -18,6 +92,51 @@ Each update opens with a short summary, then New, Changed, and Fixed.
   The checkbox is off by default.
   Off waits for each shader so the picture stays complete.
   Fast can skip a draw for a moment while its shader compiles, for smoother frame pacing in new places.
+
+### Fixed
+
+- **Frame rate delta time jump.**
+  **Frame rate delta time** ran each picture as a full 60 Hz step, then pulled Mario back toward the last pose.
+  Collision treated that short step as still on the ground, so Jump did not leave the floor.
+  The player step now scales before collision, and Jump leaves the ground at the original height.
+
+- **Frame rate delta time animation.**
+  Model animations advanced once per picture, so they played too fast above 60 Hz.
+  Animation frames and animation events now follow the measured frame time, and they keep the original speed.
+
+- **Reset to defaults.**
+  **Settings → Controls → Reset to defaults** opened a confirm dialog.
+  **Keep** and **Reset** did not close that dialog.
+  Those buttons now close it.
+  **Reset** restores the default binds.
+
+- **Map View on the base disc (#146).**
+  On the USA or Europe base disc, L opened Map View and a second L or B did not leave it.
+  The wide map stayed zoomed.
+  L or B now leaves Map View on those discs, the same as on 1.3.0.
+
+- **Black screen on some older GPUs (#147).**
+  On a GPU whose driver has no dynamic rendering, the game opened to a black window.
+  The picture now appears on those GPUs.
+
+- **Bubble, zoom out on Tab.**
+  **Settings → Controls** showed **Bubble, zoom out** with no keyboard key.
+  **Tab** now uses the stored item, zooms the world map out, and on the GamePad switches Off-TV Play.
+
+- **Title Press picture.**
+  With **Keyboard** glyphs, the title **Press** prompt showed **V**.
+  **V** is the right-stick click key.
+  The title now shows the Jump key from **Controls**.
+  Other unused button pictures, such as **R**, **Y**, **ZL**, **ZR**, **Home**, **1**, and **2**, now follow the same bind.
+  A saved control file with no Bubble key gets **Tab**.
+  A saved Bubble key stays as you set it.
+
+- **Run on RT / R2 after Spin moves.**
+  **Settings → Controls** turned the **Run** row orange after **Run** was set to **RT**, even when **Spin** was on another button.
+  **Spin (ZR)** stayed on **RT** in the background.
+  That shoulder now has its own row, so **Run** on **RT** is clear once **Spin (ZR)** moves.
+  Two actions can still share a button or key.
+  The rows turn orange, and both binds stay.
 
 ## [0.17.0] - 2026-12-23
 
@@ -121,7 +240,7 @@ Course entry and save-state thumbnails hitch less, scaled desktop windows stay s
   From a Settings tab, the D-pad could not move onto the close button.
   Up from a tab, or Right from the last tab, now highlights close.
   Down or Left from close returns to the active tab instead of jumping into the page.
-  A or South then closes Settings.
+  A then closes Settings.
 
 - **Soft cloud hatch above 720p (#69).**
   At 1440p and 4K, soft course clouds showed a diamond hatch that was absent at 720p.

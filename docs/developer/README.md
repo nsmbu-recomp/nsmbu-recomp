@@ -11,7 +11,7 @@ Install steps are in the [Install](../../README.md#install) section of the READM
 | Build and launch | [commands.md](commands.md) |
 | Scripted boots and playtest conditions | [automation.md](automation.md) |
 | Refresh the shader course list | [shader-tour.md](shader-tour.md) |
-| Decompile one function | [decomp.md](decomp.md) |
+| Decompile a call tree | [decomp.md](decomp.md) |
 | Android setup, device checks, and GPU paths | [android/](android/) |
 
 ## Look up a fact
@@ -21,6 +21,7 @@ Install steps are in the [Install](../../README.md#install) section of the READM
 | `NSMBU_*` flag catalog | [env-flags.md](env-flags.md) |
 | How a variable is defined and saved | [env.md](env.md) |
 | In-between pictures and the present cap | [framerate.md](framerate.md) |
+| Frame rate delta time | [frame-rate-delta-time.md](../features/frame-rate-delta-time.md) |
 | Regional address maps | [builds.md](builds.md) |
 | Function names and hook addresses | [names.md](names.md) |
 | Every listed intercept | [hooks.md](hooks.md) |

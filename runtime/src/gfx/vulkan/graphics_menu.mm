@@ -48,6 +48,16 @@
 - (void)filter:(NSMenuItem*)i { gfxvk::set_scale_filter((int)i.tag); }
 
 - (void)interpolation:(NSMenuItem*)i { interp::toggle_fps((int)i.tag); }
+- (void)trueFps:(NSMenuItem*)i {
+    (void)i;
+    if (interp::true_fps_on()) {
+        interp::set_true_fps(false);
+        interp::set_fps(60);
+        interp::set_mode(0);
+    } else {
+        interp::set_true_fps(true);
+    }
+}
 - (BOOL)validateMenuItem:(NSMenuItem*)i {
     BOOL on = NO;
     bool available = true;
@@ -64,7 +74,8 @@
         on = gfxvk::scale_filter() == i.tag;
         available = gfxvk::graphics_feature_available(gfxvk::GraphicsFeature::ScaleFilter);
     }
-    if (i.action == @selector(interpolation:)) on = interp::mode() == 1 && interp::fps() == i.tag;
+    if (i.action == @selector(interpolation:)) on = !interp::true_fps_on() && interp::mode() == 1 && interp::fps() == i.tag;
+    if (i.action == @selector(trueFps:)) on = interp::true_fps_on();
     i.state = available && on ? NSControlStateValueOn : NSControlStateValueOff;
     return available;
 }
@@ -109,6 +120,7 @@ void install_graphics_menu(SDL_Window* window) {
     add(@"60 FPS interpolation — 6", @selector(interpolation:), 60);
     add(@"120 FPS interpolation", @selector(interpolation:), 120);
     add(@"240 FPS interpolation", @selector(interpolation:), 240);
+    add(@"Frame rate delta time", @selector(trueFps:), 0);
     static NsmbuVulkanStateMenu* stateTarget = [NsmbuVulkanStateMenu new];
     NSMenuItem* stateRoot = [[NSMenuItem alloc] initWithTitle:@"Save States" action:nil keyEquivalent:@""];
     NSMenu* stateMenu = [[NSMenu alloc] initWithTitle:@"Save States"];

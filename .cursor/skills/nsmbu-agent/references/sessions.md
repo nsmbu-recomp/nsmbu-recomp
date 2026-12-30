@@ -31,7 +31,7 @@ Use `place goto` to change place on a live session.
 ## Save and log
 
 The save is `nsmbu/sessions/NAME/`.
-Each start that launches the game copies `game/scripting-save/` into that directory first.
+Each start that launches the game copies `game/scripting-save/` (`common/rp_savedata.dat` and `user/rp_personal_savedata.dat`) into that directory first.
 `game/scripting-save/` is gitignored and the game does not write it.
 
 The log is `nsmbu/sessions/NAME/logs/nsmbu.log`.
@@ -46,8 +46,16 @@ Set `NSMBU_STATUS_LOG=1` to keep those lines without a listener.
 `session stop` quits only that name.
 A second `session stop` is safe when that session is already gone.
 Prefer that named stop, and leave other live sessions running.
-A pattern kill on the game binary hits every NSMBU process on the machine.
+A `pkill`, `killall`, or pattern kill on the game binary hits every NSMBU process on the machine, including other agents' sessions.
 
 After `session stop`, the next `session start` starts a new process and copies the save again.
 The game process stays up until you stop it.
 Leave the game open between commands on the same `-s`.
+
+## Headless boot
+
+A launch that waits on the game process sets `NSMBU_EXIT_AT_FRAME` before it starts, or runs under `timeout`.
+`tools/run/launch.py` and the just recipes that call it wait on that process.
+Headless exit-at-frame boots use `python3 tools/scripting/helpers/headless_boot.py NAME` or call `nsmbu.scripted_boot(name)` from your own script.
+Set `NSMBU_EXIT_AT_FRAME` first.
+That path copies `nsmbu/save` into a temp run dir and does not start the scripting listener.
