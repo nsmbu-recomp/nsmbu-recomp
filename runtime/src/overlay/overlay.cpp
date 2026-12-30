@@ -1400,6 +1400,7 @@ void tab_graphics() {
     const bool ff = gx2::uncapped();
     const bool match = interp::match_display_on() && !ff;
     const bool custom = interp::custom_on() && !ff;
+    const bool true_fps = interp::true_fps_on() && !ff;
     static int custom_value = -1;
     static char custom_buf[8] = "";
     static bool was_custom = false;
@@ -1414,10 +1415,11 @@ void tab_graphics() {
         if (i) ImGui::SameLine();
         char label[16];
         snprintf(label, sizeof label, "%d fps", r);
-        const bool on = !custom && !match && (r == 60 ? m != 1 : m == 1 && f == r);
+        const bool on = !custom && !match && !true_fps && (r == 60 ? m != 1 : m == 1 && f == r);
         if (radio(label, on)) post_changed([r] {
             interp::set_unlocked(false);
             interp::set_fast_forward(false);
+            interp::set_true_fps(false);
             interp::set_match_display(false);
             if (r == 60) { interp::set_fps(60); interp::set_mode(0); }
             else { interp::set_fps(r); interp::set_mode(1); }
@@ -1431,7 +1433,20 @@ void tab_graphics() {
         if (radio(match_label, match)) post_changed([] {
             interp::set_unlocked(false);
             interp::set_fast_forward(false);
+            interp::set_true_fps(false);
             interp::set_match_display(true);
+        });
+    }
+    {
+        char true_label[48];
+        const int dhz = interp::display_hz();
+        if (dhz > 0) snprintf(true_label, sizeof true_label, "Frame rate delta time (%d)", dhz);
+        else snprintf(true_label, sizeof true_label, "Frame rate delta time");
+        if (radio(true_label, true_fps)) post_changed([] {
+            interp::set_unlocked(false);
+            interp::set_fast_forward(false);
+            interp::set_match_display(false);
+            interp::set_true_fps(true);
         });
     }
     ImGui::EndDisabled();
@@ -1439,6 +1454,7 @@ void tab_graphics() {
     if (radio("Custom", custom)) {
         interp::set_unlocked(false);
         interp::set_fast_forward(false);
+        interp::set_true_fps(false);
         interp::set_match_display(false);
         interp::set_custom_fps(custom_value);
         post_changed([] {});
@@ -1449,6 +1465,7 @@ void tab_graphics() {
     if (ImGui::IsItemActivated()) {
         interp::set_unlocked(false);
         interp::set_fast_forward(false);
+        interp::set_true_fps(false);
         interp::set_match_display(false);
         interp::set_custom_fps(custom_value);
     }
@@ -1459,6 +1476,7 @@ void tab_graphics() {
         snprintf(custom_buf, sizeof custom_buf, "%d", v);
         interp::set_unlocked(false);
         interp::set_fast_forward(false);
+        interp::set_true_fps(false);
         interp::set_match_display(false);
         interp::set_custom_fps(v);
         post_changed([] {});
@@ -1477,12 +1495,13 @@ void tab_graphics() {
          "60 fps is the game rate. 120, 144, 165 and 240 are present caps: more draws between\n"
          "fixed 60 Hz logic steps, blended from wall-clock time left in the open step.\n"
          "Match display uses the refresh rate this window is on (shown in parentheses when known).\n"
+         "Frame rate delta time runs one game step per picture at that same refresh rate.\n"
          "Custom is any rate from 60 to 1000.\n"
          "The fps number is that render rate, even when the display cannot show every picture. 30 fps is only the preset. Fast forward (debug) runs the game as fast as this\n"
          "computer can: each picture is one game step, with no frame limit. Hotkeys: 6 = 60 fps,\n"
          "7 = cycle caps, 9 = toggle 60 fps and the last non-60 cap.");
 
-    if (!ff && !interp::blend_enabled() && interp::fps() > 60)
+    if (!ff && !true_fps && !interp::blend_enabled() && interp::fps() > 60)
         note("NSMBU_INTERP=0 is set, so pictures stay at 60 fps.");
     else if (ff)
         note("Fast forward runs the game as fast as this computer can.");

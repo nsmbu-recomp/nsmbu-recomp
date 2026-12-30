@@ -310,16 +310,17 @@ void graphics_changed() {
     put("vibrance", {env::VIBRANCE}, vibrance);
 #ifdef __ANDROID__
 
-    put("fps60", {env::INTERP, env::INTERP_FPS}, interp::mode() == 1 || perf_hint::fps60_chosen() ? "1" : "0");
+    put("fps60", {env::INTERP, env::INTERP_FPS, env::TRUE_FPS}, interp::mode() == 1 || perf_hint::fps60_chosen() ? "1" : "0");
     put("heatGuard", {env::HEAT_GUARD}, heat_guard::name(heat_guard::to_setting(heat_guard::choice.load())));
     put("avoidFastestCores", {env::AVOID_FASTEST_CORES}, core_choice::chosen() ? "1" : "0");
 #else
-    put("fps60", {env::INTERP, env::INTERP_FPS}, std::to_string(interp::mode()));
+    put("fps60", {env::INTERP, env::INTERP_FPS, env::TRUE_FPS}, std::to_string(interp::mode()));
 #endif
 
-    put("fpsMatchDisplay", {env::INTERP_FPS}, interp::match_display_on() ? "1" : "0");
-    put("fpsCustom", {env::INTERP_FPS}, interp::custom_on() ? "1" : "0");
-    put("interpFps", {env::INTERP_FPS}, std::to_string(interp::custom_on() ? interp::custom_fps() : interp::fps()));
+    put("fpsMatchDisplay", {env::INTERP_FPS, env::TRUE_FPS}, interp::match_display_on() ? "1" : "0");
+    put("fpsTrue", {env::INTERP_FPS, env::TRUE_FPS}, interp::true_fps_on() ? "1" : "0");
+    put("fpsCustom", {env::INTERP_FPS, env::TRUE_FPS}, interp::custom_on() ? "1" : "0");
+    put("interpFps", {env::INTERP_FPS, env::TRUE_FPS}, std::to_string(interp::custom_on() ? interp::custom_fps() : interp::fps()));
     put("fps60Paced", {env::INTERP_PACED}, interp::paced_interpolation_at(60) ? "1" : "0");
     put("scaleFilter", {env::SCALE_FILTER}, std::to_string(gfxvk::scale_filter()));
     char aspect[32];
@@ -456,11 +457,12 @@ void load_saved_options() {
     if (v.count("hdrHighlights")) settings::apply_live("hdrHighlights", v["hdrHighlights"]);
     if (v.count("hdrMenuWhite")) settings::apply_live("hdrMenuWhite", v["hdrMenuWhite"]);
 #endif
-    if (saved("fpsCustom", {env::INTERP_FPS}) && num("fpsCustom") != 0 && v.count("interpFps"))
+    if (saved("fpsCustom", {env::INTERP_FPS, env::TRUE_FPS}) && num("fpsCustom") != 0 && v.count("interpFps"))
         interp::set_custom_fps((int)num("interpFps"));
-    else if (saved("interpFps", {env::INTERP_FPS})) interp::set_fps((int)num("interpFps"));
-    if (saved("fps60", {env::INTERP, env::INTERP_FPS})) interp::set_mode((int)num("fps60"));
-    if (saved("fpsMatchDisplay", {env::INTERP_FPS}) && num("fpsMatchDisplay") != 0) interp::set_match_display(true);
+    else if (saved("interpFps", {env::INTERP_FPS, env::TRUE_FPS})) interp::set_fps((int)num("interpFps"));
+    if (saved("fps60", {env::INTERP, env::INTERP_FPS, env::TRUE_FPS})) interp::set_mode((int)num("fps60"));
+    if (saved("fpsMatchDisplay", {env::INTERP_FPS, env::TRUE_FPS}) && num("fpsMatchDisplay") != 0) interp::set_match_display(true);
+    if (saved("fpsTrue", {env::INTERP_FPS, env::TRUE_FPS}) && num("fpsTrue") != 0) interp::set_true_fps(true);
     if (saved("fps60Paced", {env::INTERP_PACED})) interp::set_paced_interpolation_at(60, num("fps60Paced") != 0);
     if (v.count("fpsUnlocked") && num("fpsUnlocked") != 0) {
         interp::set_unlocked(false);

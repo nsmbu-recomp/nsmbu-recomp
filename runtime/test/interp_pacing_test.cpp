@@ -97,6 +97,29 @@ static void test_cap() {
     CHECK(clamp_custom_fps(90) == 90);
     CHECK(clamp_custom_fps(1000) == 1000);
     CHECK(clamp_custom_fps(1001) == 1000);
+    CHECK(true_fps_rate(0) == 60);
+    CHECK(true_fps_rate(-1) == 60);
+    CHECK(true_fps_rate(30) == 60);
+    CHECK(true_fps_rate(60) == 60);
+    CHECK(true_fps_rate(144) == 144);
+    CHECK(true_fps_rate(1000) == 1000);
+    CHECK(true_fps_rate(1001) == 1000);
+    CHECK(true_fps_scale(0) == 1.f);
+    CHECK(std::fabs(true_fps_scale(kLogicStepNs) - 1.f) < 1e-5f);
+    CHECK(std::fabs(true_fps_scale(kLogicStepNs / 2) - 0.5f) < 1e-5f);
+    CHECK(true_fps_scale(1) == 0.05f);
+    CHECK(true_fps_scale(kMaxDtNs) == 2.f);
+    {
+        int64_t acc = 0;
+        CHECK(!true_fps_tick(acc, kLogicStepNs / 2));
+        CHECK(true_fps_tick(acc, kLogicStepNs / 2));
+        CHECK(acc == 0);
+        acc = 0;
+        CHECK(true_fps_tick(acc, kLogicStepNs));
+        CHECK(acc == 0);
+        acc = 0;
+        CHECK(!true_fps_tick(acc, 0));
+    }
     CHECK(valid_fps(0) == 60);
     CHECK(valid_fps(30) == 30);
     CHECK(valid_fps(44) == 30);

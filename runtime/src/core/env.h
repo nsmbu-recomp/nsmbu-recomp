@@ -168,6 +168,7 @@ struct Row {
     M(INTERP_GRASS_TRACE, "NSMBU_INTERP_GRASS_TRACE", Value, Interpolation, "", none) \
     M(INTERP_CUT, "NSMBU_INTERP_CUT", Value, Interpolation, "", none) \
     M(INTERP_FPS, "NSMBU_INTERP_FPS", Value, Interpolation, "", placed) \
+    M(TRUE_FPS, "NSMBU_TRUE_FPS", Value, Interpolation, "", placed) \
     M(INTERP_MODEL_TRACE, "NSMBU_INTERP_MODEL_TRACE", Value, Interpolation, "", none) \
     M(INTERP_NO_REPEAT, "NSMBU_INTERP_NO_REPEAT", Flag, Interpolation, "No repeated interpolation frames", none) \
     M(INTERP_PACED, "NSMBU_INTERP_PACED", Value, Interpolation, "", none) \

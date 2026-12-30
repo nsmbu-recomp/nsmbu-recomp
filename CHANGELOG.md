@@ -10,6 +10,8 @@ Each update opens with a short summary, then New, Changed, and Fixed.
 ## [Unreleased]
 
 The game shows a picture on GPUs that use classic render passes (#147).
+**Settings → Graphics → Frame rate** has **Frame rate delta time**.
+Jump leaves the ground on that choice, and animations keep the original speed.
 Settings → Controls lists every game button with a gameplay name, and the same rows drive the GamePad, the Pro Controller, and the Wii Remote.
 Settings → Controls can follow Player 1, or show Nintendo, Xbox, or PlayStation button names.
 **Glyphs** on that page starts on Nintendo and keeps the original pictures, or shows Xbox, PlayStation, or keyboard pictures, or follows Player 1.
@@ -18,6 +20,15 @@ Tab uses the stored item and zooms the world map out.
 On the USA or Europe base disc, Map View closes again with L or B (#146).
 
 ### New
+
+- **Frame rate delta time.**
+  **Settings → Graphics → Frame rate** has **Frame rate delta time** beside the earlier choices.
+  The earlier 30, 60, 120, 144, 165, 240, **Match display**, and **Custom** choices stay.
+  **Frame rate delta time** follows the display refresh rate.
+  Each picture is one game step.
+  The game keeps its original speed.
+  When the refresh rate is known, the setting shows it in parentheses, for example **Frame rate delta time (144)**.
+  The choice is saved.
 
 - **Auto, Nintendo, Xbox, and PlayStation button names.**
   **Settings → Controls** has **Button names**.
@@ -83,6 +94,15 @@ On the USA or Europe base disc, Map View closes again with L or B (#146).
   Fast can skip a draw for a moment while its shader compiles, for smoother frame pacing in new places.
 
 ### Fixed
+
+- **Frame rate delta time jump.**
+  **Frame rate delta time** ran each picture as a full 60 Hz step, then pulled Mario back toward the last pose.
+  Collision treated that short step as still on the ground, so Jump did not leave the floor.
+  The player step now scales before collision, and Jump leaves the ground at the original height.
+
+- **Frame rate delta time animation.**
+  Model animations advanced once per picture, so they played too fast above 60 Hz.
+  Animation frames and animation events now follow the measured frame time, and they keep the original speed.
 
 - **Reset to defaults.**
   **Settings → Controls → Reset to defaults** opened a confirm dialog.

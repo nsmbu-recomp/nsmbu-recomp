@@ -105,8 +105,9 @@ void load_prefs() {
     if (saved(@"fxaa", {env::FXAA})) settings::apply_saved("fxaa");
     if (saved(@"sharpen", {env::SHARPEN})) settings::apply_saved("sharpen");
     if (saved(@"vibrance", {env::VIBRANCE})) settings::apply_saved("vibrance");
-    if (saved(@"interpFps", {env::INTERP_FPS})) interp::set_fps([pref(@"interpFps") intValue]);
-    if (saved(@"fps60", {env::INTERP, env::INTERP_FPS})) interp::set_mode([pref(@"fps60") intValue]);
+    if (saved(@"interpFps", {env::INTERP_FPS, env::TRUE_FPS})) interp::set_fps([pref(@"interpFps") intValue]);
+    if (saved(@"fps60", {env::INTERP, env::INTERP_FPS, env::TRUE_FPS})) interp::set_mode([pref(@"fps60") intValue]);
+    if (saved(@"fpsTrue", {env::INTERP_FPS, env::TRUE_FPS}) && [pref(@"fpsTrue") boolValue]) interp::set_true_fps(true);
     if (saved(@"fps60Paced", {env::INTERP_PACED})) interp::set_paced_interpolation_at(60, [pref(@"fps60Paced") boolValue]);
     if (saved(@"fpsHighPaced", {env::INTERP_PACED})) interp::set_paced_interpolation_at(120, [pref(@"fpsHighPaced") boolValue]);
     if (saved(@"aspect", {env::ASPECT})) aspect::apply_choice([pref(@"aspect") UTF8String]);
@@ -114,7 +115,7 @@ void load_prefs() {
         aspect::set_stretch_image([pref(@"aspectStretch") boolValue]);
     else if (!env_set({env::ASPECT_STRETCH}))
         aspect::set_stretch_image(YES);
-    for (NSString* key in @[ @"resScale", @"aniso", @"fxaa", @"fps60", @"interpFps", @"fps60Paced", @"fpsHighPaced",
+    for (NSString* key in @[ @"resScale", @"aniso", @"fxaa", @"fps60", @"fpsTrue", @"interpFps", @"fps60Paced", @"fpsHighPaced",
                              @"aspect", @"aspectStretch" ])
         log_saved_pref(key);
 }
@@ -125,8 +126,11 @@ void save_prefs() {
     if (!env_set({env::FXAA})) set_pref(@"fxaa", @(render::fxaa()));
     if (!env_set({env::SHARPEN})) set_pref(@"sharpen", @(render::sharpen()));
     if (!env_set({env::VIBRANCE})) set_pref(@"vibrance", @(render::vibrance()));
-    if (!env_set({env::INTERP, env::INTERP_FPS})) set_pref(@"fps60", @(interp::mode()));
-    if (!env_set({env::INTERP_FPS})) set_pref(@"interpFps", @(interp::fps()));
+    if (!env_set({env::INTERP, env::INTERP_FPS, env::TRUE_FPS})) set_pref(@"fps60", @(interp::mode()));
+    if (!env_set({env::INTERP_FPS, env::TRUE_FPS})) {
+        set_pref(@"interpFps", @(interp::fps()));
+        set_pref(@"fpsTrue", @(interp::true_fps_on()));
+    }
     if (!env_set({env::ASPECT})) {
         char aspect[32];
         aspect::choice_text(aspect, sizeof aspect);

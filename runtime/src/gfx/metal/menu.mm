@@ -123,9 +123,10 @@ static void load_prefs() {
     if (saved(@"sharpen", {env::SHARPEN})) settings::apply_saved("sharpen");
     if (saved(@"vibrance", {env::VIBRANCE})) settings::apply_saved("vibrance");
 
-    if (saved(@"interpFps", {env::INTERP_FPS})) interp::set_fps([pref(@"interpFps") intValue]);
-    if (saved(@"fps60", {env::INTERP, env::INTERP_FPS})) interp::set_mode([pref(@"fps60") intValue]);
-    if (saved(@"fpsMatchDisplay", {env::INTERP_FPS}) && [pref(@"fpsMatchDisplay") boolValue]) interp::set_match_display(true);
+    if (saved(@"interpFps", {env::INTERP_FPS, env::TRUE_FPS})) interp::set_fps([pref(@"interpFps") intValue]);
+    if (saved(@"fps60", {env::INTERP, env::INTERP_FPS, env::TRUE_FPS})) interp::set_mode([pref(@"fps60") intValue]);
+    if (saved(@"fpsMatchDisplay", {env::INTERP_FPS, env::TRUE_FPS}) && [pref(@"fpsMatchDisplay") boolValue]) interp::set_match_display(true);
+    if (saved(@"fpsTrue", {env::INTERP_FPS, env::TRUE_FPS}) && [pref(@"fpsTrue") boolValue]) interp::set_true_fps(true);
     if (saved(@"fps60Paced", {env::INTERP_PACED})) interp::set_paced_interpolation_at(60, [pref(@"fps60Paced") boolValue]);
     if (pref(@"fpsUnlocked") && [pref(@"fpsUnlocked") boolValue]) {
         interp::set_unlocked(false);
@@ -142,7 +143,7 @@ static void load_prefs() {
 #ifdef NSMBU_HAS_VULKAN
     if (saved(@"vkPresentMode", {env::VK_PRESENT_MODE})) gfxvk::set_present_mode([pref(@"vkPresentMode") intValue]);
 #endif
-    for (NSString* key in @[ @"resScale", @"aniso", @"fxaa", @"fps60", @"fpsMatchDisplay", @"interpFps", @"fps60Paced",
+    for (NSString* key in @[ @"resScale", @"aniso", @"fxaa", @"fps60", @"fpsMatchDisplay", @"fpsTrue", @"interpFps", @"fps60Paced",
                              @"fpsHighPaced", @"aspect", @"aspectStretch", @"vkPresentMode" ])
         log_saved_pref(key);
 }
@@ -153,10 +154,11 @@ static void save_prefs() {
     if (!env_set({env::FXAA})) set_pref(@"fxaa", @(render::fxaa()));
     if (!env_set({env::SHARPEN})) set_pref(@"sharpen", @(render::sharpen()));
     if (!env_set({env::VIBRANCE})) set_pref(@"vibrance", @(render::vibrance()));
-    if (!env_set({env::INTERP, env::INTERP_FPS})) set_pref(@"fps60", @(interp::mode()));
-    if (!env_set({env::INTERP_FPS})) {
+    if (!env_set({env::INTERP, env::INTERP_FPS, env::TRUE_FPS})) set_pref(@"fps60", @(interp::mode()));
+    if (!env_set({env::INTERP_FPS, env::TRUE_FPS})) {
         set_pref(@"interpFps", @(interp::fps()));
         set_pref(@"fpsMatchDisplay", @(interp::match_display_on()));
+        set_pref(@"fpsTrue", @(interp::true_fps_on()));
     }
     if (!env_set({env::ASPECT})) {
         char aspect[32];
@@ -268,6 +270,16 @@ static NsmbuStateMenu* g_state_menu;
     input_map::set_current(m);
 }
 - (void)toggleInterpFps:(NSMenuItem*)item { interp::toggle_fps((int)item.tag); update_title(); }
+- (void)toggleTrueFps:(NSMenuItem*)item {
+    if (interp::true_fps_on()) {
+        interp::set_true_fps(false);
+        interp::set_fps(60);
+        interp::set_mode(0);
+    } else {
+        interp::set_true_fps(true);
+    }
+    update_title();
+}
 - (void)toggleDrcWindow:(NSMenuItem*)item { gfx::show_drc_window(!gfx::drc_window_shown()); }
 - (void)toggleFxaa:(NSMenuItem*)item { render::set_fxaa(!render::fxaa()); update_title(); }
 - (void)setRes:(NSMenuItem*)item { set_res(gfx::kResPresets[item.tag].scale); update_title(); }
@@ -288,7 +300,9 @@ static NsmbuStateMenu* g_state_menu;
         item.state = on ? NSControlStateValueOn : NSControlStateValueOff;
     }
     if (item.action == @selector(toggleInterpFps:))
-        item.state = interp::mode() == 1 && interp::fps() == item.tag ? NSControlStateValueOn : NSControlStateValueOff;
+        item.state = !interp::true_fps_on() && interp::mode() == 1 && interp::fps() == item.tag ? NSControlStateValueOn : NSControlStateValueOff;
+    if (item.action == @selector(toggleTrueFps:))
+        item.state = interp::true_fps_on() ? NSControlStateValueOn : NSControlStateValueOff;
     if (item.action == @selector(toggleDrcWindow:)) {
         item.state = gfx::drc_window_shown() ? NSControlStateValueOn : NSControlStateValueOff;
         return gfx::drc_window_available();
@@ -369,6 +383,7 @@ void install_menu(NSWindow* tv) {
     add(g, @"60 fps: frame interpolation (6)", @selector(toggleInterpFps:), @"6", 60);
     add(g, @"120 fps: frame interpolation", @selector(toggleInterpFps:), @"", 120);
     add(g, @"240 fps: frame interpolation", @selector(toggleInterpFps:), @"", 240);
+    add(g, @"Frame rate delta time", @selector(toggleTrueFps:), @"");
     [g addItem:[NSMenuItem separatorItem]];
     add(g, @"Take Screenshot (F10)", @selector(screenshot:), @"").toolTip =
         @"Saves the TV picture as a PNG (internal resolution, without the settings overlay) in the screenshots folder. "

@@ -1,15 +1,30 @@
-# True frame rate
+# Frame rate delta time
 
-This page tracks the decomp of the guest frame loop.
-The goal is to replace the current interpolation path with a dynamic or higher logic rate.
+This page tracks the guest frame loop and the **Frame rate delta time** option.
 Addresses are USA 1.3.0.
 
 Player frame-rate settings stay on [Higher frame rates](frame-rate.md).
-The current in-between picture path stays on [Frame rate](../developer/framerate.md).
+The in-between picture path stays on [Frame rate](../developer/framerate.md).
 
-## What the port does today
+## Port option
 
-Guest logic stays at 60 steps a second.
+**Settings → Graphics → Frame rate** has **Frame rate delta time** beside the earlier choices.
+That option follows the display refresh rate.
+Each picture runs one game step.
+Interpolation stays off.
+The host scales player gravity, acceleration, and the position step before collision, then scales the other actors and the course camera by the measured frame time times 60, so the game keeps its original speed.
+`FrameCtrl::play` and `FrameCtrl::checkFrame` use that same fraction, so model animations keep the original speed.
+The course timer still ticks at 60 Hz.
+When the refresh rate is unknown, the rate is 60.
+The saved key is `fpsTrue`.
+`NSMBU_TRUE_FPS=1` starts the option for that run.
+
+The earlier 30, 60, 120, 144, 165, 240, Match display, and Custom choices stay.
+Those higher caps still keep guest logic at 60 steps a second and draw extra pictures between those steps.
+
+## What the interpolation path does
+
+On the interpolation choices, guest logic stays at 60 steps a second.
 A present cap above 60 draws extra pictures between those steps.
 `hook_029C52CC` wraps `ApplicationFramework::procCalc_`.
 `hook_029C4FE4` wraps `ApplicationFramework::procDraw_`.
@@ -277,5 +292,6 @@ Verify stays deferred for those bodies.
 That file is not in the tree.
 This page is the frame-loop record.
 
-The interpolation replacement is later port work.
-This decomp pass does not change `runtime/src/hooks/interp.cpp`.
+`runtime/src/hooks/interp.cpp` implements **Frame rate delta time** as a host option.
+Retail `mProcCalcRate` stays 1.
+The host runs one `procCalc_` per picture and scales the result to 60 Hz time.

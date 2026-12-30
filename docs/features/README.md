@@ -20,7 +20,7 @@ These pages are the player steps for each extra the port adds.
 | Guide | What you do |
 | --- | --- |
 | [Higher frame rates](frame-rate.md) | Pick a frame rate above 60 |
-| [True frame rate](true-frame-rate.md) | Track the frame-loop decomp for a dynamic or higher logic rate |
+| [Frame rate delta time](frame-rate-delta-time.md) | Run one game step per picture at the display refresh rate |
 | [Wider or taller picture](aspect-ratio.md) | Change the picture shape |
 | [Internal resolution and image filters](internal-resolution.md) | Set the internal resolution and the filters |
 | [HDR output](hdr.md) | Send the TV window as HDR on Windows and Linux |

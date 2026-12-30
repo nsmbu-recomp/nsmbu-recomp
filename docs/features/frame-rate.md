@@ -10,16 +10,21 @@ Frame rate is under **Settings → Graphics → Frame rate**.
 | 60 fps | The Wii U rate — one logic step per picture |
 | 120, 144, 165, 240 fps | Extra pictures between fixed 60 Hz logic steps |
 | Match display | Uses your monitor refresh rate; the setting shows the detected rate in parentheses (for example **Match display (120)**) |
+| Frame rate delta time | One game step per picture at that same refresh rate |
 | Custom | Any rate from 60 to 1000 |
 
-Rates above 60 draw in-between pictures from the last two game poses.
+Rates above 60, except **Frame rate delta time**, draw in-between pictures from the last two game poses.
 That is smoother motion, not faster gameplay.
-The frame-loop decomp for a later true frame rate is on [True frame rate](true-frame-rate.md).
+**Frame rate delta time** follows the display refresh rate and runs one game step for each picture.
+The game keeps its original speed.
+When the refresh rate is unknown, **Frame rate delta time** uses 60.
+The frame-loop record is on [Frame rate delta time](frame-rate-delta-time.md).
 
 The fps number is how fast pictures are drawn.
 Your display may not show every frame when its refresh rate is lower.
 
-`NSMBU_INTERP=0` keeps pictures at 60 fps even when a higher cap is selected.
+`NSMBU_INTERP=0` keeps pictures at 60 fps even when a higher interpolation cap is selected.
+`NSMBU_TRUE_FPS=1` starts **Frame rate delta time** for that run.
 
 ## Android heat guard
 

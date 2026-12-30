@@ -4,9 +4,9 @@ A hook is a runtime intercept of one USA v1.3.0 address.
 The recompiler reads every `recomp/hooks/*.ini`.
 A listed function entry becomes `hook_XXXXXXXX`, and the game body becomes `f_XXXXXXXX_orig`.
 A listed instruction site becomes `site_XXXXXXXX`, and generated C calls that site immediately before the original instruction.
-The hooks files list 74 intercepts: 44 function hooks and 30 instruction sites.
-USA 1.3.0, Europe 1.3.0, and both combo packs skip the `0252D9C0` hook in `course.ini`, so each applies 73 of those intercepts.
-A base disc also skips the site sections at `024B814C` and `025A4C5C`, so it lists 72 intercepts.
+The hooks files list 79 intercepts: 49 function hooks and 30 instruction sites.
+USA 1.3.0, Europe 1.3.0, and both combo packs skip the `0252D9C0` hook in `course.ini`, so each applies 78 of those intercepts.
+A base disc also skips the site sections at `024B814C` and `025A4C5C`, so it lists 77 intercepts.
 Translation then skips `0252F900` and the site at `02512088` on a base disc, because those canonical functions are missing there.
 Addresses in this page are those canonical USA addresses.
 A regional rebuild shifts them through [builds.md](builds.md) and keeps the `hook_` and `site_` names.
@@ -35,7 +35,7 @@ Each `.ini` file holds one group of intercepts.
 | [recomp/hooks/crash_guards.ini](../../recomp/hooks/crash_guards.ini) | Every supported build | 18 |
 | [recomp/hooks/host_replacements.ini](../../recomp/hooks/host_replacements.ini) | Every supported build | 1 |
 | [recomp/hooks/input.ini](../../recomp/hooks/input.ini) | Every supported build | 4 |
-| [recomp/hooks/interpolation.ini](../../recomp/hooks/interpolation.ini) | Every supported build | 7 |
+| [recomp/hooks/interpolation.ini](../../recomp/hooks/interpolation.ini) | Every supported build | 12 |
 | [recomp/hooks/map_actor_spawn.ini](../../recomp/hooks/map_actor_spawn.ini) | Every supported build | 4 |
 | [recomp/hooks/performance.ini](../../recomp/hooks/performance.ini) | Every supported build | None yet |
 | [recomp/hooks/quick_save.ini](../../recomp/hooks/quick_save.ini) | Every supported build | 8 |
@@ -179,6 +179,11 @@ Pictures above that rate are extra draws between those steps.
 | `@0269110C` | site | `runtime/src/hooks/interp.cpp` | Course-tile path. The site remembers the projection before the shared vertex-uniform store. |
 | `0268B70C` | function | `runtime/src/hooks/interp.cpp` | Bg grass and flower `TexQuad` draw. A course hold uses the in-between camera and the blended deco arrays. |
 | `024F30DC` | function | `runtime/src/hooks/interp.cpp` | `ModelG3d::calcGPU` records the pose after the original. The record runs when interpolation is on and either pictures are unlocked or the picture rate is above 60 fps. |
+| `028F4898` | function | `runtime/src/hooks/interp.cpp` | `PlayerBase::calcPlayerSpeedXY` scales gravity, acceleration, and the position step when **Frame rate delta time** is on, so collision sees the scaled pose. `same` keeps the hook on builds whose body differs. |
+| `024DEF04` | function | `runtime/src/hooks/interp.cpp` | `FrameCtrl::play` advances the animation frame by the measured 60 Hz fraction when **Frame rate delta time** is on. |
+| `024DF0B8` | function | `runtime/src/hooks/interp.cpp` | `FrameCtrl::checkFrame` tests animation events against that same fraction. |
+| `029AEC60` | function | `runtime/src/hooks/interp.cpp` | `TrackingMgr::calc` keeps the camera frame counter and countdown on 60 Hz ticks when **Frame rate delta time** is on. |
+| `02AB8920` | function | `runtime/src/hooks/interp.cpp` | `nw::lyt::Animator::UpdateFrame` advances the layout frame by the measured 60 Hz fraction when **Frame rate delta time** is on. |
 | `029FD94C` | function | `runtime/src/hooks/interp.cpp` | `DualScreenMethodTreeMgr::drawBtm` draws the GamePad picture only while that screen is in use. A hidden GamePad screen skips the original. |
 
 ## Scenes, story leave, and map return
