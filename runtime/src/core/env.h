@@ -135,6 +135,7 @@ struct Row {
     M(CONTROLS_SNAPSHOT, "NSMBU_CONTROLS_SNAPSHOT", Value, Input, "", none) \
     M(CONTROLS_SNAPSHOT_AT, "NSMBU_CONTROLS_SNAPSHOT_AT", Value, Input, "", none) \
     M(SHOW_CONTROLS, "NSMBU_SHOW_CONTROLS", Flag, Input, "Show the controls window", debug) \
+    M(BUTTON_GLYPHS, "NSMBU_BUTTON_GLYPHS", Flag, Input, "Button glyph overlays", none) \
     M(PRESS, "NSMBU_PRESS", Value, Input, "", none) \
     M(KEYS, "NSMBU_KEYS", Value, Input, "", none) \
     M(STICK, "NSMBU_STICK", Value, Input, "", none) \

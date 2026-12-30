@@ -3,6 +3,7 @@
 #include "Cafe/HW/Latte/LatteAddrLib/LatteAddrLib.h"
 #include "gx2_surface_calc.h"
 #include "gx2_texture_regs.h"
+#include "core/env.h"
 #include "input/input_map.h"
 #include "mods/hot_reloading/pack.h"
 #include "platform/keycodes.h"
@@ -1327,7 +1328,7 @@ void flip_y(std::vector<uint8_t>& rgba, int w, int h) {
 }
 
 bool glyphs_enabled() {
-    const char* skip = std::getenv("NSMBU_BUTTON_GLYPHS");
+    const char* skip = env::BUTTON_GLYPHS();
     return !(skip && skip[0] == '0' && skip[1] == '\0');
 }
 
