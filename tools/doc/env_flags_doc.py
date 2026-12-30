@@ -33,6 +33,7 @@ DESCRIPTIONS: dict[str, str] = {
     "NSMBU_ANDROID_KEYBOARD": "Shows the Android software keyboard when the game asks for text.",
     "NSMBU_CONTROLS_SELFTEST": "Runs the on-screen controls overlay self-test at startup.",
     "NSMBU_SHOW_CONTROLS": "Opens the on-screen controls debug window.",
+    "NSMBU_BUTTON_GLYPHS": "Draws Xbox, PlayStation, and keyboard labels on in-game button pictures. Set to 0 to disable (golden image tests).",
     "NSMBU_LOG_BUTTONS": "Logs controller button changes to nsmbu.log. Same detail as Settings → Debug → Logs → Input.",
     "NSMBU_REPLAY_TRACE": "Logs verbose replay timeline events while a replay file runs.",
     "NSMBU_GYRO_LOG": "Logs gyro samples to nsmbu.log. Covered by Settings → Debug → Logs → Input.",
